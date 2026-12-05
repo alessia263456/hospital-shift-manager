@@ -15,6 +15,7 @@
 
 ### C-001 · Hospital Shift Manager REST API
 - **Status:** approved
+- **Confirmed:** 2026-12-05
 - **Interface:** Laravel REST API under `/api`, using same-origin Sanctum session authentication.
 - **Consumers:** Standalone React frontend in the planned `frontend/` directory.
 - **Shape:** [REST API documentation](../API.md) records endpoint access, payloads, status codes and validation errors. Initial route examples are proposed.

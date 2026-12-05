@@ -14,10 +14,12 @@
 - D-005 · Rule-based scheduling and roster presentation
 - D-006 · Single-instance deployment and manual backups
 - D-007 · Automated release from main
+- D-008 · Key-only public SSH deployment access
 
 ## D-001 · Standalone frontend and REST backend
 - **Status:** approved
 - **Date:** 2026-12-05
+- **Confirmed:** 2026-12-05
 - **Rule:** Use React, TypeScript, Vite and Tailwind in frontend/ and a Laravel REST API in backend/. Keep both in one repository with shared Docker Compose configuration.
 - **Why:** The frontend communicates with Laravel through REST.
 - **Evidence:** Project owner’s stack interview, recorded in AGENTS.md.
@@ -26,6 +28,7 @@
 ## D-002 · Same-origin session authentication
 - **Status:** approved
 - **Date:** 2026-12-05
+- **Confirmed:** 2026-12-05
 - **Rule:** Use Laravel Sanctum session cookies. Caddy serves the frontend and routes API, authentication and Reverb traffic on one HTTPS origin.
 - **Why:** The browser uses one hostname for the standalone frontend and API.
 - **Evidence:** Project owner’s stack interview, recorded in ARCHITECTURE.md.
@@ -34,6 +37,7 @@
 ## D-003 · PostgreSQL, database queues and Reverb
 - **Status:** approved
 - **Date:** 2026-12-05
+- **Confirmed:** 2026-12-05
 - **Rule:** Use PostgreSQL for application data and Laravel queued jobs. Use Reverb for in-app notifications.
 - **Why:** The department chose in-app delivery and one database service.
 - **Evidence:** Project owner’s stack interview, recorded in AGENTS.md.
@@ -42,6 +46,7 @@
 ## D-004 · Handwritten API types and minimal testing infrastructure
 - **Status:** approved
 - **Date:** 2026-12-05
+- **Confirmed:** 2026-12-05
 - **Rule:** Document endpoints in docs/API.md, maintain handwritten TypeScript types and verify response structures with PHPUnit. Use Playwright with Chromium locally and on GitHub-hosted Ubuntu.
 - **Why:** Keep testing and contract tooling minimal.
 - **Evidence:** Project owner’s stack interview, recorded in CONTRACTS.md.
@@ -58,6 +63,7 @@
 ## D-006 · Single-instance deployment and manual backups
 - **Status:** approved
 - **Date:** 2026-12-05
+- **Confirmed:** 2026-12-05
 - **Rule:** Run Docker Compose and PostgreSQL on one AWS Lightsail instance. Persist database files in a Docker volume and support manual pg_dump backups. Off-instance backups are deferred.
 - **Why:** Simpler infrastructure and predictable monthly costs.
 - **Evidence:** Project owner’s stack interview, recorded in ARCHITECTURE.md.
@@ -66,7 +72,17 @@
 ## D-007 · Automated release from main
 - **Status:** approved
 - **Date:** 2026-12-05
+- **Confirmed:** 2026-12-05
 - **Rule:** GitHub Actions builds images, tags them with the commit SHA and publishes them to GHCR. Automatically deploy passing main commits by pulling their images on Lightsail.
 - **Why:** Deploy the image associated with the tested commit.
 - **Evidence:** Project owner’s stack interview, recorded in AGENTS.md.
+- **Source:** user · confidence high
+
+## D-008 · Key-only public SSH deployment access
+- **Status:** approved
+- **Date:** 2026-12-05
+- **Confirmed:** 2026-12-05
+- **Rule:** Standard GitHub-hosted runners may connect to Lightsail through public TCP port 22 for automatic deployment after successful CI on `main`. Require SSH public-key authentication; disable password authentication, keyboard-interactive authentication and direct root login. Use a dedicated ED25519 deployment key and account restricted to a root-owned, SHA-validating deployment command. Enforce strict host key checking, serialize deployments, and preserve existing administrative SSH and Lightsail browser SSH access.
+- **Why:** Standard GitHub-hosted runner egress addresses change. The project owner selected standard runners, approved public port 22 subject to the listed safeguards, and excluded larger/self-hosted runners, AWS IAM/OIDC and dynamic firewall management.
+- **Evidence:** Project owner’s explicit approval of the Milestone 1 plan and D-008 proposal on 2026-12-05.
 - **Source:** user · confidence high
