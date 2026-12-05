@@ -1,0 +1,97 @@
+# Hospital Shift Manager (P47)
+
+Hospital Shift Manager is a planned web application for staff and scheduling managers in one hospital department. It is intended to support shift planning, eligibility checks, shift changes, attendance and payroll reporting. Hospital interviews are still in progress, so department-specific requirements remain subject to confirmation.
+
+## Project status
+
+This repository currently contains project documentation and planning records. Application implementation has not started.
+
+| Area | Status |
+|---|---|
+| Project scope and selected technical direction | Documented; see [the project brief](docs/brief.md) and [decision ledger](docs/agents/DECISIONS.md) |
+| Hospital interviews and validation of department rules | Pending; interviews are not complete |
+| Application implementation | Pending |
+| Local installation instructions | Pending implementation and a verified clean setup |
+| Production deployment and live URL | Pending |
+| Anonymized December 2026 roster | Transcribed in [ROSTER.md](ROSTER.md); permission and residual-identification review remain open |
+
+The [requirements matrix](docs/REQUIREMENTS.md) tracks course, functional, technical and live-delivery criteria. `TODO` and `PARTIAL` there are not claims of completed implementation.
+
+## Planned capabilities
+
+The project brief calls for:
+
+- Employee accounts, one professional role per employee, separately maintained qualifications, contracted weekly hours, declared availability and leave.
+- Department roster planning by day, with required roles and staffing places; assisted proposals, manual editing, publication and notifications.
+- Shift swap and transfer requests, colleague proposals, eligibility validation, manager review, deadlines and assignment history.
+- Emergency replacement chains for absences, with ordered offers and manager approval.
+- Clock-in and clock-out, planned-versus-worked hours, overtime reporting and payroll export.
+- Personal and department calendars and a view of who is currently on shift.
+- Short swap chains of up to three participants, with validation of each change and detection of a later-invalidated approved exchange.
+
+These are planned requirements, not implemented features. Some workflow details and acceptance criteria remain open in the [question ledger](docs/agents/OPEN-QUESTIONS.md).
+
+## Confirmed rules and unresolved requirements
+
+The rules below are confirmed by the project owner. The hospital interviews that should validate them are still pending; they should not be read as hospital-verified policy.
+
+- The application serves one department. The team roster covers the whole department; there are no separate teams.
+- Each employee has one professional role. Qualifications are tracked separately, and application permissions are independent of professional role.
+- The interface is Romanian. Notifications are in-app, and payroll receives a printed PDF.
+- Managers publish a whole calendar month at a time. If staffing places are unfilled, publication shows the affected dates, shifts, roles and missing counts and requires explicit manager confirmation.
+- Swap and transfer requests are checked when submitted and checked again before final manager approval. A conflict at approval blocks the change and leaves assignments intact.
+- Employees clock in and out for their own assignments. Payroll hours come from those timestamps, including corrections by authorized managers.
+- An authorized manager records an absence and starts an emergency replacement chain. The manager sets its offer order; an accepted offer pauses the chain until manager approval. Eligibility is checked again at approval.
+- Published department shifts are visible to employees. Employees see assigned colleagues; only managers see drafts, vacancies and missing staffing counts.
+
+Other requirements are not yet settled with the hospital. These include the scheduling constraints and thresholds, shift-chain consent and warning recipients, manager approval deadlines, attendance verification procedure, payroll fields and calculations, and permissions for shift leads and application administrators. See [Q-003 through Q-017](docs/agents/OPEN-QUESTIONS.md) and [business rules](docs/agents/BUSINESS-RULES.md) for the current record. No unresolved value or workflow should be inferred from this README.
+
+## Technical direction
+
+The approved project decisions specify:
+
+- **Frontend:** standalone React application using TypeScript, Vite and Tailwind CSS.
+- **Backend:** Laravel REST API, with handwritten TypeScript API types and documented endpoints.
+- **Authentication:** Laravel Sanctum session cookies on a same-origin HTTPS deployment.
+- **Data and real-time updates:** PostgreSQL, PostgreSQL-backed Laravel queues and Laravel Reverb for in-app notifications.
+- **Scheduling:** PHP rules propose assignments; a custom React roster grid presents employees in rows and days in columns.
+- **Local orchestration:** Docker Compose.
+- **Verification:** PHPUnit for backend tests and Playwright with Chromium for end-to-end tests, locally and on GitHub-hosted Ubuntu runners.
+- **Planned release:** GitHub Actions builds images tagged with the commit SHA, publishes them to GHCR, and deploys passing commits from `main` to Docker Compose on AWS Lightsail.
+
+Planned architecture (not implemented):
+
+```text
+Browser
+  └── Caddy · same-origin HTTPS
+       ├── React / TypeScript / Vite frontend
+       ├── Laravel REST API · Sanctum sessions
+       └── Laravel Reverb · in-app real-time updates
+                    │
+              PostgreSQL
+       (application data and queued jobs)
+
+GitHub Actions ── build/test ──> GHCR (commit-SHA images)
+                                      │
+                                      └── deploy to AWS Lightsail
+```
+
+The deployment uses a single Lightsail instance with Docker Compose and a persistent PostgreSQL volume. Manual `pg_dump` backups are planned; off-instance backups are deferred. See [the architecture notes](docs/agents/ARCHITECTURE.md) and the approved [decisions](docs/agents/DECISIONS.md).
+
+## Installation and development
+
+**Pending.** The application, Compose configuration, environment-variable template and verified setup procedure are not present yet. Installation commands, required variables and development scripts will be documented here after implementation and verification.
+
+## Deployment
+
+**Pending.** No production application or live URL is available yet. The intended release flow and hosting target are described under [Technical direction](#technical-direction); deployment configuration, operational instructions and the stable HTTPS URL will be added when available and verified.
+
+## Project records
+
+- [Project brief](docs/brief.md)
+- [Requirements and delivery traceability](docs/REQUIREMENTS.md)
+- [Confirmed business rules and interview evidence status](docs/agents/BUSINESS-RULES.md)
+- [Open questions](docs/agents/OPEN-QUESTIONS.md)
+- [Approved technical decisions](docs/agents/DECISIONS.md)
+- [Anonymized December 2026 roster](ROSTER.md)
+
