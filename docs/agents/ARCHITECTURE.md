@@ -12,6 +12,14 @@
 - Reverb delivers live in-app updates. Staff see pending replacement requests when they reopen P47. No external notification channels are planned.
 - Payroll receives a printed report. P47 generates the PDF. Payroll staff will confirm the fields and layout.
 
+## Current foundation
+
+- `frontend/` is the standalone React, strict TypeScript, Vite and Tailwind application.
+- `backend/` is the Laravel REST API. Application routes are registered under `/api`; the operational `GET /health` route is outside browser session middleware and checks PostgreSQL with a minimal query.
+- `compose.yaml` runs the frontend, API and PostgreSQL for local development. PostgreSQL data uses a named Docker volume.
+- `.github/workflows/ci.yml` runs PHPUnit against a PostgreSQL service, PHP formatting, frontend type checking/lint/build and ledger validation.
+- Milestone 0 does not implement authentication, hospital workflows, Caddy, Reverb or production deployment.
+
 ## Production hosting
 
 Deploy P47 with Docker Compose on one AWS Lightsail instance. The project owner selected Lightsail for simpler infrastructure management and predictable monthly costs.

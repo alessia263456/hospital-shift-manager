@@ -2,6 +2,10 @@
 
 The standalone React client will call Laravel on the same HTTPS origin. Application endpoints use the `/api` prefix. The repository currently contains no route implementations. The endpoints and payloads below are proposals for the first implementation.
 
+## Operational health
+
+`GET /health` is a public operational check outside the `/api` application namespace. It returns `200` with `{"status":"ok"}` when PostgreSQL accepts a query, and `503` with `{"status":"unavailable"}` when it does not. The response never includes database error details.
+
 ## Employee access
 
 Each employee has exactly one professional role, which the roster displays. Track qualifications separately. Managers maintain each employee’s current qualifications by adding or removing them. P47 does not track expiry dates. Managers define each qualification once in a shared department list. Employee qualifications and shift requirements reference entries from that list. Scheduling checks match those references. An employee must hold every qualification listed for a shift. Every shift must specify exactly one required professional role, and the assigned employee’s role must match it. This role check applies even when the qualification list is empty. PHPUnit tests must cover a missing required role and a role mismatch despite matching qualifications. A manager may leave the shift’s qualification list empty. In that case every employee passes the qualification check, while all other scheduling constraints still apply. PHPUnit tests must cover an empty list and an otherwise ineligible employee. Apply this rule during assisted scheduling and when validating swaps and transfers. PHPUnit tests must cover an employee who holds all required qualifications and one who is missing a single requirement. P47 access permissions are assigned independently. Changing a professional role must preserve access permissions, and granting manager access through Artisan must preserve the roster role. Cover both cases in PHPUnit.

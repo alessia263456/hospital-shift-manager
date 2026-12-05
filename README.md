@@ -10,8 +10,8 @@ This repository currently contains project documentation and planning records. A
 |---|---|
 | Project scope and selected technical direction | Documented; see [the project brief](docs/brief.md) and [decision ledger](docs/agents/DECISIONS.md) |
 | Hospital interviews and validation of department rules | Pending; interviews are not complete |
-| Application implementation | Pending |
-| Local installation instructions | Pending implementation and a verified clean setup |
+| Application foundation | Backend, frontend tooling, local Compose services and CI initialized; hospital features remain pending |
+| Local installation instructions | See [Installation and development](#installation-and-development); Compose startup verified during Milestone 0 |
 | Production deployment and live URL | Pending |
 | Anonymized December 2026 roster | Transcribed in [ROSTER.md](ROSTER.md); permission and residual-identification review remain open |
 
@@ -59,7 +59,7 @@ The approved project decisions specify:
 - **Verification:** PHPUnit for backend tests and Playwright with Chromium for end-to-end tests, locally and on GitHub-hosted Ubuntu runners.
 - **Planned release:** GitHub Actions builds images tagged with the commit SHA, publishes them to GHCR, and deploys passing commits from `main` to Docker Compose on AWS Lightsail.
 
-Planned architecture (not implemented):
+The local foundation now runs the standalone frontend, Laravel API and PostgreSQL through Docker Compose. CI checks the API against a real PostgreSQL service. The diagram below is the target production architecture; Caddy, Reverb and production deployment are not implemented in Milestone 0.
 
 ```text
 Browser
@@ -80,11 +80,62 @@ The deployment uses a single Lightsail instance with Docker Compose and a persis
 
 ## Installation and development
 
-**Pending.** The application, Compose configuration, environment-variable template and verified setup procedure are not present yet. Installation commands, required variables and development scripts will be documented here after implementation and verification.
+### Requirements
+
+- Docker Desktop with Docker Compose
+
+### Start locally
+
+1. Copy the environment template and set a private password for the local PostgreSQL container:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   Edit `POSTGRES_PASSWORD` in `.env` before starting the services. This file is ignored by Git.
+
+2. Install the locked PHP dependencies, then generate an application key:
+
+   ```bash
+   docker compose run --build --rm backend composer install --no-interaction
+   docker compose run --build --rm backend php artisan key:generate --show
+   ```
+
+   Copy the printed `base64:...` value into `APP_KEY` in `.env`.
+
+3. Start the frontend, Laravel API and PostgreSQL:
+
+   ```bash
+   docker compose up --build
+   ```
+
+   Open the frontend at <http://localhost:5173>. The API listens at <http://localhost:8000>; its database-aware health check is <http://localhost:8000/health>.
+
+Compose installs locked Composer and npm dependencies when the services start. PostgreSQL data stays in the `postgres_data` Docker volume.
+
+### Checks
+
+Run the backend tests against the Compose PostgreSQL service:
+
+```bash
+docker compose run --rm backend php artisan test
+```
+
+Run backend formatting, frontend checks/build, and ledger validation:
+
+```bash
+docker compose exec backend composer lint
+docker compose exec frontend npm run typecheck
+docker compose exec frontend npm run lint
+docker compose exec frontend npm run build
+python3 docs/agents/tools/ledger-lint.py
+```
+
+CI runs the same checks with a PostgreSQL service on GitHub Actions.
 
 ## Deployment
 
-**Pending.** No production application or live URL is available yet. The intended release flow and hosting target are described under [Technical direction](#technical-direction); deployment configuration, operational instructions and the stable HTTPS URL will be added when available and verified.
+**Pending.** No production application or live URL is available. Production deployment is outside Milestone 0.
 
 ## Project records
 
