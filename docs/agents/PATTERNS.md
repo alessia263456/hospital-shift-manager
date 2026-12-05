@@ -6,3 +6,16 @@
 <!-- graffino-agentic:end -->
 
 ## Index
+- PATTERN-001 · Isolated database-aware health checks · candidate
+
+## Patterns
+
+### PATTERN-001 · Isolated database-aware health checks
+- **Status:** candidate
+- **Date:** 2026-12-05
+- **Rule:** Register a service health route outside browser session middleware, issue a minimal database query, and return a generic unavailable response when the query fails.
+- **How:** Keep the health route outside the `web` middleware group, catch database connection failures, and omit exception details from the response.
+- **Example:** `GET /health` checks PostgreSQL with `SELECT 1`; tests assert `200` on success and `503` with a generic body when the connection fails.
+- **Why:** Session middleware can fail before the route runs when sessions use the same unavailable database, and raw database errors should not reach health-check callers.
+- **Evidence:** `backend/bootstrap/app.php` and `backend/tests/Feature/HealthTest.php` in Milestone 0.
+- **Source:** agent · confidence medium

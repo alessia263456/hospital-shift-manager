@@ -1,3 +1,14 @@
 .claude/worktrees/
 
 /docs/resources/
+
+# Local secrets and environment configuration
+.env
+.env.*
+!.env.example
+
+# Runtime dependencies and build output
+/backend/vendor/
+/backend/.phpunit.cache/
+/frontend/node_modules/
+/frontend/dist/

@@ -10,10 +10,10 @@ TODO means there is no verified implementation. PARTIAL identifies existing docu
 |---|---|---|---|---|---|
 | LIVE-01 | Reserve P47 by December 6 at 23:59 | TODO | — | — | Verify the reservation on the course selection page. |
 | LIVE-02 | Deploy a production hello screen and working login at a stable public HTTPS URL | TODO | — | — | Open the login page, authenticate and access a protected screen. |
-| LIVE-03 | Provide a database-aware health endpoint | TODO | — | — | Verify HTTP 200 on /health or /api/health with a working PostgreSQL connection. |
+| LIVE-03 | Provide a database-aware health endpoint | OK | `backend/bootstrap/app.php` | `test_health_returns_success_when_postgresql_is_reachable`; `test_health_returns_generic_unavailable_response_when_database_fails` | Verified locally at `http://localhost:8000/health` with PostgreSQL running. |
 | LIVE-04 | Deploy passing main merges automatically with migrations and persistent data | TODO | — | — | Match deployed image to commit SHA and verify data survives redeploy. |
 | LIVE-05 | Protect production sessions and secrets | TODO | — | — | Inspect Secure, HttpOnly, SameSite cookies and CSRF handling. Check server-only environment configuration and production build. |
-| LIVE-06 | Run GitHub Actions on push and pull request with a real PostgreSQL service, lint, meaningful tests and ledger lint | TODO | — | — | Open a green run for the exact revision and verify failures block deployment. |
+| LIVE-06 | Run GitHub Actions on push and pull request with a real PostgreSQL service, lint, meaningful tests and ledger lint | PARTIAL | `.github/workflows/ci.yml` | PHPUnit health tests, Pint, TypeScript check, Oxlint, Vite build and ledger lint configured | GitHub Actions run pending; verify a green run for the exact revision. |
 | LIVE-07 | Run live smoke checks after deploy | TODO | — | — | Check health, login page, anonymous protected request (401) and successful test-account sign-in. |
 
 ## P47 functional musts · project sheet
@@ -91,12 +91,12 @@ TODO means there is no verified implementation. PARTIAL identifies existing docu
 | COM-02 | Document backend API and register C-entry | PARTIAL | docs/API.md:1 | — | Compare implemented routes and examples with C-001. |
 | COM-03 | Version relational migrations with at least six genuinely related tables | TODO | — | — | Inspect schema and apply migrations to an empty PostgreSQL database. |
 | COM-04 | Seed real anonymized data | TODO | — | — | Compare seeded data with ROSTER.md. |
-| COM-05 | Start all local services with docker compose up | TODO | — | — | Follow the README in a clean checkout. |
+| COM-05 | Start all local services with docker compose up | OK | `compose.yaml` | `docker compose up --build -d` | Verified locally: frontend, Laravel API and PostgreSQL reached running/healthy state. |
 | COM-06 | Implement hashed passwords and server-checked role permissions | TODO | — | — | Exercise protected routes for each role, including 401 and 403 cases. |
 | COM-07 | Validate all input and protect against SQL injection and XSS | TODO | — | — | Exercise invalid inputs and safe rendering in a live demonstration. |
 | COM-08 | Provide at least ten meaningful unit and integration tests including four for business rules or twist | TODO | — | — | Inspect assertions and green CI. |
 | COM-09 | Maintain public GitHub repository created with gh and 25 descriptive commits across at least eight days | TODO | — | — | Inspect repository and history. |
-| COM-10 | Write root README with scope, five-minute local setup, variables, .env.example, architecture diagram, live URL and implementation status | TODO | — | — | Follow setup and compare feature status with live. |
+| COM-10 | Write root README with scope, five-minute local setup, variables, .env.example, architecture diagram, live URL and implementation status | PARTIAL | `README.md`, `.env.example` | Local Compose setup instructions verified | Live URL is pending deployment. |
 | COM-11 | Complete root SUBMISSION.md with evidenced DoD self-check | TODO | — | — | Verify each reference and use dedicated test accounts for each role. |
 | COM-12 | Record at least eight approved decisions with rationale, alternatives and verifiable evidence | PARTIAL | docs/agents/DECISIONS.md:1 | — | Seven entries exist. Review real evidence as implementation proceeds. |
 | COM-13 | Maintain root AI_LOG.md with at least ten genuine entries | TODO | — | — | Inspect dated requests, outputs, corrections and lessons. |
