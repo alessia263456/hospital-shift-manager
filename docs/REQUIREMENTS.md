@@ -1,0 +1,110 @@
+# P47 requirements traceability matrix
+
+Sources: [P47 specification](brief.md), project catalog §§2–5 and Lab 2 steps A–I and calendar. The original course PDFs stay local. The [roster](../ROSTER.md) supplies planning data. The [question ledger](agents/OPEN-QUESTIONS.md) tracks hospital-specific rules.
+
+TODO means there is no verified implementation. PARTIAL identifies existing documentary evidence or a subset of a requirement. OK requires an actual code location, named passing test and applicable live evidence. A dash means evidence is pending. The final column describes the verification step unless an actual result is identified.
+
+## December 6, 2026 · Lab 2 A and B
+
+| ID | Requirement | Status | Code (file:line) | Test (name) | Live proof (URL or step) |
+|---|---|---|---|---|---|
+| LIVE-01 | Reserve P47 by December 6 at 23:59 | TODO | — | — | Verify the reservation on the course selection page. |
+| LIVE-02 | Deploy a production hello screen and working login at a stable public HTTPS URL | TODO | — | — | Open the login page, authenticate and access a protected screen. |
+| LIVE-03 | Provide a database-aware health endpoint | TODO | — | — | Verify HTTP 200 on /health or /api/health with a working PostgreSQL connection. |
+| LIVE-04 | Deploy passing main merges automatically with migrations and persistent data | TODO | — | — | Match deployed image to commit SHA and verify data survives redeploy. |
+| LIVE-05 | Protect production sessions and secrets | TODO | — | — | Inspect Secure, HttpOnly, SameSite cookies and CSRF handling. Check server-only environment configuration and production build. |
+| LIVE-06 | Run GitHub Actions on push and pull request with a real PostgreSQL service, lint, meaningful tests and ledger lint | TODO | — | — | Open a green run for the exact revision and verify failures block deployment. |
+| LIVE-07 | Run live smoke checks after deploy | TODO | — | — | Check health, login page, anonymous protected request (401) and successful test-account sign-in. |
+
+## P47 functional musts · project sheet
+
+| ID | Requirement | Status | Code (file:line) | Test (name) | Live proof (URL or step) |
+|---|---|---|---|---|---|
+| FUN-01 | Manage employee roles and qualifications | TODO | — | — | View an employee with a role and qualifications. |
+| FUN-02 | Record weekly contracted hours | TODO | — | — | Inspect weekly hours for two contracts. |
+| FUN-03 | Record declared availability | TODO | — | — | Declare availability and use it to generate a schedule. |
+| FUN-04 | Manage leave | TODO | — | — | Show leave affecting eligibility. |
+| FUN-05 | Plan daily shifts with required role and staff count | TODO | — | — | Create a shift with multiple staffing places. |
+| FUN-06 | Generate suggested assignments from availability and real rules | TODO | — | — | Show eligible proposals and unfilled places. |
+| FUN-07 | Support manual schedule editing | TODO | — | — | Edit a draft assignment. |
+| FUN-08 | Publish the roster and notify staff | TODO | — | — | Publish a month with a shortage warning and inspect notifications. |
+| FUN-09 | Offer a shift for swap and allow colleague proposals | TODO | — | — | Post an offer, view it from another session and propose an exchange. |
+| FUN-10 | Offer a transfer to any eligible colleague | TODO | — | — | Demonstrate an open offer and eligibility checks. See Q-010. |
+| FUN-11 | Display offers in real time | TODO | — | — | Open the marketplace in two browsers. |
+| FUN-12 | Validate each proposal before manager review | TODO | — | — | Submit an invalid proposal and inspect the conflict. |
+| FUN-13 | Approve requests under a deadline | TODO | — | — | Demonstrate manager review and deadline handling. See Q-012. |
+| FUN-14 | Keep full assignment history with holder and reason for each change | TODO | — | — | Inspect the history after a transfer. |
+| FUN-15 | Handle an unannounced absence and sequential timed offers | TODO | — | — | Mark absence and follow the replacement chain. |
+| FUN-16 | Clock in and out by QR or code | TODO | — | — | Demonstrate the selected mechanism once confirmed. |
+| FUN-17 | Compare worked and scheduled hours | TODO | — | — | Show both totals for an assignment. |
+| FUN-18 | Report overtime | TODO | — | — | Compare a worked example with the confirmed payroll rules. |
+| FUN-19 | Export in the accountant-required format | TODO | — | — | Print a PDF and check its contents with payroll. |
+| FUN-20 | Show personal calendar | TODO | — | — | Sign in and view own schedule. |
+| FUN-21 | Show department calendar | TODO | — | — | Inspect the published roster as an employee. |
+| FUN-22 | Show who is on shift now | TODO | — | — | Compare current view with a shift spanning midnight. |
+| FUN-23 | Support employee, shift lead, manager and admin | TODO | — | — | Verify protected actions for each role. See Q-011. |
+
+## P47 specific technical requirements
+
+| ID | Requirement | Status | Code (file:line) | Test (name) | Live proof (URL or step) |
+|---|---|---|---|---|---|
+| TECH-01 | Validate the entire schedule using a pure function | TODO | — | — | Evaluate a proposal that invalidates a different assignment. |
+| TECH-02 | Use hand-built test cases per actual rule | TODO | — | — | Run named rule tests and demonstrate a boundary case. |
+| TECH-03 | Serve live marketplace updates via SSE or WebSocket | TODO | — | — | Observe a Reverb marketplace event as an authorized employee. |
+| TECH-04 | Prevent two simultaneous acceptances of one offer | TODO | — | — | Run concurrent requests against PostgreSQL and show exactly one success. |
+| TECH-05 | Persist the replacement chain and recover after restart | TODO | — | — | Restart the worker mid-chain and verify the deadline with simulated time. |
+| TECH-06 | Test payroll export on the real roster month against manager calculations | TODO | — | — | Reconcile totals for December 2026 and explain discrepancies. |
+
+## P47 twist · short swap chains
+
+| ID | Requirement | Status | Code (file:line) | Test (name) | Live proof (URL or step) |
+|---|---|---|---|---|---|
+| TW-01 | Find and propose valid chains of at most three participants when a direct swap fails | TODO | — | — | Show a constructed case where B takes A’s shift and C takes B’s. |
+| TW-02 | Validate every link and explain the proposed chain to the manager | TODO | — | — | Inspect the reason and rule results for each link. |
+| TW-03 | Enforce minimum rest across midnight and week boundaries | TODO | — | — | Exercise a Sunday-night to Monday-morning case using the confirmed threshold. |
+| TW-04 | Check daily hour caps | TODO | — | — | Exercise a boundary from a confirmed rule. |
+| TW-05 | Check weekly hour caps | TODO | — | — | Exercise a boundary from a confirmed rule. |
+| TW-06 | Check monthly hour caps | TODO | — | — | Exercise a boundary from a confirmed rule. |
+| TW-07 | Match qualifications on each shift | TODO | — | — | Reject a chain with one unqualified participant. |
+| TW-08 | Apply employer incompatibilities | TODO | — | — | Exercise a confirmed incompatibility or document employer evidence about applicability. |
+| TW-09 | Detect and flag previously approved changes invalidated later | TODO | — | — | Approve an exchange, then add conflicting leave. |
+
+## P47 human input and Definition of Done
+
+| ID | Requirement | Status | Code (file:line) | Test (name) | Live proof (URL or step) |
+|---|---|---|---|---|---|
+| DOD-01 | Interview the real manager on planning, swaps, qualifications, limits, rest and absences | TODO | — | — | Inspect consented dated notes in root INTERVIEW.md. |
+| DOD-02 | Interview three employees about adoption | TODO | — | — | Inspect three genuine interview records. |
+| DOD-03 | Obtain one real anonymized monthly roster and load it live | PARTIAL | ROSTER.md:1 | — | Compare the live December roster with the transcription. |
+| DOD-04 | At least five real employees or colleagues in role complete swaps on live | TODO | — | — | Review anonymized evidence of completed swaps. |
+| DOD-05 | Test every rule | TODO | — | — | Link named passing tests to each confirmed rule. |
+| DOD-06 | Find a short swap chain in a constructed test | TODO | — | — | Run the named chain test. |
+| DOD-07 | Test simultaneous acceptances | TODO | — | — | Show exactly one winner in the integration test. |
+| DOD-08 | Match real-month payroll to the manager’s manual result or explain differences | TODO | — | — | Inspect calculation, export and reconciliation. |
+| DOD-09 | Obtain manager rule validation and record feedback | TODO | — | — | Read dated feedback in INTERVIEW.md. |
+
+## Catalog common requirements and Lab 2 delivery gates
+
+| ID | Requirement | Status | Code (file:line) | Test (name) | Live proof (URL or step) |
+|---|---|---|---|---|---|
+| COM-01 | Install Graffino base rules, glossary and knowledge ledger | PARTIAL | AGENTS.md:1 | — | Run ledger-lint.py in CI. |
+| COM-02 | Document backend API and register C-entry | PARTIAL | docs/API.md:1 | — | Compare implemented routes and examples with C-001. |
+| COM-03 | Version relational migrations with at least six genuinely related tables | TODO | — | — | Inspect schema and apply migrations to an empty PostgreSQL database. |
+| COM-04 | Seed real anonymized data | TODO | — | — | Compare seeded data with ROSTER.md. |
+| COM-05 | Start all local services with docker compose up | TODO | — | — | Follow the README in a clean checkout. |
+| COM-06 | Implement hashed passwords and server-checked role permissions | TODO | — | — | Exercise protected routes for each role, including 401 and 403 cases. |
+| COM-07 | Validate all input and protect against SQL injection and XSS | TODO | — | — | Exercise invalid inputs and safe rendering in a live demonstration. |
+| COM-08 | Provide at least ten meaningful unit and integration tests including four for business rules or twist | TODO | — | — | Inspect assertions and green CI. |
+| COM-09 | Maintain public GitHub repository created with gh and 25 descriptive commits across at least eight days | TODO | — | — | Inspect repository and history. |
+| COM-10 | Write root README with scope, five-minute local setup, variables, .env.example, architecture diagram, live URL and implementation status | TODO | — | — | Follow setup and compare feature status with live. |
+| COM-11 | Complete root SUBMISSION.md with evidenced DoD self-check | TODO | — | — | Verify each reference and use dedicated test accounts for each role. |
+| COM-12 | Record at least eight approved decisions with rationale, alternatives and verifiable evidence | PARTIAL | docs/agents/DECISIONS.md:1 | — | Seven entries exist. Review real evidence as implementation proceeds. |
+| COM-13 | Maintain root AI_LOG.md with at least ten genuine entries | TODO | — | — | Inspect dated requests, outputs, corrections and lessons. |
+| COM-14 | Support responsive views, keyboard navigation, labels and contrast | TODO | — | — | Check core workflows at mobile width and by keyboard. |
+| COM-15 | Protect secrets, rate-limit authentication and apply Lab 2 security checks before merge | TODO | — | — | Check ignored environment files, no fallback secrets, scoped CORS, CSP, HSTS, stream privacy, dependency audit and database concurrency controls. |
+| COM-16 | Run required workers and scheduled jobs in production | TODO | — | — | Observe execution and restart recovery on the live service. |
+| COM-17 | Document personal project variables, client vocabulary and decision rationale | TODO | — | — | Cross-check README, CONTEXT.md and decision ledger. |
+| COM-18 | Collect consented human input by December 10 and live client demo feedback by December 20 | TODO | — | — | Check authentic dated evidence and changed decisions. |
+| COM-19 | Meet December 13 at 23:59 checkpoint | TODO | — | — | Verify live, green CI, initial schema diagram and migrations, task list, three decisions including one interview-backed, approved twist plan, three commit days and first AI log entries. |
+| COM-20 | Submit by January 10 at 23:59 with green CI, Classroom links and narrated 3–5 minute live demo | TODO | — | — | Check submission package and pre-deadline commit. |
+| COM-21 | Respond to evaluation and demonstrate independently | TODO | — | — | Prepare RESPONSE.md by January 13 and demonstrate live explanation and an unaided change at presentation. |

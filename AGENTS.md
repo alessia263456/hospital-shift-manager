@@ -15,6 +15,8 @@ non-fast-forward or on uncommitted changes you did not make.
 | When | Load |
 |---|---|
 | You rely on an entry | the entry, or its topic file under `docs/agents/<kind>/` |
+| UI work | `docs/design/DESIGN.md`, `docs/design/registry.yaml` |
+| Scheduling, access, attendance or payroll work | `docs/agents/BUSINESS-RULES.md` |
 | Structural work | `docs/agents/ARCHITECTURE.md` |
 | Old code or a past decision needs explaining | `docs/agents/DECISIONS-SUPERSEDED.md`, `PATTERNS-SUPERSEDED.md` (never obeyed) |
 
@@ -76,25 +78,38 @@ without new evidence. A rejected proposal is added there with the reason.
 <!-- graffino-agentic:end -->
 
 ## 1. What this repo is
-Project purpose and audience are open in Q-001.
+Hospital Shift Manager (P47) is a web application for hospital department staff and scheduling managers.
+It manages employees, qualifications, availability and leave. Managers use assisted shift generation and automatic constraint validation.
+Staff can request shift swaps and transfers for manager approval.
+The scope includes real-time notifications, emergency replacement chains, attendance tracking and payroll export.
 
 ## 2. Stack and commands
-No application stack yet.
+Selected stack for implementation:
+- Standalone React frontend with TypeScript, Vite and Tailwind CSS.
+- Laravel REST API with Sanctum session cookies and PostgreSQL.
+- PostgreSQL-backed Laravel queue and Laravel Reverb for in-app notifications.
+- Docker Compose for local development.
+- PHPUnit for backend tests. Playwright with Chromium only for end-to-end tests, locally and on GitHub-hosted Ubuntu runners.
 
 ```bash
-Run `python3 docs/agents/tools/ledger-lint.py` to validate the ledger.
+python3 docs/agents/tools/ledger-lint.py
 ```
 
 ## 3. Layout
+The planned monorepo contains the React application in `frontend/`, the Laravel API in `backend/`, and shared Docker Compose configuration at the root.
 - `.claude/` holds local skills and agents.
 - `docs/agents/` holds the project ledger.
 
 ## 4. Rules for this repo
+Use Romanian for all staff-facing interface text, including manager screens, notifications and validation messages.
 Use /plan and /build for implementation work.
 
 ## 5. Release
-Initial branch: main. Release process pending.
+GitHub Actions must automatically deploy each commit on `main` to Lightsail after CI passes for that commit.
+Build production images in GitHub Actions, publish them to GitHub Container Registry (GHCR) with the commit SHA as the tag, and have Lightsail pull that version.
 
-## 6. Definition of done
+## 6. Setup checks
+The [requirements matrix](docs/REQUIREMENTS.md) traces the course Definition of Done and the December 6 live and CI gates.
 - The ledger lint passes.
+- Compare light and dark screenshots of changed screens with the approved design.
 - New practices recorded as candidate patterns; open points recorded as Q- entries.

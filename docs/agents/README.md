@@ -8,13 +8,15 @@
 | You want to | Do |
 |---|---|
 | Change something non-trivial | `/plan <what>` → read the plan and its **Knowledge used** table → approve, adjust or drop |
-| Build the approved plan | `/build` (tests first, then code, then the checks) |
+| Build the approved plan | `/build` (tests first, then code, then the checks; UI changes come with screenshots) |
 | A small, clear fix | just ask; tests first where tests exist |
 | Find out why something is the way it is | `DECISIONS.md` (index) → the entry → its evidence |
 | Find how we build a kind of thing | `PATTERNS.md` — copy only `approved` entries |
 | See what another system expects from us | `CONTRACTS.md` (provided, consumed, external) |
 | Understand the structure | `ARCHITECTURE.md` |
 | See what is still unknown | `OPEN-QUESTIONS.md` |
+| UI work | `../design/DESIGN.md` (rules + procedure) and `../design/registry.yaml` (DS- IDs); a new screen is drawn in `../design/mocks/` and confirmed on the board first |
+| Show a design to people | "publish the board" (one way: repo → board; edits on the board are lost) |
 | Explain old code | `DECISIONS-SUPERSEDED.md`, `PATTERNS-SUPERSEDED.md` (never obeyed) |
 | Re-check the ledger | `python3 docs/agents/tools/ledger-lint.py` (`--fix` rebuilds the indexes, `--next D` gives the next ID) |
 | Update this setup | `/graffino-agentic-code-setup` (needs the skill installed) |
