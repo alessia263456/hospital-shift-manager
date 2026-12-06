@@ -15,9 +15,9 @@ services:
     networks:
       - proxy
     depends_on:
-      frontend:
-        condition: service_started
       backend:
+        condition: service_healthy
+      frontend:
         condition: service_healthy
 
   frontend:
@@ -25,6 +25,12 @@ services:
     restart: unless-stopped
     networks:
       - proxy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 5s
 
   backend:
     image: ghcr.io/alessia263456/hospital-shift-manager-backend:${IMAGE_TAG:?IMAGE_TAG is required}

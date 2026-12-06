@@ -14,16 +14,11 @@ images, each tagged with that exact 40-character commit SHA:
 - `ghcr.io/alessia263456/hospital-shift-manager-frontend:<sha>`
 
 The deploy job starts only after all three CI jobs and image publication succeed.
-It targets the GitHub `production` Environment, so its job waits for the required
-owner approval before accessing the deployment key or connecting to Lightsail.
-Configure that Environment to allow deployments from `main` only and require
-approval from the project owner. CI and GHCR publication remain automatic on
-trusted pushes to `main`; neither job uses the Environment gate. GitHub
-concurrency serializes production deployments. Once approved, the host pulls both
-images, runs `php artisan migrate --force`, updates Compose services, then the job
-checks the public homepage and database-aware `/health` endpoint. A failed
-migration stops before service update. The database volume is retained across
-releases.
+It targets the GitHub `production` Environment. GitHub pauses the job for the
+required owner approval before any deployment-job step runs, including checkout,
+SSH setup or use of the deployment key. CI and GHCR publication remain automatic
+on trusted pushes to `main`; neither job uses the Environment gate. GitHub
+concurrency serializes production deployments.
 
 For the first production release, keep the required reviewer configured until
 the Environment-gated deployment succeeds and the owner verifies the live site,
@@ -38,7 +33,7 @@ continue directly to deployment without a manual approval.
 ### Setup status · 2026-12-06
 
 The dedicated `p47deploy` account, root-controlled authorized key, forced
-deployment command, narrow sudo rule and SSH restrictions are installed. Effective
+   deployment command, narrow sudo rule and SSH restrictions are installed. Effective
 SSH policy and protected path ownership were checked. A fresh `ubuntu` SSH login
 with sudo succeeded; the project owner separately confirmed Lightsail browser SSH
 opens a new `ubuntu` session. The administrator session remains available.
@@ -85,8 +80,9 @@ down -v` on production.
    The command is fixed. The account must not belong to the Docker group and must
    not have a general shell or broad sudo permission. Add a sudoers rule using
    `visudo` that permits only `/usr/local/sbin/p47-deploy` without a password and
-   preserves `SSH_ORIGINAL_COMMAND` for that command. Install
-   `deploy/lightsail-deploy.sh` there as root-owned, mode `0755`. Configure the
+   preserves `SSH_ORIGINAL_COMMAND` for that command. Install the reviewed
+   `deploy/lightsail-deploy.sh` as `/usr/local/sbin/p47-deploy`, root-owned,
+   mode `0755`. Configure the
    authorized-key forced command and sudo rule together so the SHA supplied by
    SSH reaches the script as `SSH_ORIGINAL_COMMAND`.
 5. In an included SSH drop-in, set `PubkeyAuthentication yes`,
@@ -189,14 +185,71 @@ verification successful, and `www.grafic-smart.me` returns HTTP 301 to the apex.
 The M0 welcome page remains active. The M1 routing file has not replaced or been
 loaded by Caddy; no application image was pulled or deployed.
 
+## First application deployment sequence
+
+The deployment command uses
+`/home/ubuntu/hospital-shift-manager/m1-prepared/docker-compose.prod.yml`, matching
+the files installed during server preparation. The prepared Compose file resolves
+its Caddyfile and role-init bind mounts relative to `m1-prepared/`; the active M0
+Compose file and welcome Caddyfile remain untouched until the activation step.
+
+1. A merge to `main` runs backend, frontend and ledger CI. Only after all three
+pass does `publish` build and push both private GHCR images tagged with that
+merge commit's exact `GITHUB_SHA`.
+2. `deploy` needs successful publication and targets the `production` Environment.
+GitHub pauses the job before its steps until `alessia263456` approves. At this
+point images are published, but no SSH connection or server deployment has run.
+3. After approval, the root-owned deployment command validates the SHA, receives
+the GHCR username/token over SSH standard input, validates the prepared Compose
+model, and confirms the existing PostgreSQL service is healthy and accepts
+connections.
+4. It pulls only the backend and frontend images tagged with that SHA. It runs
+`php artisan migrate --force` as a one-off backend container before starting the
+long-running application containers. A migration failure exits while the M0
+Caddy welcome page is still serving.
+5. It starts backend and frontend without starting or replacing Caddy. Compose
+health checks wait for the backend's database-aware `/health` route and the
+frontend's HTTP response. The deployment command also checks the backend health
+JSON and frontend HTML/assets directly inside their containers.
+6. Only after both app services are healthy does it run
+`compose up -d --no-deps caddy`. Caddy then uses the prepared M1 Caddyfile and
+the existing external certificate/config volumes. The deployment command has
+already checked both services explicitly; the Compose file also declares their
+health dependencies for a full-stack start.
+7. The command checks the public application HTML, database-aware
+`https://grafic-smart.me/health`, TLS verification, HSTS, CSP (including the
+Reverb WSS origin), and the `www` to apex HTTP 301 redirect. The workflow then
+runs `scripts/smoke.sh` externally for a second homepage and database-health
+check.
+
+For the first activation, the deployment command recognizes the existing M0
+Caddy mount and retains the verified backup directory
+`/root/p47-m1-prep-backup-20261206T114944Z`. If Caddy activation or the public
+checks fail, it re-applies only the backed-up M0 Caddy service and confirms the
+welcome response over HTTPS. This does not remove PostgreSQL, application
+containers, the new PostgreSQL data volume, or either Caddy volume. Failures
+before Caddy activation leave the welcome page in place. Database migrations are
+not automatically reversed; the database volume remains available for review.
+
+Read-only inspection confirmed that the forced command actually runs
+`/usr/local/sbin/p47-deploy`; its current version still references the old root
+`docker-compose.prod.yml`. The repository file
+`/home/ubuntu/hospital-shift-manager/deploy/lightsail-deploy.sh` is absent. The
+revised repository script instead uses the prepared
+`m1-prepared/docker-compose.prod.yml`. Before approving the GitHub deployment
+job, a separately approved server change must install the revised script to
+`/usr/local/sbin/p47-deploy` as root-owned mode `0755`. This updates the path
+without replacing the active M0 Caddy or Compose files. No such change or
+application deployment has run.
+
 ### Remaining production rollout steps
 
-After the separate first-deployment approval, publish the reviewed main commit's
-SHA-tagged images through CI, then install the prepared M1 Compose/Caddy files at
-the active paths, start backend and frontend, and route Caddy to them. Keep the
-Environment approval in place. Run automatic smoke checks for the homepage and
-database-aware `/health`, compare the deployed image SHA, and verify Caddy
-certificate continuity, redirects and response headers. Do not remove any
+After the separate server-script update approval, install the revised script at
+`/usr/local/sbin/p47-deploy` and verify its ownership, mode and SHA. Do this
+before approving the GitHub Environment deployment job. Then approve the first
+deployment separately and proceed through the sequence above. Keep the
+Environment approval in place. After successful verification, compare the
+deployed image SHA and verify Caddy certificate continuity. Do not remove any
 volumes or run `docker compose down -v`.
 
 In the repository's **Settings → Secrets and variables → Actions**:

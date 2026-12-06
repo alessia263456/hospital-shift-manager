@@ -33,7 +33,7 @@ Extend the existing Compose project and Caddy configuration only as needed to se
 | Add | `.env.production.example` | List production variable names without secret values, with separate PostgreSQL initialization and Laravel runtime credentials. |
 | Update | `.gitignore` | Keep real environment files ignored and allow the example file. |
 | Update | `.github/workflows/ci.yml` | Add SHA-tagged GHCR build/publish and deployment gated on backend, frontend and ledger CI success on `main`; use standard `ubuntu-latest`, serialize production deployments, and require the `production` Environment for deployment approval. |
-| Add | `deploy/lightsail-deploy.sh` | Fixed, root-owned server-side deployment command: validate the SHA, pull images, run migrations, update services and perform smoke checks; clean up temporary GHCR credentials on all exit paths. |
+| Add | `deploy/lightsail-deploy.sh` | Fixed, root-owned server-side deployment command: validate the SHA, pull images, migrate before starting app services, wait for app health before activating prepared Caddy routing, verify public security/routing checks, and restore the M0 welcome Caddy service if first activation fails. Clean temporary GHCR credentials on all exit paths. |
 | Add | `docs/DEPLOY.md` | Lab 2 deployment instructions, SSH inspection and hardening, firewall change, secrets and variables, server environment, deployment, pre-merge reviews, smoke checks and recovery guidance. |
 | Add | `scripts/smoke.sh` | Reusable URL-argument smoke check. For M1, print PASS/FAIL for homepage and database-aware `/health`, and exit non-zero if either applicable check fails. The deployment workflow runs it after every deployment. In M2, extend it with login-page, unauthenticated protected API (`401`) and successful test-account login checks. |
 | Update | `README.md` | Document production URL, setup and deployment status. |
@@ -43,7 +43,7 @@ Extend the existing Compose project and Caddy configuration only as needed to se
 ## Acceptance criteria
 
 1. Production Laravel and React images are published privately to GHCR with the exact source commit SHA as the tag.
-2. CI and GHCR publication remain automatic after all current CI jobs pass for a push to `main`. Deployment needs successful publication, is restricted to `main`, and waits for approval through the `production` Environment. Remove its required reviewer only after the first deployment passes and the owner verifies the live site; later trusted main pushes deploy automatically. Pull requests and failed CI do not deploy.
+2. CI and GHCR publication remain automatic after all current CI jobs pass for a push to `main`. Deployment needs successful publication, is restricted to `main`, and waits for approval through the `production` Environment before any deploy-job step. Remove its required reviewer only after the first deployment passes and the owner verifies the live site; later trusted main pushes deploy automatically. Pull requests and failed CI do not deploy.
 3. Deployment uses standard GitHub-hosted runners, strict host key checking and a dedicated ED25519 key stored in GitHub Actions Secrets.
 4. The deployment account cannot obtain an interactive shell, forward ports or run arbitrary SSH commands. It can trigger only the fixed deployment command with a valid commit SHA.
 5. SSH password authentication, keyboard-interactive authentication and direct root login are disabled. Public key authentication is required. Existing administrative SSH and Lightsail browser SSH continue to work.
@@ -62,6 +62,7 @@ Extend the existing Compose project and Caddy configuration only as needed to se
 18. Verify the AWS cost alert during manual production setup; configure it if absent. **Owner verified 2026-12-06:** the existing “My Zero-Spend Budget” is US$1.00, actual spending is US$0.00, the actual-cost threshold is above US$0.01, and the email recipient is verified; no new budget is needed.
 19. Caddy sends HSTS and a restrictive CSP that allows the same-origin React assets, same-origin API/Sanctum traffic, and `wss://grafic-smart.me` for future Reverb connections.
 20. The Laravel database account is not a PostgreSQL superuser and has only the connection, temporary-table, schema usage and schema create permissions needed by the app and its migrations.
+21. On first deployment, keep the M0 welcome Caddy service active through GHCR pull, PostgreSQL connectivity checks, migrations, and backend/frontend health checks. Activate the prepared M1 Caddyfile only after both app services are healthy. If first Caddy activation or public verification fails, restore the backed-up M0 Caddy service without deleting PostgreSQL or Caddy volumes.
 
 ## Tests and verification
 
@@ -74,7 +75,9 @@ Extend the existing Compose project and Caddy configuration only as needed to se
 | Build contexts exclude local secrets | Review both `.dockerignore` files and verify production env files and key material are excluded from image contexts. |
 | Production Compose configuration is valid | Run Compose config validation and inspect that PostgreSQL has no published port and uses the persistent volume. |
 | Production headers support app and future real-time traffic | Validate Caddy config and inspect that HSTS/CSP are emitted; ensure CSP allows same-origin assets/API and WSS to the apex domain. |
-| CI gates releases correctly | Confirm PRs and failed CI cannot publish or deploy; confirm overlapping deployments are serialized. |
+| CI gates releases correctly | Confirm PRs and failed CI cannot publish or deploy; confirm main publication completes before the `production` Environment approval pauses the deploy job; confirm overlapping deployments are serialized. |
+| First release preserves the existing welcome page until app readiness | Confirm deploy targets the prepared Compose file, pulls only the exact SHA images, runs migrations before starting app services, waits for backend database-aware and frontend health, and activates Caddy only afterward. |
+| First release can return to the welcome page | Induce or simulate first Caddy/public verification failure and confirm the backed-up M0 Caddy service is restored without deleting PostgreSQL or Caddy volumes. |
 | SSH configuration is safe | Before reload, run `sshd -t` and inspect effective settings with `sshd -T`; verify password and keyboard-interactive auth are off, root login is disabled, and public key auth is required. |
 | Administrative access survives hardening | Keep the current session open; test a new administrative key login and Lightsail browser SSH before closing it. |
 | Deployment account is restricted | Verify a valid SHA triggers the fixed deploy command and arbitrary commands, interactive sessions and forwarding are rejected. |
@@ -88,7 +91,7 @@ Extend the existing Compose project and Caddy configuration only as needed to se
 | Public deployment is healthy | Review automated smoke results for `https://grafic-smart.me/` and `https://grafic-smart.me/health`; verify the deployed image SHA. |
 | Database survives restart | Restart PostgreSQL without removing its volume, then verify health and migration state. |
 
-No checks have been run as part of this planning step.
+Sequencing change static verification (2026-12-06): `sh -n deploy/lightsail-deploy.sh`, production Compose model validation with non-production placeholder values, `git diff --check` and ledger lint passed. No deployment was executed.
 
 ## GitHub secrets, variables and manual setup
 
