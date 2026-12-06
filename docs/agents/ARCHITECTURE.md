@@ -30,4 +30,21 @@ Use one HTTPS origin in production. Serve the standalone React frontend at `/` a
 
 Use the existing Caddy service as the public reverse proxy. Preserve its `/data` and `/config` certificate volumes, HTTPS automation and `www` to apex redirect. Route `/` to the Nginx frontend image and `/api` plus `/health` to the Apache Laravel image. Add HSTS and a restrictive CSP for same-origin assets and API requests, including same-origin WSS for future Reverb. Reverb runtime remains out of scope.
 
-GitHub Actions runs CI for pushes and pull requests. After all backend, frontend and ledger jobs pass on `main`, it publishes private GHCR images tagged with the commit SHA, then serially deploys that SHA over strict-host-key SSH using the restricted D-008 deployment account. The server runs migrations before updating services and the workflow runs public homepage and database health smoke checks after deployment. Production secrets remain in the root-only server environment file.
+GitHub Actions runs CI for pushes and pull requests. After all backend, frontend and ledger jobs pass on `main`, it publishes SHA-tagged GHCR images, then serially deploys that SHA over strict-host-key SSH using the restricted D-008 deployment account. The server runs migrations before updating services and the workflow runs public homepage and database health smoke checks after deployment. Production secrets remain in the root-only server environment file. The owner manually verified the GHCR packages are private and repository Actions access is granted.
+
+## Verified production state · 2026-12-06
+
+M1 commit `94c47b47d887253c7538a002201233e0bc1f0819` is live at
+`https://grafic-smart.me`. Deployment run
+[47654130686](https://github.com/alessia263456/hospital-shift-manager/actions/runs/47654130686),
+rerun attempt 4, pulled both SHA-tagged images, completed migrations before
+activating Caddy, and reported healthy PostgreSQL, backend and frontend. Public
+homepage, database-aware health, HSTS, CSP and the `www` redirect passed smoke
+checks. Existing PostgreSQL and Caddy volumes remain in use. The production
+Environment has no required reviewer and is restricted to `main`; administrator
+bypass is disabled. CI, GHCR publication and production deployment run
+automatically after passing checks on `main`. The owner retains release control
+through PR review and merge, though `main` has no branch protection and direct
+pushes can bypass that process. The owner manually verified private GHCR package
+visibility and repository Actions access. Login and other M2 authentication
+behavior are not implemented.

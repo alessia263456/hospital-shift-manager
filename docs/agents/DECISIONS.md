@@ -15,6 +15,7 @@
 - D-006 · Single-instance deployment and manual backups
 - D-007 · Automated release from main
 - D-008 · Key-only public SSH deployment access
+- D-009 · Owner-controlled releases with automatic deployment
 
 ## D-001 · Standalone frontend and REST backend
 - **Status:** approved
@@ -85,4 +86,13 @@
 - **Rule:** Standard GitHub-hosted runners may connect to Lightsail through public TCP port 22 for automatic deployment after successful CI on `main`. Require SSH public-key authentication; disable password authentication, keyboard-interactive authentication and direct root login. Use a dedicated ED25519 deployment key and account restricted to a root-owned, SHA-validating deployment command. Enforce strict host key checking, serialize deployments, and preserve existing administrative SSH and Lightsail browser SSH access.
 - **Why:** Standard GitHub-hosted runner egress addresses change. The project owner selected standard runners, approved public port 22 subject to the listed safeguards, and excluded larger/self-hosted runners, AWS IAM/OIDC and dynamic firewall management.
 - **Evidence:** Project owner’s explicit approval of the Milestone 1 plan and D-008 proposal on 2026-12-05.
+- **Source:** user · confidence high
+
+## D-009 · Owner-controlled releases with automatic deployment
+- **Status:** approved
+- **Date:** 2026-12-06
+- **Confirmed:** 2026-12-06
+- **Rule:** After all CI checks pass for a `main` push, GitHub Actions automatically publishes commit-SHA images and deploys them to Lightsail without a required GitHub Environment reviewer. Restrict deployment eligibility to `main` and serialize deploy jobs. The project owner controls releases by personally reviewing and merging PRs; this is an owner process, not enforced by branch protection while `main` remains unprotected.
+- **Why:** Satisfy the automatic deployment requirement while retaining owner control of intended releases through PR review.
+- **Evidence:** Project owner's explicit final decision on 2026-12-06; read-only GitHub API verification confirmed no required reviewer, `main`-only Environment deployment policy and disabled administrator bypass.
 - **Source:** user · confidence high

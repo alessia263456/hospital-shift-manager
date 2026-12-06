@@ -1,10 +1,10 @@
 # Hospital Shift Manager (P47)
 
-Hospital Shift Manager is a planned web application for staff and scheduling managers in one hospital department. It is intended to support shift planning, eligibility checks, shift changes, attendance and payroll reporting. Hospital interviews are still in progress, so department-specific requirements remain subject to confirmation.
+Hospital Shift Manager is a web application foundation for staff and scheduling managers in one hospital department. It is intended to support shift planning, eligibility checks, shift changes, attendance and payroll reporting. Hospital interviews are still in progress, so department-specific requirements remain subject to confirmation.
 
 ## Project status
 
-The repository contains the React frontend and Laravel API foundation, local Docker Compose setup, and GitHub Actions CI. Hospital-specific workflows remain in planning while interviews continue.
+The repository contains the React frontend and Laravel API foundation, local Docker Compose setup, GitHub Actions CI, and the M1 production deployment pipeline. Hospital-specific workflows remain in planning while interviews continue.
 
 | Area | Status |
 |---|---|
@@ -12,8 +12,8 @@ The repository contains the React frontend and Laravel API foundation, local Doc
 | Hospital interviews and validation of department rules | Pending; interviews are not complete |
 | Application foundation | Backend, frontend tooling, local Compose services and CI initialized; hospital features remain pending |
 | Local installation instructions | See [Installation and development](#installation-and-development); Compose startup verified during Milestone 0 |
-| Production deployment pipeline | Implemented on the M1 branch; manual production setup, GitHub CI verification and live deployment remain pending |
-| Production live URL | https://grafic-smart.me (deployment pending) |
+| Production deployment pipeline | M1 deployed from `main`; CI, GHCR publication and production deployment run automatically after passing checks on `main`. The owner retains release control by reviewing and merging PRs. |
+| Production live URL | [https://grafic-smart.me](https://grafic-smart.me) — M1 homepage and database-aware health are live; login and authenticated workflows remain pending for M2. |
 | Anonymized December 2026 roster | Transcribed in [ROSTER.md](ROSTER.md); permission and residual-identification review remain open |
 
 The [requirements matrix](docs/REQUIREMENTS.md) tracks course, functional, technical and live-delivery criteria. `TODO` and `PARTIAL` there are not claims of completed implementation.
@@ -58,9 +58,9 @@ The approved project decisions specify:
 - **Scheduling:** PHP rules propose assignments; a custom React roster grid presents employees in rows and days in columns.
 - **Local orchestration:** Docker Compose.
 - **Verification:** PHPUnit for backend tests and Playwright with Chromium for end-to-end tests, locally and on GitHub-hosted Ubuntu runners.
-- **Planned release:** GitHub Actions builds images tagged with the commit SHA, publishes them to GHCR, and deploys passing commits from `main` to Docker Compose on AWS Lightsail.
+- **Release pipeline:** GitHub Actions builds commit-SHA images, publishes them to GHCR and deploys them to AWS Lightsail automatically after passing CI on `main`.
 
-The local foundation runs the standalone frontend, Laravel API and PostgreSQL through Docker Compose. CI checks the API against a real PostgreSQL service. Milestone 1 adds production images, a persistent PostgreSQL service, Caddy routing and an automated GHCR-to-Lightsail deployment pipeline. The production pipeline still requires the manual setup in [docs/DEPLOY.md](docs/DEPLOY.md) before the live URL is verified.
+The local foundation runs the standalone frontend, Laravel API and PostgreSQL through Docker Compose. CI checks the API against a real PostgreSQL service. Milestone 1 adds production images, persistent PostgreSQL, Caddy routing and a GHCR-to-Lightsail deployment pipeline. The first M1 release is live; see [deployment evidence and operations](docs/DEPLOY.md). CI, GHCR publication and deployment run automatically for eligible pushes to `main`; the owner controls releases through PR review and merge. The planned login and authenticated workflows are M2 work.
 
 ```text
 Browser
