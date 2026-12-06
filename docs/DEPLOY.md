@@ -148,57 +148,56 @@ Keep the required reviewer through the first successful deployment and live
 verification described above, then remove that reviewer rule so later trusted
 pushes to `main` deploy automatically. Keep the `main` deployment-branch rule.
 
-### Production server configuration prepared for review · not applied
+### Production server preparation · completed 2026-12-06
 
-The prior read-only Lightsail inspection found the current M0 server still runs
-only Caddy and serves its temporary welcome response. The M0 Compose file and
-Caddyfile are root-owned; the verified backup is at
-`/root/p47-m1-ssh-backup-20261206T100712Z`. The existing Caddy volumes are
-`hospital-shift-manager_caddy_data` and
-`hospital-shift-manager_caddy_config`. No `.env.production`, PostgreSQL service,
-or PostgreSQL data volume exists on the host. No production application
-configuration has been installed.
+Before preparation, the read-only inspection found only the M0 Caddy container,
+the two existing Caddy volumes, and no PostgreSQL volume or `.env.production`.
+The current Caddy and Compose files were backed up, along with the role-init
+script, under `/root/p47-m1-prep-backup-20261206T114944Z` (root-owned mode
+`0700`). Existing certificate/config volumes were preserved. No unexpected
+database data or volumes were found.
 
-The proposed server work is limited to installing the reviewed M1 files and
-creating the initial production database configuration:
+To keep the live welcome page and HTTPS routing in service, the reviewed M1
+configuration is installed root-owned under
+`/home/ubuntu/hospital-shift-manager/m1-prepared/`: `docker-compose.prod.yml` and
+`Caddyfile` mode `0644`; `deploy/postgres-init-app-role.sh` mode `0755`. These
+are prepared files, separate from the active M0 `Caddyfile` and Compose file.
+The temporary private staging directory was removed after installation.
 
-1. Keep the verified backups and existing Caddy volumes. Before replacing the
-   M0 files, make a fresh root-owned backup of the current server Caddyfile and
-   Compose file. Preserve the Compose project name and existing certificate and
-   config volume names. Never run `docker compose down -v` or remove any volume.
-2. Install the repository's `docker-compose.prod.yml`, `Caddyfile`, and
-   `deploy/postgres-init-app-role.sh` into
-   `/home/ubuntu/hospital-shift-manager/`, root-owned and with the needed read
-   or execute permissions. The Compose file adds backend, frontend and
-   PostgreSQL services, creates the persistent volume
-   `hospital-shift-manager_postgres_data`, exposes no PostgreSQL host port, and
-   puts PostgreSQL on the internal database network. The backend receives only
-   the non-superuser application credentials.
-3. Create `/home/ubuntu/hospital-shift-manager/.env.production` from
-   `.env.production.example` only during the approved server session. Generate
-   one stable Laravel `APP_KEY`, a strong PostgreSQL initialization password,
-   and a different strong `DB_PASSWORD` for `shift_manager_app`. Set
-   `APP_ENV=production`, `APP_DEBUG=false`,
-   `APP_URL=https://grafic-smart.me`, `DB_HOST=postgres`, and the documented
-   database names. Keep the file root-owned, mode `0600`; do not copy any secret
-   to GitHub or this repository.
-4. On first PostgreSQL initialization, let the mounted root-owned init script
-   create `shift_manager_app` with only CONNECT/TEMPORARY database privileges
-   and USAGE/CREATE on `public`, sufficient for Laravel migrations. The inspected
-   host has no PostgreSQL volume to migrate. If a database volume exists when
-   preparation begins, inspect it and the role/table ownership first; do not
-   reinitialize it or remove it. Stop for a separate review if existing data or
-   ownership requires in-place grants.
-5. The updated Caddyfile retains ports 80/443, existing certificate/config
-   mounts and `www` to apex redirect; it routes `/` to the frontend and `/api/*`
-   plus `/health` to Laravel, with the reviewed HSTS/CSP headers. Validate the
-   Compose model and Caddy configuration before changing the running services.
-   After an approved rollout, verify certificate continuity, redirects, headers,
-   homepage and database-aware `/health` with the smoke script.
+The production environment file now exists at
+`/home/ubuntu/hospital-shift-manager/.env.production`, owned by `root:root` with
+mode `0600`. The owner-approved process generated a stable Laravel `APP_KEY` and
+distinct random 256-bit PostgreSQL initialization and application-role
+passwords on the server. Their values were not printed, copied to GitHub, or
+recorded in this repository.
 
-This checklist is for review only. No server files, environment values, database
-services, volumes or running containers have been changed. Server preparation
-requires its own explicit approval.
+Only PostgreSQL was started from the prepared Compose file. The new persistent
+volume `hospital-shift-manager_postgres_data` was created and is mounted at
+`/var/lib/postgresql`; the container health check reports healthy. The init
+script created `shift_manager_app`. Live checks found `rolsuper`, `rolcreaterole`,
+and `rolcreatedb` all false; CONNECT/TEMPORARY and public-schema USAGE/CREATE are
+granted. The app role successfully created, altered and dropped a test table,
+while attempts to create a role or database were rejected. PostgreSQL is attached
+only to the internal `hospital-shift-manager_database` network and has no
+published port. No backend or frontend container was started; no existing volume
+was removed.
+
+The prepared Compose model passed `docker compose config --quiet`; the prepared
+Caddyfile passed Caddy validation. The active M0 Caddy/Compose files still match
+their backups. The live apex HTTPS response remains HTTP 200 with certificate
+verification successful, and `www.grafic-smart.me` returns HTTP 301 to the apex.
+The M0 welcome page remains active. The M1 routing file has not replaced or been
+loaded by Caddy; no application image was pulled or deployed.
+
+### Remaining production rollout steps
+
+After the separate first-deployment approval, publish the reviewed main commit's
+SHA-tagged images through CI, then install the prepared M1 Compose/Caddy files at
+the active paths, start backend and frontend, and route Caddy to them. Keep the
+Environment approval in place. Run automatic smoke checks for the homepage and
+database-aware `/health`, compare the deployed image SHA, and verify Caddy
+certificate continuity, redirects and response headers. Do not remove any
+volumes or run `docker compose down -v`.
 
 In the repository's **Settings → Secrets and variables → Actions**:
 
