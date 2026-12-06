@@ -18,16 +18,16 @@
 - `backend/` is the Laravel REST API. Application routes are registered under `/api`; the operational `GET /health` route is outside browser session middleware and checks PostgreSQL with a minimal query.
 - `compose.yaml` runs the frontend, API and PostgreSQL for local development. PostgreSQL data uses a named Docker volume.
 - `.github/workflows/ci.yml` runs PHPUnit against a PostgreSQL service, PHP formatting, frontend type checking/lint/build and ledger validation.
-- Milestone 0 does not implement authentication, hospital workflows, Caddy, Reverb or production deployment.
+- Authentication, hospital workflows, Reverb runtime and queue workers are not implemented in Milestone 1.
 
 ## Production hosting
 
-Deploy P47 with Docker Compose on one AWS Lightsail instance. The project owner selected Lightsail for simpler infrastructure management and predictable monthly costs.
+Deploy P47 with `docker-compose.prod.yml` on one AWS Lightsail instance. The project owner selected Lightsail for simpler infrastructure management and predictable monthly costs.
 
-Run PostgreSQL in Docker Compose on the same Lightsail instance. Store its data in a persistent Docker volume. Support manual backups with `pg_dump` when needed. Off-instance backups are deferred.
+Run PostgreSQL in Docker Compose on the same instance. Store its data in the persistent `hospital-shift-manager_postgres_data` Docker volume with no published host port, on a private internal network reachable by the backend only. The PostgreSQL initialization superuser is kept in the database container; Laravel connects as a separate non-superuser role with permissions to run migrations and manage its tables. Support manual backups with `pg_dump` when needed. Off-instance backups are deferred.
 
-Use one HTTPS origin in production. Serve the standalone React frontend at / and route /api requests to Laravel. Route Sanctum's CSRF cookie endpoint and session authentication endpoints to Laravel on the same origin.
+Use one HTTPS origin in production. Serve the standalone React frontend at `/` and route `/api` requests to Laravel. The `/health` endpoint is routed to Laravel and checks database availability.
 
-Use Caddy as the public reverse proxy. It manages HTTPS certificates, serves the React frontend, and routes requests to Laravel and WebSocket connections to Reverb.
+Use the existing Caddy service as the public reverse proxy. Preserve its `/data` and `/config` certificate volumes, HTTPS automation and `www` to apex redirect. Route `/` to the Nginx frontend image and `/api` plus `/health` to the Apache Laravel image. Add HSTS and a restrictive CSP for same-origin assets and API requests, including same-origin WSS for future Reverb. Reverb runtime remains out of scope.
 
-Bootstrap the first manager on a new installation with a server-side Laravel Artisan command. It issues a 24-hour temporary password for in-person delivery.
+GitHub Actions runs CI for pushes and pull requests. After all backend, frontend and ledger jobs pass on `main`, it publishes private GHCR images tagged with the commit SHA, then serially deploys that SHA over strict-host-key SSH using the restricted D-008 deployment account. The server runs migrations before updating services and the workflow runs public homepage and database health smoke checks after deployment. Production secrets remain in the root-only server environment file.

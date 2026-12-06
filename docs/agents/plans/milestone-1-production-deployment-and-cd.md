@@ -1,6 +1,6 @@
 # Plan — Milestone 1: Production Deployment and CD
 
-**Status: Approved on 2026-12-05.** The project owner approved this plan and D-008. Implementation is deferred by the project owner's instruction; do not begin it until asked to resume.
+**Status: Approved on 2026-12-05; resumed on 2026-12-06.** The project owner approved this plan and D-008, then explicitly asked to resume implementation. On 2026-12-06, the project owner approved adding production HSTS/CSP headers and a separate non-superuser PostgreSQL app role within M1. Follow this plan and the saved handoff; do not repeat planning or completed infrastructure inspection.
 
 ## Size
 
@@ -16,7 +16,7 @@ The server SSH configuration and firewall have not been inspected or changed. Th
 
 Use standard GitHub-hosted runners and public TCP port 22. GitHub documents that standard hosted runner IPs change, so fixed allowlisting is unsuitable for this runner choice. Require strict host key checking and a dedicated ED25519 deployment key restricted to a fixed, SHA-validating server command. Disable password, keyboard-interactive and direct root login after inspecting the current SSH configuration and confirming that existing administrative and Lightsail browser SSH access still works.
 
-Extend the existing Compose project and Caddy configuration only as needed to serve the app. Preserve the Caddy service, certificate volumes and `www` redirect. Use separate Laravel and React production images, a persistent PostgreSQL volume with no published database port, and SHA-tagged private GHCR images. CI will publish and deploy only after all existing CI jobs pass on `main`.
+Extend the existing Compose project and Caddy configuration only as needed to serve and secure the app. Preserve the Caddy service, certificate volumes and `www` redirect. Set HSTS and a restrictive CSP that supports same-origin Laravel Sanctum requests and same-origin WSS for future Reverb. Use separate Laravel and React production images, a persistent PostgreSQL volume with no published database port, a non-superuser Laravel database role with migration permissions, and SHA-tagged private GHCR images. Keep PostgreSQL initialization credentials out of the backend container. CI will publish and deploy only after all existing CI jobs pass on `main`.
 
 ## Files
 
@@ -27,9 +27,10 @@ Extend the existing Compose project and Caddy configuration only as needed to se
 | Add | `frontend/Dockerfile` | Build and serve the React static application. |
 | Add | `frontend/nginx.conf` | SPA route fallback for the frontend container. |
 | Add | `frontend/.dockerignore` | Exclude local env files, dependencies, build output and other non-image context. |
-| Add | `docker-compose.prod.yml` | Keep Caddy's existing service, ports, bind mount and named certificate volumes; add backend, frontend and PostgreSQL services with private database networking, persistent storage, restart policies and health dependencies. Back up the current server Compose file before updating it; keep the deployed copy root-owned. |
-| Add | `Caddyfile` | Replace only the welcome response with frontend/API/health routing; retain apex and `www` site blocks and redirect. Back up the current server Caddyfile before updating it; keep the deployed copy root-owned. |
-| Add | `.env.production.example` | List production variable names without secret values. |
+| Add | `docker-compose.prod.yml` | Keep Caddy's existing service, ports, bind mount and named certificate volumes; add backend, frontend and PostgreSQL services with private database networking, persistent storage, restart policies and health dependencies. Mount the PostgreSQL app-role init script only for first initialization. Give the backend only the non-superuser app credentials. Back up the current server Compose file before updating it; keep the deployed copy root-owned. |
+| Add | `Caddyfile` | Replace the welcome response with frontend/API/health routing; add HSTS and CSP for same-origin assets/API and same-origin Reverb WSS; retain apex and `www` site blocks and redirect. Back up the current server Caddyfile before updating it; keep the deployed copy root-owned. |
+| Add | `deploy/postgres-init-app-role.sh` | On a fresh PostgreSQL data directory, create a separate login role and grant only database connection/temp plus public schema usage/create required for Laravel migrations. Do not grant superuser, CREATEROLE or CREATEDB. |
+| Add | `.env.production.example` | List production variable names without secret values, with separate PostgreSQL initialization and Laravel runtime credentials. |
 | Update | `.gitignore` | Keep real environment files ignored and allow the example file. |
 | Update | `.github/workflows/ci.yml` | Add SHA-tagged GHCR build/publish and deployment gated on backend, frontend and ledger CI success on `main`; use standard `ubuntu-latest` and serialize production deployments. |
 | Add | `deploy/lightsail-deploy.sh` | Fixed, root-owned server-side deployment command: validate the SHA, pull images, run migrations, update services and perform smoke checks; clean up temporary GHCR credentials on all exit paths. |
@@ -49,7 +50,7 @@ Extend the existing Compose project and Caddy configuration only as needed to se
 6. Lightsail TCP 22 is publicly reachable as approved, while ports 80 and 443 remain available. Existing administrative SSH access and Lightsail browser SSH continue to work.
 7. Caddy serves the React app and routes same-origin API and health requests. The `www` redirect, HTTPS behavior and certificate storage are preserved.
 8. PostgreSQL has persistent Docker storage, no host-published port and network access only from the backend.
-9. Production settings use `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://grafic-smart.me`, a stable `APP_KEY`, and a private database password.
+9. Production settings use `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://grafic-smart.me`, a stable `APP_KEY`, and separate private PostgreSQL initialization and non-superuser app-role passwords. Admin credentials are not passed to the backend.
 10. Migrations run with `php artisan migrate --force` before the new application version is brought into service.
 11. `scripts/smoke.sh <live-url>` prints a separate PASS or FAIL for the homepage and database-aware `/health` HTTP 200 checks, and exits non-zero if either fails. CI invokes it automatically after every deployment.
 12. The deployment script is root-owned. Compose and Caddy configuration are root-owned and readable by services that need them; the production environment file is root-owned with mode `0600`. The deployment account can invoke only the fixed command through a narrowly scoped privilege rule.
@@ -59,6 +60,8 @@ Extend the existing Compose project and Caddy configuration only as needed to se
 16. Before merge, complete and record the Lab 2 security review and test review. Verify production builds, `APP_DEBUG=false`, secret handling, persistent storage, correct `APP_URL`, database isolation, automatic migrations, passing CI and smoke-test behavior.
 17. M2 authentication requirements remain explicitly pending: working login, secure session cookies, CSRF protection, protected API routes and authentication smoke tests.
 18. Verify the AWS cost alert during manual production setup; configure it if absent.
+19. Caddy sends HSTS and a restrictive CSP that allows the same-origin React assets, same-origin API/Sanctum traffic, and `wss://grafic-smart.me` for future Reverb connections.
+20. The Laravel database account is not a PostgreSQL superuser and has only the connection, temporary-table, schema usage and schema create permissions needed by the app and its migrations.
 
 ## Tests and verification
 
@@ -66,9 +69,11 @@ Extend the existing Compose project and Caddy configuration only as needed to se
 |---|---|
 | Existing backend, frontend and ledger checks remain green | Existing PHPUnit, Pint, TypeScript, Oxlint, Vite build and ledger jobs in CI. |
 | Operational health check reports database availability | Existing `HealthTest` success and unavailable-response cases; preserve their assertions. |
+| Fresh PostgreSQL creates a separate app role | Run a fresh project-specific Compose instance on a temporary volume; check `rolsuper`, `rolcreaterole`, `rolcreatedb` are false, verify app can create/alter/drop its own migration table and cannot create roles or databases. Preserve all existing volumes. |
 | Production images build | Build both images in CI and confirm published tags match the commit SHA. |
 | Build contexts exclude local secrets | Review both `.dockerignore` files and verify production env files and key material are excluded from image contexts. |
 | Production Compose configuration is valid | Run Compose config validation and inspect that PostgreSQL has no published port and uses the persistent volume. |
+| Production headers support app and future real-time traffic | Validate Caddy config and inspect that HSTS/CSP are emitted; ensure CSP allows same-origin assets/API and WSS to the apex domain. |
 | CI gates releases correctly | Confirm PRs and failed CI cannot publish or deploy; confirm overlapping deployments are serialized. |
 | SSH configuration is safe | Before reload, run `sshd -t` and inspect effective settings with `sshd -T`; verify password and keyboard-interactive auth are off, root login is disabled, and public key auth is required. |
 | Administrative access survives hardening | Keep the current session open; test a new administrative key login and Lightsail browser SSH before closing it. |
@@ -108,7 +113,7 @@ Use the workflow's built-in `GITHUB_TOKEN` with `packages: write` for publishing
 5. Configure key-only SSH: `PasswordAuthentication no`, `KbdInteractiveAuthentication no`, `PermitRootLogin no`, and public key authentication required. Validate the configuration before reload.
 6. Keep the existing administrative session open. Test a new administrative key login and Lightsail browser SSH after reload; retain current administrator access and authorized keys.
 7. Add public TCP 22 access in Lightsail while preserving the existing administrative SSH setting and browser SSH access. The CI key remains restricted to its dedicated account and forced command.
-8. Create the production environment file on the server, root-owned with mode `0600`. Set `APP_ENV`, `APP_DEBUG`, `APP_URL`, `APP_KEY`, database name/user/password and other required runtime settings. Generate `APP_KEY` once and retain it across deployments.
+8. Create the production environment file on the server, root-owned with mode `0600`. Set `APP_ENV`, `APP_DEBUG`, `APP_URL`, `APP_KEY`, database name, PostgreSQL initialization user/password and distinct application user/password, plus other required runtime settings. Generate `APP_KEY` once and retain it across deployments. For a populated PostgreSQL volume, create/grant the app role in place; never remove or reinitialize the volume.
 9. Verify the AWS cost alert is configured and can notify the project owner; configure it if absent, following the Lab 2 requirement.
 10. Configure GitHub Actions Secrets and Variables, and enable the workflow repository's access to the GHCR packages.
 
@@ -142,9 +147,9 @@ These Lab 2 items remain pending and are not implemented or treated as M1 accept
 
 **Completed:** Milestone 0 is merged into `main` and its GitHub Actions CI passed, as reported by the project owner. The production Caddyfile, Compose file, running Caddy container, mounted certificate/config volumes and Docker network were inspected read-only. The server host fingerprint was verified. The project owner approved this plan and D-008. The plan and decision ledger are recorded in the repository.
 
-**Not started:** No application, Docker, workflow or deployment implementation has begun. No server, SSH, firewall or GitHub setting has been modified. The SSH daemon configuration and Lightsail firewall rules have not yet been inspected. This work is deliberately deferred; a fresh agent must wait until the project owner asks to resume and must not redo planning or the Caddy/Compose inspection.
+**Implemented on the M1 branch:** production Laravel and frontend Dockerfiles, credential-excluding `.dockerignore` files, production Compose with required app settings and a separate PostgreSQL app role, Caddy routing with HSTS/CSP, the fixed SHA-validating server deployment command, main-only GHCR publication and serialized deployment workflow, the M1 smoke script, `docs/DEPLOY.md`, and README/architecture/requirements updates. Local frontend and production image builds passed. The unchanged backend PHPUnit suite passed against PostgreSQL on the normal Compose bridge (`OK (2 tests, 5 assertions)`) after PHPUnit began using the runner-provided DB host; the GitHub Actions workflow still supplies `127.0.0.1` for its hosted service. Fresh PostgreSQL 18 tmpfs checks verified app role privileges, and Caddy validation passed. DNS resolves outside the sandbox, but the live site still serves its pre-deployment welcome response and fails the M1 smoke check. No AWS/GitHub settings have been changed. The implementation report and verification results must be reviewed before merge.
 
-**Remaining implementation:** add production Dockerfiles and appropriate `.dockerignore` files, production Compose and targeted Caddy routing, root-owned deployment command, CI image publication/deployment, `scripts/smoke.sh`, `docs/DEPLOY.md`, README and architecture/requirements updates. Complete the Lab 2 pre-merge security and test reviews. After implementation, record actual CI run links, deployment commit/image evidence, live URLs and smoke results in `docs/REQUIREMENTS.md`; mark only verified requirements OK. Preserve all hospital business questions in `docs/agents/OPEN-QUESTIONS.md`; none were answered or changed by this plan.
+**Still pending:** no server, SSH, firewall or GitHub setting has been modified. The SSH daemon configuration and Lightsail firewall rules have not yet been inspected. The production environment has not been installed, images have not been published, and nothing has been deployed. Complete the manual configuration in this plan after project-owner approval. Run and record passing CI, Caddy validation, live URLs, deployed image SHA, database persistence and automated smoke results in `docs/REQUIREMENTS.md`; mark only verified requirements OK. Preserve all hospital business questions in `docs/agents/OPEN-QUESTIONS.md`; none were answered or changed by this plan.
 
 **Manual configuration required before CD:** inspect effective SSH settings and existing keys/users; back up SSH config; back up the existing Caddyfile and Compose file before touching them; configure the dedicated ED25519 deployment account and forced command; apply and validate SSH hardening while testing both administrator and Lightsail browser SSH; then open public TCP 22 while retaining existing access. Verify/configure the AWS cost alert. Set up root-owned production configuration and a mode-`0600` environment file. Add the deployment private key as `LIGHTSAIL_DEPLOY_KEY`, set `LIGHTSAIL_HOST`, `LIGHTSAIL_DEPLOY_USER` and pinned `LIGHTSAIL_KNOWN_HOSTS` Actions variables, and grant the workflow repository access to its GHCR packages. No such manual settings have been applied.
 
