@@ -231,26 +231,33 @@ containers, the new PostgreSQL data volume, or either Caddy volume. Failures
 before Caddy activation leave the welcome page in place. Database migrations are
 not automatically reversed; the database volume remains available for review.
 
-Read-only inspection confirmed that the forced command actually runs
-`/usr/local/sbin/p47-deploy`; its current version still references the old root
-`docker-compose.prod.yml`. The repository file
-`/home/ubuntu/hospital-shift-manager/deploy/lightsail-deploy.sh` is absent. The
-revised repository script instead uses the prepared
-`m1-prepared/docker-compose.prod.yml`. Before approving the GitHub deployment
-job, a separately approved server change must install the revised script to
-`/usr/local/sbin/p47-deploy` as root-owned mode `0755`. This updates the path
-without replacing the active M0 Caddy or Compose files. No such change or
-application deployment has run.
+The forced command `/usr/local/sbin/p47-deploy` was updated on 2026-12-06 with
+the reviewed repository script (SHA-256
+`ee9eeb02cdfcfe260de64dc98c9c1ad1a95c3e455d4744790a13ff54374d25a2`), root-owned
+mode `0755`. The old command is backed up at
+`/root/p47-deploy-command-backup-20261206T130514Z/p47-deploy` in a root-only
+mode-`0700` directory. The installed script uses
+`/home/ubuntu/hospital-shift-manager/m1-prepared/docker-compose.prod.yml`.
+`p47deploy` cannot write the command or its parent directories. The root-owned
+authorized key and narrow sudoers rule are unchanged; `visudo -c` passed.
+
+The restricted `p47deploy` SSH key was tested with an invalid SHA. It exited 1
+with the SHA-validation error before the script could read GHCR input or execute
+Compose. Container IDs and the Caddy/PostgreSQL volume list were unchanged. The
+rollback Compose model contains only the Caddy service and the two existing
+external Caddy volumes; its `up -d caddy` command passed a Compose dry-run and
+the PostgreSQL volume remained present. No application deployment or migration
+has run, and the M0 Caddy config is still active.
 
 ### Remaining production rollout steps
 
-After the separate server-script update approval, install the revised script at
-`/usr/local/sbin/p47-deploy` and verify its ownership, mode and SHA. Do this
-before approving the GitHub Environment deployment job. Then approve the first
-deployment separately and proceed through the sequence above. Keep the
-Environment approval in place. After successful verification, compare the
-deployed image SHA and verify Caddy certificate continuity. Do not remove any
-volumes or run `docker compose down -v`.
+The server-script update is complete. Remaining steps are PR review and merge
+approval, green CI, first GHCR publication and private-package access verification.
+Only after those are ready should you approve the paused GitHub Environment job
+to start the first application deployment. Keep the reviewer configured through
+live verification. After successful verification, compare the deployed image SHA
+and verify Caddy certificate continuity. Do not remove any volumes or run
+`docker compose down -v`.
 
 In the repository's **Settings → Secrets and variables → Actions**:
 
