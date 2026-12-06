@@ -7,6 +7,7 @@
 
 ## Index
 - PATTERN-001 · Isolated database-aware health checks · candidate
+- PATTERN-002 · Smoke checks assert application and database responses · candidate
 
 ## Patterns
 
@@ -19,4 +20,14 @@
 - **Example:** `GET /health` checks PostgreSQL with `SELECT 1`; tests assert `200` on success and `503` with a generic body when the connection fails.
 - **Why:** Session middleware can fail before the route runs when sessions use the same unavailable database, and raw database errors should not reach health-check callers.
 - **Evidence:** `backend/bootstrap/app.php` and `backend/tests/Feature/HealthTest.php` in Milestone 0.
+- **Source:** agent · confidence medium
+
+### PATTERN-002 · Smoke checks assert application and database responses
+- **Status:** candidate
+- **Date:** 2026-12-06
+- **Rule:** A deployment smoke check should verify an identifying application response and the database-aware health result, and fail the release if either check fails.
+- **How:** Check the expected production document marker and a successful health response body, not only that the host returns HTTP 200.
+- **Example:** `scripts/smoke.sh` checks the application title/assets and `/health` returning `{"status":"ok"}`.
+- **Why:** A generic reverse-proxy welcome page can return HTTP 200 while the application or its database is unavailable.
+- **Evidence:** Milestone 1 smoke script and its simulated healthy/unavailable response checks.
 - **Source:** agent · confidence medium

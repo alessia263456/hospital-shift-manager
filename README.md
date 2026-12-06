@@ -4,7 +4,7 @@ Hospital Shift Manager is a planned web application for staff and scheduling man
 
 ## Project status
 
-This repository currently contains project documentation and planning records. Application implementation has not started.
+The repository contains the React frontend and Laravel API foundation, local Docker Compose setup, and GitHub Actions CI. Hospital-specific workflows remain in planning while interviews continue.
 
 | Area | Status |
 |---|---|
@@ -12,7 +12,8 @@ This repository currently contains project documentation and planning records. A
 | Hospital interviews and validation of department rules | Pending; interviews are not complete |
 | Application foundation | Backend, frontend tooling, local Compose services and CI initialized; hospital features remain pending |
 | Local installation instructions | See [Installation and development](#installation-and-development); Compose startup verified during Milestone 0 |
-| Production deployment and live URL | Pending |
+| Production deployment pipeline | Implemented on the M1 branch; manual production setup, GitHub CI verification and live deployment remain pending |
+| Production live URL | https://grafic-smart.me (deployment pending) |
 | Anonymized December 2026 roster | Transcribed in [ROSTER.md](ROSTER.md); permission and residual-identification review remain open |
 
 The [requirements matrix](docs/REQUIREMENTS.md) tracks course, functional, technical and live-delivery criteria. `TODO` and `PARTIAL` there are not claims of completed implementation.
@@ -59,7 +60,7 @@ The approved project decisions specify:
 - **Verification:** PHPUnit for backend tests and Playwright with Chromium for end-to-end tests, locally and on GitHub-hosted Ubuntu runners.
 - **Planned release:** GitHub Actions builds images tagged with the commit SHA, publishes them to GHCR, and deploys passing commits from `main` to Docker Compose on AWS Lightsail.
 
-The local foundation now runs the standalone frontend, Laravel API and PostgreSQL through Docker Compose. CI checks the API against a real PostgreSQL service. The diagram below is the target production architecture; Caddy, Reverb and production deployment are not implemented in Milestone 0.
+The local foundation runs the standalone frontend, Laravel API and PostgreSQL through Docker Compose. CI checks the API against a real PostgreSQL service. Milestone 1 adds production images, a persistent PostgreSQL service, Caddy routing and an automated GHCR-to-Lightsail deployment pipeline. The production pipeline still requires the manual setup in [docs/DEPLOY.md](docs/DEPLOY.md) before the live URL is verified.
 
 ```text
 Browser
@@ -71,9 +72,9 @@ Browser
               PostgreSQL
        (application data and queued jobs)
 
-GitHub Actions ── build/test ──> GHCR (commit-SHA images)
-                                      │
-                                      └── deploy to AWS Lightsail
+GitHub Actions ── CI ──> private GHCR (commit-SHA images)
+                             │
+                             └── deploy after green CI to AWS Lightsail
 ```
 
 The deployment uses a single Lightsail instance with Docker Compose and a persistent PostgreSQL volume. Manual `pg_dump` backups are planned; off-instance backups are deferred. See [the architecture notes](docs/agents/ARCHITECTURE.md) and the approved [decisions](docs/agents/DECISIONS.md).
@@ -115,10 +116,10 @@ Compose installs locked Composer and npm dependencies when the services start. P
 
 ### Checks
 
-Run the backend tests against the Compose PostgreSQL service:
+Run the backend tests against the PostgreSQL service on the Compose network. PHPUnit uses `DB_HOST` from the runner environment (`postgres` in Compose; `127.0.0.1` in GitHub Actions).
 
 ```bash
-docker compose run --rm backend php artisan test
+docker compose run --rm backend sh -c 'composer install --no-interaction && vendor/bin/phpunit'
 ```
 
 Run backend formatting, frontend checks/build, and ledger validation:
@@ -131,11 +132,15 @@ docker compose exec frontend npm run build
 python3 docs/agents/tools/ledger-lint.py
 ```
 
+If the ignored `frontend/dist` output is not writable by the current user, keep
+its existing permissions and direct Vite output to a user-writable directory:
+`docker compose exec frontend npm run build -- --outDir /tmp/proiect2-frontend-dist`.
+
 CI runs the same checks with a PostgreSQL service on GitHub Actions.
 
 ## Deployment
 
-**Pending.** No production application or live URL is available. Production deployment is outside Milestone 0.
+The production deployment pipeline and manual setup steps are documented in [docs/DEPLOY.md](docs/DEPLOY.md). M1 implements CSP/HSTS headers and a separate non-superuser database runtime account. Deployment to Lightsail and verification that `https://grafic-smart.me/` serves the application and database-aware `/health` remain pending. Authentication and hospital-specific functionality are not part of Milestone 1.
 
 ## Project records
 
