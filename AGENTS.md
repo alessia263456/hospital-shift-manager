@@ -10,6 +10,15 @@ non-fast-forward or on uncommitted changes you did not make.
 `docs/agents/DECISIONS.md`, `docs/agents/PATTERNS.md`,
 `docs/agents/CONTRACTS.md`, `docs/agents/OPEN-QUESTIONS.md`, `CONTEXT.md`.
 
+## Environment convention
+
+If GitHub CLI calls fail in the Codex sandbox, retry with elevated network
+permissions (request approval when prompted) and reuse the existing login. Request
+reauthentication only if auth also fails outside the sandbox. Never expose or log
+tokens. Treat network failures separately from missing token scopes (for example,
+`read:packages`). Verified here: elevated read-only GitHub requests reused the
+existing login; package listing still returned a distinct missing-scope 403.
+
 **Load on demand:**
 
 | When | Load |

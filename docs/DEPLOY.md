@@ -21,6 +21,22 @@ stops before service update. The database volume is retained across releases.
 
 ## AWS Lightsail setup
 
+### Setup status · 2026-12-06
+
+The dedicated `p47deploy` account, root-controlled authorized key, forced
+deployment command, narrow sudo rule and SSH restrictions are installed. Effective
+SSH policy and protected path ownership were checked. A fresh `ubuntu` SSH login
+with sudo succeeded; the project owner separately confirmed Lightsail browser SSH
+opens a new `ubuntu` session. The administrator session remains available.
+
+The owner changed the Lightsail IPv4 SSH rule to TCP 22 from `0.0.0.0/0` for
+standard GitHub-hosted runners. HTTP TCP 80 and HTTPS TCP 443 remain public on
+IPv4/IPv6; the IPv6 firewall is unchanged, and Lightsail browser SSH access was
+preserved. The deployment SSH check below confirmed the rule reaches the
+restricted account. This opens SSH attempts to all IPv4 sources; GitHub-hosted
+runner ranges are numerous and unsuitable for a stable narrow allowlist. The
+installed key-only and forced-command restrictions remain required.
+
 Perform these steps manually. Keep the existing administrator SSH session open
 until a second administrator login and Lightsail browser SSH have both succeeded.
 Back up each configuration file before changing it. Never run `docker compose
@@ -103,15 +119,46 @@ In the repository's **Settings → Secrets and variables → Actions**:
 
 - Secret `LIGHTSAIL_DEPLOY_KEY`: the private ED25519 deployment key.
 - Variable `LIGHTSAIL_HOST`: `16.16.23.193`.
-- Variable `LIGHTSAIL_DEPLOY_USER`: the dedicated deployment account name.
-- Variable `LIGHTSAIL_KNOWN_HOSTS`: the pinned SSH host-key line whose fingerprint
-  was verified for this Lightsail host. Do not fetch or trust a key dynamically
-  in the workflow.
+- Variable `LIGHTSAIL_DEPLOY_USER`: `p47deploy`.
+- Variable `LIGHTSAIL_KNOWN_HOSTS`:
+  `16.16.23.193 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIB0O1lbR3KOc9kPc4mJTy15BXM9NOUGVUUQXeccEuNhw`.
+  Its verified fingerprint is `SHA256:f+pF3bPHB7zokAXmt+FGeVI3JON9m9tFIs/kgdI/gwg`.
+  Do not fetch or trust a key dynamically in the workflow. Never paste the private
+  deployment key into the repository, a log, or chat.
 
-The workflow uses its short-lived `GITHUB_TOKEN` for GHCR. Grant this repository
-access to both private packages in GitHub Packages settings. The workflow needs
-`packages: write` for publication and the server token needs package read access.
-No production application secret is stored in GitHub Actions.
+Before owner configuration, read-only inspection found zero repository Actions
+secrets and variables. After configuration, read-only checks confirmed all four
+entries and verified the three variable values. The secret value was not read.
+Actions is enabled, all actions are allowed, and default workflow permissions are
+read-only. The workflow's `publish` and `deploy` jobs explicitly request
+`packages: write` and `packages: read`, respectively. The existing CLI login
+worked outside the Codex sandbox; listing packages failed because its current
+token lacks `read:packages`. Do not treat that scope error as failed
+authentication or generate another token for this check.
+
+PR #2 has not been merged, and the M1 `publish` job only runs on `main`, so the
+workflow has not yet created GHCR images. Packages may not exist until the first
+successful main publication. After publication, confirm both package names are
+private and that the workflow can publish and pull them. If explicit **Manage
+Actions access** is needed, grant this repository write access so the publish job
+and deploy job can use their scoped `GITHUB_TOKEN`. GitHub warns that granting a
+public repository access to private packages may allow forks to access them;
+review the package's access behavior before adding an explicit grant. No
+production application secret belongs in GitHub Actions.
+
+Read-only verification on 2026-12-06 confirmed all four deployment entries exist.
+The three variable values matched the documented host, account and pinned host
+key. The secret value was not read or displayed. A connection using the existing
+deployment key and that pinned host key was rejected for an invalid SHA before
+deployment work began. GitHub reports the `main` branch is unprotected; the
+repository owner is the only direct collaborator with push permission. The
+workflow itself gates publication and deployment on push to `main` and successful
+upstream jobs, but does not require a pull request. Direct owner pushes can bypass
+PR review. Decide whether this repository policy is sufficient before merging.
+Actions also allows all action sources and does not require full-SHA action
+pinning; the workflow's job-level token permissions remain narrowly scoped.
+GHCR package listing is not verified: the existing CLI login lacks `read:packages`;
+no token was refreshed or generated.
 
 ## Review before merging
 
