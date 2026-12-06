@@ -64,28 +64,21 @@ images, each tagged with that exact 40-character commit SHA:
 - `ghcr.io/alessia263456/hospital-shift-manager-frontend:<sha>`
 
 The deploy job starts only after all three CI jobs and image publication succeed.
-It targets the GitHub `production` Environment. GitHub pauses the job for the
-required owner approval before any deployment-job step runs, including checkout,
-SSH setup or use of the deployment key. CI and GHCR publication remain automatic
-on trusted pushes to `main`; neither job uses the Environment gate. GitHub
-concurrency serializes production deployments.
-
-Keep the required reviewer on the `production` Environment as an intentional,
-ongoing security control. Every production deployment requires that reviewer's
-manual approval, after CI and image publication succeed and before any deploy-job
-step runs. CI and SHA-tagged GHCR image publication remain automatic for eligible
-pushes to `main`; the deploy job remains restricted to `main` and serialized.
-Do not remove the reviewer or broaden the deployment branch policy without the
-owner's explicit approval.
+It targets the GitHub `production` Environment, which is restricted to `main` but
+has no required reviewer. The workflow therefore deploys automatically after
+successful publication. GitHub concurrency serializes production deployments.
+CI, SHA-tagged GHCR publication and deployment run automatically for eligible
+pushes to `main`; pull requests and failed CI do not publish or deploy.
 
 **Current state (verified 2026-12-06):** the initial M1 release completed
-through the Environment approval gate, as recorded in the incident and
-activation evidence at the top of this document. The owner has decided to retain
-manual production approval as a standing security control. The Environment
-requires reviewer `alessia263456`, has self-review prevention disabled and
-administrator bypass disabled, and allows deployments from `main` only. CI and
-GHCR image publication remain automatic; every production deploy waits for
-manual approval.
+through the production Environment approval gate, as recorded in the incident
+and activation evidence at the top of this document. The owner later removed
+the required reviewer. Read-only GitHub API verification confirmed the
+Environment has no reviewer protection rule, administrator bypass is disabled,
+and the only allowed deployment branch is `main`. Release control is retained
+through the owner's process of reviewing and merging PRs. The repository's
+`main` branch is not technically protected, so this review process is not
+enforced by a branch protection rule; direct pushes to `main` can bypass it.
 
 ## AWS Lightsail setup
 
@@ -187,22 +180,21 @@ connection until both alternate access paths have been tested.
 
 ## GitHub setup
 
-### Production Environment gate · verified 2026-12-06
+### Production Environment settings · verified 2026-12-06
 
 Read-only GitHub API inspection confirmed the repository Environment `production`
-has required reviewer `alessia263456`, `prevent_self_review=false`, and
-`can_admins_bypass=false`. Its branch policy allows selected branches only, with
-`main` selected. Read-only API verification on 2026-12-06 confirmed these values.
-Read-only listings of Environment secret and variable names returned empty
-lists; no values were requested. The owner has confirmed this manual approval
-gate is an intentional ongoing security decision.
+has no required-reviewer protection rule and `can_admins_bypass=false`. Its
+branch policy allows selected branches only, with `main` selected. Read-only
+verification on 2026-12-06 confirmed these settings. Read-only listings of
+Environment secret and variable names returned empty lists; no values were
+requested.
 
-The `deploy` job references this Environment, so GitHub waits for reviewer
-approval before running that job. The `publish` job has no Environment reference
-and continues publishing SHA-tagged images automatically after CI on `main`.
-This separation is intentional: preserve the reviewer requirement and `main`-
-only branch policy for every production deployment unless the owner explicitly
-approves a settings change.
+The `deploy` job references this Environment, which preserves the `main`-only
+deployment branch restriction without requiring manual Environment approval.
+The `publish` job has no Environment reference and publishes SHA-tagged images
+automatically after CI on `main`. The owner retains release control through PR
+review and merge. The repository currently has no branch protection, so direct
+owner pushes can bypass this process.
 
 ### Production server preparation · completed 2026-12-06
 
