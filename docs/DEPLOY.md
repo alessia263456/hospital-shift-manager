@@ -132,23 +132,73 @@ connection until both alternate access paths have been tested.
 
 ## GitHub setup
 
-### Production Environment gate
+### Production Environment gate · verified 2026-12-06
 
-Create or use the repository Environment named `production` in **Settings →
-Environments** and configure:
+Read-only GitHub API inspection confirmed the repository Environment `production`
+has required reviewer `alessia263456`, `prevent_self_review=false`, no wait timer,
+and `can_admins_bypass=false`. Its branch policy allows selected branches only;
+the selected branch is `main`. Read-only listings of Environment secret and
+variable names returned empty lists; no values were requested. The settings match
+the owner's manual verification.
 
-- Deployment branches and tags: selected branches only; allow `main`.
-- Required reviewers: the project owner (`alessia263456`); prevent self-review
-  may remain disabled so the owner can approve the deployment they initiated.
-- Do not add production application secrets to this Environment. Existing SSH
-  deployment credentials remain in the repository Actions secret/variables.
-
-The `deploy` job references this Environment, so GitHub waits for its required
+The `deploy` job references this Environment, so GitHub waits for reviewer
 approval before running that job. The `publish` job has no Environment reference
 and continues publishing SHA-tagged images automatically after CI on `main`.
-After the first successful deployment and live verification described above,
-remove the required reviewer rule; subsequent trusted pushes to `main` then
-deploy automatically. Do not remove the `main` deployment-branch restriction.
+Keep the required reviewer through the first successful deployment and live
+verification described above, then remove that reviewer rule so later trusted
+pushes to `main` deploy automatically. Keep the `main` deployment-branch rule.
+
+### Production server configuration prepared for review · not applied
+
+The prior read-only Lightsail inspection found the current M0 server still runs
+only Caddy and serves its temporary welcome response. The M0 Compose file and
+Caddyfile are root-owned; the verified backup is at
+`/root/p47-m1-ssh-backup-20261206T100712Z`. The existing Caddy volumes are
+`hospital-shift-manager_caddy_data` and
+`hospital-shift-manager_caddy_config`. No `.env.production`, PostgreSQL service,
+or PostgreSQL data volume exists on the host. No production application
+configuration has been installed.
+
+The proposed server work is limited to installing the reviewed M1 files and
+creating the initial production database configuration:
+
+1. Keep the verified backups and existing Caddy volumes. Before replacing the
+   M0 files, make a fresh root-owned backup of the current server Caddyfile and
+   Compose file. Preserve the Compose project name and existing certificate and
+   config volume names. Never run `docker compose down -v` or remove any volume.
+2. Install the repository's `docker-compose.prod.yml`, `Caddyfile`, and
+   `deploy/postgres-init-app-role.sh` into
+   `/home/ubuntu/hospital-shift-manager/`, root-owned and with the needed read
+   or execute permissions. The Compose file adds backend, frontend and
+   PostgreSQL services, creates the persistent volume
+   `hospital-shift-manager_postgres_data`, exposes no PostgreSQL host port, and
+   puts PostgreSQL on the internal database network. The backend receives only
+   the non-superuser application credentials.
+3. Create `/home/ubuntu/hospital-shift-manager/.env.production` from
+   `.env.production.example` only during the approved server session. Generate
+   one stable Laravel `APP_KEY`, a strong PostgreSQL initialization password,
+   and a different strong `DB_PASSWORD` for `shift_manager_app`. Set
+   `APP_ENV=production`, `APP_DEBUG=false`,
+   `APP_URL=https://grafic-smart.me`, `DB_HOST=postgres`, and the documented
+   database names. Keep the file root-owned, mode `0600`; do not copy any secret
+   to GitHub or this repository.
+4. On first PostgreSQL initialization, let the mounted root-owned init script
+   create `shift_manager_app` with only CONNECT/TEMPORARY database privileges
+   and USAGE/CREATE on `public`, sufficient for Laravel migrations. The inspected
+   host has no PostgreSQL volume to migrate. If a database volume exists when
+   preparation begins, inspect it and the role/table ownership first; do not
+   reinitialize it or remove it. Stop for a separate review if existing data or
+   ownership requires in-place grants.
+5. The updated Caddyfile retains ports 80/443, existing certificate/config
+   mounts and `www` to apex redirect; it routes `/` to the frontend and `/api/*`
+   plus `/health` to Laravel, with the reviewed HSTS/CSP headers. Validate the
+   Compose model and Caddy configuration before changing the running services.
+   After an approved rollout, verify certificate continuity, redirects, headers,
+   homepage and database-aware `/health` with the smoke script.
+
+This checklist is for review only. No server files, environment values, database
+services, volumes or running containers have been changed. Server preparation
+requires its own explicit approval.
 
 In the repository's **Settings → Secrets and variables → Actions**:
 
