@@ -14,10 +14,24 @@ images, each tagged with that exact 40-character commit SHA:
 - `ghcr.io/alessia263456/hospital-shift-manager-frontend:<sha>`
 
 The deploy job starts only after all three CI jobs and image publication succeed.
-GitHub concurrency serializes production deployments. The host pulls both images,
-runs `php artisan migrate --force`, updates Compose services, then the job checks
-the public homepage and database-aware `/health` endpoint. A failed migration
-stops before service update. The database volume is retained across releases.
+It targets the GitHub `production` Environment, so its job waits for the required
+owner approval before accessing the deployment key or connecting to Lightsail.
+Configure that Environment to allow deployments from `main` only and require
+approval from the project owner. CI and GHCR publication remain automatic on
+trusted pushes to `main`; neither job uses the Environment gate. GitHub
+concurrency serializes production deployments. Once approved, the host pulls both
+images, runs `php artisan migrate --force`, updates Compose services, then the job
+checks the public homepage and database-aware `/health` endpoint. A failed
+migration stops before service update. The database volume is retained across
+releases.
+
+For the first production release, keep the required reviewer configured until
+the Environment-gated deployment succeeds and the owner verifies the live site,
+database-aware health check, deployed image SHA and preserved HTTPS behavior.
+Then remove the required reviewer from the `production` Environment protection
+rules. Keep its allowed deployment branch restricted to `main`. With the reviewer
+rule removed, later successful CI and GHCR publication on trusted `main` pushes
+continue directly to deployment without a manual approval.
 
 ## AWS Lightsail setup
 
@@ -104,8 +118,11 @@ down -v` on production.
    If the role already exists or existing tables need ownership changes, stop and
    review the required in-place grants before deploying. Never put production
    values in GitHub variables, image build args, or the repository.
-8. Verify the AWS cost alert exists and sends notifications to the project owner;
-   configure it if absent.
+8. **Verified 2026-12-06:** the existing “My Zero-Spend Budget” is US$1.00, actual
+   spending is US$0.00, and its actual-cost alert triggers above US$0.01. The
+   email recipient is verified. No additional budget is needed. This satisfies
+   the Lab 2 cost-alert requirement; retain this evidence and recheck the budget
+   if the AWS account or alert configuration changes.
 9. After the first successful automated deployment, confirm that the existing
    certificate volumes are mounted and that HTTPS and the apex/`www` behavior
    remain healthy.
@@ -114,6 +131,24 @@ Before reloading SSH, run `sshd -t`. Do not close the active administrator
 connection until both alternate access paths have been tested.
 
 ## GitHub setup
+
+### Production Environment gate
+
+Create or use the repository Environment named `production` in **Settings →
+Environments** and configure:
+
+- Deployment branches and tags: selected branches only; allow `main`.
+- Required reviewers: the project owner (`alessia263456`); prevent self-review
+  may remain disabled so the owner can approve the deployment they initiated.
+- Do not add production application secrets to this Environment. Existing SSH
+  deployment credentials remain in the repository Actions secret/variables.
+
+The `deploy` job references this Environment, so GitHub waits for its required
+approval before running that job. The `publish` job has no Environment reference
+and continues publishing SHA-tagged images automatically after CI on `main`.
+After the first successful deployment and live verification described above,
+remove the required reviewer rule; subsequent trusted pushes to `main` then
+deploy automatically. Do not remove the `main` deployment-branch restriction.
 
 In the repository's **Settings → Secrets and variables → Actions**:
 
@@ -193,9 +228,11 @@ confirmed the app role has no superuser, role-creation or database-creation
 privilege and can create, alter and drop its migration tables. Caddy 2.10.2
 accepted the updated Caddyfile. Composer's locked dependency audit reported no
 advisories; the frontend install audit reported zero vulnerabilities.
-Actual SSH settings, key restrictions, ownership/modes, Lightsail firewall, GHCR
-package access, cost alert, certificate continuity, live response headers and
-database restart persistence remain unverified until the approved manual setup.
+GHCR package access, certificate continuity, live response headers and database
+restart persistence remain unverified until the approved manual setup. The owner
+verified the AWS cost alert on 2026-12-06: the existing “My Zero-Spend Budget” is
+US$1.00, actual spend is US$0.00, the actual-cost threshold is above US$0.01 and
+the email recipient is verified.
 
 The first normal Compose PHPUnit run returned HTTP 503 because
 `backend/phpunit.xml` hardcoded `DB_HOST=127.0.0.1`, which is not the PostgreSQL
