@@ -12,7 +12,7 @@ The repository contains the React frontend and Laravel API foundation, local Doc
 | Hospital interviews and validation of department rules | Pending; interviews are not complete |
 | Application foundation | Backend, frontend tooling, local Compose services and CI initialized; hospital features remain pending |
 | Local installation instructions | See [Installation and development](#installation-and-development); Compose startup verified during Milestone 0 |
-| Production deployment pipeline | M1 deployed from `main`; the first deployment passed the production Environment approval gate. Removal of the reviewer and fully automatic deployment are pending owner action and a later merge verification. |
+| Production deployment pipeline | M1 deployed from `main`; CI and GHCR publication run automatically after passing checks. Every production deploy requires manual approval through the `production` Environment, an intentional security control. |
 | Production live URL | [https://grafic-smart.me](https://grafic-smart.me) — M1 homepage and database-aware health are live; login and authenticated workflows remain pending for M2. |
 | Anonymized December 2026 roster | Transcribed in [ROSTER.md](ROSTER.md); permission and residual-identification review remain open |
 
@@ -58,9 +58,9 @@ The approved project decisions specify:
 - **Scheduling:** PHP rules propose assignments; a custom React roster grid presents employees in rows and days in columns.
 - **Local orchestration:** Docker Compose.
 - **Verification:** PHPUnit for backend tests and Playwright with Chromium for end-to-end tests, locally and on GitHub-hosted Ubuntu runners.
-- **Planned release:** GitHub Actions builds images tagged with the commit SHA, publishes them to GHCR, and deploys passing commits from `main` to Docker Compose on AWS Lightsail.
+- **Release pipeline:** GitHub Actions builds commit-SHA images, publishes them to GHCR automatically after passing CI on `main`, and deploys them to AWS Lightsail after manual approval through the production Environment.
 
-The local foundation runs the standalone frontend, Laravel API and PostgreSQL through Docker Compose. CI checks the API against a real PostgreSQL service. Milestone 1 adds production images, persistent PostgreSQL, Caddy routing and a GHCR-to-Lightsail deployment pipeline. The first M1 release is live; see [deployment evidence and operations](docs/DEPLOY.md). Subsequent deployments still pause at the production Environment gate until the owner removes its required reviewer. The planned login and authenticated workflows are M2 work.
+The local foundation runs the standalone frontend, Laravel API and PostgreSQL through Docker Compose. CI checks the API against a real PostgreSQL service. Milestone 1 adds production images, persistent PostgreSQL, Caddy routing and a GHCR-to-Lightsail deployment pipeline. The first M1 release is live; see [deployment evidence and operations](docs/DEPLOY.md). CI and image publication run automatically for eligible `main` pushes; each production deployment pauses for the intentional manual Environment approval. The planned login and authenticated workflows are M2 work.
 
 ```text
 Browser

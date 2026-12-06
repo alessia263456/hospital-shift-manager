@@ -41,7 +41,9 @@ rerun attempt 4, pulled both SHA-tagged images, completed migrations before
 activating Caddy, and reported healthy PostgreSQL, backend and frontend. Public
 homepage, database-aware health, HSTS, CSP and the `www` redirect passed smoke
 checks. Existing PostgreSQL and Caddy volumes remain in use. The production
-Environment still has a required reviewer; unattended deployment after its
-owner-approved removal awaits a later main-merge verification. The owner manually
-verified private GHCR package visibility and repository Actions access. Login
-and other M2 authentication behavior are not implemented.
+Environment intentionally requires manual reviewer approval for every deploy;
+its deployment branch is restricted to `main`, self-review prevention is
+disabled, and administrator bypass is disabled. CI and GHCR publication remain
+automatic. The owner manually verified private GHCR package visibility and
+repository Actions access. Login and other M2 authentication behavior are not
+implemented.

@@ -70,20 +70,22 @@ SSH setup or use of the deployment key. CI and GHCR publication remain automatic
 on trusted pushes to `main`; neither job uses the Environment gate. GitHub
 concurrency serializes production deployments.
 
-For the first production release, keep the required reviewer configured until
-the Environment-gated deployment succeeds and the owner verifies the live site,
-database-aware health check, deployed image SHA and preserved HTTPS behavior.
-Then remove the required reviewer from the `production` Environment protection
-rules. Keep its allowed deployment branch restricted to `main`. With the reviewer
-rule removed, later successful CI and GHCR publication on trusted `main` pushes
-continue directly to deployment without a manual approval.
+Keep the required reviewer on the `production` Environment as an intentional,
+ongoing security control. Every production deployment requires that reviewer's
+manual approval, after CI and image publication succeed and before any deploy-job
+step runs. CI and SHA-tagged GHCR image publication remain automatic for eligible
+pushes to `main`; the deploy job remains restricted to `main` and serialized.
+Do not remove the reviewer or broaden the deployment branch policy without the
+owner's explicit approval.
 
-**Current state (2026-12-06):** the first release completed through the
-Environment approval gate, as recorded in the incident and activation evidence
-at the top of this document. The required reviewer has not yet been removed;
-the owner plans that manual change while retaining the `main`-only restriction.
-Automatic deployment without approval remains pending verification on a later
-main merge.
+**Current state (verified 2026-12-06):** the initial M1 release completed
+through the Environment approval gate, as recorded in the incident and
+activation evidence at the top of this document. The owner has decided to retain
+manual production approval as a standing security control. The Environment
+requires reviewer `alessia263456`, has self-review prevention disabled and
+administrator bypass disabled, and allows deployments from `main` only. CI and
+GHCR image publication remain automatic; every production deploy waits for
+manual approval.
 
 ## AWS Lightsail setup
 
@@ -188,20 +190,19 @@ connection until both alternate access paths have been tested.
 ### Production Environment gate · verified 2026-12-06
 
 Read-only GitHub API inspection confirmed the repository Environment `production`
-had required reviewer `alessia263456`, `prevent_self_review=false`, no wait timer,
-and `can_admins_bypass=false`. Its branch policy allowed selected branches only;
-the selected branch was `main`. Read-only listings of Environment secret and
-variable names returned empty lists; no values were requested. The initial
-deployment used this reviewer gate; the reviewer remains configured pending the
-owner's planned manual change.
+has required reviewer `alessia263456`, `prevent_self_review=false`, and
+`can_admins_bypass=false`. Its branch policy allows selected branches only, with
+`main` selected. Read-only API verification on 2026-12-06 confirmed these values.
+Read-only listings of Environment secret and variable names returned empty
+lists; no values were requested. The owner has confirmed this manual approval
+gate is an intentional ongoing security decision.
 
 The `deploy` job references this Environment, so GitHub waits for reviewer
 approval before running that job. The `publish` job has no Environment reference
 and continues publishing SHA-tagged images automatically after CI on `main`.
-This was the predeployment instruction. The first deployment and live
-verification are complete; the owner plans to remove the reviewer while keeping
-the `main` deployment-branch rule. Automatic deployment without approval still
-requires verification on a later main merge.
+This separation is intentional: preserve the reviewer requirement and `main`-
+only branch policy for every production deployment unless the owner explicitly
+approves a settings change.
 
 ### Production server preparation · completed 2026-12-06
 
