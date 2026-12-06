@@ -1,5 +1,55 @@
 # Production deployment
 
+## Credential exposure incident · 2026-12-06
+
+During production Compose verification, output exposed the PostgreSQL superuser
+password and Laravel application database password. Both were treated as
+compromised and rotated in place after read-only state checks. Two independent
+256-bit passwords were generated on Lightsail; PostgreSQL 18 `psql \password`
+received them through non-TTY stdin, hashed them client-side, and did not send
+cleartext passwords to SQL logs. Session logging was suppressed during the role
+updates. `.env.production` was atomically updated and remains `root:root` mode
+`0600`, with the existing `APP_KEY` preserved.
+
+PostgreSQL was recreated to refresh its container environment from the updated
+env file; the existing `hospital-shift-manager_postgres_data` volume remained
+mounted. Both roles passed TCP authentication checks without displaying
+credentials. The backend was recreated with the new app-role password; its
+container health and database-aware health route passed. The public schema still
+contained nine tables. Caddy and frontend were untouched, both existing Caddy
+volumes remain, and the M0 welcome page continued to return HTTPS 200. At the
+time of rotation verification, no M1 routing activation or deployment retry had
+run. A prior rotation preflight stopped before generating credentials because
+of a boolean-format check mismatch; read-only checks confirmed no production
+change from that attempt.
+
+Prevention: never emit unfiltered production `docker compose config` output or
+inspect container environment values; use `docker compose config --quiet`,
+root-only credential handling, and status-only verification that excludes
+credential material.
+
+## First M1 activation verification · 2026-12-06
+
+After rotation, the prepared Compose file was backed up in a root-only,
+timestamped directory and replaced with the exact `docker-compose.prod.yml` from
+main commit `94c47b47d887253c7538a002201233e0bc1f0819`. The server and repository SHA-256
+checksums matched; the file remained `root:root` mode `0644`. Secret-safe
+`docker compose config --quiet` validation passed, and the relative Caddyfile
+and PostgreSQL init-script paths resolved to the prepared directory. Existing
+PostgreSQL and Caddy volumes were confirmed before and after deployment.
+
+GitHub Actions run `47654130686`, rerun attempt 4, passed through the existing
+`production` Environment reviewer gate and deployed the same SHA. Both GHCR
+images pulled successfully. `php artisan migrate --force` completed with
+“Nothing to migrate.” Backend and frontend health checks passed before Caddy was
+recreated. The running backend and frontend images both use the requested SHA.
+Live HTTPS checks passed for the application homepage, database-aware `/health`,
+HSTS, CSP, and the `www` redirect to the apex domain. The external smoke script
+passed homepage and database-health checks. PostgreSQL and both Caddy volumes
+remain; no volume was removed. M1 Caddy routing is active. The deployment script's
+cleanup trap removed its temporary GHCR Docker configuration, and a post-run
+server check confirmed no temporary GHCR auth config remained.
+
 Milestone 1 deploys the current frontend and database-aware API health route to
 `https://grafic-smart.me`. Authentication and hospital workflows remain out of
 scope; the M2 login and authenticated smoke checks are intentionally pending.
@@ -27,6 +77,13 @@ Then remove the required reviewer from the `production` Environment protection
 rules. Keep its allowed deployment branch restricted to `main`. With the reviewer
 rule removed, later successful CI and GHCR publication on trusted `main` pushes
 continue directly to deployment without a manual approval.
+
+**Current state (2026-12-06):** the first release completed through the
+Environment approval gate, as recorded in the incident and activation evidence
+at the top of this document. The required reviewer has not yet been removed;
+the owner plans that manual change while retaining the `main`-only restriction.
+Automatic deployment without approval remains pending verification on a later
+main merge.
 
 ## AWS Lightsail setup
 
@@ -131,18 +188,20 @@ connection until both alternate access paths have been tested.
 ### Production Environment gate · verified 2026-12-06
 
 Read-only GitHub API inspection confirmed the repository Environment `production`
-has required reviewer `alessia263456`, `prevent_self_review=false`, no wait timer,
-and `can_admins_bypass=false`. Its branch policy allows selected branches only;
-the selected branch is `main`. Read-only listings of Environment secret and
-variable names returned empty lists; no values were requested. The settings match
-the owner's manual verification.
+had required reviewer `alessia263456`, `prevent_self_review=false`, no wait timer,
+and `can_admins_bypass=false`. Its branch policy allowed selected branches only;
+the selected branch was `main`. Read-only listings of Environment secret and
+variable names returned empty lists; no values were requested. The initial
+deployment used this reviewer gate; the reviewer remains configured pending the
+owner's planned manual change.
 
 The `deploy` job references this Environment, so GitHub waits for reviewer
 approval before running that job. The `publish` job has no Environment reference
 and continues publishing SHA-tagged images automatically after CI on `main`.
-Keep the required reviewer through the first successful deployment and live
-verification described above, then remove that reviewer rule so later trusted
-pushes to `main` deploy automatically. Keep the `main` deployment-branch rule.
+This was the predeployment instruction. The first deployment and live
+verification are complete; the owner plans to remove the reviewer while keeping
+the `main` deployment-branch rule. Automatic deployment without approval still
+requires verification on a later main merge.
 
 ### Production server preparation · completed 2026-12-06
 
@@ -182,10 +241,11 @@ The prepared Compose model passed `docker compose config --quiet`; the prepared
 Caddyfile passed Caddy validation. The active M0 Caddy/Compose files still match
 their backups. The live apex HTTPS response remains HTTP 200 with certificate
 verification successful, and `www.grafic-smart.me` returns HTTP 301 to the apex.
-The M0 welcome page remains active. The M1 routing file has not replaced or been
-loaded by Caddy; no application image was pulled or deployed.
+This paragraph records the predeployment state at the time of this preparation
+inspection. It was superseded by the successful activation recorded at the top
+of this document; the M0 welcome page is no longer the active route.
 
-## First application deployment sequence
+## First application deployment sequence · procedure used for initial release
 
 The deployment command uses
 `/home/ubuntu/hospital-shift-manager/m1-prepared/docker-compose.prod.yml`, matching
@@ -241,7 +301,8 @@ mode-`0700` directory. The installed script uses
 `p47deploy` cannot write the command or its parent directories. The root-owned
 authorized key and narrow sudoers rule are unchanged; `visudo -c` passed.
 
-The restricted `p47deploy` SSH key was tested with an invalid SHA. It exited 1
+The following records the final read-only predeployment snapshot. The restricted
+`p47deploy` SSH key was tested with an invalid SHA. It exited 1
 with the SHA-validation error before the script could read GHCR input or execute
 Compose. Container IDs and the Caddy/PostgreSQL volume list were unchanged. The
 rollback Compose model contains only the Caddy service and the two existing
@@ -249,15 +310,15 @@ external Caddy volumes; its `up -d caddy` command passed a Compose dry-run and
 the PostgreSQL volume remained present. No application deployment or migration
 has run, and the M0 Caddy config is still active.
 
-### Remaining production rollout steps
+This was the predeployment state. It was superseded by the successful activation
+and live verification recorded at the top of this document.
 
-The server-script update is complete. Remaining steps are PR review and merge
-approval, green CI, first GHCR publication and private-package access verification.
-Only after those are ready should you approve the paused GitHub Environment job
-to start the first application deployment. Keep the reviewer configured through
-live verification. After successful verification, compare the deployed image SHA
-and verify Caddy certificate continuity. Do not remove any volumes or run
-`docker compose down -v`.
+### Initial rollout checklist · historical snapshot
+
+The following setup notes were written before the first merge and deployment.
+They record the original manual GitHub configuration and verification sequence;
+the initial deployment is complete as recorded above. Never remove any volumes
+or run `docker compose down -v`.
 
 In the repository's **Settings → Secrets and variables → Actions**:
 
@@ -280,10 +341,9 @@ worked outside the Codex sandbox; listing packages failed because its current
 token lacks `read:packages`. Do not treat that scope error as failed
 authentication or generate another token for this check.
 
-PR #2 has not been merged, and the M1 `publish` job only runs on `main`, so the
-workflow has not yet created GHCR images. Packages may not exist until the first
-successful main publication. After publication, confirm both package names are
-private and that the workflow can publish and pull them. If explicit **Manage
+At the initial setup inspection, PR #2 had not yet merged and no M1 GHCR images
+had been published. The later main publication and deployment succeeded as
+recorded above. If explicit **Manage
 Actions access** is needed, grant this repository write access so the publish job
 and deploy job can use their scoped `GITHUB_TOKEN`. GitHub warns that granting a
 public repository access to private packages may allow forks to access them;
@@ -301,8 +361,11 @@ upstream jobs, but does not require a pull request. Direct owner pushes can bypa
 PR review. Decide whether this repository policy is sufficient before merging.
 Actions also allows all action sources and does not require full-SHA action
 pinning; the workflow's job-level token permissions remain narrowly scoped.
-GHCR package listing is not verified: the existing CLI login lacks `read:packages`;
-no token was refreshed or generated.
+The existing CLI login lacks `read:packages`, so that login could not list
+packages; no token was refreshed or generated. Workflow image pulls succeeded
+during the initial deployment. The owner subsequently manually verified that
+both packages are private and repository Actions access is granted. The scope
+limitation applies only to package listing through that CLI login.
 
 ## Review before merging
 
@@ -337,9 +400,11 @@ confirmed the app role has no superuser, role-creation or database-creation
 privilege and can create, alter and drop its migration tables. Caddy 2.10.2
 accepted the updated Caddyfile. Composer's locked dependency audit reported no
 advisories; the frontend install audit reported zero vulnerabilities.
-GHCR package access, certificate continuity, live response headers and database
-restart persistence remain unverified until the approved manual setup. The owner
-verified the AWS cost alert on 2026-12-06: the existing “My Zero-Spend Budget” is
+Database restart persistence remains unverified. GHCR private visibility and
+repository Actions access were manually verified by the owner; deployment pulls
+also succeeded. Certificate continuity, live response headers and deployment access were later
+verified during the initial M1 deployment recorded above. The owner verified
+the AWS cost alert on 2026-12-06: the existing “My Zero-Spend Budget” is
 US$1.00, actual spend is US$0.00, the actual-cost threshold is above US$0.01 and
 the email recipient is verified.
 
@@ -369,13 +434,11 @@ assertion or health endpoint was changed, and host networking was not used. The
 separate database role permission check used PostgreSQL 18 with tmpfs storage. No existing named
 database volume was deleted.
 
-Outside the sandbox, DNS resolved `grafic-smart.me` to `16.16.23.193`. The
-homepage and `/health` both returned HTTP 200 with the pre-deployment body
-`Hospital Shift Manager is live!`; the M1 smoke script correctly rejected both.
-`www.grafic-smart.me` redirected once to the apex HTTPS URL. CI has not run for
-this branch, and no deployed image SHA is available. The feature branch can be
-pushed after approval for independent GitHub Actions verification; its workflow
-conditions will skip GHCR publication and deployment because it is not `main`.
+Before the first M1 activation, DNS resolved `grafic-smart.me`. The M0 homepage
+and `/health` returned HTTP 200 with the welcome-page body, and
+the M1 smoke script correctly rejected them. `www.grafic-smart.me` redirected
+once to the apex HTTPS URL. This was the pre-deployment baseline; the successful
+M1 verification is recorded above.
 
 ## Recovery
 

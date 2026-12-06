@@ -64,6 +64,9 @@ without new evidence. A rejected proposal is added there with the reason.
 - Tests first where the repo has tests. Never change what an existing test asserts
   to make code pass; an assertion you think is wrong goes to the user.
 - Never write a secret, token, password or personal data into a file, commit or log.
+- Never print unfiltered production `docker compose config` output or inspect
+  production container environment values; use quiet validation and report only
+  non-secret status.
 - Never push, tag, release, or deploy without the user's go for that action.
 - When you cite past work, label the intent: **replicate** (only for an `approved`
   pattern) or **for awareness only**. History is not a template.
