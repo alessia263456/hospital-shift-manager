@@ -90,9 +90,9 @@ without new evidence. A rejected proposal is added there with the reason.
 <!-- graffino-agentic:end -->
 
 ## 1. What this repo is
-Hospital Shift Manager (P47) is a web application for hospital department staff and scheduling managers.
-It manages employees, qualifications, availability and leave. Managers use assisted shift generation and automatic constraint validation.
-Staff can request shift swaps and transfers for manager approval.
+Hospital Shift Manager (P47) is a web application for hospital department staff, the Head Nurse and the Head Doctor.
+It manages employees, qualifications, availability and leave. The Head Nurse uses assisted shift generation and automatic constraint validation.
+Staff can request shift swaps and transfers for approval by either the Head Nurse or Head Doctor.
 The scope includes real-time notifications, emergency replacement chains, attendance tracking and payroll export.
 
 ## 2. Stack and commands
@@ -113,7 +113,7 @@ The planned monorepo contains the React application in `frontend/`, the Laravel 
 - `docs/agents/` holds the project ledger.
 
 ## 4. Rules for this repo
-Use Romanian for all staff-facing interface text, including manager screens, notifications and validation messages.
+Use Romanian for all staff-facing interface text, including Head Nurse and Head Doctor screens, notifications and validation messages.
 Use /plan and /build for implementation work.
 
 ## 5. Release

@@ -1,6 +1,6 @@
 # Hospital Shift Manager (P47)
 
-Hospital Shift Manager is a web application foundation for staff and scheduling managers in one hospital department. It is intended to support shift planning, eligibility checks, shift changes, attendance and payroll reporting. Hospital interviews are still in progress, so department-specific requirements remain subject to confirmation.
+Hospital Shift Manager is a web application foundation for staff, the Head Nurse and the Head Doctor in one hospital department. It supports shift planning, eligibility checks, shift changes, attendance and payroll reporting. The interviews are complete; hospital validation and remaining policy questions are tracked in the project ledgers.
 
 ## Project status
 
@@ -24,8 +24,8 @@ The project brief calls for:
 
 - Employee accounts, one professional role per employee, separately maintained qualifications, contracted weekly hours, declared availability and leave.
 - Department roster planning by day, with required roles and staffing places; assisted proposals, manual editing, publication and notifications.
-- Shift swap and transfer requests, colleague proposals, eligibility validation, manager review, deadlines and assignment history.
-- Emergency replacement chains for absences, with ordered offers and manager approval.
+- Shift swap and transfer requests, colleague proposals, eligibility validation, Head Nurse or Head Doctor review, deadlines and assignment history.
+- Emergency replacement chains for absences, with ordered offers and approval by a role still to be confirmed under Q-011.
 - Clock-in and clock-out, planned-versus-worked hours, overtime reporting and payroll export.
 - Personal and department calendars and a view of who is currently on shift.
 - Short swap chains of up to three participants, with validation of each change and detection of a later-invalidated approved exchange.
@@ -39,13 +39,13 @@ The rules below are confirmed by the project owner. The hospital interviews that
 - The application serves one department. The team roster covers the whole department; there are no separate teams.
 - Each employee has one professional role. Qualifications are tracked separately, and application permissions are independent of professional role.
 - The interface is Romanian. Notifications are in-app, and payroll receives a printed PDF.
-- Managers publish a whole calendar month at a time. If staffing places are unfilled, publication shows the affected dates, shifts, roles and missing counts and requires explicit manager confirmation.
-- Swap and transfer requests are checked when submitted and checked again before final manager approval. A conflict at approval blocks the change and leaves assignments intact.
-- Employees clock in and out for their own assignments. Payroll hours come from those timestamps, including corrections by authorized managers.
-- An authorized manager records an absence and starts an emergency replacement chain. The manager sets its offer order; an accepted offer pauses the chain until manager approval. Eligibility is checked again at approval.
-- Published department shifts are visible to employees. Employees see assigned colleagues; only managers see drafts, vacancies and missing staffing counts.
+- The Head Nurse publishes a whole calendar month at a time. If staffing places are unfilled, publication shows the affected dates, shifts, roles and missing counts and requires explicit Head Nurse confirmation.
+- Swap and transfer requests are checked when submitted and checked again before approval by the Head Nurse or Head Doctor. A conflict at approval blocks the change and leaves assignments intact.
+- Employees clock in and out for their own assignments. Payroll reports planned roster hours and actual attendance hours; attendance-correction permissions remain under Q-011.
+- An absence is reported to the Head Nurse or Head Doctor. Which role starts and approves an emergency replacement chain remains open under Q-011.
+- Published department shifts are visible to employees. Employees see assigned colleagues; the Head Nurse can edit drafts and the Head Doctor can view the roster. Other visibility remains under Q-011.
 
-Other requirements are not yet settled with the hospital. These include the scheduling constraints and thresholds, shift-chain consent and warning recipients, manager approval deadlines, attendance verification procedure, payroll fields and calculations, and permissions for shift leads and application administrators. See [Q-003 through Q-017](docs/agents/OPEN-QUESTIONS.md) and [business rules](docs/agents/BUSINESS-RULES.md) for the current record. No unresolved value or workflow should be inferred from this README.
+Other requirements are not yet settled with the hospital. These include shift-chain warning recipients, Head Nurse and Head Doctor approval deadlines, attendance verification and correction permissions, payroll details, and remaining Admin permissions. See [Q-003 through Q-017](docs/agents/OPEN-QUESTIONS.md) and [business rules](docs/agents/BUSINESS-RULES.md) for the current record. No unresolved value or workflow should be inferred from this README.
 
 ## Technical direction
 

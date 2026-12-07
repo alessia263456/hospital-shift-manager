@@ -8,11 +8,13 @@ The standalone React client will call Laravel on the same HTTPS origin. Applicat
 
 ## Employee access
 
-Each employee has exactly one professional role, which the roster displays. Track qualifications separately. Managers maintain each employee’s current qualifications by adding or removing them. P47 does not track expiry dates. Managers define each qualification once in a shared department list. Employee qualifications and shift requirements reference entries from that list. Scheduling checks match those references. An employee must hold every qualification listed for a shift. Every shift must specify exactly one required professional role, and the assigned employee’s role must match it. This role check applies even when the qualification list is empty. PHPUnit tests must cover a missing required role and a role mismatch despite matching qualifications. A manager may leave the shift’s qualification list empty. In that case every employee passes the qualification check, while all other scheduling constraints still apply. PHPUnit tests must cover an empty list and an otherwise ineligible employee. Apply this rule during assisted scheduling and when validating swaps and transfers. PHPUnit tests must cover an employee who holds all required qualifications and one who is missing a single requirement. P47 access permissions are assigned independently. Changing a professional role must preserve access permissions, and granting manager access through Artisan must preserve the roster role. Cover both cases in PHPUnit.
+Keep the four fixed application roles Employee, Shift Lead, Manager and Admin. The Head Nurse is Shift Lead and may generate, edit and publish the roster, approve shift changes and export payroll. The Head Doctor is Manager and may view the roster, review and approve payroll, and approve shift changes. Either role may approve a shift change; one approval is sufficient. Admin may create employee accounts; other Admin permissions and unlisted responsibilities remain unresolved under Q-011. Do not add role inheritance or configurable permissions (D-024–D-026).
 
-Only a server administrator may grant manager access, using Laravel Artisan. Managers may create standard employee accounts through P47. The HTTP API must prevent granting manager access on both account creation and update. PHPUnit tests must verify that a manager cannot create a manager account or promote an existing employee through the API.
+Each employee has exactly one professional role, which the roster displays. Track qualifications separately. P47 does not track expiry dates. The application role authorized to maintain employee qualifications and shift requirements remains unresolved under Q-011; do not infer it from Manager. Employee qualifications and shift requirements reference entries from a shared department list. Scheduling checks those references. An employee must hold every qualification listed for a shift. Every shift must specify exactly one required professional role, and the assigned employee's role must match it, even when the qualification list is empty. P47 access permissions are assigned independently from professional roles.
 
-Only authorized management roles may access the complete employee directory and employee management endpoints. Laravel must enforce this on every directory and management request, including requests for individual records. A signed-in employee calling those endpoints receives HTTP 403.
+Only a server administrator may grant the Manager application role to the Head Doctor through Laravel Artisan. The Admin application role may create standard employee accounts (D-026).
+
+Access to the complete employee directory and employee-management endpoints remains unresolved under Q-011. Do not infer it from the Shift Lead or Manager role. Employee-facing roster and marketplace responses expose only colleague names, professional roles and relevant scheduling information.
 
 Through the team roster and shift swap workflows, employees may see colleagues’ names, professional roles and scheduling information relevant to the workflow. These responses must explicitly select the permitted fields and exclude confidential employment records.
 
@@ -20,32 +22,36 @@ PHPUnit feature tests must cover authorized management access, denial of direct 
 
 ## Department roster
 
-P47 serves one small hospital department. Every signed-in employee may view all published shifts across the department. Draft shifts are visible only to authorized managers. Apply the same visibility rules to roster lists and direct shift lookups. The colleague field limits above apply throughout the roster. After publication, managers can see unfilled places and missing staff counts. Employees can see every published shift and its assigned colleagues, including a shift with no assignees. Omit empty-place records, vacancy indicators and missing staff counts from employee-facing responses. PHPUnit tests must compare manager and employee responses for the same understaffed shift.
+P47 serves one small hospital department. Every signed-in employee may view all published shifts across the department. The Head Nurse (Shift Lead) can view and edit drafts, unfilled places and missing staff counts needed to generate and publish the roster. The Head Doctor (Manager) can view the roster. Other draft and vacancy visibility remains unresolved under Q-011. Apply visibility rules to roster lists and direct shift lookups. Employees see assigned colleagues, including on shifts with no assignees, but do not see vacancy indicators or missing staff counts.
 
 The roster requires no team entities, memberships or team-based access checks. PHPUnit coverage must verify department-wide published visibility and prevent employees from reading draft shifts.
+
+### Scheduling constraints
+
+Apply the same whole-roster constraints during assisted generation, manual draft edits, swap and transfer submission and approval, emergency replacement eligibility and approval, and every link in a proposed multi-person chain. Enforce one shift per roster day; 24 hours between start times after an 8-hour shift; 24 hours of rest from the end of any 12-hour shift; and no more than five consecutive working days followed by 48 hours from the last shift's end. The five-day rule applies across calendar-week and month boundaries. Do not assume a 40-hour weekly cap or a five-shift calendar-week limit; no explicit weekly-hour maximum is confirmed (D-020, Q-008).
 
 ### Monthly publication
 
 Display shifts in the Europe/Bucharest time zone. Determine calendar-month boundaries using local midnight in Europe/Bucharest and the applicable daylight-saving offset.
 Which month publishes a shift that spans two months awaits hospital confirmation (Q-003).
 
-An authorized manager publishes the department roster for one entire calendar month in a single action. Publication applies atomically to the month’s draft shifts. If it fails, those shifts remain drafts. Shifts in other months retain their publication state.
+The Head Nurse (Shift Lead) publishes the department roster for one entire calendar month in a single action. Publication applies atomically to the month’s draft shifts. If it fails, those shifts remain drafts. Shifts in other months retain their publication state.
 
-If any staffing places are unfilled, pause publication and return the shortages. The React client displays a Romanian confirmation dialog with one row per affected shift, showing its department-local date, shift, required professional role and missing staff count. Cancel keeps the roster in draft so the manager can resolve the shortages. Explicit confirmation publishes the entire month with the listed vacancies. Handling of a changed shortage list while the dialog is open awaits review (Q-007).
+If any staffing places are unfilled, pause publication and return the shortages. The React client displays a Romanian confirmation dialog with one row per affected shift, showing its department-local date, shift, required professional role and missing staff count. Cancel keeps the roster in draft so the Head Nurse can resolve the shortages. Explicit confirmation by the Head Nurse publishes the entire month with the listed vacancies. If the shortage list changes while confirmation is open, invalidate the previous confirmation, return the latest shortage list, and require a new explicit confirmation before publication (D-014).
 
-PHPUnit tests must cover manager authorization, visibility before and after publication, failure without partial publication, and isolation from adjacent months. For incomplete coverage, verify the shortage details, that an unconfirmed attempt preserves draft status, and that explicit confirmation permits publication. Cover cancel and confirm through the manager dialog in Playwright.
+PHPUnit tests must cover Head Nurse authorization, visibility before and after publication, failure without partial publication, and isolation from adjacent months. For incomplete coverage, verify the shortage details, that an unconfirmed attempt preserves draft status, and that explicit confirmation permits publication. Cover cancel and confirm through the Head Nurse dialog in Playwright.
 
 ### Approved swaps on a published roster
 
-One employee proposes a swap. The other employee must accept it before a manager can approve it. Both assignments stay in place until manager approval. PHPUnit coverage must verify that premature approval fails and that only the requested colleague can accept.
+An employee may submit a swap request to a named colleague or publish an open swap offer when they have not identified a colleague. Eligible colleagues can view open offers in real time and submit proposals. Automatically validate every proposal against current scheduling constraints before review by the Head Nurse or Head Doctor. Every valid proposal requires one approval from either role. Both assignments stay in place until approval. Preserve assignment history and prevent concurrent proposals from both changing the same staffing place. The approval deadline remains open under Q-012.
 
-When a manager approves a shift swap, both assignments change together and are immediately visible on the published roster. The month stays published. A PHPUnit feature test must approve a pending swap and verify both assignments through an employee roster request without a republication step.
+When the Head Nurse or Head Doctor approves a shift swap, both assignments change together and are immediately visible on the published roster. The month stays published. A PHPUnit feature test must approve a pending swap and verify both assignments through an employee roster request without a republication step.
 
 ### Shift transfers
 
-A transfer moves one staffing-place assignment from its employee to a named colleague. The recipient must accept before an authorized manager can approve the transfer. The original employee keeps the assignment until final approval.
+A transfer without a reciprocal shift is permitted only in illness cases. Publish it as an open offer in the shared shift marketplace; eligible colleagues can view it in real time and submit proposals. Automatically validate each proposal and require approval by the Head Nurse or Head Doctor. The original employee keeps the assignment until approval. Preserve assignment history and prevent concurrent proposals from both changing the same staffing place.
 
-PHPUnit tests must cover acceptance by the named recipient, rejection of premature manager approval, and reassignment of the selected place on final approval.
+PHPUnit tests must cover acceptance by the named recipient, rejection of premature Head Nurse or Head Doctor approval, and reassignment of the selected place on final approval.
 
 ### Scheduling error responses
 
@@ -59,31 +65,33 @@ Example 409 response for an overlapping assignment:
 
 ### Attendance and payroll
 
-Employees clock in and out for their own shift assignments. Calculate hours worked for payroll from those timestamps, using manager corrections when needed. PHPUnit coverage must verify that employees can record only their own attendance and that payroll reflects corrected timestamps.
+Employees clock in and out for their own shift assignments. Calculate planned hours from the published roster and actual hours worked from attendance timestamps. Who may correct attendance remains unresolved under Q-011. The payroll report includes both values and their difference. Calculate shift premiums from the published roster. Do not automatically convert differences into additional payments or salary deductions; the hospital's exact discrepancy treatment remains open (Q-014). A missing clock-out may use an automatically estimated scheduled end under the proposed rule in Q-006, pending hospital confirmation.
 
-When an employee cannot work an assigned shift, they inform a manager. An authorized manager records the absence against the employee’s assignment for attendance and payroll reporting. PHPUnit tests must verify that a manager can record the absence and a standard employee cannot.
+Produce a simple printable payroll report; there is no existing hospital template to reproduce. Include planned hours, actual hours, their difference and the roster-based shift premium (D-022).
+
+When an employee cannot work an assigned shift, they inform the Head Nurse or Head Doctor. The application role authorized to record the absence against the employee’s assignment for attendance and payroll reporting remains unresolved under Q-011. Do not infer recording permission from either role. PHPUnit tests must verify access once that responsibility is confirmed.
 
 ### Emergency replacements
 
-At the scheduled shift start, close any still-open replacement chain and notify the manager in-app that coverage remains unresolved. This cutoff applies both to outstanding offers and to accepted offers awaiting approval. Preserve the published assignment. At or after the cutoff, reject late acceptance or approval and stop further offers, even if the timeout worker has yet to run. PHPUnit tests must cover both open states at the shift-start boundary.
+At the scheduled shift start, close any still-open replacement chain and notify the authorized reviewer that coverage remains unresolved. This cutoff applies both to outstanding offers and to accepted offers awaiting approval. Preserve the published assignment. At or after the cutoff, reject late acceptance or approval and stop further offers, even if the timeout worker has yet to run. PHPUnit tests must cover both open states at the shift-start boundary.
 
-When an assigned employee cannot work a published shift, an authorized manager starts the replacement chain for that employee’s staffing place. Learning of the absence does not start the chain automatically. Before the chain starts, suggest eligible employees in ascending order of scheduled hours in the roster month. The manager may reorder the candidates. Use the manager-confirmed order for replacement offers. When a candidate accepts an active offer, pause the chain for manager review. During review, send no further offers and preserve the published assignment. An authorized manager must approve before the replacement is assigned. Recheck the accepted candidate’s eligibility at approval. If eligibility has changed, block approval, show the manager the conflict, preserve the published assignment, and automatically offer the place to the next eligible candidate in the confirmed order. If none remain, close the chain as unfilled and notify the manager. PHPUnit coverage must exercise a conflict introduced after acceptance. If the manager declines, preserve the published assignment and automatically offer the place to the next eligible employee in the confirmed order, if one remains. PHPUnit coverage must verify that decline resumes the chain without a manual restart. PHPUnit tests must verify that an accepted offer cannot advance on timeout and that acceptance alone leaves the roster unchanged. Apply the same fixed response window to every offer across all chains. Hospital staff will confirm its duration (Q-004). If an employee declines an active offer, close that offer immediately and contact the next eligible candidate in the manager-confirmed order. If none remain, follow the chain exhaustion rule. PHPUnit tests must verify that an explicit decline advances the chain before the response window expires. If an offer expires unanswered, close it and advance to the next eligible candidate in the confirmed order, if one remains. When no eligible candidates remain, close the chain as unfilled and notify the manager in-app. The manager may start a new chain later. Closing the chain does not change the published assignment. PHPUnit coverage must verify closure and notification after the last candidate is exhausted. PHPUnit tests must cover the suggested ranking and a manager override. PHPUnit coverage must verify that a manager can start the chain and a standard employee cannot.
+When an assigned employee cannot work a published shift, a role authorized under Q-011 starts the replacement chain for that employee’s staffing place. Learning of the absence does not start the chain automatically. Before the chain starts, suggest eligible employees in ascending order of scheduled hours in the roster month. The authorized role holder may reorder candidates and sets the offer order. When a candidate accepts an active offer, pause the chain for review and preserve the published assignment. An authorized role holder must approve before the replacement is assigned. Recheck eligibility at approval; if eligibility has changed, block approval and automatically offer the place to the next eligible employee in the confirmed order. Employee decline or an unanswered offer advances the chain; each offer remains open for 10 minutes (Q-004). When no eligible candidates remain, close the chain as unfilled and notify the reviewer; the Head Nurse covers the shift. A later search starts a new chain. The role permissions for this workflow remain unresolved under Q-011.
 
 ### Staffing places
 
-When an authorized manager fills a vacant place on a published shift, validate the assignment against current scheduling constraints. On successful save, the new assignee is immediately visible on the published roster. Send an in-app notification only to the newly assigned employee. PHPUnit coverage must verify that the new assignee receives it and existing shift colleagues do not. The month stays published. A PHPUnit test must verify visibility through an employee roster request after the save, without republication.
+When a role authorized under Q-011 fills a vacant place on a published shift, validate the assignment against current scheduling constraints. On successful save, the new assignee is immediately visible on the published roster. Send an in-app notification only to the newly assigned employee. PHPUnit coverage must verify that the new assignee receives it and existing shift colleagues do not. The month stays published. A PHPUnit test must verify visibility through an employee roster request after the save, without republication.
 
-A manager sets the number of staff needed on a shift. For example, a shift requiring two nurses has two places that share the shift hours, required role and qualifications. Each place has its own assignment. A transfer changes one place, and a swap exchanges the employees assigned to the two selected places. PHPUnit tests must verify that other places on either shift keep their assignments.
+The Head Nurse sets the number of staff needed on a shift. For example, a shift requiring two nurses has two places that share the shift hours, required role and qualifications. Each place has its own assignment. A transfer changes one place, and a swap exchanges the employees assigned to the two selected places. PHPUnit tests must verify that other places on either shift keep their assignments.
 
 ### Submission checks
 
-When an employee submits a swap or transfer, Laravel checks the proposed assignments against current scheduling constraints. If a constraint fails, explain the conflict to the requester before creating a request or notifying the colleague. A valid submission starts the recipient acceptance workflow.
+When an employee submits a named or open swap/transfer proposal, Laravel checks it against current scheduling constraints. If a constraint fails, explain the conflict before creating a request or notifying the other party. Valid proposals require one approval from either the Head Nurse or Head Doctor; one authorized approval is sufficient (D-023–D-025).
 
 For each workflow, PHPUnit tests must verify that a conflicting submission returns the constraint failure, creates no pending request, sends no recipient notification and leaves assignments unchanged.
 
 ### Final approval checks
 
-At final approval of a swap or transfer, recheck the proposed assignments against current scheduling constraints. If a constraint fails, block approval, tell the manager which constraint failed, and preserve the existing assignments. Apply the check and assignment changes atomically so concurrent approvals cannot introduce a conflict.
+At final approval of a swap or transfer, recheck the proposed assignments against current scheduling constraints. If a constraint fails, block approval, tell the approving Head Nurse or Head Doctor which constraint failed, and preserve the existing assignments. Apply the check and assignment changes atomically so concurrent approvals cannot introduce a conflict.
 
 Close the request as invalid and record the reason. Notify both employees in-app. The closed request is final. If circumstances change, an employee must submit a new request.
 
@@ -95,27 +103,27 @@ For both workflows, PHPUnit tests must verify the terminal status, recorded reas
 |---|---|---|---|---|
 | GET /sanctum/csrf-cookie | Public | Empty | 204, sets CSRF cookie | — |
 | POST /login | Public, CSRF required | Email and password | 204, establishes session | 419 expired CSRF token, 422 invalid input or credentials |
-| GET /api/employees | Authenticated manager | Empty | 200, employee list | 401 unauthenticated, 403 forbidden |
-| POST /api/employees | Authenticated manager, CSRF required | Employee name | 201, created employee | 401, 403, 419, 422 |
+| GET /api/employees | Role permission unresolved (Q-011) | Empty | 200, employee list | 401 unauthenticated, 403 forbidden |
+| POST /api/employees | Admin, CSRF required | Employee name | 201, created employee | 401, 403, 419, 422 |
 | POST /logout | Authenticated, CSRF required | Empty | 204, ends session | 401, 419 |
 
 ## Authentication
 
-For a new installation, a server administrator runs a Laravel Artisan command to create the first manager account. The command issues a temporary password valid for 24 hours for in-person handoff. The manager must replace it at first sign-in.
+For a new installation, a server administrator runs a Laravel Artisan command to create the first Head Doctor (Manager) account. The command issues a temporary password valid for 24 hours for in-person handoff. The Head Doctor must replace it at first sign-in.
 
 Each browser session expires after 30 minutes of inactivity. There is no fixed maximum session duration. An authenticated background API request received before expiry restarts the 30-minute timer for that session. Receiving a Reverb message alone does not make an API request. PHPUnit coverage must verify that a background request before expiry extends the session and one after expiry receives HTTP 401. The next protected request requires a new sign-in. PHPUnit tests must verify that a protected API request from an idle session returns HTTP 401 at the 30-minute boundary.
 
-Only a server administrator may reset a manager’s forgotten password, using Laravel Artisan. The HTTP recovery endpoint must deny a manager’s attempt to reset another manager’s password. PHPUnit tests must verify that denial leaves the target account and its sessions unchanged.
+Only a server administrator may grant the Head Doctor the Manager application role through Artisan. Forgotten-password recovery for Head Doctor accounts remains a server-administration process; any HTTP recovery permission must follow the approved recovery policy.
 
-For a forgotten password on an activated standard employee account, an authorized manager verifies the employee’s identity in person and issues a new temporary password valid for 24 hours. The employee must replace it at the next sign-in. At reset, revoke every existing session for that employee. PHPUnit coverage must verify that two previously signed-in browsers both lose access immediately, while another employee’s session remains valid. PHPUnit tests must cover manager authorization and the required password change after recovery.
+For a forgotten password on an activated standard employee account, Admin may perform the reset (D-027). The reset procedure, including identity verification, credential handoff, forced replacement and session revocation, remains unresolved under Q-011.
 
-An authorized manager creates each employee account. P47 generates a temporary password valid for 24 hours from issuance. The manager gives it to the employee in person. At first sign-in, the employee must replace it before accessing application data. PHPUnit tests must cover expiry and the required password change. Account provisioning is restricted to managers. PHPUnit coverage must verify this restriction and the first-sign-in password setup. If it expires before first sign-in, an authorized manager can issue a fresh temporary password for the same account and hand it to the employee in person. The new 24-hour period starts at reissue.
+Admin may create employee accounts (D-026). The account-creation handoff and initial-credential procedure, and who may reset accounts, remain unresolved under Q-011.
 
 Request the CSRF cookie before signing in. Send the session cookie with subsequent calls. For state-changing requests, send the URL-decoded XSRF-TOKEN cookie value in the X-XSRF-TOKEN header. Request JSON using Accept: application/json. Send JSON bodies using Content-Type: application/json.
 
 ## Example exchange
 
-A manager sends POST /api/employees with this JSON body.
+An Admin sends POST /api/employees with this JSON body.
 
 ```json
 {"name":"Alex Morgan"}

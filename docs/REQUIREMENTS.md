@@ -47,8 +47,8 @@ Branch verification record (2026-12-06): frontend typecheck, lint, build to `/tm
 | FUN-06 | Generate suggested assignments from availability and real rules | TODO | — | — | Show eligible proposals and unfilled places. |
 | FUN-07 | Support manual schedule editing | TODO | — | — | Edit a draft assignment. |
 | FUN-08 | Publish the roster and notify staff | TODO | — | — | Publish a month with a shortage warning and inspect notifications. |
-| FUN-09 | Offer a shift for swap and allow colleague proposals | TODO | — | — | Post an offer, view it from another session and propose an exchange. |
-| FUN-10 | Offer a transfer to any eligible colleague | TODO | — | — | Demonstrate an open offer and eligibility checks. See Q-010. |
+| FUN-09 | Offer a shift for a named-colleague swap or open swap and allow colleague proposals | TODO | D-023 | Post an offer, view it from another session in real time and submit a proposal. |
+| FUN-10 | Offer an illness-only transfer without a reciprocal shift to eligible colleagues | TODO | D-023 | Demonstrate an open illness transfer and proposal eligibility checks. |
 | FUN-11 | Display offers in real time | TODO | — | — | Open the marketplace in two browsers. |
 | FUN-12 | Validate each proposal before manager review | TODO | — | — | Submit an invalid proposal and inspect the conflict. |
 | FUN-13 | Approve requests under a deadline | TODO | — | — | Demonstrate manager review and deadline handling. See Q-012. |
@@ -80,9 +80,9 @@ Branch verification record (2026-12-06): frontend typecheck, lint, build to `/tm
 |---|---|---|---|---|---|
 | TW-01 | Find and propose valid chains of at most three participants when a direct swap fails | TODO | — | — | Show a constructed case where B takes A’s shift and C takes B’s. |
 | TW-02 | Validate every link and explain the proposed chain to the manager | TODO | — | — | Inspect the reason and rule results for each link. |
-| TW-03 | Enforce minimum rest across midnight and week boundaries | TODO | — | — | Exercise a Sunday-night to Monday-morning case using the confirmed threshold. |
-| TW-04 | Check daily hour caps | TODO | — | — | Exercise a boundary from a confirmed rule. |
-| TW-05 | Check weekly hour caps | TODO | — | — | Exercise a boundary from a confirmed rule. |
+| TW-03 | Enforce minimum rest across midnight and week boundaries | TODO | — | — | Test 24 hours between start times after 8-hour shifts, 24 hours from the end of any 12-hour shift, and the 48-hour break after five consecutive days; include week and month boundaries (D-020). |
+| TW-04 | Check daily hour caps | TODO | — | — | Reject more than one shift per roster day (D-020). |
+| TW-05 | Check weekly hour caps | TODO | — | — | Explicit weekly-hour maximum remains unresolved (Q-008); do not assume 40 hours or five shifts per calendar week. |
 | TW-06 | Check monthly hour caps | TODO | — | — | Exercise a boundary from a confirmed rule. |
 | TW-07 | Match qualifications on each shift | TODO | — | — | Reject a chain with one unqualified participant. |
 | TW-08 | Apply employer incompatibilities | TODO | — | — | Exercise a confirmed incompatibility or document employer evidence about applicability. |
@@ -92,8 +92,8 @@ Branch verification record (2026-12-06): frontend typecheck, lint, build to `/tm
 
 | ID | Requirement | Status | Code (file:line) | Test (name) | Live proof (URL or step) |
 |---|---|---|---|---|---|
-| DOD-01 | Interview the real manager on planning, swaps, qualifications, limits, rest and absences | TODO | — | — | Inspect consented dated notes in root INTERVIEW.md. |
-| DOD-02 | Interview three employees about adoption | TODO | — | — | Inspect three genuine interview records. |
+| DOD-01 | Interview the real manager on planning, swaps, qualifications, limits, rest and absences | OK | `INTERVIEW.md:1-268` | — | Dated manager interview and recorded agreement to notes and project use. |
+| DOD-02 | Interview three employees about adoption | OK | `INTERVIEW.md:270-628` | — | Three dated employee interviews with recorded agreement to notes and project use. |
 | DOD-03 | Obtain one real anonymized monthly roster and load it live | PARTIAL | ROSTER.md:1 | — | Compare the live December roster with the transcription. |
 | DOD-04 | At least five real employees or colleagues in role complete swaps on live | TODO | — | — | Review anonymized evidence of completed swaps. |
 | DOD-05 | Test every rule | TODO | — | — | Link named passing tests to each confirmed rule. |
@@ -101,6 +101,16 @@ Branch verification record (2026-12-06): frontend typecheck, lint, build to `/tm
 | DOD-07 | Test simultaneous acceptances | TODO | — | — | Show exactly one winner in the integration test. |
 | DOD-08 | Match real-month payroll to the manager’s manual result or explain differences | TODO | — | — | Inspect calculation, export and reconciliation. |
 | DOD-09 | Obtain manager rule validation and record feedback | TODO | — | — | Read dated feedback in INTERVIEW.md. |
+
+## Interview-discovered hospital requirements
+
+| ID | Requirement | Status | Evidence | Remaining verification |
+|---|---|---|---|---|
+| HOSP-01 | Calculate the optional shift premium from the published roster per calendar month using a minimum 5/5/5 morning/afternoon/night pattern, reduced to 4/4/4 when leave is at least five days | TODO | `INTERVIEW.md:266-268`; D-012, D-021 | Reconcile eligibility for the real month with the manager's payroll result. |
+| HOSP-02 | Assign fixed Shift Lead permissions to the Head Nurse and fixed Manager permissions to the Head Doctor; either role may approve a shift change, with one approval sufficient; Admin may create employee accounts and reset standard employee passwords | TODO | D-024–D-027; project owner answers to Q-011 and questions 93–94 on 2026-12-07 | Verify listed permissions; confirm remaining Admin permissions and account-recovery procedures separately. |
+| HOSP-03 | Record hospital-approved leave in P47 through the Head Nurse, without an employee leave-request workflow | TODO | D-015; project owner answer to Q-008 on 2026-12-07 | Confirm the existing leave-approval process with the hospital manager. |
+| HOSP-04 | Record each employee's available/unavailable dates and preferred shifts for each roster month, entered by the Head Nurse; block assignments on unavailable dates and rerun generation after a Head Nurse update | TODO | D-016, D-018, D-019; project owner answers to Q-008 on 2026-12-07 | Verify unavailable dates block generation and that updating an entry allows a fresh generation attempt. |
+| HOSP-05 | Report planned hours from the published roster and actual hours from attendance, show their difference, and avoid automatic pay/deduction adjustments | TODO | D-021; project owner answer to Q-014 on 2026-12-07 | Confirm discrepancy treatment and reconcile the actual month with the manager's payroll result. |
 
 ## Catalog common requirements and Lab 2 delivery gates
 
@@ -123,7 +133,7 @@ Branch verification record (2026-12-06): frontend typecheck, lint, build to `/tm
 | COM-15 | Protect secrets, rate-limit authentication and apply Lab 2 security checks before merge | PARTIAL | `.gitignore`, `backend/.dockerignore`, `frontend/.dockerignore`, `Caddyfile`, `docker-compose.prod.yml`, `deploy/postgres-init-app-role.sh` | Credential exclusions, server-only env file mode, in-place credential rotation, HSTS/CSP, SSH restrictions and non-superuser database permissions have production evidence. Composer audit found no advisories; frontend install audit reported 0 vulnerabilities. | Authentication rate limiting, session/CSRF protections, Reverb privacy and hospital transaction controls remain pending by milestone scope. |
 | COM-16 | Run required workers and scheduled jobs in production | TODO | — | — | Observe execution and restart recovery on the live service. |
 | COM-17 | Document personal project variables, client vocabulary and decision rationale | TODO | — | — | Cross-check README, CONTEXT.md and decision ledger. |
-| COM-18 | Collect consented human input by December 10 and live client demo feedback by December 20 | TODO | — | — | Check authentic dated evidence and changed decisions. |
+| COM-18 | Collect consented human input by December 10 and live client demo feedback by December 20 | PARTIAL | `INTERVIEW.md:1-5,270-273,390-393,510-513` | — | Dated consented manager and three employee interviews are recorded; live client demo feedback remains pending. |
 | COM-19 | Meet December 13 at 23:59 checkpoint | TODO | — | — | Verify live, green CI, initial schema diagram and migrations, task list, three decisions including one interview-backed, approved twist plan, three commit days and first AI log entries. |
 | COM-20 | Submit by January 10 at 23:59 with green CI, Classroom links and narrated 3–5 minute live demo | TODO | — | — | Check submission package and pre-deadline commit. |
 | COM-21 | Respond to evaluation and demonstrate independently | TODO | — | — | Prepare RESPONSE.md by January 13 and demonstrate live explanation and an unaided change at presentation. |
