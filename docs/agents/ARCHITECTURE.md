@@ -46,5 +46,9 @@ bypass is disabled. CI, GHCR publication and production deployment run
 automatically after passing checks on `main`. The owner retains release control
 through PR review and merge, though `main` has no branch protection and direct
 pushes can bypass that process. The owner manually verified private GHCR package
-visibility and repository Actions access. Login and other M2 authentication
-behavior are not implemented.
+visibility and repository Actions access. The automatic post-PR-merge deployment
+was verified in run [47670082923](https://github.com/alessia263456/hospital-shift-manager/actions/runs/47670082923) for SHA
+`f10158981e10437d681142fbae7659b14cc7193d`; CI, publication, service health and
+external smoke checks passed without manual Environment approval. The separate
+PostgreSQL restart/data-survival check remains unexecuted. Login and other M2
+authentication behavior are not implemented.

@@ -80,6 +80,19 @@ through the owner's process of reviewing and merging PRs. The repository's
 `main` branch is not technically protected, so this review process is not
 enforced by a branch protection rule; direct pushes to `main` can bypass it.
 
+## Automatic deployment verification · 2026-12-06
+
+PR #3 merged as `f10158981e10437d681142fbae7659b14cc7193d`. Main workflow run
+[47670082923](https://github.com/alessia263456/hospital-shift-manager/actions/runs/47670082923)
+passed backend, frontend and ledger CI, published both SHA-tagged GHCR images,
+and deployed automatically without manual Environment approval. The production
+deployment reported “Nothing to migrate”; PostgreSQL, backend and frontend were
+healthy, and both application containers ran the merge SHA. The deploy sequence
+waited for backend and frontend health before activating Caddy. External checks
+passed for the public HTTPS homepage and database-aware `/health`; HSTS, CSP and
+the `www` redirect also passed. The PostgreSQL restart/data-survival procedure
+remains unexecuted; no restart test is claimed by this evidence.
+
 ## AWS Lightsail setup
 
 ### Setup status · 2026-12-06
@@ -250,9 +263,10 @@ Compose file and welcome Caddyfile remain untouched until the activation step.
 pass does `publish` build and push both private GHCR images tagged with that
 merge commit's exact `GITHUB_SHA`.
 2. `deploy` needs successful publication and targets the `production` Environment.
-GitHub pauses the job before its steps until `alessia263456` approves. At this
-point images are published, but no SSH connection or server deployment has run.
-3. After approval, the root-owned deployment command validates the SHA, receives
+The `production` Environment is restricted to `main` and has no required reviewer;
+eligible deployments proceed without a manual Environment approval. At this point
+images are published, but no SSH connection or server deployment has run.
+3. The root-owned deployment command validates the SHA, receives
 the GHCR username/token over SSH standard input, validates the prepared Compose
 model, and confirms the existing PostgreSQL service is healthy and accepts
 connections.
