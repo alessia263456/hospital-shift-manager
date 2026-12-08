@@ -97,30 +97,95 @@ them; a ticket with UI has a design subtask instead (team addon).
 
 ## Source
 - Design board: none supplied (published from `mocks/`, never pulled)
-- Figma: none supplied (regenerated on request)
+- Figma: [Electric Periwinkle foundations](https://www.figma.com/design/Lb2RhahqXgi6CvYmehmDKP) (generated from approved tokens on request; repo remains the source)
 - Token source in code: pending the first frontend implementation
 
 ## Tokens
 
+### Approved — Electric Periwinkle visual identity and remaining tokens
+Approved by the project owner on 2026-12-08, including the semantic token names and
+mappings below. No website reference was selected; the direction is an original
+interface focused on practical hospital workflows.
+
 ### Color
 | Token | Light | Dark | Use |
 |---|---|---|---|
+| `color.background` | `#F6F4FF` | `#171925` | Page background |
+| `color.surface` | `#FFFFFF` | `#202334` | Main surface |
+| `color.surface.elevated` | `#FFFFFF` | `#292D42` | Elevated surface; use shadow to distinguish light surface |
+| `color.text.primary` | `#282F59` | `#F0EFF8` | Headings and primary text |
+| `color.text.secondary` | `#626880` | `#A8ADC3` | Secondary text |
+| `color.border` | `#DCD8F1` | `#363B52` | Borders |
+| `color.neutral` | `#F2F3F6` | `#292D42` | Neutral fill |
+| `color.accent.primary` | `#5850EC` | `#918AFF` | Primary buttons and active states |
+| `color.accent.primary-text` | `#FFFFFF` | `#171925` | Text and icons on primary buttons |
+| `color.selection` | `#EDE8FF` | `#34314F` | Highlights and selected backgrounds |
+| `color.roster.blue` | `#8096F9` | `#8096F9` | Roster blue |
+| `color.roster.green` | `#49C5A2` | `#49C5A2` | Roster green and positive actions |
+| `color.roster.red` | `#F47B91` | `#F47B91` | Roster red and negative actions |
+| `color.text.on-roster` | `#282F59` | `#171925` | Text and icons on roster color fills |
 
 ### Typography
 | Token | Family | Size / line height | Weight | Use |
 |---|---|---|---|---|
+| `type.page-title` | Instrument Sans (Latin Extended) | 28px / 36px | 600 | Page titles |
+| `type.section-title` | Instrument Sans (Latin Extended) | 20px / 28px | 600 | Section titles |
+| `type.component-title` | Instrument Sans (Latin Extended) | 16px / 24px | 600 | Component titles |
+| `type.body` | Instrument Sans (Latin Extended) | 14–15px / 22px | 400 | Body text |
+| `type.button` | Instrument Sans (Latin Extended) | 14px / 20px | 600 | Buttons |
+| `type.data` | Instrument Sans (Latin Extended) | 13–14px / 20px | 500 | Rosters and tables; tabular numerals |
+| `type.caption` | Instrument Sans (Latin Extended) | 12px / 16px | 400 | Captions |
 
 ### Spacing
 | Token | Value |
 |---|---|
+| `space.1` | 4px |
+| `space.2` | 8px |
+| `space.3` | 12px |
+| `space.4` | 16px |
+| `space.5` | 24px |
+| `space.6` | 32px |
+| `roster.row-height.desktop` | 36–40px |
+| `roster.row-height.touch` | 44px minimum |
+| `form.field-height` | 44px |
+| `form.gap` | 16px |
+| `card.padding` | 16–24px |
+| `target.touch` | 44 × 44px minimum on touch devices |
+| `radius.control` | 6px |
+| `radius.card` | 8px |
+| `radius.dialog` | 12px |
 
 ### Radius, shadow, motion
 | Token | Value | Use |
 |---|---|---|
+| `shadow.elevated` | `0 2px 8px rgba(40, 47, 89, 0.10)` | Cards and dialogs on light surfaces |
+| `motion.quick` | 120ms | Hover and focus feedback |
+| `motion.standard` | 180ms | Button and selection transitions |
+| `motion.emphasis` | 240ms | Dialog and disclosure transitions |
+| `motion.easing` | `cubic-bezier(0.2, 0, 0, 1)` | Standard easing; honor reduced-motion preferences |
 
 ### Breakpoints / window sizes
 | Name | Min | Max |
 |---|---|---|
+| `compact` | 0px | 639px |
+| `medium` | 640px | 1023px |
+| `wide` | 1024px | No maximum |
+
+### Approved design notes
+- Direction: calm and clinical in usability; modern, vibrant, approachable and
+  professional in visual expression, without generic SaaS dashboard conventions.
+- Keep desktop roster rows compact at 36–40px while preserving readability. On touch
+  devices, roster rows are at least 44px high and controls have 44 × 44px minimum
+  targets.
+- Use balanced spacing for forms, dialogs and general pages.
+- Keep hierarchy and component behavior consistent across themes. Dark mode uses its
+  own values and avoids pure black backgrounds.
+- Keep roster blue, green and red values the same in both themes. Pair color-coded
+  meaning with text or an icon, and verify every actual text, icon, border and focus
+  pairing against the contrast guardrails above before implementation.
+The approved foregrounds for roster fills meet the existing 4.5:1 text contrast
+requirement when used as stated. The light primary button pair has 5.56:1 contrast;
+the dark primary button pair has 6.06:1 contrast.
 
 ## Hard-coded values found (to migrate)
 | path:line | Value | Should be |

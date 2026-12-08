@@ -15,3 +15,9 @@ Unealta: Codex (comanda: /plan).
 Ce am cerut (pe scurt): o planificare a proiectului pe bucăți mici
 Ce am primit: docs/agents/plans/p47-implementation-roadmap.md, docs/DAILY-PLAN.md
 Ce am făcut cu ea: Am verificat planificarea, am adus ajustări astfel încât fiecare parte realizată să poată fi verificată pe interfață.
+
+## 2026-12-08 · Interviu design
+Unealta: Codex (comanda: interview me).
+Ce am cerut (pe scurt): un interviu prin care să stabilesc detalii de design pentru proiect
+Ce am primit: întrebări legate de font, culori, tonul aplicației
+Ce am făcut cu ea: am găsit o paletă de culori calmă și potrivită pentru aplicația mea, am ales fontul și am stabilit design-ul. La final, am cerut generarea unei pagini în Figma pentru a vizualiza aceste decizii.
