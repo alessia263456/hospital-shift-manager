@@ -5,12 +5,12 @@
 ## Capacity and course gates
 
 - Owner time is capped at **4 hours per numbered day**. Tasks that take longer move to the next day; do not skip approval, tests, review or acceptance to preserve numbering.
-- The per-day owner time budgets below are ceilings, not hours that must be filled. Many coding-agent days need only a short owner review; the overall owner-activity estimate remains 20–37 hours.
+- The per-day owner time budgets below are ceilings, not hours that must be filled. Many coding-agent days need only a short owner review; the remaining owner-activity estimate is 19–35 hours; the design interview (1–2h) is complete.
 - Coding-agent effort is separate from owner time. It can proceed on backend/API/tests while the owner works on an approved-design task, provided API contracts and file ownership are clear.
-- The roadmap estimates 48–67 coding-agent hours plus 20–37 owner hours; update this checklist as actual progress becomes clear.
+- The roadmap estimates 48–67 coding-agent hours plus 19–35 remaining owner hours; update this checklist as actual progress becomes clear.
 - Fixed course gates remain calendar dates even though this checklist is undated: **Dec 13** live auth/checkpoint; target the generator MVP before **Dec 20** for Head Doctor feedback; live demo feedback by **Dec 20**; submission by **Jan 10, 23:59**; evaluation response/demonstration by **Jan 13**.
 - LIVE-01 is recorded `OK`: the owner reports reserving P47 on Dec 3 and supplied a screenshot confirming receipt. The screenshot is not stored here because it contains personal details.
-- Interview questionnaire stays paused at answer 111. Day 1’s design interview is a separate design activity, not a requirements interview.
+- Interview questionnaire stays paused at answer 111. The separate design interview and DS-002–DS-013 inventory are complete; DS-001 is unchanged. Mocks remain to be created and approved, and registry entries stay inactive until mocks exist.
 
 ## Per-slice delivery gate
 
@@ -23,16 +23,16 @@ Apply this to each vertical slice before calling it done:
 5. Owner and coding agent review the diff and run the listed checks, including the browser acceptance scenario. Record actual results in `docs/REQUIREMENTS.md`; do not mark `OK` without evidence.
 6. Make a descriptive local commit after review. Push/open a PR only after the owner says to; require green CI. Merge only after owner approval. The existing pipeline deploys approved main merges automatically; verify the deployed SHA, health and applicable live workflow afterward. Do not manually deploy.
 
-Use separate ownership while work overlaps: coding agent owns API/migrations/business logic/backend tests; owner owns design interview and mock files; frontend screen/API integration begins after mock approval and contract freeze. Avoid simultaneous edits to API docs, ledgers or shared UI components. A reusable validator is shared by generation, manual edits, exchanges and emergency chains.
+Use separate ownership while work overlaps: coding agent owns API/migrations/business logic/backend tests; owner owns mock files and visual review; frontend screen/API integration begins after mock approval and contract freeze. Avoid simultaneous edits to API docs, ledgers or shared UI components. A reusable validator is shared by generation, manual edits, exchanges and emergency chains.
 
 ## Daily checklist
 
-### Day 1 — Slice 1 plan and design interview
+### Day 1 — Slice 1 plan and confirmed design inventory
 
 **Slice / requirements:** Slice 1, LIVE-02/05/07, COM-03/06/08/15/19/22/23/24; foundation for FUN-23/HOSP-02.
 
 - [ ] **Coding agent:** inspect current auth, migrations, CI/deployment contracts and approved decisions; draft a focused `/plan` for login, protected route, initial related schema and first Playwright CI flow. No application edits.
-- [ ] **Owner:** review/approve or adjust the Slice 1 plan. Complete the separate design interview after roadmap approval; record screen needs and relevant existing preferences. Do not restart the requirements interview.
+- [ ] **Owner:** review/approve or adjust the Slice 1 plan. The design interview and screen inventory are complete. Review the confirmed visual identity and DS-002–DS-013 references; do not restart the requirements interview or draw mocks before the relevant plan.
 - [ ] **Owner:** note the checkpoint evidence still needed: live login, six related tables, CI, existing interview input, twist plan, task list, three commit days and genuine AI_LOG entries. LIVE-01 is already complete.
 - [ ] **Owner:** write a genuine AI_LOG entry in your own words for today’s decisions, if you worked with the agent.
 
@@ -45,21 +45,21 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 - [ ] **Coding agent:** after plan approval, write tests first and implement Sanctum login/logout/current-user, CSRF, secure cookies, rate limits, hashed passwords and 30-minute inactivity behavior.
 - [ ] **Coding agent:** add migrations for at least six genuinely related account/staff/scheduling tables needed by upcoming slices; run migrations against PostgreSQL. Do not create placeholder tables merely to satisfy the count.
 - [ ] **Coding agent:** document the auth contract and 401/403/422 responses in `docs/API.md`; add the dependency vulnerability audit to CI.
-- [ ] **Owner:** after the design interview, create the functional sign-in/protected-landing mock in the repo’s design workflow. Do not start the frontend screen until you approve the mock.
+- [ ] **Owner:** create the DS-002 sign-in mock and DS-013 shared shell mock in the repo’s design workflow. Do not start the frontend screen until you approve the mock.
 - [ ] **Owner:** review the API contract and approve the backend plan before implementation continues if the contract differs from the plan.
 
 **Owner time budget:** 1–3h. **Parallel work:** backend tests and migrations proceed while the mock is prepared. **Browser outcome:** backend endpoint/auth tests; visual browser acceptance comes on Day 3.
 
-### Day 3 — Slice 1 frontend and E2E
+### Day 3 — Slice 1 frontend, role dashboards and E2E
 
 **Slice / requirements:** Slice 1, LIVE-02/05/07, COM-06/08/15/23/24.
 
-- [ ] **Coding agent:** implement sign-in and protected landing only after mock approval; connect the screen to the real API and handwritten TS types.
+- [ ] **Coding agent:** implement DS-002 sign-in, DS-013 responsive role-specific shell and the distinct DS-003–DS-006 dashboard routes after mock approval. Dashboard content that depends on later workflows can arrive with those slices; do not use a generic shared dashboard.
 - [ ] **Coding agent:** add Playwright Chromium E2E for valid/invalid sign-in, protected route, refresh, logout and anonymous 401; wire it into PR CI.
-- [ ] **Owner:** review the screen mock and approve it, then verify the app visually against it in a real browser. Check invalid credentials, loading/error/success, keyboard access and both supported themes/sizes per design rules.
+- [ ] **Owner:** review the DS-002/DS-013 and distinct DS-003–DS-006 mocks and approve them, then verify the app visually against them in a real browser. Check invalid credentials, loading/error/success, keyboard access and both supported themes/sizes per design rules.
 - [ ] **Owner:** review the endpoint responses and confirm no protected route leaks data to an anonymous user.
 
-**Owner time budget:** 1–3h. **Browser acceptance:** sign in with a dedicated test account, refresh the protected page, log out, and verify an anonymous protected API request receives 401.
+**Owner time budget:** 1–3h. **Browser acceptance:** sign in with a dedicated test account for each role, verify role-specific shell/dashboard routing, refresh the protected page, log out, and verify an anonymous protected API request receives 401.
 
 ### Day 4 — Slice 1 release gate and checkpoint evidence
 
@@ -78,7 +78,7 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 **Slice / requirements:** Slice 2, FUN-01/02/23, HOSP-02, COM-03/06/07/08/14/15/22.
 
 - [ ] **Coding agent:** write `/plan` and API contract for staff professional role, qualifications, contracted weekly hours and directory visibility.
-- [ ] **Owner:** approve/adjust the plan; prepare the functional staff-profile/directory mock after the design interview.
+- [ ] **Owner:** approve/adjust the plan; prepare DS-007 staff management from the confirmed inventory.
 - [ ] **Coding agent:** after approval, add tests for Head Nurse/Admin role and qualification edits; full directory access for Head Nurse, Head Doctor and Admin; employee denial; role fields independent from professional role.
 
 **Owner time budget:** 1–3h. **Browser outcome:** none until implementation; mock review is the design acceptance.
@@ -99,7 +99,7 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 **Slice / requirements:** Slice 3, FUN-05/23, TECH-02, TW-07, HOSP-02, COM-03/07/08/14/22.
 
 - [ ] **Coding agent:** write a small `/plan` and contract for weekday/weekend/holiday shifts, professional roles, qualifications and staffing places.
-- [ ] **Owner:** approve/adjust; prepare the functional shift-template/staffing-requirements mock.
+- [ ] **Owner:** approve/adjust; prepare the DS-008 roster-planning workspace and shift-configuration drawer.
 - [ ] **Coding agent:** add tests for D-010 shift patterns, minimum staffing, Head Nurse/registrar substitution and the two-aide porter fallback.
 
 **Owner time budget:** 1–3h. **Browser outcome:** none until Day 8.
@@ -119,7 +119,7 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 **Slice / requirements:** Slice 4, FUN-03/04, HOSP-03/04, TECH-02, COM-07/08/14/22.
 
 - [ ] **Coding agent:** write `/plan` and month-scoped API contract for available/unavailable dates, preferred shifts and approved leave.
-- [ ] **Owner:** approve/adjust and prepare the functional monthly availability/leave mock.
+- [ ] **Owner:** approve/adjust and extend the same DS-008 workspace with monthly availability and leave-planning inputs.
 - [ ] **Coding agent:** tests first for unavailable-date hard blocks, duplicate/overlap handling and persistence. Do not add employee leave requests.
 
 **Owner time budget:** 1–3h. **Browser outcome:** none until Day 10.
@@ -139,7 +139,7 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 **Slice / requirements:** Slice 5, FUN-06, TECH-01/02, TW-02/07, DOD-05, HOSP-04, COM-07/08/14/22.
 
 - [ ] **Coding agent:** write `/plan` for the first assisted-generation MVP and shared pure whole-roster validator. Define request/response fields and stable rule findings before independent UI/backend work.
-- [ ] **Owner:** approve/adjust the plan and prepare the functional Head Nurse generation/result mock. This is the first major product screen; no visual direction is assumed by this checklist.
+- [ ] **Owner:** approve/adjust the plan and extend DS-008 with generation and result states. This remains the same monthly roster-planning screen.
 - [ ] **Coding agent:** write hand-built tests first for professional-role match, required qualifications, coverage, unavailable dates and one shift per roster date; proceed only after plan approval.
 
 **Owner time budget:** 1–3h. **Parallel work:** validator/API and tests proceed while the mock is prepared. **Browser outcome:** none until Day 12.
@@ -162,7 +162,7 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 - [ ] **Owner:** demonstrate the working generator to the Head Doctor; ask for validation of the implemented rules and record feedback in `INTERVIEW.md` without resuming the requirements questionnaire.
 - [ ] **Owner:** log feedback and any proposed changes as evidence; unresolved policy becomes a Q-entry only if needed.
 - [ ] **Coding agent:** write `/plan` for the rest, consecutive-work and night-shift rule extension; owner reviews/approves.
-- [ ] **Owner:** begin the next functional mock state for validator findings while backend work is planned.
+- [ ] **Owner:** extend DS-008 with validator findings while backend work is planned.
 
 **Owner time budget:** 2–4h. **Browser acceptance:** live/demonstrable generator flow; retain feedback evidence by the course demo-feedback gate.
 
@@ -172,7 +172,7 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 
 - [ ] **Coding agent:** implement Europe/Bucharest-aware 8-hour/12-hour rest, max five consecutive workdays followed by 48 hours, max three consecutive nights and five night assignments/month; count overnight on start date and enforce across week/month boundaries.
 - [ ] **Coding agent:** run named boundary PHPUnit tests and Playwright showing excluded assignment plus explanation; review/commit/CI.
-- [ ] **Owner:** approve the findings mock and verify a rest/night conflict in the browser.
+- [ ] **Owner:** approve the DS-008 findings state and verify a rest/night conflict in the browser.
 
 **Owner time budget:** 1–3h. Do not change D-017/D-044 behavior.
 
@@ -182,7 +182,7 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 
 - [ ] **Coding agent:** write/obtain approval for a focused plan, then implement bounded search up to three participants using the shared validator; keep it in separate service/test files from roster UI work.
 - [ ] **Coding agent:** test direct-swap failure, valid A→B→C, invalid link, qualifications/rest/caps, max length and termination; run in CI.
-- [ ] **Owner:** review test cases and explanations; prepare the functional Head Nurse chain-review mock after design interview, but do not integrate frontend before the marketplace slice.
+- [ ] **Owner:** review test cases and explanations; prepare the functional Head Nurse chain-review mock from the confirmed inventory, but do not integrate frontend before the marketplace slice.
 
 **Owner time budget:** 1–2h. **Acceptance:** constructed chain is found in tests; browser integration comes later.
 
@@ -193,7 +193,7 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 - [ ] **Coding agent:** write a focused `/plan` for weekly 48-hour and monthly eight-hours-per-workday caps, legal holidays and 20 workdays = 160 hours; owner approves.
 - [ ] **Owner:** answer only the specific Q-008 weekly-boundary question needed now. Do not reopen the interview.
 - [ ] **Coding agent:** implement the confirmed boundary and tests; if no answer is available, keep that part explicitly unresolved and continue unrelated rules.
-- [ ] **Owner:** approve the cap-explanation mock update.
+- [ ] **Owner:** approve the DS-008 cap-explanation state.
 
 **Owner time budget:** 1–3h. Do not invent a week boundary or 12-hour payroll treatment.
 
@@ -202,29 +202,29 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 **Slice / requirements:** Slice 8, FUN-07/14, TECH-01/02/04, DOD-05, COM-07/08/22.
 
 - [ ] **Coding agent:** plan/approval, then build atomic manual staffing-place edits using the same validator as generation. Preserve assignment history; use a 409 conflict and protect against stale concurrent edits.
-- [ ] **Owner:** approve the functional edit/conflict mock before frontend work.
+- [ ] **Owner:** approve the DS-008 edit/conflict state before frontend work.
 - [ ] **Coding agent:** PHPUnit for valid edit, conflict, stale version and unchanged assignments; Playwright for valid save and rejected invalid edit. Review, commit and CI.
 - [ ] **Owner:** verify both browser scenarios and leave reason-policy questions open rather than inventing required text.
 
 **Owner time budget:** 1–3h.
 
-### Day 18 — Slice 9 load the real roster
+### Day 18 — Slice 9 production seed, tests and DS-008 refinement
 
 **Slice / requirements:** Slice 9, DOD-03, FUN-05/06, TECH-01/02, COM-03/04/07/08/22.
 
-- [ ] **Coding agent:** plan/approval and build safe import preview/commit, row validation and idempotent retry; use only the permitted anonymized roster and keep personal details out of logs.
-- [ ] **Owner:** approve the functional import-preview mock and review field mapping against `ROSTER.md`.
-- [ ] **Coding agent:** test invalid/duplicate rows and import persistence; complete Playwright import/preview/confirm flow.
-- [ ] **Owner:** load/verify the December roster in the live application; record evidence for DOD-03.
+- [ ] **Coding agent:** write and obtain approval for a focused seed-script plan; initialize the production demo database from the permitted anonymized roster using a dedicated seed script. No user-facing import screen, upload flow or import API.
+- [ ] **Owner:** review seed mapping against `ROSTER.md`; no new mock is needed because this data is initialized, not imported by users.
+- [ ] **Coding agent:** verify seeded data against the source, then spend the removed import UI/API effort on DS-008 roster validation/generation regression tests and responsive refinement. Keep seed and roster-workspace checks independently verifiable.
+- [ ] **Owner:** verify the December roster is present in production and record DOD-03 evidence.
 
-**Owner time budget:** 1–3h. If a field mapping genuinely blocks safe import, ask only that specific question.
+**Owner time budget:** 1–3h. Do not add import UI/API or invent seed behavior; resolve technical details in the slice plan.
 
 ### Day 19 — Slice 10 publication and calendar plan
 
 **Slice / requirements:** Slice 10, FUN-08/20/21/22/23, TECH-01/02, DOD-03/05, HOSP-02, LIVE-07, COM-06/08/14/22.
 
 - [ ] **Coding agent:** plan atomic whole-month publication, shortage confirmation/reconfirmation, employee-visible published calendar, personal calendar and current-shift API. Owner approves before build.
-- [ ] **Owner:** prepare functional publication/calendar/current-shift mock(s), without changing the design interview’s findings.
+- [ ] **Owner:** prepare the DS-008 publication state and DS-009 employee calendar and DS-003 current-shift states; these remain workflow states of their owning screens.
 - [ ] **Coding agent:** start backend authorization/time-boundary tests while owner works on mocks.
 
 **Owner time budget:** 1–3h.
@@ -233,7 +233,7 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 
 **Slice / requirements:** Slice 10, FUN-08/20/21/22/23, LIVE-07, COM-06/08/14/22.
 
-- [ ] **Coding agent:** after mock approval, implement the publication dialog and employee calendar/current-shift screens against the real API. Employees see published shifts/colleagues, not drafts or vacancies.
+- [ ] **Coding agent:** after mock approval, implement the DS-008 publication workflow and DS-009 employee calendar / DS-003 current-shift workflows against the real API. Employees see published shifts/colleagues, not drafts or vacancies.
 - [ ] **Coding agent:** test atomicity, month isolation, shortage cancel/confirm/reconfirm, access control and Europe/Bucharest midnight/DST; Playwright covers the flow.
 - [ ] **Owner:** cancel a shortage confirmation, then confirm; sign in as employee and verify calendar/current-shift visibility. Review, commit and CI.
 - [ ] **Owner:** keep Q-016 publication-notice recipients/content open; implement only confirmed notifications.
@@ -245,7 +245,7 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 **Slice / requirements:** HOSP-02, COM-06/07/08/15/22.
 
 - [ ] **Coding agent:** plan/approval, then implement Admin creation of standard employee accounts and password reset for employee/Head Nurse/Head Doctor. Keep first Head Doctor and Admin recovery server-admin-only; preserve no-forced-password-change rules.
-- [ ] **Owner:** approve the account form mock and verify role-specific boundaries.
+- [ ] **Owner:** review account provisioning within DS-007 and verify role-specific boundaries.
 - [ ] **Coding agent:** test hashing, authorization, rate limit and first/next sign-in behavior; Playwright Admin creates and resets an account, then the employee signs in. Review, commit and CI.
 
 **Owner time budget:** 1–3h. This slice is scheduled after generation/publication so account administration does not delay them.
@@ -255,7 +255,7 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 **Slice / requirements:** Slice 11, FUN-09/10/11/12/13/14/23, TECH-01/02/03/04, DOD-04/05/07, HOSP-02, COM-06/07/08/15/22.
 
 - [ ] **Coding agent:** plan named/open swaps, illness-only open transfer, private Reverb updates, consent, deadline, approval, history, locking and status/error contracts.
-- [ ] **Owner:** approve/adjust plan and prepare employee marketplace and Head Nurse review mock(s).
+- [ ] **Owner:** approve/adjust plan and prepare the distinct Employee and Head Nurse layouts within DS-010.
 - [ ] **Coding agent:** create API examples and tests for role visibility, 24-hour submission cutoff and expiry at affected shift start (Q-012 is answered by D-025/D-041).
 
 **Owner time budget:** 1–3h. **Dependency:** Slice 10 published assignments.
@@ -286,7 +286,7 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 
 - [ ] **Coding agent:** write a focused `/plan` for Slice 12; owner approves it before `/build`. Then integrate the separately tested bounded chain search; require every participant’s consent; atomically approve all assignments and explain each link.
 - [ ] **Coding agent:** add detection when later approved leave/assignment changes invalidate an approved exchange; persist an in-product flag for the authorized reviewer and retain history.
-- [ ] **Owner:** approve the chain-review/invalidation mock; do not decide unresolved warning recipients or renewed-consent policy here.
+- [ ] **Owner:** approve the DS-010 chain-review/invalidation state; do not decide unresolved warning recipients or renewed-consent policy here.
 - [ ] **Coding agent:** PHPUnit and Playwright A→B→C acceptance plus a later conflicting leave scenario; verify the UI flags the invalidated exchange.
 
 **Owner time budget:** 1–3h. Resolve Q-015 only as far as needed; do not invent external notification behavior. Apply TW-08 only if employer evidence confirms incompatibilities.
@@ -308,7 +308,7 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 
 - [ ] **Coding agent:** plan/approval then persist absence/replacement chain state, candidate order, 10-minute offer, accept/decline/timeout, Head Nurse approval, revalidation and shift-start cutoff.
 - [ ] **Coding agent:** implement queue/scheduled job and production worker configuration. Add simulated-time and database tests before UI work.
-- [ ] **Owner:** approve the functional absence/replacement mock; keep backend queue files separate from screen files.
+- [ ] **Owner:** approve the DS-010 absence/replacement state; keep backend queue files separate from screen files.
 
 **Owner time budget:** 1–3h. Follow D-025; Q-015 only affects unresolved later-invalidated alerts/replacement consent.
 
@@ -327,7 +327,7 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 **Slice / requirements:** Slice 14, FUN-16/23, DOD-05, HOSP-02/05, COM-06/07/08/14/15/22.
 
 - [ ] **Coding agent:** plan/approval then implement signed-in employee clock-in/out with shared numeric code, assignment ownership and rate limit; add Head Nurse correction and absence record against assignment.
-- [ ] **Owner:** approve attendance/correction mock; do not present prototype code attendance as hospital-confirmed.
+- [ ] **Owner:** approve DS-003 attendance entry and DS-011 attendance correction; do not present prototype code attendance as hospital-confirmed.
 - [ ] **Coding agent:** test ownership, duplicate punches, code failures/rate limits and correction authorization. Keep missed-clock-out policy open per Q-006.
 
 **Owner time budget:** 1–3h.
@@ -347,7 +347,7 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 **Slice / requirements:** Slice 15, FUN-17/18/19/23, TECH-06, DOD-05/08/09, HOSP-01/02/05, COM-07/08/14/22.
 
 - [ ] **Coding agent:** plan/approval then calculate planned roster hours, actual attendance hours, differences and D-012 monthly 5/5/5 premium (4/4/4 after five leave days); generate printable PDF. Do not turn differences into automatic pay/deductions.
-- [ ] **Owner:** obtain the usable Head Doctor/payroll benchmark and approve payroll report mock; do not copy private payroll data into repository.
+- [ ] **Owner:** obtain the usable Head Doctor/payroll benchmark and approve shared DS-012 payroll report and DS-006 Head Doctor dashboard; do not copy private payroll data into repository.
 - [ ] **Coding agent:** add tests for hours, premium thresholds, leave boundary, 12-hour/month edges as approved; leave overtime uncalculated until Q-014 supplies its rule.
 
 **Owner time budget:** 1–3h. If benchmark/rule is unavailable, report the exact unresolved item rather than inventing a formula.
@@ -367,7 +367,7 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 **Slice / requirements:** all implemented slices; DOD-03–09, TECH-01–06, COM-08–18/22–24, LIVE-03–07.
 
 - [ ] **Coding agent:** run the full backend/frontend/Playwright/security/dependency/ledger suite; fix release-blocking defects with tests. Verify PostgreSQL restart/data survival and queue-worker recovery.
-- [ ] **Owner:** run the browser smoke across all four roles and confirm every interface uses real backend data; compare approved mocks/screenshots in both themes and required sizes.
+- [ ] **Owner:** run the browser smoke across all four distinct dashboards (DS-003–DS-006) and shared shell (DS-013); verify the entire Employee experience is mobile-first and management views are desktop-first/responsive. Compare approved mocks/screenshots in both themes and required sizes.
 - [ ] **Owner + coding agent:** reconcile every requirement row to code, named test and live proof; leave partial/TODO where evidence is missing. Verify public URL, health, deployment SHA and production worker.
 - [ ] **Owner:** check at least 25 descriptive commits across 8 calendar days and at least 10 genuine owner-written AI_LOG entries across 8 days. Do not fabricate entries or backdate commits.
 

@@ -53,6 +53,12 @@ board or Figma.
   relationships.
 - No horizontal scroll at the smallest supported width. Long text wraps or truncates
   with the full value available (tooltip or detail view).
+- The entire Employee experience is mobile-first. Management views are desktop-first
+  and responsive; the shared application shell adapts its role-specific navigation.
+- Roster planning uses one monthly calendar workspace. Availability, preferences and
+  leave-planning inputs, generation, review/editing, validation, conflicts and
+  publication states stay in that workspace. Persistent shift configuration lives in
+  a collapsible right-side drawer that is normally closed.
 
 **Typography**
 - Only the type scale below. One primary heading per screen. Sentence case for

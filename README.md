@@ -14,21 +14,24 @@ The repository contains the React frontend and Laravel API foundation, local Doc
 | Local installation instructions | See [Installation and development](#installation-and-development); Compose startup verified during Milestone 0 |
 | Production deployment pipeline | M1 deployed from `main`; CI, GHCR publication and production deployment run automatically after passing checks on `main`. The owner retains release control by reviewing and merging PRs. |
 | Production live URL | [https://grafic-smart.me](https://grafic-smart.me) — M1 homepage and database-aware health are live; login and authenticated workflows remain unimplemented. |
-| Anonymized December 2026 roster | Transcribed in [ROSTER.md](ROSTER.md); project owner confirmed permission and sufficient anonymization for live use. Loading the roster and validating it remain pending. |
+| Anonymized December 2026 roster | Transcribed in [ROSTER.md](ROSTER.md); permission and sufficient anonymization for live use are confirmed. Production initialization through the dedicated seed script remains pending (D-046); there is no user-facing roster import. |
 
 The [requirements matrix](docs/REQUIREMENTS.md) tracks course, functional, technical and live-delivery criteria. `TODO` and `PARTIAL` there are not claims of completed implementation.
 
 ## Planned capabilities
 
-The project brief calls for:
+The approved screen inventory groups the planned user workflows as follows:
 
-- Employee accounts, one professional role per employee, separately maintained qualifications, contracted weekly hours, declared availability and leave.
-- Department roster planning by day, with required roles and staffing places; assisted proposals, manual editing, publication and notifications.
-- Shift swap and transfer requests, colleague proposals, eligibility validation, Head Nurse review, deadlines and assignment history.
-- Emergency replacement chains for absences, managed and approved by the Head Nurse.
-- Clock-in and clock-out, planned-versus-worked hours, overtime reporting and payroll export.
-- Personal and department calendars and a view of who is currently on shift.
-- Short swap chains of up to three participants, with validation of each change and detection of a later-invalidated approved exchange.
+- Four distinct dashboards for Employee, Head Nurse, Admin and Head Doctor, with a shared application shell and role-specific navigation.
+- Staff management shared by Admin and Head Nurse, with role-specific permissions for profiles, accounts, professional roles and qualifications.
+- A Head Nurse monthly roster-planning calendar for availability, preferences and leave-planning inputs, followed by assisted generation, review/editing and publication. Persistent shift configuration is in a normally closed, collapsible right-side drawer.
+- Employee dashboard and calendar experiences for current/upcoming and published personal/department shifts, colleagues and attendance. The entire Employee experience is mobile-first.
+- One shift marketplace and replacement workflow with distinct Employee and Head Nurse layouts, covering ordinary and chain exchanges, approvals, reported absences and emergency replacements.
+- Head Nurse attendance management and a shared Head Nurse/Head Doctor payroll report with role-specific export and approval actions.
+
+Management interfaces are desktop-first and responsive. The screen inventory is reserved in [the design registry](docs/design/registry.yaml), but its entries remain inactive until their mocks exist. The approved visual direction and responsive rules are in [the design guide](docs/design/DESIGN.md).
+
+The project also covers employee accounts; one professional role per employee; separately maintained qualifications; contracted weekly hours; availability and leave; required roster roles and staffing places; in-app notifications; and short exchange chains of up to three participants, with each change validated and later-invalidated approved exchanges detected. A dedicated seed script initializes the anonymized December roster in production for DOD-03. P47 has no user-facing roster import screen, upload flow or import API.
 
 These are planned requirements, not implemented features. Some workflow details and acceptance criteria remain open in the [question ledger](docs/agents/OPEN-QUESTIONS.md).
 
@@ -38,6 +41,7 @@ The rules below are project-owner-approved behavior or interview-derived require
 
 - The application serves one department. The team roster covers the whole department; there are no separate teams.
 - Each employee has one professional role. Qualifications are tracked separately, and application permissions are independent of professional role.
+- The Head Nurse enters roster-planning inputs. P47 records hospital-approved leave and does not provide an employee leave-request or leave-approval workflow (D-015, D-016).
 - The interface is Romanian. Notifications are in-app, and payroll receives a printed PDF.
 - The Head Nurse publishes a whole calendar month at a time. If staffing places are unfilled, publication shows the affected dates, shifts, roles and missing counts and requires explicit Head Nurse confirmation.
 - Swap and transfer requests are checked when submitted and checked again before Head Nurse approval. A conflict at approval blocks the change and leaves assignments intact.

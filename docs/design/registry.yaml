@@ -1,6 +1,84 @@
 # docs/design/registry.yaml — every screen and shared component, by DS- ID.
 # Plans, commits, mocks and board files use the ID (tickets don't). kind: foundation | component | screen
 # status: draft (mock drawn) | approved (confirmed on the board) | implemented | deprecated (never delete an entry)
+
+# APPROVED PROPOSED INVENTORY — screen scopes and IDs confirmed by the project owner
+# on 2026-12-08. These IDs are reserved, but are not active entries until mocks exist.
+# Drawings have not been created. Move an item into `designs` with `status: draft`
+# when its mock is drawn. DS-001 remains unchanged.
+#
+# - id: DS-002
+#   kind: screen
+#   name: Sign-in
+#   scope: Shared sign-in for all application roles.
+#   mock: docs/design/mocks/DS-002.html
+# - id: DS-003
+#   kind: screen
+#   name: Employee dashboard
+#   scope: Mobile-first; current/upcoming shift, colleagues, clock-in/out and shared
+#     numeric-code dialog.
+#   mock: docs/design/mocks/DS-003.html
+# - id: DS-004
+#   kind: screen
+#   name: Head Nurse dashboard
+#   scope: Desktop-first, responsive operational overview and pending actions.
+#   mock: docs/design/mocks/DS-004.html
+# - id: DS-005
+#   kind: screen
+#   name: Admin dashboard
+#   scope: Desktop-first, responsive overview of staff, accounts and qualifications.
+#   mock: docs/design/mocks/DS-005.html
+# - id: DS-006
+#   kind: screen
+#   name: Head Doctor dashboard
+#   scope: Desktop-first, responsive payroll review and approval overview.
+#   mock: docs/design/mocks/DS-006.html
+# - id: DS-007
+#   kind: screen
+#   name: Staff management
+#   scope: Shared Admin and Head Nurse mock with role-specific permissions;
+#     integrates account provisioning and qualification management.
+#   mock: docs/design/mocks/DS-007.html
+# - id: DS-008
+#   kind: screen
+#   name: Roster planning
+#   scope: Desktop-first, responsive monthly calendar workspace for planned/requested
+#     leave, availability and preferences; Generate Roster; review/edit; and publish.
+#     Persistent shift configuration is in a collapsible right-side drawer, normally
+#     closed. Generation results, validation, conflicts and publication confirmation
+#     are states of this screen. The Head Nurse enters planning inputs; preserve D-015
+#     and do not add an employee leave-request or approval workflow.
+#   mock: docs/design/mocks/DS-008.html
+# - id: DS-009
+#   kind: screen
+#   name: Employee calendar
+#   scope: Mobile-first personal and published department calendars, shift details
+#     and colleagues.
+#   mock: docs/design/mocks/DS-009.html
+# - id: DS-010
+#   kind: screen
+#   name: Shift marketplace and replacements
+#   scope: One mock group with distinct Employee and Head Nurse layouts; ordinary and
+#     chain exchanges, approval workflows, reported absences and emergency
+#     replacements. Employee layout is mobile-first; Head Nurse layout is
+#     desktop-first and responsive. Preserve unresolved Q-015 behavior.
+#   mock: docs/design/mocks/DS-010.html
+# - id: DS-011
+#   kind: screen
+#   name: Attendance management
+#   scope: Desktop-first, responsive Head Nurse review and correction of attendance.
+#   mock: docs/design/mocks/DS-011.html
+# - id: DS-012
+#   kind: screen
+#   name: Payroll report
+#   scope: Shared Head Nurse and Head Doctor layout with role-specific export and
+#     approval actions; desktop-first and responsive.
+#   mock: docs/design/mocks/DS-012.html
+# - id: DS-013
+#   kind: component
+#   name: Application shell
+#   scope: Shared component with role-specific navigation and responsive layouts.
+
 designs:
   - id: DS-001
     kind: screen

@@ -49,6 +49,8 @@
 - D-042 · Record attendance using a numeric code
 - D-043 · Use a shared attendance code for signed-in employees
 - D-025 · Head Nurse approval for shift changes and replacement chains
+- D-045 · Confirmed screen inventory and role-responsive experience
+- D-046 · Initialize the anonymized roster with a dedicated production seed script
 
 ## D-001 · Standalone frontend and REST backend
 - **Status:** approved
@@ -425,4 +427,22 @@
 - **Rule:** A shift change must be requested at least 24 hours before the shift, pass automatic scheduling-rule validation and receive one approval from the Head Nurse, who fulfills P47's operational manager approval function. The Head Doctor does not receive shift-approval permission solely to match P47's generic Manager title. Do not approve automatically. Every participant must consent to a multi-person chain. The Head Nurse manages emergency replacement chains, including starting and ordering offers and approving the accepted replacement. Keep each emergency replacement offer open for 10 minutes. If no candidate accepts, the Head Nurse covers the shift.
 - **Why:** The Head Nurse is responsible for daily roster operations and emergency coverage in the hospital hierarchy.
 - **Evidence:** Project owner's answers to questions 95 and the hospital-specific role-mapping instructions on 2026-12-08; retains the 24-hour notice, consent, timing and fallback constraints previously confirmed in D-011.
+- **Source:** user · confidence high
+
+## D-045 · Confirmed screen inventory and role-responsive experience
+- **Status:** approved
+- **Date:** 2026-12-08
+- **Confirmed:** 2026-12-08
+- **Rule:** Use the project-owner-confirmed DS-002–DS-013 inventory and scopes in `docs/design/registry.yaml`; DS-001 remains unchanged. Keep DS-002–DS-012 as user workflow screens and DS-013 as the shared application-shell component. Each role has a distinct dashboard. The whole Employee experience is mobile-first; management interfaces are desktop-first and responsive. Reuse a screen across implementation slices where appropriate; dialogs, drawers, actions and workflow states are part of their owning screen, not separate screens. Registry entries remain inactive until their mocks exist.
+- **Why:** The confirmed inventory groups screens by actual user workflows and gives the design and implementation plans stable screen references.
+- **Evidence:** Project owner's confirmed inventory and instruction on 2026-12-08.
+- **Source:** user · confidence high
+
+## D-046 · Initialize the anonymized roster with a dedicated production seed script
+- **Status:** approved
+- **Date:** 2026-12-08
+- **Confirmed:** 2026-12-08
+- **Rule:** Keep DOD-03 in scope and load the permitted anonymized monthly roster into the production database through a dedicated seed script. This is demo-data initialization; it does not add a user-facing roster import screen, upload functionality or import API.
+- **Why:** DOD-03 requires the real anonymized monthly roster to be loaded live, while the project owner explicitly excluded user-facing import functionality.
+- **Evidence:** Project owner's approval and clarification on 2026-12-08.
 - **Source:** user · confidence high

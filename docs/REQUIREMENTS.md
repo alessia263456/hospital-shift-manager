@@ -94,7 +94,7 @@ Branch verification record (2026-12-06): frontend typecheck, lint, build to `/tm
 |---|---|---|---|---|---|
 | DOD-01 | Interview the real manager on planning, swaps, qualifications, limits, rest and absences | OK | `INTERVIEW.md:1-268` | — | Dated manager interview and recorded agreement to notes and project use. |
 | DOD-02 | Interview three employees about adoption | OK | `INTERVIEW.md:270-628` | — | Three dated employee interviews with recorded agreement to notes and project use. |
-| DOD-03 | Obtain one real anonymized monthly roster and load it live | PARTIAL | ROSTER.md:1; permission/anonymization confirmed by project owner 2026-12-08 | — | Permission and sufficient anonymization are confirmed; loading the roster live remains pending. |
+| DOD-03 | Obtain one real anonymized monthly roster and load it live | PARTIAL | ROSTER.md:1; permission/anonymization confirmed by project owner 2026-12-08 | — | Permission and sufficient anonymization are confirmed; production loading through the dedicated seed script remains pending (D-046). No user-facing import screen, upload flow or import API is in scope. |
 | DOD-04 | At least five real employees or colleagues in role complete swaps on live | TODO | Project owner confirms this as a planned delivery action (2026-12-08) | — | Pending: complete live swaps and retain anonymized evidence. |
 | DOD-05 | Test every rule | TODO | — | — | Link named passing tests to each confirmed rule. |
 | DOD-06 | Find a short swap chain in a constructed test | TODO | — | — | Run the named chain test. |
@@ -119,7 +119,7 @@ Branch verification record (2026-12-06): frontend typecheck, lint, build to `/tm
 | COM-01 | Install Graffino base rules, glossary and knowledge ledger | PARTIAL | AGENTS.md:1 | — | Run ledger-lint.py in CI. |
 | COM-02 | Document backend API and register C-entry | PARTIAL | docs/API.md:1 | — | Compare implemented routes and examples with C-001. |
 | COM-03 | Version relational migrations with at least six genuinely related tables | TODO | — | — | Inspect schema and apply migrations to an empty PostgreSQL database. |
-| COM-04 | Seed real anonymized data | TODO | — | — | Compare seeded data with ROSTER.md. |
+| COM-04 | Seed real anonymized data | TODO | — | — | Compare production-seeded data with ROSTER.md; use the approved dedicated seed script (D-046), not user-facing import. |
 | COM-05 | Start all local services with docker compose up | OK | `compose.yaml` | `docker compose up --build -d` | Verified locally: frontend, Laravel API and PostgreSQL reached running/healthy state. |
 | COM-06 | Implement hashed passwords and server-checked role permissions | TODO | — | — | Exercise protected routes for each role, including 401 and 403 cases. |
 | COM-07 | Validate all input and protect against SQL injection and XSS | TODO | — | — | Exercise invalid inputs and safe rendering in a live demonstration. |
