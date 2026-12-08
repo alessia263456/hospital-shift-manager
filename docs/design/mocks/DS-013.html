@@ -1,0 +1,623 @@
+<!doctype html>
+<html lang="ro" data-theme="light" data-role="head_nurse">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>DS-013 · Grafic Smart</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --color-background: #F6F4FF;
+        --color-surface: #FFFFFF;
+        --color-surface-elevated: #FFFFFF;
+        --color-text-primary: #282F59;
+        --color-text-secondary: #626880;
+        --color-border: #DCD8F1;
+        --color-neutral: #F2F3F6;
+        --color-accent-primary: #5850EC;
+        --color-accent-primary-text: #FFFFFF;
+        --color-selection: #EDE8FF;
+        --space-1: 4px;
+        --space-2: 8px;
+        --space-3: 12px;
+        --space-4: 16px;
+        --space-5: 24px;
+        --space-6: 32px;
+        --target-touch: 44px;
+        --type-section-size: 20px;
+        --type-data-size: 14px;
+        --type-data-line: 20px;
+        --sidebar-collapsed-width: calc(var(--space-6) + var(--target-touch));
+        --mobile-nav-reserve: calc(var(--target-touch) + var(--space-1) + var(--type-data-line) + var(--space-2) + var(--space-2) + env(safe-area-inset-bottom));
+        --radius-control: 6px;
+        --radius-card: 8px;
+        --radius-dialog: 12px;
+        --shadow-elevated: 0 2px 8px rgba(40, 47, 89, 0.10);
+        --motion-quick: 120ms;
+        --motion-standard: 180ms;
+        --motion-easing: cubic-bezier(0.2, 0, 0, 1);
+        --font-family: "Instrument Sans", sans-serif;
+      }
+
+      html[data-theme="dark"] {
+        color-scheme: dark;
+        --color-background: #171925;
+        --color-surface: #202334;
+        --color-surface-elevated: #292D42;
+        --color-text-primary: #F0EFF8;
+        --color-text-secondary: #A8ADC3;
+        --color-border: #363B52;
+        --color-neutral: #292D42;
+        --color-accent-primary: #918AFF;
+        --color-accent-primary-text: #171925;
+        --color-selection: #34314F;
+      }
+
+      * { box-sizing: border-box; }
+      html, body { width: 100%; height: 100%; margin: 0; }
+      body {
+        overflow: hidden;
+        min-height: 100vh;
+        min-height: 100dvh;
+        background: var(--color-background);
+        color: var(--color-text-primary);
+        font-family: var(--font-family);
+        font-size: 15px;
+        line-height: 22px;
+      }
+      button, a { color: inherit; font: inherit; }
+      button { cursor: pointer; }
+      a { text-decoration: none; }
+      button:focus-visible, a:focus-visible, summary:focus-visible {
+        outline: var(--space-1) solid var(--color-accent-primary);
+        outline-offset: var(--space-1);
+      }
+      .icon-button {
+        display: grid;
+        width: var(--target-touch);
+        height: var(--target-touch);
+        flex: 0 0 var(--target-touch);
+        place-items: center;
+        border: 0;
+        border-radius: var(--radius-control);
+        background: transparent;
+        color: var(--color-text-primary);
+      }
+      .icon-button:hover { background: var(--color-selection); }
+      .icon-button svg { width: var(--type-section-size); height: var(--type-section-size); }
+      .header-actions .icon-button { border-radius: 50%; background: var(--color-neutral); }
+      .header-actions .icon-button:hover { background: var(--color-selection); }
+
+      .desktop-shell {
+        display: grid;
+        width: 100%;
+        height: 100vh;
+        height: 100dvh;
+        grid-template-rows: auto minmax(0, 1fr);
+        background: var(--color-background);
+      }
+      .desktop-header {
+        display: flex;
+        min-width: 0;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-5);
+        padding: var(--space-4) var(--space-5);
+        background: var(--color-surface);
+        border-bottom: thin solid var(--color-border);
+      }
+      .header-brand {
+        display: flex;
+        min-width: 0;
+        align-items: center;
+        gap: var(--space-4);
+      }
+      .product-name {
+        flex: 0 0 auto;
+        color: var(--color-text-primary);
+        font-size: 20px;
+        line-height: 28px;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .header-divider { align-self: stretch; border-inline-start: thin solid var(--color-border); }
+      .department-name {
+        min-width: 0;
+        overflow-wrap: anywhere;
+        color: var(--color-text-secondary);
+        font-size: 14px;
+        line-height: 22px;
+      }
+      .header-actions { display: flex; flex: 0 0 auto; align-items: center; gap: var(--space-2); }
+      .desktop-workspace {
+        display: grid;
+        min-height: 0;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 4fr);
+      }
+      .desktop-sidebar {
+        display: flex;
+        min-width: 0;
+        min-height: 0;
+        flex-direction: column;
+        padding: var(--space-4);
+        overflow: hidden;
+        background: var(--color-surface);
+        border-inline-end: thin solid var(--color-border);
+      }
+      .sidebar-menu-heading {
+        display: flex;
+        min-height: var(--target-touch);
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-2);
+        margin-bottom: var(--space-3);
+      }
+      .sidebar-menu-heading span {
+        max-width: 100%;
+        overflow: hidden;
+        color: var(--color-text-secondary);
+        font-size: 12px;
+        line-height: 16px;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .desktop-shell[data-collapsed="true"] .collapse-button svg { transform: rotate(180deg); }
+      .sidebar-nav { display: none; min-width: 0; gap: var(--space-1); }
+      html[data-role="employee"] [data-role-menu="employee"],
+      html[data-role="head_nurse"] [data-role-menu="head_nurse"],
+      html[data-role="head_doctor"] [data-role-menu="head_doctor"],
+      html[data-role="admin"] [data-role-menu="admin"] { display: grid; }
+      .nav-link {
+        display: flex;
+        width: 100%;
+        min-width: 0;
+        min-height: var(--target-touch);
+        align-items: center;
+        gap: var(--space-3);
+        padding: var(--space-2) var(--space-3);
+        border-radius: var(--radius-control);
+        color: var(--color-text-secondary);
+      }
+      .nav-link:hover { background: var(--color-neutral); }
+      .nav-link[aria-current="page"] {
+        background: var(--color-selection);
+        color: var(--color-accent-primary);
+        font-weight: 600;
+      }
+      html[data-theme="dark"] .nav-link[aria-current="page"] { color: var(--color-text-primary); }
+      html[data-theme="dark"] .nav-link[aria-current="page"] svg { color: var(--color-accent-primary); }
+      .nav-link svg { width: var(--type-section-size); height: var(--type-section-size); flex: 0 0 var(--type-section-size); }
+      .nav-text {
+        min-width: 0;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .sidebar-spacer { flex: 1; }
+      .sidebar-account {
+        display: flex;
+        min-width: 0;
+        align-items: center;
+        gap: var(--space-3);
+        overflow: hidden;
+        padding-top: var(--space-4);
+        border-top: thin solid var(--color-border);
+      }
+      .sidebar-logout {
+        display: flex;
+        width: 100%;
+        min-height: var(--target-touch);
+        align-items: center;
+        gap: var(--space-2);
+        margin-top: var(--space-2);
+        padding: var(--space-2) var(--space-3);
+        border: 0;
+        border-radius: var(--radius-control);
+        background: transparent;
+        color: var(--color-text-primary);
+        text-align: start;
+      }
+      .sidebar-logout:hover { background: var(--color-neutral); color: var(--color-text-primary); }
+      .sidebar-logout svg { width: var(--type-section-size); height: var(--type-section-size); flex: 0 0 var(--type-section-size); }
+      .logout-label {
+        min-width: 0;
+        max-width: 100%;
+        overflow: hidden;
+        color: var(--color-text-primary);
+        font-size: 12px;
+        line-height: 16px;
+        font-weight: 400;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .avatar {
+        display: grid;
+        width: var(--target-touch);
+        height: var(--target-touch);
+        flex: 0 0 var(--target-touch);
+        place-items: center;
+        border-radius: 50%;
+        background: var(--color-selection);
+        color: var(--color-text-primary);
+        font-size: 14px;
+        line-height: 20px;
+        font-weight: 600;
+      }
+      .account-copy {
+        min-width: 0;
+        max-width: 100%;
+        flex: 1;
+        overflow: hidden;
+      }
+      .account-name { overflow-wrap: anywhere; color: var(--color-text-primary); font-size: 14px; line-height: 22px; font-weight: 600; }
+      .account-role, .account-department { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
+      .sidebar-account .account-name, .sidebar-account .account-role { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .desktop-main-column { display: flex; min-width: 0; min-height: 0; flex-direction: column; background: var(--color-background); }
+      .desktop-main { min-height: 0; flex: 1; background: var(--color-background); }
+      .desktop-footer {
+        padding: var(--space-3) var(--space-5);
+        color: var(--color-text-secondary);
+        font-size: 12px;
+        line-height: 16px;
+      }
+      .desktop-shell[data-collapsed="true"] .desktop-workspace { grid-template-columns: var(--sidebar-collapsed-width) minmax(0, 1fr); }
+      .desktop-shell[data-collapsed="true"] .desktop-sidebar { align-items: stretch; padding-inline: var(--space-4); }
+      .desktop-shell[data-collapsed="true"] .sidebar-menu-heading span,
+      .desktop-shell[data-collapsed="true"] .nav-text,
+      .desktop-shell[data-collapsed="true"] .account-copy,
+      .desktop-shell[data-collapsed="true"] .logout-label { max-width: 0; opacity: 0; }
+      .desktop-shell[data-collapsed="true"] .sidebar-nav { width: 100%; }
+      .desktop-shell[data-collapsed="true"] .nav-link { justify-content: flex-start; gap: 0; padding-inline-start: var(--space-3); padding-inline-end: var(--space-1); }
+      .desktop-shell[data-collapsed="true"] .sidebar-logout { align-self: center; width: var(--target-touch); justify-content: center; padding-inline: 0; }
+
+      .mobile-shell { display: none; }
+      .account-menu { position: relative; }
+      .account-trigger { border-radius: 50%; background: var(--color-neutral); }
+      .account-menu > summary { display: grid; width: var(--target-touch); height: var(--target-touch); place-items: center; list-style: none; cursor: pointer; }
+      .account-menu > summary::-webkit-details-marker { display: none; }
+      .account-menu[open] > summary { background: var(--color-selection); }
+      .account-popover {
+        position: absolute;
+        z-index: 2;
+        top: calc(100% + var(--space-2));
+        right: 0;
+        width: max-content;
+        min-width: calc(var(--target-touch) + var(--space-6) + var(--space-6) + var(--space-6) + var(--space-6));
+        max-width: calc(100vw - var(--space-5) - var(--space-5));
+        max-height: calc(100dvh - var(--space-5) - var(--space-5));
+        overflow: auto;
+        padding: var(--space-4);
+        border-radius: var(--radius-card);
+        background: var(--color-surface-elevated);
+        box-shadow: var(--shadow-elevated);
+      }
+      .popover-identity { display: flex; align-items: center; gap: var(--space-3); padding-bottom: var(--space-4); }
+      .popover-divider { border-top: thin solid var(--color-border); margin-block: var(--space-3); }
+      .popover-action {
+        display: flex;
+        width: 100%;
+        min-height: var(--target-touch);
+        align-items: center;
+        gap: var(--space-3);
+        padding: var(--space-2) var(--space-3);
+        border: 0;
+        border-radius: var(--radius-control);
+        background: transparent;
+        color: var(--color-text-primary);
+        text-align: start;
+      }
+      .popover-action:hover { background: var(--color-selection); }
+      .popover-action svg { width: var(--type-section-size); height: var(--type-section-size); flex: 0 0 var(--type-section-size); }
+      .mobile-main { min-height: 0; background: var(--color-background); }
+      .mobile-footer {
+        position: relative;
+        z-index: 1;
+        margin-bottom: var(--mobile-nav-reserve);
+        padding: var(--space-3) var(--space-4);
+        color: var(--color-text-secondary);
+        font-size: 12px;
+        line-height: 16px;
+      }
+      .mobile-bottom-nav {
+        position: fixed;
+        z-index: 1;
+        inset-inline: 0;
+        bottom: 0;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        padding: var(--space-2);
+        background: var(--color-accent-primary);
+        color: var(--color-accent-primary-text);
+      }
+      .mobile-nav-link {
+        display: grid;
+        min-width: 0;
+        min-height: var(--target-touch);
+        justify-items: center;
+        align-content: center;
+        gap: var(--space-1);
+        border-radius: var(--radius-control);
+        color: var(--color-accent-primary-text);
+        font-size: var(--type-data-size);
+        line-height: var(--type-data-line);
+        font-weight: 500;
+        text-align: center;
+      }
+      .mobile-nav-icon {
+        display: grid;
+        width: calc(var(--target-touch) + var(--space-4));
+        height: var(--target-touch);
+        place-items: center;
+        border-radius: var(--radius-dialog);
+      }
+      .mobile-nav-icon svg { width: var(--type-section-size); height: var(--type-section-size); }
+      .mobile-nav-link[aria-current="page"] .mobile-nav-icon {
+        background: var(--color-selection);
+        color: var(--color-text-primary);
+      }
+      .mobile-nav-link:hover .mobile-nav-icon { background: var(--color-selection); color: var(--color-text-primary); }
+
+      @media (min-width: 640px) and (max-width: 1023px) {
+        .desktop-workspace { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); }
+        .desktop-header { gap: var(--space-3); padding-inline: var(--space-4); }
+        .header-brand { gap: var(--space-3); }
+        .product-name { font-size: 16px; line-height: 24px; }
+        .desktop-sidebar { padding: var(--space-3); }
+      }
+      @media (max-width: 639px) {
+        .desktop-shell { display: none; }
+        .mobile-shell {
+          display: grid;
+          width: 100%;
+          height: 100vh;
+          height: 100dvh;
+          grid-template-rows: auto minmax(0, 1fr) auto;
+          background: var(--color-background);
+        }
+        .mobile-header {
+          position: relative;
+          z-index: 1;
+          display: flex;
+          min-width: 0;
+          align-items: center;
+          justify-content: space-between;
+          gap: var(--space-3);
+          padding: calc(var(--space-3) + env(safe-area-inset-top)) calc(var(--space-4) + env(safe-area-inset-right)) var(--space-3) calc(var(--space-4) + env(safe-area-inset-left));
+          background: var(--color-surface);
+          border-bottom: thin solid var(--color-border);
+        }
+        .mobile-brand { color: var(--color-text-primary); font-size: 20px; line-height: 28px; font-weight: 600; white-space: nowrap; }
+        .mobile-header-actions { display: flex; flex: 0 0 auto; align-items: center; gap: var(--space-2); }
+        .mobile-account-menu .account-popover {
+          position: fixed;
+          inset-inline: calc(var(--space-3) + env(safe-area-inset-left)) calc(var(--space-3) + env(safe-area-inset-right));
+          top: calc(var(--target-touch) + var(--space-3) + var(--space-3) + var(--space-3) + env(safe-area-inset-top));
+          width: auto;
+          min-width: 0;
+          max-width: none;
+          max-height: calc(100dvh - var(--space-5) - var(--space-5) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+        }
+        .mobile-header .icon-button, .mobile-header .account-trigger { border-radius: 50%; background: var(--color-neutral); }
+        .mobile-header .account-menu[open] > summary { background: var(--color-selection); }
+        .mobile-bottom-nav { padding-bottom: calc(var(--space-2) + env(safe-area-inset-bottom)); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0ms !important; animation-duration: 0ms !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="desktop-shell" data-collapsed="false">
+      <header class="desktop-header">
+        <div class="header-brand">
+          <span class="product-name">Grafic Smart</span>
+          <span class="header-divider" aria-hidden="true"></span>
+          <span class="department-name">Secția de chirurgie</span>
+        </div>
+        <div class="header-actions" role="group" aria-label="Acțiuni principale">
+          <button class="icon-button" type="button" data-theme-toggle aria-label="Schimbă tema" title="Schimbă tema" aria-pressed="false">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
+          </button>
+          <button class="icon-button" type="button" aria-label="Notificări" title="Notificări">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12h4"/></svg>
+          </button>
+          <details class="account-menu desktop-account-menu">
+            <summary class="icon-button account-trigger" aria-label="Deschide meniul contului" title="Contul meu">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+            </summary>
+            <div class="account-popover">
+              <div class="popover-identity">
+                <span class="avatar" aria-hidden="true">EP</span>
+                <div class="account-copy">
+                  <div class="account-name">Elena Popescu</div>
+            <div class="account-role" data-role-name title="Asistentă șefă">Asistentă șefă</div>
+                  <div class="account-department">Secția de chirurgie</div>
+                </div>
+              </div>
+              <div class="popover-divider" aria-hidden="true"></div>
+              <button class="popover-action" type="button" aria-label="Deconectare" title="Deconectare">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17l5-5-5-5m5 5H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg>
+                Deconectare
+              </button>
+            </div>
+          </details>
+        </div>
+      </header>
+
+      <div class="desktop-workspace">
+        <aside class="desktop-sidebar" id="sidebar-navigation" aria-label="Navigare principală">
+          <div class="sidebar-menu-heading">
+            <span>MENIU</span>
+            <button class="icon-button collapse-button" type="button" aria-label="Restrânge meniul" title="Restrânge meniul" aria-expanded="true" aria-controls="sidebar-navigation">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18m6-12-3 3 3 3"/></svg>
+            </button>
+          </div>
+
+          <nav class="sidebar-nav" data-role-menu="employee" aria-label="Meniu angajat">
+            <a class="nav-link" href="#" aria-label="Acasă" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z"/></svg><span class="nav-text">Acasă</span></a>
+            <a class="nav-link" href="#" aria-label="Calendar"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M7 2v4m10-4v4M3 9h18"/></svg><span class="nav-text">Calendar</span></a>
+            <a class="nav-link" href="#" aria-label="Schimburi"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16M4 12h16M4 19h16"/><circle cx="8" cy="5" r="2" fill="currentColor"/><circle cx="16" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="19" r="2" fill="currentColor"/></svg><span class="nav-text">Schimburi</span></a>
+          </nav>
+
+          <nav class="sidebar-nav" data-role-menu="head_nurse" aria-label="Meniu asistentă șefă">
+            <a class="nav-link" href="#" aria-label="Panou" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="5" rx="1"/><rect x="13" y="10" width="8" height="11" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/></svg><span class="nav-text">Panou</span></a>
+            <a class="nav-link" href="#" aria-label="Planificare"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M7 2v4m10-4v4M3 9h18M7 13h3m-3 4h6"/></svg><span class="nav-text">Planificare</span></a>
+            <a class="nav-link" href="#" aria-label="Personal"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3"/><path d="M3 20v-1a6 6 0 0 1 12 0v1M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v1"/></svg><span class="nav-text">Personal</span></a>
+            <a class="nav-link" href="#" aria-label="Schimburi"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16M4 12h16M4 19h16"/><circle cx="8" cy="5" r="2" fill="currentColor"/><circle cx="16" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="19" r="2" fill="currentColor"/></svg><span class="nav-text">Schimburi</span></a>
+            <a class="nav-link" href="#" aria-label="Prezență"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V5m0 14h16M8 15l3-4 3 2 5-7"/></svg><span class="nav-text">Prezență</span></a>
+            <a class="nav-link" href="#" aria-label="Salarizare"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-13 5h4"/></svg><span class="nav-text">Salarizare</span></a>
+          </nav>
+
+          <nav class="sidebar-nav" data-role-menu="head_doctor" aria-label="Meniu medic șef">
+            <a class="nav-link" href="#" aria-label="Panou" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="5" rx="1"/><rect x="13" y="10" width="8" height="11" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/></svg><span class="nav-text">Panou</span></a>
+            <a class="nav-link" href="#" aria-label="Graficul secției"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M7 2v4m10-4v4M3 9h18"/></svg><span class="nav-text">Graficul secției</span></a>
+            <a class="nav-link" href="#" aria-label="Personal"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3"/><path d="M3 20v-1a6 6 0 0 1 12 0v1M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v1"/></svg><span class="nav-text">Personal</span></a>
+            <a class="nav-link" href="#" aria-label="Salarizare"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-13 5h4"/></svg><span class="nav-text">Salarizare</span></a>
+          </nav>
+
+          <nav class="sidebar-nav" data-role-menu="admin" aria-label="Meniu administrator">
+            <a class="nav-link" href="#" aria-label="Panou" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="5" rx="1"/><rect x="13" y="10" width="8" height="11" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/></svg><span class="nav-text">Panou</span></a>
+            <a class="nav-link" href="#" aria-label="Personal"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3"/><path d="M3 20v-1a6 6 0 0 1 12 0v1M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v1"/></svg><span class="nav-text">Personal</span></a>
+            <a class="nav-link" href="#" aria-label="Calificări"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3 2.5 5.2 5.7.8-4.1 4 .9 5.7-5-2.7-5 2.7.9-5.7-4.1-4 5.7-.8z"/></svg><span class="nav-text">Calificări</span></a>
+            <a class="nav-link" href="#" aria-label="Conturi"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8m-8 4h8m-8 4h5"/></svg><span class="nav-text">Conturi</span></a>
+          </nav>
+
+          <div class="sidebar-spacer"></div>
+          <div class="sidebar-account">
+            <span class="avatar" aria-hidden="true">EP</span>
+            <div class="account-copy">
+              <div class="account-name">Elena Popescu</div>
+              <div class="account-role" data-role-name>Asistentă șefă</div>
+            </div>
+          </div>
+          <button class="sidebar-logout" type="button" aria-label="Deconectare" title="Deconectare">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17l5-5-5-5m5 5H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg>
+            <span class="logout-label">Deconectare</span>
+          </button>
+        </aside>
+
+        <div class="desktop-main-column">
+          <main class="desktop-main" aria-label="Conținut principal"></main>
+          <footer class="desktop-footer">Grafic Smart</footer>
+        </div>
+      </div>
+    </div>
+
+    <div class="mobile-shell">
+      <header class="mobile-header">
+        <span class="mobile-brand">Grafic Smart</span>
+        <div class="mobile-header-actions">
+          <button class="icon-button" type="button" aria-label="Notificări" title="Notificări">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12h4"/></svg>
+          </button>
+          <details class="account-menu mobile-account-menu">
+            <summary class="icon-button account-trigger" aria-label="Deschide meniul contului" title="Contul meu">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+            </summary>
+            <div class="account-popover">
+              <div class="popover-identity">
+                <span class="avatar" aria-hidden="true">AM</span>
+                <div class="account-copy">
+                  <div class="account-name">Alexandra Maria Popescu-Ionescu</div>
+                  <div class="account-role">Angajat</div>
+                  <div class="account-department">Secția de chirurgie</div>
+                </div>
+              </div>
+              <div class="popover-divider" aria-hidden="true"></div>
+              <button class="popover-action" type="button" data-theme-toggle aria-pressed="false" title="Schimbă tema">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
+                Schimbă tema
+              </button>
+              <button class="popover-action" type="button" aria-label="Deconectare" title="Deconectare">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17l5-5-5-5m5 5H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg>
+                Deconectare
+              </button>
+            </div>
+          </details>
+        </div>
+      </header>
+      <main class="mobile-main" aria-label="Conținut principal"></main>
+      <footer class="mobile-footer">Grafic Smart</footer>
+      <nav class="mobile-bottom-nav" aria-label="Navigare principală">
+        <a class="mobile-nav-link" href="#" aria-current="page" aria-label="Acasă, pagina curentă">
+          <span class="mobile-nav-icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z"/></svg></span>
+          <span>Acasă</span>
+        </a>
+        <a class="mobile-nav-link" href="#" aria-label="Calendar">
+          <span class="mobile-nav-icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M7 2v4m10-4v4M3 9h18"/></svg></span>
+          <span>Calendar</span>
+        </a>
+        <a class="mobile-nav-link" href="#" aria-label="Schimburi">
+          <span class="mobile-nav-icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16M4 12h16M4 19h16"/><circle cx="8" cy="5" r="2" fill="currentColor"/><circle cx="16" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="19" r="2" fill="currentColor"/></svg></span>
+          <span>Schimburi</span>
+        </a>
+      </nav>
+    </div>
+
+    <script>
+      const shell = document.querySelector(".desktop-shell");
+      const collapseButton = document.querySelector(".collapse-button");
+      const themeToggles = document.querySelectorAll("[data-theme-toggle]");
+      const accountMenus = document.querySelectorAll(".account-menu");
+      document.querySelectorAll(".nav-link").forEach((link) => { link.title = link.getAttribute("aria-label"); });
+      const roleNames = {
+        employee: "Angajat",
+        head_nurse: "Asistentă șefă",
+        head_doctor: "Medic șef",
+        admin: "Administrator",
+      };
+
+      const previewParameters = new URLSearchParams(window.location.search);
+      if (previewParameters.get("theme") === "dark") document.documentElement.dataset.theme = "dark";
+      const updateThemeState = () => {
+        const darkTheme = document.documentElement.dataset.theme === "dark";
+        themeToggles.forEach((toggle) => {
+          toggle.setAttribute("aria-pressed", String(darkTheme));
+          toggle.setAttribute("aria-label", darkTheme ? "Tema întunecată activă" : "Tema luminoasă activă");
+          toggle.title = darkTheme ? "Tema întunecată activă" : "Tema luminoasă activă";
+        });
+      };
+      updateThemeState();
+      const requestedRole = previewParameters.get("role");
+      if (requestedRole && roleNames[requestedRole]) {
+        document.documentElement.dataset.role = requestedRole;
+        document.querySelectorAll("[data-role-name]").forEach((label) => {
+          label.textContent = roleNames[requestedRole];
+          label.title = roleNames[requestedRole];
+        });
+      }
+
+      collapseButton.addEventListener("click", () => {
+        const collapsed = shell.dataset.collapsed !== "true";
+        shell.dataset.collapsed = String(collapsed);
+        collapseButton.setAttribute("aria-expanded", String(!collapsed));
+        collapseButton.setAttribute("aria-label", collapsed ? "Extinde meniul" : "Restrânge meniul");
+        collapseButton.title = collapsed ? "Extinde meniul" : "Restrânge meniul";
+      });
+
+      themeToggles.forEach((button) => {
+        button.addEventListener("click", () => {
+          const darkTheme = document.documentElement.dataset.theme !== "dark";
+          document.documentElement.dataset.theme = darkTheme ? "dark" : "light";
+          updateThemeState();
+        });
+      });
+
+      document.addEventListener("pointerdown", (event) => {
+        accountMenus.forEach((menu) => {
+          if (menu.open && !menu.contains(event.target)) menu.open = false;
+        });
+      });
+      document.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape") return;
+        accountMenus.forEach((menu) => {
+          if (!menu.open) return;
+          menu.open = false;
+          menu.querySelector("summary").focus();
+        });
+      });
+    </script>
+  </body>
+</html>

@@ -86,3 +86,9 @@ designs:
     source: frontend/src/App.tsx
     mock: docs/design/mocks/DS-001.html
     notes: Text-only foundation placeholder using browser defaults; no product workflow is implied.
+  - id: DS-013
+    kind: component
+    status: approved
+    source: docs/design/mocks/DS-013.html
+    mock: docs/design/mocks/DS-013.html
+    notes: Shared application shell with desktop management and mobile Employee variants. Approved by the project owner on 2026-12-08.
