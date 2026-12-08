@@ -1,0 +1,294 @@
+# P47 implementation roadmap
+
+**Status: Approved with final adjustments on 2026-12-08.** This roadmap is approved as the stable milestone and vertical-slice structure. Daily task dates remain to be set in `docs/DAILY-PLAN.md` after the project owner provides availability. This approval does not authorize implementation; each slice still requires its own `/plan` and approval before `/build`.
+
+**Planning baseline:** 2026-12-08, branch `chore/p47-course-audit-reconciliation`.
+
+## Purpose and working method
+
+Deliver P47 as major milestones made of small vertical slices. Each slice can be separately planned, approved, built, tested and reviewed. Every user-facing slice ends with a usable interface connected to its real backend and a browser-verifiable scenario. No slice is complete based on backend-only or mock-only work.
+
+After the roadmap approval, the project owner will complete a separate design interview. This is not a restart of the requirements interview. It will establish screen scopes and precede any mock creation. No visual style, token direction, or new mock is proposed in this roadmap. Once the relevant mock is approved, backend contracts, migrations, business logic and automated tests can proceed while the owner works on subsequent mocks; frontend implementation starts only after its screen mock is approved, following `docs/design/DESIGN.md`. Keep work in separate branches or clearly separated file ownership: backend/API/migrations/tests versus design interview/mock files and screenshots; integrate only after the contract is agreed. Avoid simultaneous edits to the same API docs, ledger entries, or shared screen component; nominate one owner for those integration files per slice.
+
+The interview questionnaire remains paused at answer 111. Resolve open questions only as the relevant slice approaches. Do not infer hospital policy. Preserve approved decisions and never mark a requirement complete without code, named tests and applicable live evidence.
+
+## Evidence-based starting point
+
+The working tree was clean before this plan file was created. `git fetch --all --prune` succeeded. The branch has no upstream, so plain `git pull --ff-only` could not select a target; `git pull --ff-only origin main` reported “Already up to date.”
+
+The current repository is a deployed foundation rather than a working shift-management application:
+
+- **Implemented with evidence:** local Compose foundation; GitHub Actions CI with PostgreSQL, PHPUnit, PHP lint, TypeScript, frontend lint/build and ledger lint; production SHA-tagged images and automatic main deployment; HTTPS homepage, database-aware health check, HSTS/CSP, persistent database volume, migration-before-activation deployment.
+- **Partial:** the December 13 live checkpoint (homepage is live, login is missing); session and secret protections (production secrets, headers and DB roles are addressed, Sanctum session/CSRF behavior is not); role-specific live smoke checks; PostgreSQL persistence (volume exists, restart/data-survival check is not recorded); real roster acquisition (permission and anonymization are confirmed, but the roster is not loaded live).
+- **Missing in code:** authentication routes, application roles, feature screens, scheduling API, marketplace, attendance/payroll workflows and Playwright E2E coverage. The API route file is empty. The only migrations are Laravel users, cache and jobs tables; there is no department schema. The only backend feature test file tests `/health`. The frontend is a text-only placeholder. The screen registry contains only implemented DS-001.
+- **External or owner evidence still needed:** five live swap participants; Head Doctor rule validation; a usable payroll benchmark and reconciliation; live demo feedback and submission/video actions. LIVE-01 is now recorded `OK`: the project owner reports reserving P47 on December 3, and a screenshot supplied December 8 shows “ai primit P47.” The screenshot itself is not stored in the repository because it contains personal details. The repository records interviews with the manager and three employees as complete. The cost alert is owner-verified.
+- **Course sources:** all four required PDFs are present. Poppler is unavailable in this environment, so the existing PDF.js extracts and rendered-page record documented in `docs/agents/COURSE-SOURCES.md` were used. The catalog and Lab 2 call for early live login, CI and schema, followed by evidenced musts and twist work. Lab 1 requires approved mocks before UI implementation and mock-matched screenshots.
+
+The requirements matrix already distinguishes `OK`, `PARTIAL` and `TODO`; keep that standard. Current `OK` rows include LIVE-01/03/04/06, M1-01/02/03/05/06/07/08/09/10, COM-05/12 and DOD-01/02. Its partial and missing rows should change only when implementation, named tests and applicable live or external evidence exist.
+
+## Priorities and recommended design work
+
+1. **Authentication and December 13 checkpoint first.** Keep login, protected access, CI and initial relational schema on the critical path.
+2. **Assisted roster generation is the first major product milestone after authentication.** Build its input screens incrementally; do not wait for all administrative workflows.
+3. **Implement and test the short-chain search early.** Begin the pure search algorithm as soon as the shared validator exists. It can be developed and tested against constructed schedules while roster UI work proceeds; integrate and expose it after published assignments and basic swap requests exist.
+4. **Publish a minimal roster and give employees calendar access before opening assignment exchange.** This provides a real published assignment foundation for swaps.
+5. Add security, integration tests, concurrency tests, dependency auditing, human validation and evidence as continuous work, not final cleanup.
+
+The design interview is the first owner design task after roadmap approval. It will establish screen scope and mock sequencing. Each slice below identifies the functional screen work and the point at which its mock must be approved; design IDs and visual direction are intentionally deferred until that interview.
+
+## Major milestones and independently deliverable slices
+
+Effort estimates are individual coding-agent implementation hours, excluding owner activities and external waiting time. Adding the low and high ends of all listed tasks—including parallel Slice 2B and the parallel short-chain algorithm—gives **48–67 implementation hours**. Parallel work may shorten calendar time but does not reduce this summed effort. This is above the catalog’s indicative ~36-hour P47 estimate due to the staged UI, Playwright, security, concurrency and deployment evidence required by this roadmap.
+
+Additional owner effort is separate and estimated at **20–37 hours**: design interview (1–2h); functional mock creation/review/approval (8–14h, to be refined after the interview); Head Doctor feedback and other hospital validation (2–4h); arranging/completing live trials with five participants and capturing evidence (2–4h); payroll reconciliation with an approved benchmark (1–3h); daily AI_LOG/commit and review activities (3–5h); final submission, video and presentation preparation (3–5h). These estimates are planning allowances, not confirmed availability. External participant response time is additional. The combined workload is substantial for one student; use the availability answers and daily checklist to determine which parallel activities are feasible. Do not drop mandatory rules or evidence silently if the dates do not fit.
+
+### Milestone 1 — Live access and checkpoint (Dec 8–13)
+
+#### Slice 1 — Authentication, protected shell and initial schema · 6–8h
+
+- **Outcome / dependencies:** sign in at the production URL and reach a protected landing page; anonymous protected API request returns 401. Existing Laravel, React, Caddy, health endpoint and CI are the base.
+- **Database/backend:** implement same-origin Sanctum session login/logout/current-user, CSRF, secure cookies, rate limiting, hashed passwords and approved 30-minute inactivity expiry. By the December 13 checkpoint, add versioned migrations for at least six genuinely related tables in the account/staff/scheduling domain (for example employee accounts/profiles, professional roles, qualifications, employee qualifications, contracts and shift definitions/staffing places). These are real schema needed by subsequent slices; their user interfaces and behavior still arrive incrementally. Provision the first Head Doctor through the approved server-admin process.
+- **API contract:** document CSRF bootstrap, login, current user, logout, status/error shapes and protected route behavior in `docs/API.md`; record provider contract only if a provided contract actually changes.
+- **Design / parallel mock:** after the design interview, the owner prepares the sign-in/protected-landing mock while backend schema/auth work proceeds. Backend edits migrations, Laravel auth/routes and feature tests; design work stays in mock/registry files. Frontend starts after that mock is approved.
+- **Tests / acceptance:** PHPUnit auth/session/CSRF/401/role serialization tests; Playwright Chromium sign-in, refresh-protected-page, logout and anonymous 401 run in CI from this slice. Run dependency vulnerability audit in CI from this slice and retain current PHP/TS/lint/build/ledger checks. Browser acceptance on `https://grafic-smart.me` with a dedicated test account.
+- **Requirements:** LIVE-02/05/07, COM-03/06/08/15/19/22/23/24; foundation for FUN-23/HOSP-02.
+- **Blocking questions:** none for basic login. Role identifiers and initial Head Doctor provisioning are approved.
+
+**Checkpoint evidence in parallel:** recorded human input; at least three decisions including one interview-backed decision; approved twist plan; task list; three commit days; genuine initial AI_LOG entries. These are owner/evidence tasks, not code features. LIVE-01 reservation is complete as recorded above.
+
+### Milestone 2 — Minimum roster data, then assisted generation (Dec 14–19 target)
+
+#### Slice 2 — Staff scheduling profiles · 2–3h
+
+- **Outcome / dependencies:** Head Nurse/Admin can maintain staff profiles needed by the roster. Authentication from Slice 1. Head Nurse, Head Doctor and Admin can view the full directory; employee cannot. Head Doctor has oversight/read access, not roster-edit or shift-approval authority. Account provisioning UI is a separate parallel slice and does not block generation.
+- **Database/backend:** professional role, qualifications, employee-qualification links and contracted weekly hours. Admin maintains shared qualifications; both Admin and Head Nurse edit employee professional roles and qualifications. Apply exact fixed role permissions; do not add unconfirmed admin duties.
+- **API contract:** staff list/detail and update profile/qualification endpoints; handwritten TS types and explicit 401/403/422 behavior.
+- **Design / parallel mock:** after the design interview, owner prepares the staff-profile/directory mock while backend endpoints, authorization matrix and tests proceed. Frontend starts after approval. Keep backend/API and mock files separate; one integrator updates API docs/types after contract agreement.
+- **Tests / acceptance:** role × endpoint PHPUnit tests for directory access and role/qualification editing; verify Head Nurse, Head Doctor and Admin access and employee denial. Playwright as Head Nurse updates a staff qualification and sees the saved profile; employee cannot access full directory.
+- **Requirements:** FUN-01/02/23, HOSP-02, COM-03/06/07/08/14/22; portions of COM-15.
+- **Blocking questions:** Q-011 limits other employee-management permissions; this slice implements only approved responsibilities.
+- **Effort:** 2–3h.
+
+#### Parallel Slice 2B — Admin account provisioning · 1–2h
+
+- **Outcome / dependencies:** Admin can create standard employee accounts with an initial password and reset employee, Head Nurse and Head Doctor passwords; this is available before live swap trials, but does not gate staff scheduling data or generation. Slice 1 auth; can proceed alongside Slices 3–8.
+- **Database/backend:** password hashing, role checks and approved no-forced-change behavior. Admin-account reset remains server-administrator-only; first Head Doctor provisioning stays the Slice 1 Artisan operation.
+- **API contract:** account creation and reset request/response, validation, authorization and rate-limit behavior.
+- **Design / parallel mock:** owner prepares the account-provisioning mock while backend account routes proceed. Implement frontend after approval. Keep the account form in its own component/files so it does not conflict with roster profile and shift screens.
+- **Tests / acceptance:** PHPUnit role, hash, rate-limit and next-sign-in policy tests; Playwright Admin creates an employee login and resets a standard account, then the employee signs in successfully without forced password change.
+- **Requirements:** HOSP-02, COM-06/07/08/15/22.
+- **Blocking questions:** Q-011 still blocks unapproved account-management actions; only approved creation/reset responsibilities are included.
+- **Effort:** 1–2h.
+
+#### Slice 3 — Shift templates, roles and staffing places · 2–3h
+
+- **Outcome / dependencies:** Head Nurse can configure and view a date’s required shift types and multiple staffing places, before generation. Slice 1 roles and Slice 2 profiles.
+- **Database/backend:** shift templates, date-specific shifts, required professional role and qualification requirements, staffing-place counts; encode D-010 patterns and substitution/porter rule exactly. Head Nurse maintains per-shift qualification requirements.
+- **API contract:** shift template and date-shift create/read/update endpoints; return staffing places and explicit coverage requirements.
+- **Design / parallel mock:** owner prepares the shift-template/staffing-requirements mock while backend schema/API/tests proceed; implement frontend after approval. Keep the roster grid UI in its own files; backend changes stay in migrations/controllers/tests until integration.
+- **Tests / acceptance:** PHPUnit coverage for weekday, weekend and holiday shift patterns, staffing counts, role/qualification requirement mapping; browser creates a weekday morning shift and sees all required places.
+- **Requirements:** FUN-05, FUN-23, TECH-02, TW-07, HOSP-02, COM-03/07/08/14/22.
+- **Blocking questions:** qualification concepts beyond the currently evidenced list remain data-driven; do not invent entries.
+- **Effort:** 2–3h.
+
+#### Slice 4 — Monthly availability and approved leave · 2–3h
+
+- **Outcome / dependencies:** Head Nurse records date-specific available/unavailable dates, preferences and approved leave; schedule input is visible and usable before generation. Slices 1–3.
+- **Database/backend:** monthly availability/preferences and leave records; enforce unavailable dates as hard blocks. No employee leave-request flow.
+- **API contract:** month-scoped read/upsert routes for availability and approved leave with validation errors.
+- **Design / parallel mock:** owner prepares the monthly availability/leave mock while backend validation/tests proceed; frontend calendar/form starts after approval. Keep availability mock separate from shift-template mock to allow independent review.
+- **Tests / acceptance:** PHPUnit boundary/overlap and unavailable-date tests; Playwright sets an unavailable date and leave day, reloads the month and sees the persisted data.
+- **Requirements:** FUN-03/04, HOSP-03/04, TECH-02, COM-07/08/14/22.
+- **Blocking questions:** hospital leave approval remains external; Q-008 only blocks the weekly-cap boundary, not recording these inputs.
+- **Effort:** 2–3h.
+
+#### Slice 5 — First assisted roster generation (initial MVP) · 4–5h
+
+- **Outcome / dependencies:** Head Nurse generates a usable draft with suggested assignments, rationale and unfilled places from real staff/shift/availability data. Slices 1–4. This is the first major product milestone after authentication.
+- **Database/backend:** persist generated draft assignments and generation provenance; implement the shared pure whole-roster validator as the source for generator eligibility. Start with approved role, qualification, availability, coverage and unambiguous date-level constraints. Do not label a result fully compliant where an unresolved limit remains.
+- **API contract:** month generation request and response with assignment suggestions, vacancy counts and rule findings; deterministic error formats.
+- **Design / parallel mock:** owner prepares the Head Nurse generation/result screen mock while backend algorithm/API/unit tests proceed. Frontend grid and controls start only after the mock is approved. Backend owns generator service/routes/tests; owner owns mock and screenshot assets; integrate with a handwritten API type review.
+- **Tests / acceptance:** hand-built PHPUnit cases for each implemented rule plus whole-schedule regression; Playwright creates a small data set, sets an availability block, generates, sees eligible suggestions and an unfilled place, edits availability and reruns.
+- **Requirements:** FUN-06, TECH-01/02, TW-02/07, DOD-05, HOSP-04, COM-07/08/14/22.
+- **Blocking questions:** Q-008 weekly boundary blocks a complete weekly-cap certification; generate draft suggestions under only confirmed, implemented rules and expose unresolved status honestly. Do not make this a reason to delay the initial generator UI.
+- **Effort:** 4–5h.
+
+### Milestone 3 — Complete scheduling validation and publish a usable roster (Dec 20–28)
+
+#### Slice 6 — Rest, consecutive days and night-shift rules · 3–4h
+
+- **Outcome / dependencies:** generator and draft validation explain and exclude assignments breaking approved rest, consecutive-work and night limits. Slice 5 validator.
+- **Database/backend:** time-aware whole-roster checks in Europe/Bucharest; count overnight assignments on start date; enforce 8-hour/12-hour rest rules, maximum five consecutive days and 48-hour break, three consecutive nights and five nights/month; apply over week/month boundaries.
+- **API contract:** same generation/validation response extended with stable rule IDs and Romanian user-facing explanations (message text served in UI language).
+- **Design / parallel mock:** owner extends the generation/result mock with findings and conflict details while backend tests proceed. Frontend adds these states after mock approval; freeze the API response shape before integration.
+- **Tests / acceptance:** named PHPUnit cases for midnight, overnight, week/month edges, five-day sequence, 48-hour rest and night limits; Playwright runs a draft case and sees a prohibited suggestion excluded with explanation.
+- **Requirements:** FUN-06/07, TECH-01/02, TW-02/03/07, DOD-05, COM-07/08/22.
+- **Blocking questions:** only interpretations not already settled by D-017/D-044; preserve Q-008 for weekly boundary.
+- **Effort:** 3–4h.
+
+#### Slice 7 — Weekly/monthly caps and scheduling-rule completeness · 2–3h
+
+- **Outcome / dependencies:** roster validator applies approved 48-hour weekly and eight-hours-per-month-workday caps and can identify unresolved policy without falsely certifying a roster. Slices 5–6.
+- **Database/backend:** account for weekends and legal holidays for monthly workday count; support 20 workdays = 160 hours; use the approved rules and update the generator/manual edit validation path.
+- **API contract:** document cap findings, boundary data, and validation status; version contract if public payload changes, following the ledger proposal gate.
+- **Design / parallel mock:** owner adds cap explanations to the generation/result mock while backend adds unit cases. Frontend starts after mock/contract approval; keep cap UI edits separate from shifts/profile forms.
+- **Tests / acceptance:** hand-built weekly/monthly cap and holiday boundary cases in PHPUnit; Playwright generates a case at a cap and sees a conflict or honest unresolved-policy notice, never a false “valid” claim.
+- **Requirements:** FUN-06/07, TECH-01/02, TW-02/05/06, DOD-05, COM-07/08/22.
+- **Blocking questions:** Q-008 weekly period boundary; Q-014 payroll treatment of 12-hour shifts is payroll-specific. Do not invent either. Close Q-008 when the weekly-limit implementation reaches that behavior.
+- **Effort:** 2–3h.
+
+#### Parallel algorithm task — Short-chain search (start after Slice 5 validator; integrate in Slice 12)
+
+- **Work:** develop a bounded search for chains up to three participants using the shared validator. This is a backend-only, independently reviewed task; it may proceed alongside Slices 6–9, without delaying their UI. Produce constructed test cases and explain per-link eligibility/results.
+- **Design:** owner can prepare the Head Nurse chain-review mock after the design interview while rule work proceeds. No frontend until chain API shape and mock are approved.
+- **Tests:** pure algorithm tests for direct swap failure, valid A→B→C, invalid qualification/rest/cap link, maximum length and termination; run in CI as soon as added.
+- **Requirements:** TW-01/02/07, TECH-01/02, DOD-06. Integration and browser acceptance remain Slice 12.
+- **Effort:** 2–3h, tracked independently.
+
+#### Slice 8 — Manual draft edits reuse the validator · 2–3h
+
+- **Outcome / dependencies:** Head Nurse can assign/unassign a staffing place manually and sees whole-roster validation before save. Slices 5–7.
+- **Database/backend:** atomic assignment update, optimistic version or row lock as needed; call the exact validator used by generation. Record assignment history/reason for every change.
+- **API contract:** assignment edit endpoint with current-version check and 409 validation-conflict response.
+- **Design / parallel mock:** owner extends the generation/roster mock to edit mode, confirmation and conflict; backend endpoint/tests proceed while the mock is reviewed. Frontend work begins after approval; grid and API files have distinct ownership until integration.
+- **Tests / acceptance:** PHPUnit stale-version and rule-conflict cases; Playwright saves a valid edit and sees an invalid edit rejected with assignments unchanged.
+- **Requirements:** FUN-07/14, TECH-01/02/04, DOD-05, COM-07/08/22.
+- **Blocking questions:** Q-008 affects full weekly validation only.
+- **Effort:** 2–3h.
+
+#### Slice 9 — Load the real anonymized roster · 2–3h
+
+- **Outcome / dependencies:** the December 2026 roster is loaded into the live application and can be inspected/validated by the Head Nurse. Slices 2–8 provide the matching staff, shifts, availability model and validation API. The project owner has confirmed permission and sufficient anonymization.
+- **Database/backend:** add the smallest safe import/preview/commit path, with duplicate/missing-field reporting and an import record; do not copy source personal data into logs or repository artifacts.
+- **API contract:** document roster import preview, row errors, confirmation and idempotency behavior, with explicit field mapping to ROSTER.md.
+- **Design / parallel mock:** owner adds import preview/results to the roster mock while backend mapping and validation tests proceed. Frontend import UI begins after mock approval; backend owns importer/tests and owner owns mock files until integration.
+- **Tests / acceptance:** PHPUnit fixtures derived from anonymized roster structure, invalid/duplicate row cases and idempotent retry; Playwright uploads/imports the roster, reviews row errors, confirms and sees December shifts in the real grid.
+- **Requirements:** DOD-03, FUN-05/06, TECH-01/02, COM-03/04/07/08/22.
+- **Blocking questions:** only a specific field-mapping ambiguity that prevents safe import. Permission/anonymization are confirmed.
+- **Effort:** 2–3h.
+
+#### Slice 10 — Minimal publication, employee calendar and current shift · 3–4h
+
+- **Outcome / dependencies:** Head Nurse publishes one month; employees can view published department/personal calendars and who is currently on shift. This precedes assignment exchange. Slices 5–9 and the rules needed for publication.
+- **Database/backend:** atomic month publication; shortages list and explicit confirmation; confirmation invalidation if shortage list changes (D-014); department visibility; compute current shift in Europe/Bucharest including midnight and DST.
+- **API contract:** month publication/confirmation/version routes; role-limited department/personal/current-shift read routes; published versus draft visibility and explicit field selection.
+- **Design / parallel mock:** owner prepares publication confirmation and employee calendar/current-shift mock(s). Backend publication and visibility tests proceed in parallel; frontend starts once each relevant mock is approved. Keep employee calendar view separate from Head Nurse draft grid to reduce file collisions.
+- **Tests / acceptance:** PHPUnit atomicity, month isolation, shortage confirmation/reconfirmation, employee visibility and current-shift time boundaries; Playwright cancels then confirms shortage publication, signs in as employee, sees published assignments/colleagues and current-shift indicator, but cannot inspect drafts/vacancies.
+- **Requirements:** FUN-08/20/21/22/23, TECH-01/02, DOD-03/05, HOSP-02, LIVE-07, COM-06/08/14/22.
+- **Blocking questions:** Q-016 blocks general publication-notice recipients/content. Publication itself and already approved new-assignee notice can proceed.
+- **Effort:** 3–4h.
+
+### Milestone 4 — Assignment exchange and twist (Dec 28–Jan 3)
+
+#### Slice 11 — Published-shift marketplace, direct swaps and illness transfers · 4–5h
+
+- **Outcome / dependencies:** employees offer a published assignment for a named/open swap or illness-only transfer; eligible colleagues see offers update live and submit proposals. Head Nurse approves valid proposals. Slice 10 published assignments and shared validator.
+- **Database/backend:** persist offers/proposals/status/deadlines/history; Reverb private authorized streams; transaction and row locks so concurrent marketplace acceptance for one offer yields exactly one success. Revalidate on Head Nurse approval and preserve assignments if invalid. Expire unapproved changes at affected shift start.
+- **API contract:** offer, proposal, marketplace list, accept/withdraw, approve/reject and event payload contracts; 409 for schedule conflicts, 422 for invalid fields; explicit public colleague fields.
+- **Design / parallel mock:** owner prepares employee marketplace and Head Nurse request-review mock(s) while backend event/auth/locking work proceeds. Frontend begins after approval. Separate event/API backend ownership from marketplace view files; freeze event payload before frontend hookup.
+- **Tests / acceptance:** PHPUnit feature tests for permissions, illness-only transfer, repeat/invalid requests, revalidation, exactly-one concurrent marketplace acceptance against PostgreSQL, plus approval concurrency; Playwright uses two sessions to observe an offer live, submit proposals concurrently (one wins), then Head Nurse approves and both employees see updated published assignments/history.
+- **Requirements:** FUN-09/10/11/12/13/14/23, TECH-01/02/03/04, DOD-04/05/07, HOSP-02, COM-06/07/08/15/22.
+- **Blocking questions:** Q-012 is answered: enforce the existing 24-hour submission cutoff and expire unapproved requests at shift start (D-025/D-041). Q-011 excludes unconfirmed account/marketplace permissions.
+- **Effort:** 4–5h.
+
+#### Slice 12 — Short-chain exchange and later invalidation detection · 3–4h
+
+- **Outcome / dependencies:** Head Nurse sees bounded chain proposals when direct swap fails, reviews each link, and later sees an approved exchange flagged if a subsequent leave/assignment makes it invalid. Slices 7–11 plus parallel chain search task.
+- **Database/backend:** integrate chain candidates and per-link results; require consent from every participant; transact multi-assignment approval; record changes and rerun validator when later roster/leave changes occur; persist a flag/finding for the authorized reviewer.
+- **API contract:** chain proposal/explanation/consent/approval and later-invalidated status/finding payloads. Who receives alerts and whether replacement needs fresh consent remain unresolved; do not implement an invented notification policy.
+- **Design / parallel mock:** owner prepares Head Nurse chain-review and later-invalidated warning states while backend algorithm integration and tests proceed. Frontend after mock approval; chain-review and marketplace screens stay separate components/files.
+- **Tests / acceptance:** constructed A→B→C acceptance; reject a chain with one invalid link; verify max-three and all-consent behavior; approve an exchange, add conflicting approved leave, and confirm the API/UI flags the now-invalid exchange to the authorized reviewer while retaining history. Browser demo of chain approval and subsequent invalidation.
+- **Requirements:** FUN-12/13/14, TECH-01/02/04, TW-01/02/03/04/05/06/07/08/09, DOD-05/06/07, COM-08/15/22.
+- **Blocking questions:** Q-015 blocks warning recipients and post-approval replacement consent/approval workflow. Detection and in-product flag are required; external notification details remain open. Q-008 and TW-08 evidence remain as above.
+- **Effort:** 3–4h.
+
+### Milestone 5 — Emergency coverage, attendance and payroll (Jan 3–8)
+
+#### Slice 13 — Absence and emergency replacement chain · 3–4h
+
+- **Outcome / dependencies:** Head Nurse records a reported absence and separately starts an ordered replacement chain for a published assignment. Slices 11–12 marketplace/validator and queue infrastructure.
+- **Database/backend:** persistent chain state, candidate order by fewest scheduled hours in the month, 10-minute offer, accept/decline/timeout/Head Nurse approval behavior, revalidation before assignment change, shift-start cutoff and worker restart recovery. Required worker/scheduler runs in production.
+- **API contract:** absence record, chain creation/order, offer actions/status, approval and timeout events.
+- **Design / parallel mock:** owner prepares absence/replacement-chain states while backend queue and restart tests proceed. Frontend after approval; queue/chain backend files remain separate from screen files.
+- **Tests / acceptance:** PHPUnit simulated-time transitions, concurrency, restart recovery, ineligible approval and exhaustion; Playwright records absence, walks a decline/timeout to next eligible candidate, approves and sees published assignment/notification state.
+- **Requirements:** FUN-14/15/23, TECH-01/02/04/05, DOD-05, HOSP-02, COM-08/15/16/22.
+- **Blocking questions:** Q-015 only affects later-invalidated chain warnings/replacement policy; follow approved D-025 for the chain itself.
+- **Effort:** 3–4h.
+
+#### Slice 14 — Attendance capture and correction · 2–3h
+
+- **Outcome / dependencies:** signed-in employee records own clock-in/out with shared numeric code; Head Nurse records reported absences and corrects attendance within confirmed behavior. Slice 10 published roster and role access.
+- **Database/backend:** attendance entries associated with assignments; server-side ownership, numeric-code rate limiting and audit behavior only to the extent already approved. Keep missed-clock-out policy unresolved rather than inventing estimates.
+- **API contract:** clock-in/out, code validation, attendance read and correction routes with auth/validation/conflict responses.
+- **Design / parallel mock:** owner prepares employee attendance and Head Nurse correction screens while backend validation/tests proceed. Frontend after mock approval; do not edit the marketplace components in parallel.
+- **Tests / acceptance:** PHPUnit signed-in/own-assignment/code/duplicate/rate-limit/correction tests; Playwright records check-in and check-out with test code and verifies another employee cannot alter the record.
+- **Requirements:** FUN-16/23, DOD-05, HOSP-02/05, COM-06/07/08/14/15/22.
+- **Blocking questions:** Q-006 missed-clock-out procedure and Q-013 hospital confirmation of code attendance. Do not present the prototype code flow as hospital-confirmed.
+- **Effort:** 2–3h.
+
+#### Slice 15 — Payroll report, premium, overtime status and Head Doctor approval · 3–4h
+
+- **Outcome / dependencies:** Head Nurse exports a printable monthly PDF of planned/actual hours and differences; Head Doctor reviews/approves it. Slice 14 attendance and published roster.
+- **Database/backend:** planned roster hours, actual attendance hours, difference, approved calendar-month 5/5/5 premium with 4/4/4 after at least five leave days; printed PDF. Do not automatically convert differences to payments/deductions. Keep overtime calculation separate until an approved formula exists.
+- **API contract:** payroll month calculation/report/export, Head Nurse export permission, Head Doctor approval and explicit totals/uncertainty fields.
+- **Design / parallel mock:** owner prepares payroll report/review screen(s) while backend calculations and reconciliation fixtures proceed. Frontend after mock approval; keep PDF generation and UI components separate until API result fields are agreed.
+- **Tests / acceptance:** PHPUnit hours/premium thresholds, leave boundary, 12-hour and month boundaries as approved; Playwright Head Nurse exports and Head Doctor reviews. Reconcile December 2026 against usable manager/payroll calculation or document evidenced differences. For FUN-18, demonstrate the overtime result only after its rule is confirmed; until then the report must clearly show that overtime is not calculated, with no invented threshold.
+- **Requirements:** FUN-17/18/19/23, TECH-06, DOD-05/08/09, HOSP-01/02/05, COM-07/08/14/22.
+- **Blocking questions:** Q-014 blocks 12-hour payroll treatment, overtime/compensatory-time formula and usable benchmark; Q-006 affects estimates/corrections. Show only approved calculations until resolved.
+- **Effort:** 3–4h.
+
+### Milestone 6 — Integration buffer, submission and live proof (Jan 8–10; response Jan 13)
+
+#### Slice 16 — Evidence, readiness and handover · 2–3h plus external activities
+
+- **Outcome / dependencies:** honest requirement traceability, live test accounts, stable deployment and submitted package; all feature slices provide evidence as they finish.
+- **Backend/operations:** verify migration rollout, PostgreSQL restart/data survival, production worker/scheduler, backup/recovery steps and health checks. Keep release pipeline on passing CI; no manual deployment outside owner approval.
+- **Contract/docs:** continuously reconcile `docs/API.md`, C-entry, handwritten frontend types, README, CONTEXT, AI_LOG and requirements evidence. Create/update SUBMISSION.md with actual status, Classroom links and narrated 3–5-minute demo evidence.
+- **Design / parallel work:** finish screenshot comparisons for approved mocks and arrange live trials while implementation continues. Design files remain independent from submission/evidence docs; one integrator updates the requirements matrix per completed proof.
+- **Tests / acceptance:** CI contains existing checks plus Playwright on every PR, dependency vulnerability audit, rule suite, PostgreSQL concurrency and replacement restart tests. Final live smoke signs in as all four roles. Demo covers flow plus twist; evaluator response and independent surprise change are prepared for Jan 13.
+- **Requirements:** LIVE-03/04/05/06/07, M1-04, DOD-03–09, COM-01/02/08/09/10/11/12/13/14/15/16/17/18/19/20/21/22/23/24.
+- **Blocking questions:** only those needed for the specific claims; never hide a missing human benchmark or hospital confirmation.
+- **Effort:** 2–3h agent work, plus owner time for interviews/feedback, live swaps, reconciliation, video and presentation.
+
+## Continuous tracks (not end phases)
+
+- **CI/E2E:** add Playwright in Slice 1. Add browser journeys as each screen is approved and implemented. Keep backend PHPUnit, type/lint/build, ledger lint and PostgreSQL CI green on every PR.
+- **Security/dependencies:** dependency audit in Slice 1 CI; role × route tests, server validation, password/session/CSRF/rate-limit controls, XSS-safe rendering, origin/realtime permissions and secret review in the slice that introduces each surface. Run a focused security review before each merge, following Lab 1/2.
+- **Concurrency/integration:** start transactional design with Slice 8 manual edits; test marketplace acceptance concurrency in Slice 11 and approval concurrency in Slices 11–13 against PostgreSQL. Integration tests use real API/database boundaries, not only isolated mocks.
+- **Design:** after the design interview, owner can work on current/upcoming mocks while backend proceeds. Every mock is approved before corresponding frontend build; every changed screen covers empty/loading/error/success/long content, light/dark and supported window sizes, keyboard and accessibility. Compare screenshots to the approved mock. No visual direction is set by this roadmap.
+- **Human input/live evidence:** schedule Head Doctor rule validation during generation/rule development; arrange five live participants as soon as Slice 11 is stable; capture anonymized evidence with consent. Gather live client demo feedback by Dec 20 and document it.
+- **Documentation/process:** update API and requirement evidence with each slice, keep decisions and Q- entries accurate, and keep genuine owner-authored AI_LOG entries and descriptive commits across at least eight days. Do not fabricate owner evidence.
+
+## Realistic deadline schedule
+
+This is a tight schedule for one student. The implementation estimate is 48–67 hours, in addition to the separately estimated 20–37 owner hours above. The generation MVP target assumes the owner can complete the design interview and approve the necessary functional mocks promptly, and that coding capacity is available Dec 14–19. Course deadlines take precedence; if any external validation is unavailable, record it as pending rather than claiming completion.
+
+| Date window | Planned delivery | Deadline evidence |
+|---|---|---|
+| **Dec 8–13** | Slice 1; complete live auth, protected 401, first Playwright CI flow and six-related-table schema. Backend may establish staff/shift API contracts while owner completes the design interview after roadmap approval. | Dec 13 checkpoint: live HTTPS login and health, CI/ledger green, database schema, human input, decisions/twist plan/task list/commit and AI_LOG evidence. |
+| **Dec 14–19** | Slices 2–5: staff profiles, shift configuration, availability and initial generator. Complete the separate design interview and approve the minimum mocks as needed; backend logic/contracts progress in parallel. Finish Slice 5 MVP by Dec 19 if owner mock turnaround and roughly 11–16 implementation hours are available in this window. | Dec 20 Head Doctor demonstration of a real UI connected to generation API; gather initial rule feedback. MVP target is ambitious but plausible, not guaranteed. |
+| **Dec 20–27** | Slices 6–10: progressive rule enforcement, manual editing, real roster load, publication/calendar/current shift. Start bounded short-chain algorithm/tests after Slice 5 validator; account-provisioning Slice 2B can run in parallel before swap trials. | Head Doctor validates implemented rules; capture real roster import and publication evidence. |
+| **Dec 28–Jan 3** | Slices 11–12: live marketplace with concurrency and short-chain integration/later invalidation. Begin five-person live trials as soon as the flow is stable. | Live two-session acceptance and first participant trials; fix issues before emergency/payroll work. |
+| **Jan 3–5** | Slice 13 emergency replacement; backend work can overlap with attendance contracts/tests only where ownership is disjoint. | Worker restart/timeout browser scenario; continue live swap trials. |
+| **Jan 5–6** | Slice 14 attendance capture and correction. | Attendance browser scenario and test role checks. |
+| **Jan 6–8** | Slice 15 payroll/report/reconciliation; reserve part of this period for benchmark questions and corrections. | Head Doctor/payroll reconciliation or explicit evidence of unresolved benchmark and differences. |
+| **Jan 8–10** | Slice 16 buffer: regression, bug fixes, role smoke, deployment verification, README/SUBMISSION and narrated demo. | Protect at least two days for integration/fixes and submission preparation; submission due Jan 10 23:59. |
+| **Jan 11–13** | Prepare RESPONSE.md and independent walkthrough; practice explaining an endpoint, business rule and test. | Jan 13 evaluation response and independent demonstration. |
+
+This sequence is a target, not a basis for reducing scope silently. If capacity falls short, report the exact unmet mandatory item and evidence; do not defer the chain twist, login, tests, security or live acceptance to make the schedule appear complete. Marketplace and chain work is targeted for Dec 28–Jan 3, emergency replacement Jan 3–5, attendance Jan 5–6 and payroll Jan 6–8, leaving Jan 8–10 for a real integration/fix/submission buffer rather than concentrating all features in the last few days.
+
+## Requirement coverage index
+
+- **Authentication/checkpoint/release:** LIVE-01–07, M1-01–10, COM-03/06/15/19/23/24.
+- **Staff, shifts, availability, generation, editing and publication:** FUN-01–08, FUN-20–23, HOSP-02–04, TECH-01/02, TW-02–07.
+- **Marketplace, transfers, concurrency, history and chain twist:** FUN-09–15, TECH-01–05, TW-01–09, DOD-04/06/07.
+- **Attendance/payroll:** FUN-16–19, TECH-06, HOSP-01/05, DOD-05/08/09.
+- **Course common requirements, responsive design, security, docs and submission:** COM-01–24, DOD-01–09.
+
+Unresolved policy/evidence can prevent a particular requirement from reaching “complete,” but does not stop unrelated slices. In particular: Q-008 (weekly boundary); Q-006/Q-013/Q-014 (attendance and payroll); Q-011 (unapproved account permissions); Q-015 (later-invalidated warning recipients/replacement consent); Q-016 (publication notice recipients/content); Q-017 (human validation/live swap evidence); and TW-08 incompatibilities (require employer evidence). Q-012 is answered: the existing 24-hour submission cutoff remains, and pending requests expire at shift start (D-025/D-041).
+
+## Knowledge relied on; approval state
+
+This approved roadmap preserves the approved stack, role mapping, workflow and constraints: D-001–009, D-010–019, D-021–043, D-044; C-008; PATTERN-001/002 as candidate patterns; and Q-006–Q-017 as currently recorded. No decision or contract change is proposed. The design interview and visual direction remain future owner work; no design style or mock is created here.
+
+Implementation should begin with a focused `/plan` for Slice 1 after the daily checklist is scheduled. Slice plans remain small and independently approvable; roadmap approval does not authorize implementation.
