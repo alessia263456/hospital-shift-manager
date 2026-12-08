@@ -19,8 +19,8 @@
 - Q-008 · Which availability, leave and scheduling constraints does the department use?
 - Q-009 · Which additional deliverables and acceptance criteria do the project brief and laboratory instructions require? · _answered_
 - Q-010 · How should open marketplace offers and colleague proposals coexist with named-recipient swaps and transfers? · _answered_
-- Q-011 · Which permissions belong to shift leads and application admins?
-- Q-012 · What deadline and expiry behavior apply to Head Nurse and Head Doctor approvals?
+- Q-011 · Which additional permissions remain for the hospital-specific application roles?
+- Q-012 · What deadline and expiry behavior apply to Head Nurse shift-change approvals? · _answered_
 - Q-013 · Which QR or code procedure verifies clock-in and clock-out?
 - Q-014 · What contract hours, overtime treatment and manual payroll benchmark will the Head Doctor validate?
 - Q-015 · Who must consent to a three-person chain and who receives warnings if an approved exchange later becomes invalid?
@@ -59,7 +59,7 @@
 
 ## Q-006 · How should P47 handle a missing clock-out?
 - **Status:** investigating
-- **Proposed answer (project owner, 2026-12-07; pending hospital confirmation):** If an employee forgets to clock out, use the scheduled shift end as an estimate and mark it as automatically estimated. The Head Doctor (Manager) may manually correct the clock-out time if necessary. Record the correction in the existing audit history without requiring a reason. Do not add a separate correction request, additional approval workflow, or payroll export block.
+- **Proposed answer (project owner, 2026-12-07; pending hospital confirmation):** If an employee forgets to clock out, use the scheduled shift end as an estimate and mark it as automatically estimated. The Head Nurse (`head_nurse`) may manually correct attendance, including the estimated clock-out (D-028). Record the correction in the existing audit history without requiring a reason. Do not add a separate correction request, additional approval workflow, or payroll export block. The correction permission is confirmed by the project owner; the procedure and its details remain pending hospital confirmation.
 - **Blocks:** Determining payroll hours for an incomplete attendance record
 - **Who answers:** Project owner with hospital staff
 
@@ -74,16 +74,17 @@
 - **Blocks:** Workflow details and scheduling rules beyond those confirmed
 - **Who answers:** Project owner with the forthcoming materials
 - **Interview evidence:** The manager specified weekday shifts 07:00–15:00, 15:00–23:00 and 23:00–07:00; weekend/holiday shifts 07:00–19:00 and 19:00–07:00; staffing minima and weekday-morning substitutes; monthly hours as workdays × 8; rest after 8-hour and 12-hour shifts; up to three consecutive night shifts and five night-shift days per month; and 48 hours off after five worked days. The manager said the listed rules are mandatory (`INTERVIEW.md:17-19,45-57,71-102`). The project owner clarified the weekend/holiday 19:00 shift ends at 07:00 on 2026-12-07.
-- **Project-owner clarification (2026-12-07):** There is no separate numeric daily-hour cap; an employee may work at most one shift per roster day. The rest and consecutive-work limits in D-020 apply across calendar-week and calendar-month boundaries.
-- **Project-owner clarification (2026-12-07):** Do not assume a 40-hour weekly cap or a five-shift calendar-week limit. The supplied roster includes weeks exceeding 40 worked hours, and the explicit weekly-hour maximum remains unresolved.
+- **Project-owner clarification (2026-12-07):** There is no separate numeric daily-hour cap; an employee may work at most one shift per roster day. The rest and consecutive-work limits in D-044 apply across calendar-week and calendar-month boundaries (D-044 supersedes D-020).
+- **Project-owner clarification (2026-12-07):** Do not assume a 40-hour weekly cap or a five-shift calendar-week limit. The supplied roster includes weeks exceeding 40 worked hours.
 - **Project-owner clarification (2026-12-07):** Both weekday 23:00–07:00 and weekend/holiday 19:00–07:00 shifts count as night shifts toward the monthly limit, consistent with the manager's terminology.
 - **Project-owner clarification (2026-12-07):** Count the five-per-month limit as night-shift assignments, with each overnight assignment attributed once to its roster start date. The limit covers both night-shift types (D-017).
 - **Project-owner answer (2026-12-07):** Use the hospital's existing leave-approval process; the Head Nurse enters approved leave in P47, with no employee leave-request workflow (D-015). Hospital confirmation remains pending.
 - **Project-owner answer (2026-12-07):** The Head Nurse enters staff availability in P47 based on existing discussions; employees do not enter it directly (D-016).
 - **Project-owner answer (2026-12-07):** Record available and unavailable dates and preferred shifts for each roster month (D-018).
 - **Project-owner answer (2026-12-07):** Unavailable dates are hard blocks. If coverage is short, the Head Nurse updates the entry and reruns generation; the generator does not override it (D-019). Revisit if implementation evidence shows a necessary change.
-- **Project-owner answer (2026-12-07):** After an 8-hour shift, require 24 hours between start times; after any 12-hour shift, require 24 hours from its end; allow at most five consecutive workdays followed by 48 hours from the last shift's end. Apply this across week and month boundaries (D-020).
-- **Still open:** The explicit weekly-hour maximum and how monthly hours and compensatory time are counted.
+- **Project-owner answer (2026-12-07):** After an 8-hour shift, require 24 hours between start times; after any 12-hour shift, require 24 hours from its end; allow at most five consecutive workdays followed by 48 hours from the last shift's end. Apply this across week and month boundaries (D-044, superseding D-020).
+- **Project-owner answer (2026-12-08):** Limit scheduled work to 48 hours per week. In a calendar month, the maximum is eight hours multiplied by the number of workdays, excluding Saturdays, Sundays and legal holidays; 20 workdays therefore gives a 160-hour maximum. Recorded in D-044, which supersedes D-020.
+- **Still open:** The exact weekly boundary; confirmation of the hospital's existing leave-approval process; and how 12-hour shifts and compensatory time are treated for payroll (Q-014). These details remain open for the relevant implementation work.
 
 ## Q-009 · Which additional deliverables and acceptance criteria do the project brief and laboratory instructions require?
 - **Status:** answered 2026-12-05
@@ -93,32 +94,49 @@
 
 ## Q-010 · How should open marketplace offers and colleague proposals coexist with named-recipient swaps and transfers?
 - **Status:** answered 2026-12-07
-- **Answer:** Support named-colleague swaps and open swap offers. Permit open transfers without a reciprocal shift only for illness. Eligible colleagues may view open offers in real time and submit proposals; automatically validate each proposal and require authorized-Head Nurse or Head Doctor approval. Use one marketplace for swaps and transfers. Preserve deadlines, assignment history, concurrency protection and chain swaps. See D-023.
+- **Answer:** Support named-colleague swaps and open swap offers. Permit open transfers without a reciprocal shift only for illness. Eligible colleagues may view open offers in real time and submit proposals; automatically validate each proposal and require one Head Nurse approval. Use one marketplace for swaps and transfers. Preserve deadlines, assignment history, concurrency protection and chain swaps. See D-023 and D-025.
 - **Evidence:** Project owner's answer to Q-010 on 2026-12-07.
 - **Blocks:** Marketplace offer and proposal types
 - **Who answers:** Project owner with hospital staff
 
-## Q-011 · Which permissions belong to shift leads and application admins?
+## Q-011 · Which additional permissions remain for the hospital-specific application roles?
 - **Status:** open
-- **Blocks:** P47 requires both roles alongside employees and managers. Artisan server administration alone does not establish an application admin role.
+- **Blocks:** Remaining authorization rules beyond the confirmed hospital-role mapping.
 - **Who answers:** Project owner with hospital staff
-- **Project-owner role mapping (2026-12-07):** Head Nurse is Shift Lead, responsible for generating, editing and publishing the roster, approving shift changes and exporting payroll. Head Doctor is Manager, responsible for viewing the roster, reviewing and approving payroll, and approving shift changes. One approval from either role is sufficient. Keep Employee, Shift Lead, Manager and Admin as fixed roles with no automatic permission inheritance or configurable permission system (D-024, D-025).
+- **Project-owner role mapping (2026-12-08):** Use exactly four fixed application roles: `employee`, `head_nurse`, `head_doctor` and `admin`. They fulfill the P47 Employee, Shift Lead, Manager and Admin role requirements, with the Head Nurse carrying P47's operational manager duties for shift approvals and replacement chains. The Head Doctor handles oversight, roster viewing, and payroll review and approval. See D-024 and D-025.
 - **Project-owner answer to question 93 (2026-12-07):** Admin may create employee accounts (D-026).
 - **Project-owner answer to question 94 (2026-12-07):** Admin may reset standard employee account passwords (D-027).
-- **Still open:** Other Admin permissions; attendance-correction policy confirmation for the Head Doctor proposal in Q-006; emergency replacement and absence-recording permissions; qualification management; password-reset procedure and recovery permissions for Head Nurse, Head Doctor and Admin accounts; and initial-credential procedure. Do not infer these permissions from role titles.
+- **Project-owner answer to question 95 (2026-12-08):** The Head Nurse manages emergency replacement chains, including shift approvals and replacement actions (D-025).
+- **Project-owner answer to question 96 (2026-12-08):** The Head Nurse may correct attendance records, including estimated clock-outs (D-028). The precise missed-clock-out procedure remains pending hospital confirmation under Q-006.
+- **Project-owner answer to question 97 (2026-12-08):** The Head Nurse records a reported absence against the employee's shift assignment for attendance and payroll reporting (D-029). This does not start the replacement chain automatically; the Head Nurse starts it separately under D-025.
+- **Project-owner answer to question 98 (2026-12-08):** Admin may maintain employee qualification records (D-030). This does not decide who maintains the shared qualification list or shift qualification requirements.
+- **Project-owner answer to question 99 (2026-12-08):** Admin may maintain the shared department qualification list (D-031). This does not decide who maintains the qualification requirements for individual shifts.
+- **Project-owner answer to question 100 (2026-12-08):** The Head Nurse may maintain the qualification requirements for individual shifts (D-032; approved by the project owner on 2026-12-08).
+- **Project-owner answer to question 101 (2026-12-08):** The Head Nurse, Head Doctor and Admin may view the full employee directory, including professional roles and qualification records (D-033; approved by the project owner on 2026-12-08). This does not grant additional editing or employee-management permissions.
+- **Project-owner answer to question 102 (2026-12-08):** Admin may reset Head Nurse and Head Doctor account passwords (D-034; approved by the project owner on 2026-12-08). This does not decide Admin-account recovery or the reset procedure.
+- **Project-owner answer to question 103 (2026-12-08):** Only a server administrator may reset an Admin account password (D-035; approved by the project owner on 2026-12-08). The recovery procedure remains open.
+- **Project-owner answer to question 104 (2026-12-08):** Do not require a password change at the next sign-in after an Admin resets a standard employee, Head Nurse or Head Doctor password (D-036; approved by the project owner on 2026-12-08). Other reset steps remain unresolved.
+- **Project-owner answer to question 105 (2026-12-08):** Both Admin and the Head Nurse may assign or change employees' professional roles and qualification records (D-037; approved by the project owner on 2026-12-08). The qualification concepts identified by the project owner are Head Nurse replacement and registrator replacement; the project owner did not specify whether those exhaust the shared list.
+- **Project-owner answer to question 106 (2026-12-08):** Admin sets an employee's initial password and gives it directly to the employee (D-038; approved by the project owner on 2026-12-08).
+- **Project-owner answer to question 107 (2026-12-08):** Do not require a new employee to change the Admin-provided initial password at first sign-in (D-039; approved by the project owner on 2026-12-08).
+- **Project-owner answer to question 108 (2026-12-08):** A server administrator sets the first Head Doctor account's initial password and gives it directly to the Head Doctor (D-040; approved by the project owner on 2026-12-08).
+- **Still open:** Remaining password-reset procedures, excluding confirmed next-sign-in behavior in D-036 and D-039; further employee-management permissions. Do not infer permissions from role titles.
 
-## Q-012 · What deadline and expiry behavior apply to Head Nurse and Head Doctor approvals?
-- **Status:** open
-- **Blocks:** Approval timing for requests. The emergency offer window is a separate rule.
+## Q-012 · What deadline and expiry behavior apply to Head Nurse shift-change approvals?
+- **Status:** answered 2026-12-08
+- **Blocks:** —
 - **Who answers:** Project owner with hospital staff
-- **Interview evidence:** All three interviewed employees report that swap approval usually takes one day (`INTERVIEW.md:322-324,442-444,562-564`). This is observed timing, not a confirmed deadline or expiry rule.
+- **Interview evidence:** All three interviewed employees report that swap approval usually takes one day (`INTERVIEW.md:322-324,442-444,562-564`). This is observed practice, not a separate approval deadline.
+- **Project-owner answer to question 109 (2026-12-08):** Automatically expire a shift-change request if it has not been approved by the shift start (D-041; approved by the project owner on 2026-12-08). The existing 24-hour submission cutoff remains in force (D-025).
 
 ## Q-013 · Which QR or code procedure verifies clock-in and clock-out?
 - **Status:** open
 - **Blocks:** Attendance capture and verification.
 - **Who answers:** Project owner with hospital staff
 - **Interview evidence:** The Head Doctor says QR or numeric-code attendance would be permitted, although no such system is in place. Employee views vary; two employees describe it as a way to record presence rather than calculate hours, and another is unconvinced (`INTERVIEW.md:233-235,377-379,497-499,622-624`).
-- **Still open:** The actual check-in/check-out procedure, including how a code is presented and how a missed punch is handled.
+- **Project-owner answer to question 110 (2026-12-08):** Use numeric-code entry to record clock-in and clock-out (D-042; approved by the project owner on 2026-12-08). This is the selected project behavior, not confirmation of current hospital policy.
+- **Project-owner answer to question 111 (2026-12-08):** Use one shared department code, entered by signed-in employees (D-043; approved by the project owner on 2026-12-08). This is a prototype decision, not a confirmed hospital procedure.
+- **Still open:** Hospital confirmation of this workflow and how a missed punch is handled (Q-006). The code's implementation details can be settled during the attendance feature work without resuming the interview.
 
 ## Q-014 · What contract hours, overtime treatment and manual payroll benchmark will the Head Doctor validate?
 - **Status:** open
@@ -127,14 +145,15 @@
 - **Interview evidence:** The manager reports a monthly shift premium with a 5 morning / 5 afternoon / 5 night minimum, reduced to 4 / 4 / 4 when leave reaches at least five days in the calendar-month payroll period; the premium is described as optional (`INTERVIEW.md:266-268`). The project owner confirmed the calendar-month period and exact five-day threshold on 2026-12-07.
 - **Project-owner answer (2026-12-07):** Calculate planned hours from the published roster, actual hours from clock-in/out records, and show both plus their differences in the payroll report. Calculate premiums from the roster. Do not automatically convert differences into additional pay or deductions. See D-021.
 - **Project-owner answer to question 88 (2026-12-07):** Leave the payroll treatment of a 12-hour shift unresolved pending confirmation from the Head Doctor or payroll staff.
-- **Still open:** The hospital's exact treatment of discrepancies, how 12-hour shifts and compensatory time count toward monthly hours, and the contract-hours, overtime and manual payroll reconciliation details.
+- **Project-owner answer (2026-12-08):** The project owner has a private calculation for the real roster month, but it records hours worked only and does not provide the required planned-versus-actual, overtime or premium reconciliation. The project owner will check again with the hospital. Treat the manual payroll benchmark and its interpretation as unanswered; do not copy private payroll data into this repository.
+- **Still open:** The hospital's exact treatment of discrepancies and 12-hour shifts, compensatory-time and overtime rules, and a sufficient manual payroll benchmark for the real-month reconciliation.
 
 ## Q-015 · Who must consent to a three-person chain and who receives warnings if an approved exchange later becomes invalid?
 - **Status:** open
 - **Blocks:** The short-chain search and later detection are mandatory. The hospital workflow remains open.
 - **Who answers:** Project owner with hospital staff
 - **Interview evidence:** The Head Doctor requires agreement from everyone involved before approval. If someone withdraws, or becomes ill after approval, the manager says to find a replacement (`INTERVIEW.md:160-170`; participant consent is recorded in D-011). The manager also welcomes automatic chain proposals (`INTERVIEW.md:172-174`).
-- **Still open:** Who receives warnings when an approved exchange later becomes invalid, and whether a replacement after approval requires renewed consent and Head Nurse or Head Doctor approval.
+- **Still open:** Who receives warnings when an approved exchange later becomes invalid, and whether a replacement after approval requires renewed consent and Head Nurse approval.
 
 ## Q-016 · Who receives roster-publication notices, and what should each notice contain?
 - **Status:** open
@@ -145,10 +164,12 @@
 
 ## Q-017 · What real evidence and permission cover interviews, live trials and public release of exact shift patterns?
 - **Status:** open
-- **Blocks:** Head Doctor and three staff interviews, Head Doctor validation, five live participants and residual identifiability of unique roles.
+- **Blocks:** Head Doctor validation and completion of five live swap participants; both remain pending delivery actions.
 - **Who answers:** Project owner with hospital staff
-- **Interview-consent clarification:** The project owner confirms that all four interviewees' consent included using the identifying details in their interview records in the project; this was covered by the existing agreement but omitted from the original metadata (clarified 2026-12-07). This does not establish permission for the separate roster's shift patterns. Manager rule validation, five live participants, and roster permission/identifiability review remain open.
+- **Interview-consent clarification:** The project owner confirms that all four interviewees' consent included using the identifying details in their interview records in the project; this was covered by the existing agreement but omitted from the original metadata (clarified 2026-12-07).
+- **Project-owner confirmation (2026-12-08):** Permission to use the anonymized December roster on the live application is confirmed, and the roster is sufficiently anonymized. No further roster-permission or anonymization clarification is required at this stage.
+- **Project-owner delivery plan (2026-12-08):** Live swap trials with at least five employees or colleagues in role and Head Doctor validation of implemented rules are planned. Keep both pending until the actions are completed and evidence is recorded.
 
 ## Interview checkpoint
 
-Paused after answer 79. Question 80 remains unanswered (Q-006). The supplied course documents and roster have been reviewed. Interview notes and confirmed hospital thresholds remain pending. Implementation awaits approval.
+The interview questionnaire is paused after answer 111 at the project owner's request. Do not resume it. The shared attendance-code approach (D-043) and 48-hour weekly/monthly hour limits (D-044) are approved project decisions, while hospital confirmation of attendance and payroll handling remains open. Live swap trials and Head Doctor rule validation are planned but pending. Resolve other open questions incrementally when the relevant feature is implemented; do not infer hospital procedures.

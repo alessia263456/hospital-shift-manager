@@ -1,20 +1,20 @@
 # Hospital Shift Manager (P47)
 
-Hospital Shift Manager is a web application foundation for staff, the Head Nurse and the Head Doctor in one hospital department. It supports shift planning, eligibility checks, shift changes, attendance and payroll reporting. The interviews are complete; hospital validation and remaining policy questions are tracked in the project ledgers.
+Hospital Shift Manager is a web application foundation for staff, the Head Nurse and the Head Doctor in one hospital department. It supports shift planning, eligibility checks, shift changes, attendance and payroll reporting. The four planned interviews are complete; remaining hospital confirmations and live validation actions are tracked in the project ledgers. Project-owner prototype decisions are identified separately from hospital-confirmed procedures.
 
 ## Project status
 
-The repository contains the React frontend and Laravel API foundation, local Docker Compose setup, GitHub Actions CI, and the M1 production deployment pipeline. Hospital-specific workflows remain in planning while interviews continue.
+The repository contains the React frontend and Laravel API foundation, local Docker Compose setup, GitHub Actions CI, and the M1 production deployment pipeline. Hospital workflows are documented, but most application features remain unimplemented; the interview questionnaire is paused after answer 111.
 
 | Area | Status |
 |---|---|
 | Project scope and selected technical direction | Documented; see [the project brief](docs/brief.md) and [decision ledger](docs/agents/DECISIONS.md) |
-| Hospital interviews and validation of department rules | Pending; interviews are not complete |
+| Hospital interviews and validation of department rules | Four interviews complete; Head Doctor validation of implemented rules remains pending (Q-017) |
 | Application foundation | Backend, frontend tooling, local Compose services and CI initialized; hospital features remain pending |
 | Local installation instructions | See [Installation and development](#installation-and-development); Compose startup verified during Milestone 0 |
 | Production deployment pipeline | M1 deployed from `main`; CI, GHCR publication and production deployment run automatically after passing checks on `main`. The owner retains release control by reviewing and merging PRs. |
-| Production live URL | [https://grafic-smart.me](https://grafic-smart.me) — M1 homepage and database-aware health are live; login and authenticated workflows remain pending for M2. |
-| Anonymized December 2026 roster | Transcribed in [ROSTER.md](ROSTER.md); permission and residual-identification review remain open |
+| Production live URL | [https://grafic-smart.me](https://grafic-smart.me) — M1 homepage and database-aware health are live; login and authenticated workflows remain unimplemented. |
+| Anonymized December 2026 roster | Transcribed in [ROSTER.md](ROSTER.md); project owner confirmed permission and sufficient anonymization for live use. Loading the roster and validating it remain pending. |
 
 The [requirements matrix](docs/REQUIREMENTS.md) tracks course, functional, technical and live-delivery criteria. `TODO` and `PARTIAL` there are not claims of completed implementation.
 
@@ -24,8 +24,8 @@ The project brief calls for:
 
 - Employee accounts, one professional role per employee, separately maintained qualifications, contracted weekly hours, declared availability and leave.
 - Department roster planning by day, with required roles and staffing places; assisted proposals, manual editing, publication and notifications.
-- Shift swap and transfer requests, colleague proposals, eligibility validation, Head Nurse or Head Doctor review, deadlines and assignment history.
-- Emergency replacement chains for absences, with ordered offers and approval by a role still to be confirmed under Q-011.
+- Shift swap and transfer requests, colleague proposals, eligibility validation, Head Nurse review, deadlines and assignment history.
+- Emergency replacement chains for absences, managed and approved by the Head Nurse.
 - Clock-in and clock-out, planned-versus-worked hours, overtime reporting and payroll export.
 - Personal and department calendars and a view of who is currently on shift.
 - Short swap chains of up to three participants, with validation of each change and detection of a later-invalidated approved exchange.
@@ -34,18 +34,19 @@ These are planned requirements, not implemented features. Some workflow details 
 
 ## Confirmed rules and unresolved requirements
 
-The rules below are confirmed by the project owner. The hospital interviews that should validate them are still pending; they should not be read as hospital-verified policy.
+The rules below are project-owner-approved behavior or interview-derived requirements. A project-owner decision is not, by itself, a hospital-confirmed procedure. See the [business rules](docs/agents/BUSINESS-RULES.md) and [open questions](docs/agents/OPEN-QUESTIONS.md) for the evidence and status of each item.
 
 - The application serves one department. The team roster covers the whole department; there are no separate teams.
 - Each employee has one professional role. Qualifications are tracked separately, and application permissions are independent of professional role.
 - The interface is Romanian. Notifications are in-app, and payroll receives a printed PDF.
 - The Head Nurse publishes a whole calendar month at a time. If staffing places are unfilled, publication shows the affected dates, shifts, roles and missing counts and requires explicit Head Nurse confirmation.
-- Swap and transfer requests are checked when submitted and checked again before approval by the Head Nurse or Head Doctor. A conflict at approval blocks the change and leaves assignments intact.
-- Employees clock in and out for their own assignments. Payroll reports planned roster hours and actual attendance hours; attendance-correction permissions remain under Q-011.
-- An absence is reported to the Head Nurse or Head Doctor. Which role starts and approves an emergency replacement chain remains open under Q-011.
-- Published department shifts are visible to employees. Employees see assigned colleagues; the Head Nurse can edit drafts and the Head Doctor can view the roster. Other visibility remains under Q-011.
+- Swap and transfer requests are checked when submitted and checked again before Head Nurse approval. A conflict at approval blocks the change and leaves assignments intact.
+- Employees clock in and out for their own assignments. The Head Nurse may correct attendance records; the exact missed-clock-out procedure remains pending hospital confirmation under Q-006. Payroll reports planned roster hours and actual attendance hours.
+- Schedule validation applies a 48-hour weekly cap and a monthly cap of eight hours per workday, excluding weekends and legal holidays (20 workdays = 160 hours; D-044). The exact weekly boundary and payroll treatment of 12-hour shifts and compensatory time remain open.
+- An absence is reported to the Head Nurse or Head Doctor. The Head Nurse records it against the shift assignment; starting a replacement chain is a separate action by the Head Nurse.
+- Published department shifts are visible to employees. Employees see assigned colleagues; the Head Nurse can edit drafts, and the Head Nurse, Head Doctor and Admin can view the full employee directory (D-033). Other draft and vacancy visibility remains under Q-011.
 
-Other requirements are not yet settled with the hospital. These include shift-chain warning recipients, Head Nurse and Head Doctor approval deadlines, attendance verification and correction permissions, payroll details, and remaining Admin permissions. See [Q-003 through Q-017](docs/agents/OPEN-QUESTIONS.md) and [business rules](docs/agents/BUSINESS-RULES.md) for the current record. No unresolved value or workflow should be inferred from this README.
+Other requirements remain open for incremental resolution, including shift-chain warning recipients, code-attendance hospital confirmation, missed-clock-out handling, payroll rules and the manual benchmark, and remaining Admin permissions. Manager rule validation and live swap trials are planned but not complete. See [Q-003 through Q-017](docs/agents/OPEN-QUESTIONS.md) and [business rules](docs/agents/BUSINESS-RULES.md) for the current record. Do not infer unresolved hospital procedures from this README.
 
 ## Technical direction
 
@@ -60,7 +61,7 @@ The approved project decisions specify:
 - **Verification:** PHPUnit for backend tests and Playwright with Chromium for end-to-end tests, locally and on GitHub-hosted Ubuntu runners.
 - **Release pipeline:** GitHub Actions builds commit-SHA images, publishes them to GHCR and deploys them to AWS Lightsail automatically after passing CI on `main`.
 
-The local foundation runs the standalone frontend, Laravel API and PostgreSQL through Docker Compose. CI checks the API against a real PostgreSQL service. Milestone 1 adds production images, persistent PostgreSQL, Caddy routing and a GHCR-to-Lightsail deployment pipeline. The first M1 release is live; see [deployment evidence and operations](docs/DEPLOY.md). CI, GHCR publication and deployment run automatically for eligible pushes to `main`; the owner controls releases through PR review and merge. The planned login and authenticated workflows are M2 work.
+The local foundation runs the standalone frontend, Laravel API and PostgreSQL through Docker Compose. CI checks the API against a real PostgreSQL service. Milestone 1 adds production images, persistent PostgreSQL, Caddy routing and a GHCR-to-Lightsail deployment pipeline. The first M1 release is live; see [deployment evidence and operations](docs/DEPLOY.md). CI, GHCR publication and deployment run automatically for eligible pushes to `main`; the owner controls releases through PR review and merge. Login and authenticated workflows remain unimplemented; live login is required for the December 13 checkpoint.
 
 ```text
 Browser
@@ -140,7 +141,7 @@ CI runs the same checks with a PostgreSQL service on GitHub Actions.
 
 ## Deployment
 
-The production deployment pipeline and manual setup steps are documented in [docs/DEPLOY.md](docs/DEPLOY.md). M1 implements CSP/HSTS headers and a separate non-superuser database runtime account. Deployment to Lightsail and verification that `https://grafic-smart.me/` serves the application and database-aware `/health` remain pending. Authentication and hospital-specific functionality are not part of Milestone 1.
+The production deployment pipeline and manual setup steps are documented in [docs/DEPLOY.md](docs/DEPLOY.md). M1 is deployed to Lightsail; the live site serves the application and database-aware `/health` over HTTPS. M1 also implements CSP/HSTS headers and a separate non-superuser database runtime account. Login and hospital-specific workflows remain unimplemented; login is due at the December 13 checkpoint.
 
 ## Project records
 

@@ -9,6 +9,10 @@
 
 **Availability** — The times an employee can work.
 
+**Hospital-confirmed procedure** — A workflow or rule explicitly confirmed by hospital staff. An interview observation or project-owner choice alone is not hospital confirmation.
+
+**Prototype decision** — Behavior selected by the project owner for P47 implementation. It guides the prototype but must not be described as established hospital policy unless hospital staff confirm it.
+
 **Shift swap** — A request for employees to exchange assignments.
 
 **Shift transfer** — A request to move an assignment to another employee.
@@ -19,6 +23,14 @@
 
 **Professional role** — The single clinical or operational role assigned to an employee and shown on the roster. Qualifications are tracked separately. P47 assigns application permissions independently.
 
-**Head Nurse** — In P47, this person has the Shift Lead role: generate, edit and publish the roster, approve shift changes, and export payroll. Other duties remain under Q-011.
+**Employee (`employee`)** — The standard hospital staff application role; corresponds to P47's Employee role.
 
-**Head Doctor** — In P47, this person has the Manager role: view the roster, review and approve payroll, and approve shift changes. Other duties remain under Q-011.
+**Head Nurse (`head_nurse`)** — Corresponds to P47's Shift Lead and also fulfills P47's operational manager responsibilities: generate, edit and publish the roster; assign and change employee professional roles and qualifications; maintain qualification requirements for individual shifts; view the full employee directory; approve shift changes; manage emergency replacement chains; and export payroll (D-032, D-033, D-037).
+
+**Head Doctor (`head_doctor`)** — Corresponds to P47's Manager for department oversight, roster and full employee-directory viewing, and payroll review and approval. The Head Doctor does not receive shift-approval permissions solely to match P47's generic Manager title; those operational approvals belong to the Head Nurse.
+
+**Admin (`admin`)** — Corresponds to P47's Admin role. May view the full employee directory, create employee accounts and directly provide their initial passwords, assign and change employee professional roles and qualifications, reset standard employee, Head Nurse and Head Doctor passwords, and maintain the shared department qualification list (D-026, D-027, D-030, D-031, D-033, D-034, D-037, D-038). New employees are not required to change the initial password at first sign-in (D-039). Only a server administrator may reset an Admin account password (D-035); reset and recovery procedures and other permissions remain under Q-011.
+
+On a new installation, a server administrator creates the first Head Doctor account through Artisan, sets its initial password and gives it directly to the Head Doctor (D-040).
+
+These are the four application roles. The P47 role names describe required functions and map onto the hospital roles above; they are not additional application roles. Keep permissions fixed and do not infer unlisted responsibilities.

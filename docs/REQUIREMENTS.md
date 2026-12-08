@@ -1,6 +1,6 @@
 # P47 requirements traceability matrix
 
-Sources: [P47 specification](brief.md), project catalog §§2–5 and Lab 2 steps A–I and calendar. The original course PDFs stay local. The [roster](../ROSTER.md) supplies planning data. The [question ledger](agents/OPEN-QUESTIONS.md) tracks hospital-specific rules.
+Sources: [P47 specification](brief.md), the original [project catalog](resources/Catalog%20de%20proiecte%20%C2%B7%20Web%20Avansat%20%C2%B7%20Anul%203%20-%20Google%20Docs.pdf) (P47 pp. 14–16; common requirements and submission rules §§2–7), [Lab Setup](resources/Lab%20Setup.pdf), [Lab 1](resources/Laborator%201%20-%20De%20la%20idee%20la%20plan.pdf), and [Lab 2](resources/Laborator%202%20-%20De%20la%20Proiect%20I%20la%20Proiect%20II.pdf) (steps A–I and calendar). The original PDFs are kept locally in the Git-ignored `docs/resources/`; see [reading instructions](agents/COURSE-SOURCES.md). The [roster](../ROSTER.md) supplies planning data. The [question ledger](agents/OPEN-QUESTIONS.md) tracks hospital-specific rules.
 
 TODO means there is no verified implementation. PARTIAL identifies existing documentary evidence or a subset of a requirement. OK requires an actual code location, named passing test and applicable live evidence. A dash means evidence is pending. The final column describes the verification step unless an actual result is identified.
 
@@ -9,12 +9,12 @@ TODO means there is no verified implementation. PARTIAL identifies existing docu
 | ID | Requirement | Status | Code (file:line) | Test (name) | Live proof (URL or step) |
 |---|---|---|---|---|---|
 | LIVE-01 | Reserve P47 by December 6 at 23:59 | TODO | — | — | Verify the reservation on the course selection page. |
-| LIVE-02 | Deploy a production hello screen and working login at a stable public HTTPS URL | PARTIAL | `Caddyfile`, `backend/bootstrap/app.php` | — | `https://grafic-smart.me/` returns the M1 homepage over HTTPS. Login and protected-screen access remain M2 work. |
+| LIVE-02 | By the December 13 checkpoint, deploy a production hello screen and working login at a stable public HTTPS URL | PARTIAL | `Caddyfile`, `backend/bootstrap/app.php` | — | `https://grafic-smart.me/` returns the M1 homepage over HTTPS. Login and protected-screen access are not implemented yet. |
 | LIVE-03 | Provide a database-aware health endpoint | OK | `backend/bootstrap/app.php` | `test_health_returns_success_when_postgresql_is_reachable`; `test_health_returns_generic_unavailable_response_when_database_fails` | Both tests passed in [post-merge main CI](https://github.com/alessia263456/hospital-shift-manager/actions/runs/47562389829); production `https://grafic-smart.me/health` returned healthy after deployment run [47654130686](https://github.com/alessia263456/hospital-shift-manager/actions/runs/47654130686). |
 | LIVE-04 | Deploy passing main merges automatically with migrations and persistent data | OK | `.github/workflows/ci.yml`, `deploy/lightsail-deploy.sh`, `docker-compose.prod.yml` | PR #3 merge commit `f10158981e10437d681142fbae7659b14cc7193d` passed backend, frontend and ledger CI; both SHA-tagged GHCR images published; deployment run [47670082923](https://github.com/alessia263456/hospital-shift-manager/actions/runs/47670082923) ran automatically without Environment approval. Migrations reported “Nothing to migrate”; PostgreSQL, backend and frontend were healthy. | Deployment activated Caddy after application health checks. Public HTTPS homepage, database-aware `/health`, HSTS, CSP, `www` redirect and external homepage/database smoke tests passed. Both running app images use the merge SHA. PostgreSQL restart/data-survival test remains unexecuted and is tracked separately under M1-04. |
 | LIVE-05 | Protect production sessions and secrets | PARTIAL | `.env.production.example`, `docker-compose.prod.yml`, `Caddyfile` | Production env file verified root-owned mode `0600`; exposed database passwords rotated in place; `APP_KEY` preserved; runtime database authentication verified without displaying credentials. | HSTS/CSP and server-only secrets are verified. Secure session-cookie and CSRF behavior require M2 authentication implementation. |
 | LIVE-06 | Run GitHub Actions on push and pull request with a real PostgreSQL service, lint, meaningful tests and ledger lint | OK | `.github/workflows/ci.yml` | PHPUnit health tests, Pint, TypeScript check, Oxlint, Vite build and ledger lint | All jobs passed on the [post-merge `main` push](https://github.com/alessia263456/hospital-shift-manager/actions/runs/47562389829) for merge commit `a66ef0064e6b02c7f946e82651ccf0a73deac194`; all jobs also passed on the [pull request](https://github.com/alessia263456/hospital-shift-manager/actions/runs/47562292338). |
-| LIVE-07 | Run live smoke checks after deploy | PARTIAL | `scripts/smoke.sh`, `.github/workflows/ci.yml` | Workflow external smoke passed homepage and database-aware health checks for the deployed SHA. | Login page, anonymous protected request (401) and successful test-account sign-in remain M2 checks. |
+| LIVE-07 | Run live smoke checks after deploy, including successful sign-in with a test account for each role | PARTIAL | `scripts/smoke.sh`, `.github/workflows/ci.yml` | Workflow external smoke passed homepage and database-aware health checks for the deployed SHA. | Authenticated per-role checks, including anonymous protected request (401), remain pending implementation and test-account setup. |
 
 ## Milestone 1 · Production deployment implementation
 
@@ -50,18 +50,18 @@ Branch verification record (2026-12-06): frontend typecheck, lint, build to `/tm
 | FUN-09 | Offer a shift for a named-colleague swap or open swap and allow colleague proposals | TODO | D-023 | Post an offer, view it from another session in real time and submit a proposal. |
 | FUN-10 | Offer an illness-only transfer without a reciprocal shift to eligible colleagues | TODO | D-023 | Demonstrate an open illness transfer and proposal eligibility checks. |
 | FUN-11 | Display offers in real time | TODO | — | — | Open the marketplace in two browsers. |
-| FUN-12 | Validate each proposal before manager review | TODO | — | — | Submit an invalid proposal and inspect the conflict. |
-| FUN-13 | Approve requests under a deadline | TODO | — | — | Demonstrate manager review and deadline handling. See Q-012. |
+| FUN-12 | Validate each proposal before Head Nurse review | TODO | D-023 | Submit an invalid proposal and inspect the conflict. |
+| FUN-13 | Approve requests under a deadline; automatically expire unapproved requests when the affected shift starts | TODO | D-025, D-041 | Demonstrate Head Nurse approval, 24-hour submission cutoff and expiry at shift start. |
 | FUN-14 | Keep full assignment history with holder and reason for each change | TODO | — | — | Inspect the history after a transfer. |
 | FUN-15 | Handle an unannounced absence and sequential timed offers | TODO | — | — | Mark absence and follow the replacement chain. |
-| FUN-16 | Clock in and out by QR or code | TODO | — | — | Demonstrate the selected mechanism once confirmed. |
+| FUN-16 | Record clock-in and clock-out using numeric-code entry | TODO | D-042 | Demonstrate the selected input method; confirm code generation, presentation and validation with the hospital under Q-013. |
 | FUN-17 | Compare worked and scheduled hours | TODO | — | — | Show both totals for an assignment. |
 | FUN-18 | Report overtime | TODO | — | — | Compare a worked example with the confirmed payroll rules. |
 | FUN-19 | Export in the accountant-required format | TODO | — | — | Print a PDF and check its contents with payroll. |
 | FUN-20 | Show personal calendar | TODO | — | — | Sign in and view own schedule. |
 | FUN-21 | Show department calendar | TODO | — | — | Inspect the published roster as an employee. |
 | FUN-22 | Show who is on shift now | TODO | — | — | Compare current view with a shift spanning midnight. |
-| FUN-23 | Support employee, shift lead, manager and admin | TODO | — | — | Verify protected actions for each role. See Q-011. |
+| FUN-23 | Support the hospital roles `employee`, `head_nurse`, `head_doctor` and `admin`, mapped to P47's Employee, Shift Lead, Manager and Admin functions | TODO | D-024 | Verify protected actions for all four roles and confirm the documented responsibility split. See Q-011. |
 
 ## P47 specific technical requirements
 
@@ -72,18 +72,18 @@ Branch verification record (2026-12-06): frontend typecheck, lint, build to `/tm
 | TECH-03 | Serve live marketplace updates via SSE or WebSocket | TODO | — | — | Observe a Reverb marketplace event as an authorized employee. |
 | TECH-04 | Prevent two simultaneous acceptances of one offer | TODO | — | — | Run concurrent requests against PostgreSQL and show exactly one success. |
 | TECH-05 | Persist the replacement chain and recover after restart | TODO | — | — | Restart the worker mid-chain and verify the deadline with simulated time. |
-| TECH-06 | Test payroll export on the real roster month against manager calculations | TODO | — | — | Reconcile totals for December 2026 and explain discrepancies. |
+| TECH-06 | Test payroll export on the real roster month against Head Doctor calculations | TODO | — | — | Reconcile totals for December 2026 and explain discrepancies. |
 
 ## P47 twist · short swap chains
 
 | ID | Requirement | Status | Code (file:line) | Test (name) | Live proof (URL or step) |
 |---|---|---|---|---|---|
 | TW-01 | Find and propose valid chains of at most three participants when a direct swap fails | TODO | — | — | Show a constructed case where B takes A’s shift and C takes B’s. |
-| TW-02 | Validate every link and explain the proposed chain to the manager | TODO | — | — | Inspect the reason and rule results for each link. |
-| TW-03 | Enforce minimum rest across midnight and week boundaries | TODO | — | — | Test 24 hours between start times after 8-hour shifts, 24 hours from the end of any 12-hour shift, and the 48-hour break after five consecutive days; include week and month boundaries (D-020). |
-| TW-04 | Check daily hour caps | TODO | — | — | Reject more than one shift per roster day (D-020). |
-| TW-05 | Check weekly hour caps | TODO | — | — | Explicit weekly-hour maximum remains unresolved (Q-008); do not assume 40 hours or five shifts per calendar week. |
-| TW-06 | Check monthly hour caps | TODO | — | — | Exercise a boundary from a confirmed rule. |
+| TW-02 | Validate every link and explain the proposed chain to the Head Nurse | TODO | D-025 | Inspect the reason and rule results for each link. |
+| TW-03 | Enforce minimum rest across midnight and week boundaries | TODO | — | — | Test 24 hours between start times after 8-hour shifts, 24 hours from the end of any 12-hour shift, and the 48-hour break after five consecutive days; include week and month boundaries (D-044). |
+| TW-04 | Check daily hour caps | TODO | — | — | Reject more than one shift per roster day (D-044). |
+| TW-05 | Check weekly hour caps | TODO | — | — | Enforce the project-owner-provided 48-hour weekly maximum; the exact week boundary remains open under Q-008 (D-044). |
+| TW-06 | Check monthly hour caps | TODO | — | — | Enforce eight hours per workday in the calendar month, excluding weekends and legal holidays; test 20 workdays = 160 hours and a boundary (D-044). Payroll treatment of 12-hour shifts remains under Q-014. |
 | TW-07 | Match qualifications on each shift | TODO | — | — | Reject a chain with one unqualified participant. |
 | TW-08 | Apply employer incompatibilities | TODO | — | — | Exercise a confirmed incompatibility or document employer evidence about applicability. |
 | TW-09 | Detect and flag previously approved changes invalidated later | TODO | — | — | Approve an exchange, then add conflicting leave. |
@@ -94,20 +94,20 @@ Branch verification record (2026-12-06): frontend typecheck, lint, build to `/tm
 |---|---|---|---|---|---|
 | DOD-01 | Interview the real manager on planning, swaps, qualifications, limits, rest and absences | OK | `INTERVIEW.md:1-268` | — | Dated manager interview and recorded agreement to notes and project use. |
 | DOD-02 | Interview three employees about adoption | OK | `INTERVIEW.md:270-628` | — | Three dated employee interviews with recorded agreement to notes and project use. |
-| DOD-03 | Obtain one real anonymized monthly roster and load it live | PARTIAL | ROSTER.md:1 | — | Compare the live December roster with the transcription. |
-| DOD-04 | At least five real employees or colleagues in role complete swaps on live | TODO | — | — | Review anonymized evidence of completed swaps. |
+| DOD-03 | Obtain one real anonymized monthly roster and load it live | PARTIAL | ROSTER.md:1; permission/anonymization confirmed by project owner 2026-12-08 | — | Permission and sufficient anonymization are confirmed; loading the roster live remains pending. |
+| DOD-04 | At least five real employees or colleagues in role complete swaps on live | TODO | Project owner confirms this as a planned delivery action (2026-12-08) | — | Pending: complete live swaps and retain anonymized evidence. |
 | DOD-05 | Test every rule | TODO | — | — | Link named passing tests to each confirmed rule. |
 | DOD-06 | Find a short swap chain in a constructed test | TODO | — | — | Run the named chain test. |
 | DOD-07 | Test simultaneous acceptances | TODO | — | — | Show exactly one winner in the integration test. |
-| DOD-08 | Match real-month payroll to the manager’s manual result or explain differences | TODO | — | — | Inspect calculation, export and reconciliation. |
-| DOD-09 | Obtain manager rule validation and record feedback | TODO | — | — | Read dated feedback in INTERVIEW.md. |
+| DOD-08 | Match real-month payroll to the manager’s manual result or explain differences | TODO | — | — | The private hours-only calculation is insufficient as a benchmark; project owner will check with hospital. Inspect calculation, export and reconciliation when a usable benchmark is available (Q-014). |
+| DOD-09 | Obtain manager rule validation and record feedback | TODO | Project owner confirms this as a planned delivery action (2026-12-08) | — | Pending: obtain Head Doctor validation of implemented rules and record dated feedback in INTERVIEW.md. |
 
 ## Interview-discovered hospital requirements
 
 | ID | Requirement | Status | Evidence | Remaining verification |
 |---|---|---|---|---|
 | HOSP-01 | Calculate the optional shift premium from the published roster per calendar month using a minimum 5/5/5 morning/afternoon/night pattern, reduced to 4/4/4 when leave is at least five days | TODO | `INTERVIEW.md:266-268`; D-012, D-021 | Reconcile eligibility for the real month with the manager's payroll result. |
-| HOSP-02 | Assign fixed Shift Lead permissions to the Head Nurse and fixed Manager permissions to the Head Doctor; either role may approve a shift change, with one approval sufficient; Admin may create employee accounts and reset standard employee passwords | TODO | D-024–D-027; project owner answers to Q-011 and questions 93–94 on 2026-12-07 | Verify listed permissions; confirm remaining Admin permissions and account-recovery procedures separately. |
+| HOSP-02 | Use exactly four hospital-specific application roles: `employee`, `head_nurse`, `head_doctor` and `admin`. Map them to P47's Employee, Shift Lead, Manager and Admin functions. The Head Nurse performs operational manager duties, including roster generation/editing/publication, employee professional-role and qualification updates, shift qualification requirements, shift approvals, emergency replacement chains, payroll export, attendance correction and absence recording; the Head Nurse, Head Doctor and Admin may view the full employee directory; Admin creates accounts, sets and directly provides initial passwords without requiring employees to change them at first sign-in, updates employee professional roles and qualifications, resets standard employee, Head Nurse and Head Doctor passwords without requiring a password change at next sign-in, and maintains the shared department qualification list; only a server administrator may reset an Admin account password. A server administrator creates the first Head Doctor account, sets its initial password and gives it directly to the Head Doctor. | TODO | D-024–D-040; project owner role-mapping instructions and answers to questions 93–108 on 2026-12-07–08 | Verify role behavior against the four P47 functions; confirm remaining permissions, attendance-correction details, other employee-management permissions and recovery procedures separately. |
 | HOSP-03 | Record hospital-approved leave in P47 through the Head Nurse, without an employee leave-request workflow | TODO | D-015; project owner answer to Q-008 on 2026-12-07 | Confirm the existing leave-approval process with the hospital manager. |
 | HOSP-04 | Record each employee's available/unavailable dates and preferred shifts for each roster month, entered by the Head Nurse; block assignments on unavailable dates and rerun generation after a Head Nurse update | TODO | D-016, D-018, D-019; project owner answers to Q-008 on 2026-12-07 | Verify unavailable dates block generation and that updating an entry allows a fresh generation attempt. |
 | HOSP-05 | Report planned hours from the published roster and actual hours from attendance, show their difference, and avoid automatic pay/deduction adjustments | TODO | D-021; project owner answer to Q-014 on 2026-12-07 | Confirm discrepancy treatment and reconcile the actual month with the manager's payroll result. |
@@ -123,17 +123,20 @@ Branch verification record (2026-12-06): frontend typecheck, lint, build to `/tm
 | COM-05 | Start all local services with docker compose up | OK | `compose.yaml` | `docker compose up --build -d` | Verified locally: frontend, Laravel API and PostgreSQL reached running/healthy state. |
 | COM-06 | Implement hashed passwords and server-checked role permissions | TODO | — | — | Exercise protected routes for each role, including 401 and 403 cases. |
 | COM-07 | Validate all input and protect against SQL injection and XSS | TODO | — | — | Exercise invalid inputs and safe rendering in a live demonstration. |
-| COM-08 | Provide at least ten meaningful unit and integration tests including four for business rules or twist | TODO | — | — | Inspect assertions and green CI. |
+| COM-08 | Provide at least ten meaningful unit and integration tests including four for business rules or twist; run Playwright E2E tests in CI on every PR | TODO | — | — | Inspect assertions and green CI on a PR, including the E2E suite. |
 | COM-09 | Maintain public GitHub repository created with gh and 25 descriptive commits across at least eight days | TODO | — | — | Inspect repository and history. |
 | COM-10 | Write root README with scope, five-minute local setup, variables, .env.example, architecture diagram, live URL and implementation status | PARTIAL | `README.md`, `.env.example` | README documents scope, local setup, environment template, architecture, implementation status and live URL. | The live URL and M1 homepage are verified; retain PARTIAL pending a complete checklist review of all README criteria. |
 | COM-11 | Complete root SUBMISSION.md with evidenced DoD self-check | TODO | — | — | Verify each reference and use dedicated test accounts for each role. |
-| COM-12 | Record at least eight approved decisions with rationale, alternatives and verifiable evidence | PARTIAL | docs/agents/DECISIONS.md:1 | — | Seven entries exist. Review real evidence as implementation proceeds. |
+| COM-12 | Record at least eight approved decisions with a reason and evidence | OK | `docs/agents/DECISIONS.md` | `python3 docs/agents/tools/ledger-lint.py` | 42 approved entries currently exist; each has a rule, rationale and evidence, and ledger lint passes. |
 | COM-13 | Maintain root AI_LOG.md with at least ten genuine entries | TODO | — | — | Inspect dated requests, outputs, corrections and lessons. |
 | COM-14 | Support responsive views, keyboard navigation, labels and contrast | TODO | — | — | Check core workflows at mobile width and by keyboard. |
-| COM-15 | Protect secrets, rate-limit authentication and apply Lab 2 security checks before merge | PARTIAL | `.gitignore`, `backend/.dockerignore`, `frontend/.dockerignore`, `Caddyfile`, `docker-compose.prod.yml`, `deploy/postgres-init-app-role.sh` | Credential exclusions, server-only env file mode, in-place credential rotation, HSTS/CSP, SSH restrictions and non-superuser database permissions have production evidence. Composer audit found no advisories; frontend install audit reported 0 vulnerabilities. | Authentication rate limiting, session/CSRF protections, Reverb privacy and hospital transaction controls remain pending by milestone scope. |
+| COM-15 | Apply the Lab 2 security checklist before merge: server-side validation and role × route authorization; hashed passwords; rate limits for authentication, recovery and numeric codes; secure HttpOnly/Secure/SameSite cookies and CSRF protection; restrictive CSP/HSTS and origin-specific CORS; private realtime streams; database locking for critical concurrent actions; no secrets in Git; and no unresolved high/critical dependency advisories | PARTIAL | `.gitignore`, `backend/.dockerignore`, `frontend/.dockerignore`, `Caddyfile`, `docker-compose.prod.yml`, `deploy/postgres-init-app-role.sh` | Credential exclusions, server-only env file mode, in-place credential rotation, HSTS/CSP, SSH restrictions and non-superuser database permissions have production evidence. Earlier Composer audit found no advisories; frontend install audit reported 0 vulnerabilities. | Role-route tests, authentication and code rate limits, secure sessions/CSRF, private Reverb streams, database concurrency controls and current CI dependency audit remain pending. |
 | COM-16 | Run required workers and scheduled jobs in production | TODO | — | — | Observe execution and restart recovery on the live service. |
 | COM-17 | Document personal project variables, client vocabulary and decision rationale | TODO | — | — | Cross-check README, CONTEXT.md and decision ledger. |
 | COM-18 | Collect consented human input by December 10 and live client demo feedback by December 20 | PARTIAL | `INTERVIEW.md:1-5,270-273,390-393,510-513` | — | Dated consented manager and three employee interviews are recorded; live client demo feedback remains pending. |
-| COM-19 | Meet December 13 at 23:59 checkpoint | TODO | — | — | Verify live, green CI, initial schema diagram and migrations, task list, three decisions including one interview-backed, approved twist plan, three commit days and first AI log entries. |
+| COM-19 | Meet December 13 at 23:59 checkpoint | TODO | — | — | Verify live HTTPS with login and `/health`, automatic deployment, green PostgreSQL CI and ledger lint, human input, initial schema/migrations, three decisions (one interview-backed), approved twist plan, task list, three commit days and initial AI_LOG entries. |
 | COM-20 | Submit by January 10 at 23:59 with green CI, Classroom links and narrated 3–5 minute live demo | TODO | — | — | Check submission package and pre-deadline commit. |
-| COM-21 | Respond to evaluation and demonstrate independently | TODO | — | — | Prepare RESPONSE.md by January 13 and demonstrate live explanation and an unaided change at presentation. |
+| COM-21 | Respond to evaluation and demonstrate independently | TODO | — | — | Prepare RESPONSE.md by January 13; demonstrate on the live URL, explain selected code and make a small surprise change with a test without AI assistance. |
+| COM-22 | Create and confirm a repository mock for every screen before building it; cover empty, loading, error, success and long-text states in light and dark themes | TODO | `docs/design/DESIGN.md`, `docs/design/registry.yaml` | — | Inspect the confirmed DS- mock and state/appearance coverage for each implemented screen. |
+| COM-23 | Run a dependency vulnerability audit in CI | TODO | `.github/workflows/ci.yml` | — | Confirm the CI audit runs on pushes and PRs and has no unresolved high/critical advisories, or a documented decision explains them. |
+| COM-24 | Verify live sign-in for a test account for every role in the submission smoke procedure | TODO | `scripts/smoke.sh`, `SUBMISSION.md` | — | Run the final smoke script against the live URL using dedicated accounts for all four roles. |

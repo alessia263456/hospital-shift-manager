@@ -25,14 +25,30 @@
 - D-017 · Night-shift assignment limits
 - D-018 · Monthly date-specific availability
 - D-019 · Unavailable dates block assignments
-- D-020 · Rest and consecutive-work limits
+- D-044 · Rest, consecutive-work and hour limits
 - D-021 · Roster-based payroll planning and attendance comparison
 - D-022 · Simple printable payroll report
 - D-023 · Shared marketplace for swaps and illness transfers
-- D-024 · Fixed application-role responsibilities
+- D-024 · Hospital-specific application roles mapped to P47
 - D-026 · Admin provisions employee accounts
 - D-027 · Admin resets employee passwords
-- D-025 · Shift-change approval by either authorized role
+- D-028 · Head Nurse corrects attendance records
+- D-029 · Head Nurse records reported absences
+- D-030 · Admin maintains employee qualification records
+- D-031 · Admin maintains the shared qualification list
+- D-032 · Head Nurse maintains shift qualification requirements
+- D-033 · Head Nurse, Head Doctor and Admin view employee directory
+- D-034 · Admin resets Head Nurse and Head Doctor passwords
+- D-035 · Server administrator resets Admin passwords
+- D-036 · Do not force password changes after Admin reset
+- D-037 · Admin and Head Nurse maintain employee professional roles and qualifications
+- D-038 · Admin sets and directly provides initial employee passwords
+- D-039 · Do not force password change at first employee sign-in
+- D-040 · Server administrator provides the first Head Doctor's initial password
+- D-041 · Expire unapproved shift changes when the shift starts
+- D-042 · Record attendance using a numeric code
+- D-043 · Use a shared attendance code for signed-in employees
+- D-025 · Head Nurse approval for shift changes and replacement chains
 
 ## D-001 · Standalone frontend and REST backend
 - **Status:** approved
@@ -195,14 +211,14 @@
 - **Evidence:** Project owner's answer to Q-008 on 2026-12-07.
 - **Source:** user · confidence high
 
-## D-020 · Rest and consecutive-work limits
+## D-044 · Rest, consecutive-work and hour limits
 - **Status:** approved
-- **Date:** 2026-12-07
-- **Confirmed:** 2026-12-07
-- **Rule:** After an 8-hour shift, at least 24 hours must pass between consecutive shift start times. After any 12-hour shift, including a night shift, require at least 24 hours of rest from the shift's end. An employee may work at most one shift per roster day and at most five consecutive working days; after the fifth day, require at least 48 hours of rest from the end of the last shift. Apply the consecutive-days rule across calendar-week and calendar-month boundaries. Do not impose a 40-hour weekly cap or a five-shift calendar-week limit without confirmation; the explicit weekly-hour maximum remains unresolved. Apply these constraints to assisted generation, manual editing, swaps, transfers, emergency replacements and every link in a proposed chain.
-- **Why:** The department's confirmed rest and consecutive-day constraints must be applied consistently to every way a roster assignment can be created or changed.
-- **Evidence:** Head Doctor interview, `INTERVIEW.md:75-90`; project-owner clarifications on 2026-12-07. The project owner reports that the supplied roster includes weeks exceeding 40 worked hours (`ROSTER.md:18-62`).
-- **Source:** user-confirmed requirements · confidence high
+- **Date:** 2026-12-08
+- **Confirmed:** 2026-12-08
+- **Rule:** After an 8-hour shift, at least 24 hours must pass between consecutive shift start times. After any 12-hour shift, including a night shift, require at least 24 hours of rest from the shift's end. An employee may work at most one shift per roster day and at most five consecutive working days; after the fifth day, require at least 48 hours of rest from the end of the last shift. Apply the consecutive-days rule across calendar-week and calendar-month boundaries. Limit scheduled work to 48 hours per week. Limit scheduled work in a calendar month to eight hours multiplied by the number of workdays in that month, excluding Saturdays, Sundays and legal holidays; for 20 workdays the limit is 160 hours. Apply these constraints to assisted generation, manual editing, swaps, transfers, emergency replacements and every link in a proposed chain. The precise weekly boundary and payroll treatment of 12-hour shifts and compensatory time remain open under Q-008 and Q-014.
+- **Why:** The project owner supplied the 48-hour weekly maximum and reaffirmed the monthly workdays-times-eight formula while retaining the previously confirmed rest and consecutive-work rules.
+- **Evidence:** Head Doctor interview, `INTERVIEW.md:75-90`; project-owner answers on 2026-12-07 and 2026-12-08. The supplied roster includes weeks exceeding 40 worked hours (`ROSTER.md:18-62`).
+- **Source:** user-confirmed project requirements · confidence high
 
 ## D-021 · Roster-based payroll planning and attendance comparison
 - **Status:** approved
@@ -225,26 +241,26 @@
 ## D-023 · Shared marketplace for swaps and illness transfers
 - **Status:** approved
 - **Date:** 2026-12-07
-- **Confirmed:** 2026-12-07
-- **Rule:** Employees may submit a named-colleague swap or publish an open swap offer. An open transfer without a reciprocal shift is permitted only for illness. Eligible colleagues may view open offers and submit proposals in real time. Automatically validate every proposal against current scheduling rules and require approval by the Head Nurse or Head Doctor. Use one marketplace for swaps and transfers. Preserve approval deadlines, assignment history, concurrency protection and chain-swap functionality; unresolved deadline and chain details remain under Q-012 and Q-015.
+- **Confirmed:** 2026-12-08
+- **Rule:** Employees may submit a named-colleague swap or publish an open swap offer. An open transfer without a reciprocal shift is permitted only for illness. Eligible colleagues may view open offers and submit proposals in real time. Automatically validate every proposal against current scheduling rules and require one approval from the Head Nurse. Use one marketplace for swaps and transfers. Preserve approval deadlines, assignment history, concurrency protection and chain-swap functionality; unresolved deadline and chain details remain under Q-012 and Q-015.
 - **Why:** The shared marketplace supports P47's open-offer requirements while retaining the hospital's named-swap practice and illness-only transfer exception.
-- **Evidence:** Project owner's answer to Q-010 on 2026-12-07.
+- **Evidence:** Project owner's answer to Q-010 on 2026-12-07 and role-mapping clarification on 2026-12-08.
 - **Source:** user · confidence high
 
-## D-024 · Fixed application-role responsibilities
+## D-024 · Hospital-specific application roles mapped to P47
 - **Status:** approved
 - **Date:** 2026-12-07
-- **Confirmed:** 2026-12-07
-- **Rule:** Keep the four application roles Employee, Shift Lead, Manager and Admin, with fixed permissions and no automatic inheritance or configurable permission system. Assign the Head Nurse the Shift Lead role, with permissions to generate, edit and publish the roster, approve shift changes and export payroll. Assign the Head Doctor the Manager role, with permissions to view the roster, review and approve payroll, and approve shift changes. One approval from either Shift Lead or Manager is sufficient for a shift change. The Admin role may create employee accounts (D-026); its other permissions and other unconfirmed responsibilities remain under Q-011.
-- **Why:** Application roles should match the department's actual responsibilities while keeping access simple.
-- **Evidence:** Project owner's answers to Q-011 and question 93 on 2026-12-07.
+- **Confirmed:** 2026-12-08
+- **Rule:** Use exactly four fixed application role identifiers: `employee`, `head_nurse`, `head_doctor` and `admin`. Map them to P47's required role functions as follows: `employee` fulfills Employee; `head_nurse` corresponds to Shift Lead and also carries the operational manager responsibilities P47 requires for roster generation, editing, publication, shift approvals, emergency replacement chains and payroll export; `head_doctor` corresponds to Manager for department oversight, roster viewing and payroll approval; `admin` fulfills Admin and may create employee accounts and reset standard employee passwords (D-026, D-027). The Head Nurse's operational approval duties are a deliberate difference from P47's generic Manager title; do not grant the Head Doctor shift-approval permissions solely to imitate that title. Keep permissions fixed, without automatic inheritance or a configurable permission system. Do not introduce additional application roles or permissions solely to reproduce generic job titles. Unconfirmed permissions remain under Q-011.
+- **Why:** The application's role names and authority should follow the hospital hierarchy while documenting how those roles fulfill P47's four role requirements.
+- **Evidence:** Project owner's role-mapping instructions on 2026-12-08, refining the answers to Q-011 and questions 93–95.
 - **Source:** user · confidence high
 
 ## D-026 · Admin provisions employee accounts
 - **Status:** approved
 - **Date:** 2026-12-07
 - **Confirmed:** 2026-12-07
-- **Rule:** The P47 Admin role may create employee accounts. This does not establish other Admin permissions or permissions for password recovery; those remain unresolved under Q-011.
+- **Rule:** The `admin` application role may create employee accounts. Other Admin permissions remain unresolved under Q-011; employee password reset is separately confirmed in D-027.
 - **Why:** The project owner selected Admin as the application role responsible for employee account creation.
 - **Evidence:** Project owner's answer to question 93 on 2026-12-07.
 - **Source:** user · confidence high
@@ -258,11 +274,155 @@
 - **Evidence:** Project owner's answer to question 94 on 2026-12-07.
 - **Source:** user · confidence high
 
-## D-025 · Shift-change approval by either authorized role
+## D-028 · Head Nurse corrects attendance records
+- **Status:** approved
+- **Date:** 2026-12-08
+- **Confirmed:** 2026-12-08
+- **Rule:** The `head_nurse` application role may correct attendance records, including estimated clock-outs. This establishes the application's role permission only. The exact missed-clock-out estimate, audit details, reason requirement, approval workflow and payroll-export behavior remain pending hospital confirmation under Q-006.
+- **Why:** The project owner selected the Head Nurse as the role responsible for attendance corrections, consistent with the hospital-specific operational role mapping.
+- **Evidence:** Project owner's answer A to question 96 on 2026-12-08.
+- **Source:** user · confidence high
+
+## D-029 · Head Nurse records reported absences
+- **Status:** approved
+- **Date:** 2026-12-08
+- **Confirmed:** 2026-12-08
+- **Rule:** The `head_nurse` application role records an employee's reported absence against the employee's shift assignment for attendance and payroll reporting. Recording the absence does not automatically start an emergency replacement chain; the Head Nurse starts that chain separately after learning of the absence (D-025).
+- **Why:** The project owner assigned absence recording to the Head Nurse, whose role manages the operational roster and replacement process.
+- **Evidence:** Project owner's answer A to question 97 on 2026-12-08.
+- **Source:** user · confidence high
+
+## D-030 · Admin maintains employee qualification records
+- **Status:** approved
+- **Date:** 2026-12-08
+- **Confirmed:** 2026-12-08
+- **Rule:** The `admin` application role may maintain employee qualification records in P47. This permission does not establish who maintains the shared department qualification list or the qualifications required by shifts; those responsibilities remain unresolved under Q-011.
+- **Why:** The project owner selected Admin to maintain employee qualification records.
+- **Evidence:** Project owner's answer C to question 98 on 2026-12-08.
+- **Source:** user · confidence high
+
+## D-031 · Admin maintains the shared qualification list
+- **Status:** approved
+- **Date:** 2026-12-08
+- **Confirmed:** 2026-12-08
+- **Rule:** The `admin` application role may maintain the shared department qualification list used by employee qualification records and shift qualification requirements. This decision does not determine who maintains the qualifications required by individual shifts.
+- **Why:** The project owner selected Admin to maintain the shared qualification list, extending the existing Admin permission to maintain employee qualification records (D-030).
+- **Evidence:** Project owner's answer A to question 99 on 2026-12-08.
+- **Source:** user · confidence high
+
+## D-032 · Head Nurse maintains shift qualification requirements
+- **Status:** approved
+- **Date:** 2026-12-08
+- **Confirmed:** 2026-12-08
+- **Rule:** The `head_nurse` application role may maintain the qualification requirements for individual shifts. Admin continues to maintain the shared department qualification list under D-031.
+- **Why:** The project owner selected the Head Nurse for this permission, which is tied to operational roster management.
+- **Evidence:** Project owner's answer A to question 100 on 2026-12-08.
+- **Source:** user · confidence high
+
+## D-033 · Head Nurse, Head Doctor and Admin view employee directory
+- **Status:** approved
+- **Date:** 2026-12-08
+- **Confirmed:** 2026-12-08
+- **Rule:** The `head_nurse`, `head_doctor` and `admin` application roles may view the full employee directory, including employee professional roles and qualification records. This is read access only and does not grant additional editing or employee-management permissions. Employee-facing roster and marketplace responses remain limited to the fields specified for those workflows.
+- **Why:** The project owner selected all three hospital roles for full directory visibility, reflecting their operational, oversight and administrative responsibilities.
+- **Evidence:** Project owner's answer D to question 101 on 2026-12-08.
+- **Source:** user · confidence high
+
+## D-034 · Admin resets Head Nurse and Head Doctor passwords
+- **Status:** approved
+- **Date:** 2026-12-08
+- **Confirmed:** 2026-12-08
+- **Rule:** The `admin` application role may reset passwords for `head_nurse` and `head_doctor` accounts. This does not establish who may reset Admin account passwords or the reset procedure.
+- **Why:** The project owner selected Admin to handle password resets for the two operational and oversight roles.
+- **Evidence:** Project owner's answer A to question 102 on 2026-12-08.
+- **Source:** user · confidence high
+
+## D-035 · Server administrator resets Admin passwords
+- **Status:** approved
+- **Date:** 2026-12-08
+- **Confirmed:** 2026-12-08
+- **Rule:** Only a server administrator may reset the password for an `admin` application account. This does not decide the recovery procedure.
+- **Why:** The project owner selected the server administrator, keeping Admin-account recovery outside the application roles.
+- **Evidence:** Project owner's answer A to question 103 on 2026-12-08.
+- **Source:** user · confidence high
+
+## D-036 · Do not force password changes after Admin reset
+- **Status:** approved
+- **Date:** 2026-12-08
+- **Confirmed:** 2026-12-08
+- **Rule:** After Admin resets a standard employee, Head Nurse or Head Doctor password, do not require a password change at the account's next sign-in. This does not determine the rest of the reset procedure or the procedure for server-administrator resets of Admin accounts.
+- **Why:** The project owner selected the simpler behavior for this school project.
+- **Evidence:** Project owner's answer B to question 104 on 2026-12-08, with the clarification to keep the policy simple for now.
+- **Source:** user · confidence high
+
+## D-037 · Admin and Head Nurse maintain employee professional roles and qualifications
+- **Status:** approved
+- **Date:** 2026-12-08
+- **Confirmed:** 2026-12-08
+- **Rule:** Both the `admin` and `head_nurse` application roles may assign or change an employee's professional role and qualification records. This does not change Admin's authority to maintain the shared department qualification list (D-031) or the Head Nurse's authority to maintain qualification requirements for individual shifts (D-032).
+- **Why:** The project owner selected both roles to maintain these employee records.
+- **Evidence:** Project owner's answer to question 105 and clarification on 2026-12-08.
+- **Source:** user · confidence high
+
+## D-038 · Admin sets and directly provides initial employee passwords
+- **Status:** approved
+- **Date:** 2026-12-08
+- **Confirmed:** 2026-12-08
+- **Rule:** When creating an employee account, Admin sets the initial password and gives it directly to the employee. The employee is not required to change it at first sign-in (D-039).
+- **Why:** The project owner selected the simple direct handoff for the school project.
+- **Evidence:** Project owner's answer A to question 106 on 2026-12-08.
+- **Source:** user · confidence high
+
+## D-039 · Do not force password change at first employee sign-in
+- **Status:** approved
+- **Date:** 2026-12-08
+- **Confirmed:** 2026-12-08
+- **Rule:** A newly created employee is not required to change the Admin-provided initial password at first sign-in. This decision applies to new employee accounts only and does not determine password-reset or recovery behavior for existing accounts.
+- **Why:** The project owner selected option B for question 107.
+- **Evidence:** Project owner's answer B to question 107 on 2026-12-08.
+- **Source:** user · confidence high
+
+## D-040 · Server administrator provides the first Head Doctor's initial password
+- **Status:** approved
+- **Date:** 2026-12-08
+- **Confirmed:** 2026-12-08
+- **Rule:** For a new installation, a server administrator sets the first Head Doctor account's initial password and gives it directly to the Head Doctor.
+- **Why:** The project owner selected option A for question 108.
+- **Evidence:** Project owner's answer A to question 108 on 2026-12-08.
+- **Source:** user · confidence high
+
+## D-041 · Expire unapproved shift changes when the shift starts
+- **Status:** approved
+- **Date:** 2026-12-08
+- **Confirmed:** 2026-12-08
+- **Rule:** A shift-change request that has not been approved expires automatically when the affected shift starts. The existing requirement to submit requests at least 24 hours before the shift remains in force (D-025).
+- **Why:** The project owner selected automatic expiry at the shift-start boundary to prevent stale requests from remaining actionable.
+- **Evidence:** Project owner's answer A to question 109 on 2026-12-08.
+- **Source:** user · confidence high
+
+## D-042 · Record attendance using a numeric code
+- **Status:** approved
+- **Date:** 2026-12-08
+- **Confirmed:** 2026-12-08
+- **Rule:** Staff record attendance by entering a numeric code. This decision does not specify how the code is issued, presented, changed or validated.
+- **Why:** The project owner selected numeric-code attendance for the school project.
+- **Evidence:** Project owner's answer C to question 110 on 2026-12-08.
+- **Source:** user · confidence high
+
+## D-043 · Use a shared attendance code for signed-in employees
+- **Status:** approved
+- **Date:** 2026-12-08
+- **Confirmed:** 2026-12-08
+- **Rule:** Use one numeric attendance code shared by the department. Employees must be signed in to record attendance with it. Code generation, presentation, rotation and validation remain unspecified.
+- **Why:** The project owner selected the shared-code option for the school project.
+- **Evidence:** Project owner's answer A to question 111 on 2026-12-08.
+- **Source:** user · confidence high
+
+## D-025 · Head Nurse approval for shift changes and replacement chains
 - **Status:** approved
 - **Date:** 2026-12-07
-- **Confirmed:** 2026-12-07
-- **Rule:** A shift change must be requested at least 24 hours before the shift, pass automatic scheduling-rule validation and receive one approval from either the Shift Lead or Manager. Do not require both roles to approve and do not approve automatically. Every participant must consent to a multi-person chain. Keep each emergency replacement offer open for 10 minutes. If no candidate accepts, the Head Nurse covers the shift.
-- **Why:** The Head Nurse and Head Doctor both have authorized approval responsibility, and one approval is sufficient.
-- **Evidence:** Project owner's answer to Q-011 on 2026-12-07; supersedes the Head Nurse-only approval in D-011.
+- **Confirmed:** 2026-12-08
+- **Rule:** A shift change must be requested at least 24 hours before the shift, pass automatic scheduling-rule validation and receive one approval from the Head Nurse, who fulfills P47's operational manager approval function. The Head Doctor does not receive shift-approval permission solely to match P47's generic Manager title. Do not approve automatically. Every participant must consent to a multi-person chain. The Head Nurse manages emergency replacement chains, including starting and ordering offers and approving the accepted replacement. Keep each emergency replacement offer open for 10 minutes. If no candidate accepts, the Head Nurse covers the shift.
+- **Why:** The Head Nurse is responsible for daily roster operations and emergency coverage in the hospital hierarchy.
+- **Evidence:** Project owner's answers to questions 95 and the hospital-specific role-mapping instructions on 2026-12-08; retains the 24-hour notice, consent, timing and fallback constraints previously confirmed in D-011.
 - **Source:** user · confidence high

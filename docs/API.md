@@ -8,21 +8,30 @@ The standalone React client will call Laravel on the same HTTPS origin. Applicat
 
 ## Employee access
 
-Keep the four fixed application roles Employee, Shift Lead, Manager and Admin. The Head Nurse is Shift Lead and may generate, edit and publish the roster, approve shift changes and export payroll. The Head Doctor is Manager and may view the roster, review and approve payroll, and approve shift changes. Either role may approve a shift change; one approval is sufficient. Admin may create employee accounts; other Admin permissions and unlisted responsibilities remain unresolved under Q-011. Do not add role inheritance or configurable permissions (D-024–D-026).
+Use exactly four fixed application role identifiers, mapped to P47's required role functions as follows (D-024–D-037):
 
-Each employee has exactly one professional role, which the roster displays. Track qualifications separately. P47 does not track expiry dates. The application role authorized to maintain employee qualifications and shift requirements remains unresolved under Q-011; do not infer it from Manager. Employee qualifications and shift requirements reference entries from a shared department list. Scheduling checks those references. An employee must hold every qualification listed for a shift. Every shift must specify exactly one required professional role, and the assigned employee's role must match it, even when the qualification list is empty. P47 access permissions are assigned independently from professional roles.
+| Application role | P47 role function | Responsibilities |
+|---|---|---|
+| `employee` | Employee | Standard employee access. |
+| `head_nurse` | Shift Lead plus operational Manager duties | View the full employee directory; generate, edit and publish the roster; assign and change employee professional roles and qualifications; maintain qualification requirements for individual shifts; approve shift changes; manage emergency replacement chains; export payroll (D-032, D-033, D-037). |
+| `head_doctor` | Manager for department oversight | View the roster and full employee directory; review and approve payroll. The Head Doctor does not approve employee shift changes (D-033). |
+| `admin` | Admin | View the full employee directory; create accounts; assign and change employee professional roles and qualifications; reset standard employee, Head Nurse and Head Doctor passwords without requiring a password change at next sign-in (D-026, D-027, D-030, D-031, D-033, D-034, D-036, D-037); and maintain the shared department qualification list. Only a server administrator may reset an Admin account password (D-035). Other permissions remain unresolved under Q-011. |
 
-Only a server administrator may grant the Manager application role to the Head Doctor through Laravel Artisan. The Admin application role may create standard employee accounts (D-026).
+The Head Nurse performs P47's operational manager approval function; this is a deliberate responsibility difference from a generic role-title mapping. Keep permissions fixed, without automatic inheritance or a configurable permission system. Do not introduce additional roles or permissions solely to imitate generic job titles.
 
-Access to the complete employee directory and employee-management endpoints remains unresolved under Q-011. Do not infer it from the Shift Lead or Manager role. Employee-facing roster and marketplace responses expose only colleague names, professional roles and relevant scheduling information.
+Each employee has exactly one professional role, which the roster displays. Track qualifications separately. P47 does not track expiry dates. Admin and the Head Nurse may assign or change employee professional roles and qualification records (D-037). Admin may maintain the shared department qualification list (D-031). The Head Nurse may maintain qualification requirements for individual shifts (D-032). Employee qualifications and shift requirements reference entries from the shared department list. Scheduling checks those references. An employee must hold every qualification listed for a shift. Every shift must specify exactly one required professional role, and the assigned employee's role must match it, even when the qualification list is empty. P47 access permissions are assigned independently from professional roles.
+
+Only a server administrator may grant the `head_doctor` application role through Laravel Artisan. The `admin` application role may create standard employee accounts and reset their passwords (D-026, D-027).
+
+The `head_nurse`, `head_doctor` and `admin` roles may view the full employee directory (D-033). Admin and the Head Nurse may assign or change employee professional roles and qualification records (D-037). Admin maintains the shared qualification list and the Head Nurse maintains per-shift qualification requirements (D-031, D-032). Other employee-management permissions remain unresolved under Q-011. Employee-facing roster and marketplace responses expose only colleague names, professional roles and relevant scheduling information.
 
 Through the team roster and shift swap workflows, employees may see colleagues’ names, professional roles and scheduling information relevant to the workflow. These responses must explicitly select the permitted fields and exclude confidential employment records.
 
-PHPUnit feature tests must cover authorized management access, denial of direct employee access, and the exact colleague fields exposed by roster and swap responses.
+PHPUnit feature tests must cover full-directory viewing for Head Nurse, Head Doctor and Admin, employee-role and qualification updates by Admin and Head Nurse, denial of those updates to other roles, and the exact colleague fields exposed by roster and swap responses. Other management permissions remain governed by Q-011.
 
 ## Department roster
 
-P47 serves one small hospital department. Every signed-in employee may view all published shifts across the department. The Head Nurse (Shift Lead) can view and edit drafts, unfilled places and missing staff counts needed to generate and publish the roster. The Head Doctor (Manager) can view the roster. Other draft and vacancy visibility remains unresolved under Q-011. Apply visibility rules to roster lists and direct shift lookups. Employees see assigned colleagues, including on shifts with no assignees, but do not see vacancy indicators or missing staff counts.
+P47 serves one small hospital department. Every signed-in employee may view all published shifts across the department. The Head Nurse (`head_nurse`) can view and edit drafts, unfilled places and missing staff counts needed to generate and publish the roster. The Head Doctor (`head_doctor`) can view the roster and review and approve payroll. Other draft and vacancy visibility remains unresolved under Q-011. Apply visibility rules to roster lists and direct shift lookups. Employees see assigned colleagues, including on shifts with no assignees, but do not see vacancy indicators or missing staff counts.
 
 The roster requires no team entities, memberships or team-based access checks. PHPUnit coverage must verify department-wide published visibility and prevent employees from reading draft shifts.
 
@@ -43,15 +52,15 @@ PHPUnit tests must cover Head Nurse authorization, visibility before and after p
 
 ### Approved swaps on a published roster
 
-An employee may submit a swap request to a named colleague or publish an open swap offer when they have not identified a colleague. Eligible colleagues can view open offers in real time and submit proposals. Automatically validate every proposal against current scheduling constraints before review by the Head Nurse or Head Doctor. Every valid proposal requires one approval from either role. Both assignments stay in place until approval. Preserve assignment history and prevent concurrent proposals from both changing the same staffing place. The approval deadline remains open under Q-012.
+An employee may submit a swap request to a named colleague or publish an open swap offer when they have not identified a colleague. Eligible colleagues can view open offers in real time and submit proposals. Automatically validate every proposal against current scheduling constraints before Head Nurse review. Every valid proposal requires one Head Nurse approval. Both assignments stay in place until approval. Preserve assignment history and prevent concurrent proposals from both changing the same staffing place. The approval deadline remains open under Q-012.
 
-When the Head Nurse or Head Doctor approves a shift swap, both assignments change together and are immediately visible on the published roster. The month stays published. A PHPUnit feature test must approve a pending swap and verify both assignments through an employee roster request without a republication step.
+When the Head Nurse approves a shift swap, both assignments change together and are immediately visible on the published roster. The month stays published. A PHPUnit feature test must approve a pending swap and verify both assignments through an employee roster request without a republication step.
 
 ### Shift transfers
 
-A transfer without a reciprocal shift is permitted only in illness cases. Publish it as an open offer in the shared shift marketplace; eligible colleagues can view it in real time and submit proposals. Automatically validate each proposal and require approval by the Head Nurse or Head Doctor. The original employee keeps the assignment until approval. Preserve assignment history and prevent concurrent proposals from both changing the same staffing place.
+A transfer without a reciprocal shift is permitted only in illness cases. Publish it as an open offer in the shared shift marketplace; eligible colleagues can view it in real time and submit proposals. Automatically validate each proposal and require Head Nurse approval. The original employee keeps the assignment until approval. Preserve assignment history and prevent concurrent proposals from both changing the same staffing place.
 
-PHPUnit tests must cover acceptance by the named recipient, rejection of premature Head Nurse or Head Doctor approval, and reassignment of the selected place on final approval.
+PHPUnit tests must cover acceptance by the named recipient, rejection of premature Head Nurse approval, and reassignment of the selected place on final approval.
 
 ### Scheduling error responses
 
@@ -65,33 +74,33 @@ Example 409 response for an overlapping assignment:
 
 ### Attendance and payroll
 
-Employees clock in and out for their own shift assignments. Calculate planned hours from the published roster and actual hours worked from attendance timestamps. Who may correct attendance remains unresolved under Q-011. The payroll report includes both values and their difference. Calculate shift premiums from the published roster. Do not automatically convert differences into additional payments or salary deductions; the hospital's exact discrepancy treatment remains open (Q-014). A missing clock-out may use an automatically estimated scheduled end under the proposed rule in Q-006, pending hospital confirmation.
+Employees clock in and out for their own shift assignments. Calculate planned hours from the published roster and actual hours worked from attendance timestamps. The Head Nurse (`head_nurse`) may correct attendance records, including estimated clock-outs (D-028). The exact missed-clock-out estimate, audit details, reason requirement, approval workflow and payroll-export behavior remain pending hospital confirmation under Q-006. The payroll report includes both values and their difference. Calculate shift premiums from the published roster. Do not automatically convert differences into additional payments or salary deductions; the hospital's exact discrepancy treatment remains open (Q-014).
 
 Produce a simple printable payroll report; there is no existing hospital template to reproduce. Include planned hours, actual hours, their difference and the roster-based shift premium (D-022).
 
-When an employee cannot work an assigned shift, they inform the Head Nurse or Head Doctor. The application role authorized to record the absence against the employee’s assignment for attendance and payroll reporting remains unresolved under Q-011. Do not infer recording permission from either role. PHPUnit tests must verify access once that responsibility is confirmed.
+When an employee cannot work an assigned shift, they inform the Head Nurse or Head Doctor. The Head Nurse records the reported absence against the employee's assignment for attendance and payroll reporting (D-029). Recording an absence does not automatically start a replacement chain; the Head Nurse starts that separately under D-025. PHPUnit tests must verify this permission and that absence entry alone does not start a chain.
 
 ### Emergency replacements
 
 At the scheduled shift start, close any still-open replacement chain and notify the authorized reviewer that coverage remains unresolved. This cutoff applies both to outstanding offers and to accepted offers awaiting approval. Preserve the published assignment. At or after the cutoff, reject late acceptance or approval and stop further offers, even if the timeout worker has yet to run. PHPUnit tests must cover both open states at the shift-start boundary.
 
-When an assigned employee cannot work a published shift, a role authorized under Q-011 starts the replacement chain for that employee’s staffing place. Learning of the absence does not start the chain automatically. Before the chain starts, suggest eligible employees in ascending order of scheduled hours in the roster month. The authorized role holder may reorder candidates and sets the offer order. When a candidate accepts an active offer, pause the chain for review and preserve the published assignment. An authorized role holder must approve before the replacement is assigned. Recheck eligibility at approval; if eligibility has changed, block approval and automatically offer the place to the next eligible employee in the confirmed order. Employee decline or an unanswered offer advances the chain; each offer remains open for 10 minutes (Q-004). When no eligible candidates remain, close the chain as unfilled and notify the reviewer; the Head Nurse covers the shift. A later search starts a new chain. The role permissions for this workflow remain unresolved under Q-011.
+When an assigned employee cannot work a published shift, the Head Nurse (`head_nurse`) starts and manages the replacement chain for that employee’s staffing place. Learning of the absence does not start the chain automatically. Before the chain starts, suggest eligible employees in ascending order of scheduled hours in the roster month. The Head Nurse may reorder candidates and sets the offer order. When a candidate accepts an active offer, pause the chain for Head Nurse review and preserve the published assignment. The Head Nurse must approve before the replacement is assigned. Recheck eligibility at approval; if eligibility has changed, block approval and automatically offer the place to the next eligible employee in the confirmed order. Employee decline or an unanswered offer advances the chain; each offer remains open for 10 minutes (Q-004). When no eligible candidates remain, close the chain as unfilled and notify the Head Nurse; the Head Nurse covers the shift. A later search starts a new chain (D-025).
 
 ### Staffing places
 
-When a role authorized under Q-011 fills a vacant place on a published shift, validate the assignment against current scheduling constraints. On successful save, the new assignee is immediately visible on the published roster. Send an in-app notification only to the newly assigned employee. PHPUnit coverage must verify that the new assignee receives it and existing shift colleagues do not. The month stays published. A PHPUnit test must verify visibility through an employee roster request after the save, without republication.
+When the Head Nurse fills a vacant place on a published shift, validate the assignment against current scheduling constraints. On successful save, the new assignee is immediately visible on the published roster. Send an in-app notification only to the newly assigned employee. PHPUnit coverage must verify that the new assignee receives it and existing shift colleagues do not. The month stays published. A PHPUnit test must verify visibility through an employee roster request after the save, without republication.
 
 The Head Nurse sets the number of staff needed on a shift. For example, a shift requiring two nurses has two places that share the shift hours, required role and qualifications. Each place has its own assignment. A transfer changes one place, and a swap exchanges the employees assigned to the two selected places. PHPUnit tests must verify that other places on either shift keep their assignments.
 
 ### Submission checks
 
-When an employee submits a named or open swap/transfer proposal, Laravel checks it against current scheduling constraints. If a constraint fails, explain the conflict before creating a request or notifying the other party. Valid proposals require one approval from either the Head Nurse or Head Doctor; one authorized approval is sufficient (D-023–D-025).
+When an employee submits a named or open swap/transfer proposal, Laravel checks it against current scheduling constraints. If a constraint fails, explain the conflict before creating a request or notifying the other party. Valid proposals require one Head Nurse approval (D-023–D-025).
 
 For each workflow, PHPUnit tests must verify that a conflicting submission returns the constraint failure, creates no pending request, sends no recipient notification and leaves assignments unchanged.
 
 ### Final approval checks
 
-At final approval of a swap or transfer, recheck the proposed assignments against current scheduling constraints. If a constraint fails, block approval, tell the approving Head Nurse or Head Doctor which constraint failed, and preserve the existing assignments. Apply the check and assignment changes atomically so concurrent approvals cannot introduce a conflict.
+At final approval of a swap or transfer, recheck the proposed assignments against current scheduling constraints. If a constraint fails, block approval, tell the Head Nurse which constraint failed, and preserve the existing assignments. Apply the check and assignment changes atomically so concurrent approvals cannot introduce a conflict.
 
 Close the request as invalid and record the reason. Notify both employees in-app. The closed request is final. If circumstances change, an employee must submit a new request.
 
@@ -103,30 +112,30 @@ For both workflows, PHPUnit tests must verify the terminal status, recorded reas
 |---|---|---|---|---|
 | GET /sanctum/csrf-cookie | Public | Empty | 204, sets CSRF cookie | — |
 | POST /login | Public, CSRF required | Email and password | 204, establishes session | 419 expired CSRF token, 422 invalid input or credentials |
-| GET /api/employees | Role permission unresolved (Q-011) | Empty | 200, employee list | 401 unauthenticated, 403 forbidden |
-| POST /api/employees | Admin, CSRF required | Employee name | 201, created employee | 401, 403, 419, 422 |
+| GET /api/employees | Head Nurse, Head Doctor or Admin (D-033) | Empty | 200, employee directory including professional roles and qualifications | 401 unauthenticated, 403 forbidden |
+| POST /api/employees | Admin, CSRF required | Employee name and Admin-set initial password | 201, created employee | 401, 403, 419, 422 |
 | POST /logout | Authenticated, CSRF required | Empty | 204, ends session | 401, 419 |
 
 ## Authentication
 
-For a new installation, a server administrator runs a Laravel Artisan command to create the first Head Doctor (Manager) account. The command issues a temporary password valid for 24 hours for in-person handoff. The Head Doctor must replace it at first sign-in.
+For a new installation, a server administrator runs a Laravel Artisan command to create the first Head Doctor (`head_doctor`) account, sets its initial password and gives it directly to the Head Doctor (D-040).
 
 Each browser session expires after 30 minutes of inactivity. There is no fixed maximum session duration. An authenticated background API request received before expiry restarts the 30-minute timer for that session. Receiving a Reverb message alone does not make an API request. PHPUnit coverage must verify that a background request before expiry extends the session and one after expiry receives HTTP 401. The next protected request requires a new sign-in. PHPUnit tests must verify that a protected API request from an idle session returns HTTP 401 at the 30-minute boundary.
 
-Only a server administrator may grant the Head Doctor the Manager application role through Artisan. Forgotten-password recovery for Head Doctor accounts remains a server-administration process; any HTTP recovery permission must follow the approved recovery policy.
+Only a server administrator may grant the `head_doctor` application role through Artisan. Admin may reset Head Nurse and Head Doctor passwords (D-034). Only a server administrator may reset an Admin account password (D-035).
 
-For a forgotten password on an activated standard employee account, Admin may perform the reset (D-027). The reset procedure, including identity verification, credential handoff, forced replacement and session revocation, remains unresolved under Q-011.
+For forgotten passwords on activated standard employee, Head Nurse or Head Doctor accounts, Admin may perform the reset without requiring a password change at the next sign-in (D-027, D-034, D-036). Identity verification, credential handoff, session revocation and other reset-procedure details remain unresolved under Q-011.
 
-Admin may create employee accounts (D-026). The account-creation handoff and initial-credential procedure, and who may reset accounts, remain unresolved under Q-011.
+Admin may create employee accounts, set the initial password and give it directly to the employee (D-026, D-038). The employee is not required to change this initial password at first sign-in (D-039).
 
 Request the CSRF cookie before signing in. Send the session cookie with subsequent calls. For state-changing requests, send the URL-decoded XSRF-TOKEN cookie value in the X-XSRF-TOKEN header. Request JSON using Accept: application/json. Send JSON bodies using Content-Type: application/json.
 
 ## Example exchange
 
-An Admin sends POST /api/employees with this JSON body.
+An Admin sends POST /api/employees with the employee name and initial password set by Admin.
 
 ```json
-{"name":"Alex Morgan"}
+{"name":"Alex Morgan","password":"[Admin-set initial password]"}
 ```
 
 A successful creation returns 201 with the employee record.
