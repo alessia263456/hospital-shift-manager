@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use Database\Seeders\DatabaseSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -61,6 +62,27 @@ class DatabaseSchemaTest extends TestCase
         }
     }
 
+    public function test_product_primary_keys_use_bigint_generated_by_default_as_identity(): void
+    {
+        $columns = DB::select(<<<'SQL'
+            select table_name, is_identity, identity_generation
+            from information_schema.columns
+            where table_schema = 'public'
+              and column_name = 'id'
+              and table_name in (
+                'professional_roles', 'employees', 'qualifications', 'employee_contracts',
+                'shift_definitions', 'shift_definition_versions', 'shift_staffing_requirements'
+              )
+            SQL);
+
+        $this->assertCount(7, $columns);
+
+        foreach ($columns as $column) {
+            $this->assertSame('YES', $column->is_identity, "{$column->table_name}.id must be an identity column");
+            $this->assertSame('BY DEFAULT', $column->identity_generation);
+        }
+    }
+
     public function test_postgres_extension_and_contract_period_exclusion_constraint_exist(): void
     {
         $extension = DB::selectOne("select 1 from pg_extension where extname = 'btree_gist'");
@@ -78,7 +100,7 @@ class DatabaseSchemaTest extends TestCase
 
     public function test_database_seeder_adds_the_approved_qualifications_without_creating_a_placeholder_account(): void
     {
-        $this->seed(\Database\Seeders\DatabaseSeeder::class);
+        $this->seed(DatabaseSeeder::class);
 
         $this->assertSame(0, DB::table('users')->count());
         $this->assertDatabaseHas('qualifications', [
@@ -109,9 +131,13 @@ class DatabaseSchemaTest extends TestCase
             foreach ($referencedTables as $referencedTable) {
                 $this->assertContains($referencedTable, $actualTables, "{$table} must reference {$referencedTable}");
             }
+
+            foreach ($foreignKeys as $foreignKey) {
+                $this->assertSame('restrict', strtolower($foreignKey['on_delete']), "{$table} foreign keys must restrict deletion");
+            }
         }
 
-        foreach (['professional_roles' => ['code'], 'qualifications' => ['code'], 'employees' => ['user_id'], 'shift_definitions' => ['code']] as $table => $columns) {
+        foreach (['users' => ['email'], 'professional_roles' => ['code'], 'qualifications' => ['code'], 'employees' => ['user_id'], 'shift_definitions' => ['code']] as $table => $columns) {
             $indexes = Schema::getIndexes($table);
             $this->assertTrue(collect($indexes)->contains(fn (array $index): bool => $index['unique'] && $index['columns'] === $columns), "Missing unique index on {$table} (".implode(', ', $columns).')');
         }
@@ -125,5 +151,30 @@ class DatabaseSchemaTest extends TestCase
             $indexes = Schema::getIndexes($table);
             $this->assertTrue(collect($indexes)->contains(fn (array $index): bool => $index['unique'] && $index['columns'] === $columns), "Missing documented unique key on {$table}");
         }
+
+        $checkNames = array_column(DB::select("select conname from pg_constraint where contype = 'c'"), 'conname');
+        foreach ([
+            'users_application_role_check',
+            'employee_contracts_weekly_hours_check',
+            'employee_contracts_effective_dates_check',
+            'shift_definition_versions_number_check',
+            'shift_definition_versions_day_class_check',
+            'shift_definition_versions_period_check',
+            'shift_definition_versions_local_times_check',
+            'shift_staffing_requirements_count_check',
+            'shift_staffing_requirements_designated_count_check',
+        ] as $checkName) {
+            $this->assertContains($checkName, $checkNames);
+        }
+
+        $indexDefinitions = DB::table('pg_indexes')
+            ->where('schemaname', 'public')
+            ->pluck('indexdef', 'indexname');
+        $this->assertStringContainsString('effective_to IS NULL', $indexDefinitions['employee_contracts_one_current_idx']);
+        $this->assertStringStartsWith('CREATE UNIQUE INDEX', $indexDefinitions['employee_contracts_one_current_idx']);
+        $this->assertStringContainsString('effective_from DESC', $indexDefinitions['employee_contracts_employee_effective_from_idx']);
+        $this->assertStringContainsString('WHERE (designated_employee_id IS NOT NULL)', $indexDefinitions['shift_staffing_requirements_designated_unique']);
+        $this->assertStringStartsWith('CREATE UNIQUE INDEX', $indexDefinitions['shift_staffing_requirements_designated_unique']);
+        $this->assertStringContainsString('effective_from DESC', $indexDefinitions['shift_definition_versions_effective_from_idx']);
     }
 }
