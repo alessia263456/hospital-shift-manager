@@ -16,7 +16,8 @@
 - C-005 · Hospital Shift Manager REST API with password-reset behavior · provided · _superseded-by C-006_
 - C-006 · Hospital Shift Manager REST API with employee role and qualification editing · provided · _superseded-by C-007_
 - C-007 · Hospital Shift Manager REST API with Admin-provided initial employee passwords · provided · _superseded-by C-008_
-- C-008 · Hospital Shift Manager REST API without forced first-sign-in password change · provided
+- C-008 · Hospital Shift Manager REST API without forced first-sign-in password change · provided · _superseded-by C-009_
+- C-009 · Hospital Shift Manager API with versioned multi-role staffing · provided
 
 ## Provided
 
@@ -111,7 +112,7 @@
 - **Source:** user · confidence high
 
 ### C-008 · Hospital Shift Manager REST API without forced first-sign-in password change
-- **Status:** approved
+- **Status:** superseded-by C-009
 - **Confirmed:** 2026-12-08
 - **Interface:** Laravel REST API under `/api`, using same-origin Sanctum session authentication.
 - **Consumers:** Standalone React frontend in the planned `frontend/` directory and the Laravel API.
@@ -121,4 +122,21 @@
 - **Error status:** Scheduling conflicts at submission or final approval return HTTP 409. Invalid request fields return HTTP 422.
 - **Business rules:** Enforce the [confirmed department rules](BUSINESS-RULES.md).
 - **Evidence:** Project owner's approval of the C-007 change proposal on 2026-12-08, based on approved decision D-039.
+- **Source:** user · confidence high
+
+### C-009 · Hospital Shift Manager API with versioned multi-role staffing
+- **Status:** approved
+- **Confirmed:** 2026-12-09
+- **Interface:** Laravel REST API under `/api`, using same-origin Sanctum session authentication.
+- **Consumers:** Standalone React frontend in `frontend/` and the Laravel API.
+- **Shape:** `docs/API.md` records endpoint access, payloads, status codes and validation errors. The handwritten TypeScript types and PHPUnit response tests follow those shapes. Do not use OpenAPI generators, Swagger UI, generated API clients or additional contract tooling dependencies.
+- **Authentication and fixed roles:** Preserve the approved D-002 session model and exactly four fixed application roles: `employee`, `head_nurse`, `head_doctor` and `admin` (D-024). Application roles are independent of each employee's single professional role and qualifications. Preserve the account-creation, initial-password, reset and first-Head-Doctor provisioning rules from D-026–D-040. Other permissions remain unresolved under Q-011.
+- **Staffing shape:** A dated shift occurrence represents one time interval and may have multiple staffing requirements. Each requirement names one professional role, required count, required qualifications and applicable substitute qualifications. It expands into independently assignable places. D-010's shift patterns and staffing counts are initial configuration data, not hardcoded staffing logic. Reusable shift definitions are versioned; an occurrence retains the version used when created. A changed definition creates a new version for future occurrences and does not silently alter existing or published rosters. An existing draft occurrence changes only through an explicit edit.
+- **Qualification and substitution behavior:** Qualification records are data, not application or professional roles. Employees receive qualifications through the employee-qualification relationship. Unless a recorded `Concediu`, `Liber`, `Eveniment` or declared-unavailability input makes the designated Head Nurse or registrar unavailable for that day shift, that designated employee occupies their respective place. Only on that recorded unavailability may a substitute with the matching `head_nurse_substitute` or `registrar_substitute` qualification fill the place; the substitute must also be available and satisfy all other approved scheduling constraints. Being unassigned does not activate substitution. If no eligible substitute exists, report a staffing shortage. Preserve the input category and its payroll/working-hour treatment. Do not add a separate absence mechanism. The porter fallback remains separate: an unfilled weekday morning porter place requires two nurse aide/care worker places. Shared qualification-list editing, employee qualification editing and per-shift qualification editing follow D-031, D-032 and D-037. Do not infer other configuration permissions under Q-011.
+- **Roster and staffing authorization:** Preserve existing directory, published-roster, draft-roster, Head Nurse approval and employee-facing field-selection rules in D-013, D-024–D-025 and D-033. Only approved roles may perform their approved actions; do not introduce configurable application roles or a permission system.
+- **Scheduling and change requests:** Apply the same whole-roster constraints to generation, manual edits, swaps, transfers, chains and replacement offers/approval. Every staffing place has one current holder at most. Preserve assignment history. Revalidate each proposal at submission and final approval; scheduling conflicts return HTTP 409, invalid request fields return HTTP 422. Preserve the 24-hour submission cutoff and expiry at shift start (D-041). Multi-person chains require participant consent and remain bounded to three participants per the approved project scope; unresolved post-approval warning recipients and renewed-consent behavior remain under Q-015.
+- **Publication:** Preserve atomic monthly publication, shortage confirmation and confirmation invalidation when the shortage list changes (D-014). Responses report shortages per staffing place/requirement. Q-003 remains open for which roster month owns a shift spanning two months.
+- **Attendance and payroll:** Preserve numeric-code entry by signed-in employees (D-042–D-043), planned-versus-actual reporting and the printable report (D-021–D-022). Do not implement unresolved missed-clock-out behavior, attendance-code management, overtime or 12-hour payroll treatment beyond approved rules (Q-006, Q-013, Q-014).
+- **Status and errors:** Authentication and authorization follow the existing contract; unauthenticated requests return 401, forbidden actions 403, invalid fields 422 and scheduling conflicts 409. API responses expose only colleague fields approved for the requesting workflow.
+- **Evidence:** Project owner's approval of the C-008 update and multi-role/conditional-substitution clarifications on 2026-12-09; see D-048 and Q-008.
 - **Source:** user · confidence high
