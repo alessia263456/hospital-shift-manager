@@ -15,6 +15,7 @@ The repository contains the React frontend and Laravel API foundation, local Doc
 | Production deployment pipeline | M1 deployed from `main`; CI, GHCR publication and production deployment run automatically after passing checks on `main`. The owner retains release control by reviewing and merging PRs. |
 | Production live URL | [https://grafic-smart.me](https://grafic-smart.me) — M1 homepage and database-aware health are live; login and authenticated workflows remain unimplemented. |
 | Anonymized December 2026 roster | Transcribed in [ROSTER.md](ROSTER.md); permission and sufficient anonymization for live use are confirmed. Production initialization through the dedicated seed script remains pending (D-046); there is no user-facing roster import. |
+| Database architecture | The approved relational schema is documented in [docs/DATABASE.md](docs/DATABASE.md) (D-048–D-050; C-009). It is approved architecture, not yet implemented; migrations require a separate approved `/plan`. |
 
 The [requirements matrix](docs/REQUIREMENTS.md) tracks course, functional, technical and live-delivery criteria. `TODO` and `PARTIAL` there are not claims of completed implementation.
 

@@ -52,6 +52,9 @@
 - D-045 · Confirmed screen inventory and role-responsive experience
 - D-046 · Initialize the anonymized roster with a dedicated production seed script
 - D-047 · Powder Blue & Deep Blue visual identity
+- D-048 · Configurable versioned multi-role shift staffing and conditional substitution
+- D-049 · Mutually exclusive planned leave categories
+- D-050 · Porter and registrar contracted weekly hours
 
 ## D-001 · Standalone frontend and REST backend
 - **Status:** approved
@@ -455,4 +458,31 @@
 - **Rule:** Use the Powder Blue & Deep Blue semantic color mapping in `docs/design/DESIGN.md` across Hospital Shift Manager (Grafic Smart). Use powder blue for large brand surfaces, deep blue for primary and interactive accents, and soft lilac as a complementary accent. Keep the roster semantic colors unchanged. This is a color-only identity change; preserve screen and component layouts, dimensions, typography, spacing, radii, shadows, motion, breakpoints, copy and behavior. The repository's design tokens and mocks remain the source of truth for Figma.
 - **Why:** The project owner approved a new global color direction and supplied a login visual reference while explicitly preserving all non-color design decisions.
 - **Evidence:** Project owner's explicit approval of the Powder Blue & Deep Blue palette and plan on 2026-12-09.
+- **Source:** user · confidence high
+
+## D-048 · Configurable versioned multi-role shift staffing and conditional substitution
+- **Status:** approved
+- **Date:** 2026-12-09
+- **Confirmed:** 2026-12-09
+- **Rule:** Represent one dated shift occurrence as one time interval with one or more staffing requirements. Each requirement identifies one professional role, required count, required qualifications and applicable substitute qualifications, and expands into independently assignable places. Store reusable shift definitions as immutable versions. D-010's patterns and counts are initial configuration data, not hardcoded staffing logic. A dated occurrence remains tied to the version used when created; changing configuration creates a new version for future occurrences and does not silently alter existing or published rosters. A change to an existing draft occurrence must be explicit. The designated Head Nurse and designated registrar must each fill their respective day-shift places unless a recorded `Concediu`, `Liber`, `Eveniment` or declared-unavailability input makes that employee unavailable for the applicable shift. Substitution eligibility is represented separately by qualifications: `head_nurse_substitute` and `registrar_substitute`. Only when the corresponding designated employee is unavailable under one of those recorded inputs may an employee with the matching substitute qualification fill that place. Being unassigned is not an activation condition. The substitute must also be available and satisfy all other approved scheduling constraints. If no eligible substitute exists, report a staffing shortage. Preserve the leave/unavailability input category for its existing payroll and working-hour treatment. Do not add a separate absence mechanism for these substitutions. If no porter is assigned on weekday shift 1, require two nurse aides/care workers through a separate staffing fallback, not substitution. Keep exactly four fixed application roles; the roles allowed to edit shift definitions and staffing counts remain subject to Q-011. The Admin maintains the shared qualification list; the Head Nurse maintains per-shift qualification requirements; Admin and Head Nurse may maintain employee qualification records, as already approved. Do not add a generic rule engine, qualification expiry, documents or proficiency levels.
+- **Why:** The staffing baseline includes several professional roles in one dated shift. Versioned configuration supports authorized changes while preserving existing roster meaning, and the substitution gate prevents a qualified substitute from displacing a present designated employee.
+- **Evidence:** Project owner's explicit clarifications on 2026-12-09, read with D-010, D-015–D-019, D-031–D-032, D-037 and Q-008.
+- **Source:** user · confidence high
+
+## D-049 · Mutually exclusive planned leave categories
+- **Status:** approved
+- **Date:** 2026-12-09
+- **Confirmed:** 2026-12-09
+- **Rule:** An employee may have at most one of `Concediu`, `Liber` or `Eveniment` recorded for the same calendar date. Declared unavailability remains a separate input category and is not included in this mutual-exclusion rule. Preserve the categories and their existing payroll and working-hour implications; this decision adds no payroll behavior.
+- **Why:** The project owner clarified the relationship between the three planned leave categories while approving the relational schema.
+- **Evidence:** Project-owner clarification recorded under Q-008 on 2026-12-09 and explicit approval of the schema and D-049 proposal on 2026-12-09.
+- **Source:** user · confidence high
+
+## D-050 · Porter and registrar contracted weekly hours
+- **Status:** approved
+- **Date:** 2026-12-09
+- **Confirmed:** 2026-12-09
+- **Rule:** The porter and registrar have 40-hour weekly contracts. Keep contractual hours separate from D-044's maximum of 48 scheduled hours per week. This does not establish contract hours for other roles, an additional scheduling cap, overtime rules, 12-hour shift payroll treatment or payroll reconciliation behavior.
+- **Why:** The project owner clarified the two contract values and their relationship to the approved scheduling limit while reviewing the relational schema.
+- **Evidence:** Project-owner clarification recorded under Q-014 on 2026-12-09 and explicit approval of the schema and D-050 proposal on 2026-12-09.
 - **Source:** user · confidence high

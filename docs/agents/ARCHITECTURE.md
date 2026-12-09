@@ -7,6 +7,7 @@
 
 ## Planned application behavior
 
+- The approved PostgreSQL relational schema, ER diagrams, table lifecycles, dependencies and unresolved boundaries are documented in [the database architecture](../DATABASE.md). D-048–D-050 and C-009 govern the approved staffing, substitution, leave-category and contract-hour rules. The architecture is not implemented; no product migrations exist yet, and migration work requires a separate approved `/plan`.
 - Laravel proposes schedules using PHP rules for qualifications, availability and scheduling limits. Managers review unfilled shifts.
 - The React roster grid shows employees in rows and days in columns.
 - Reverb delivers live in-app updates. Staff see pending replacement requests when they reopen P47. No external notification channels are planned.
