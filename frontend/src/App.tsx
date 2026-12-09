@@ -15,6 +15,7 @@ const roleNames: Record<Role, string> = {
   head_doctor: 'Medic șef',
   admin: 'Administrator',
 }
+const applicationPath = (role: Role) => `/app/${role}`
 
 function readCookie(name: string) {
   return document.cookie.split('; ').find((cookie) => cookie.startsWith(`${name}=`))?.split('=').slice(1).join('=')
@@ -136,21 +137,34 @@ function ApplicationShell({ user, onLogout }: { user: User; onLogout: () => void
 function App() {
   const [user, setUser] = useState<User | null>(null)
   const [checking, setChecking] = useState(true)
+  function signIn(user: User) {
+    setUser(user)
+    window.history.replaceState(null, '', applicationPath(user.role))
+  }
   useEffect(() => {
     const savedTheme = localStorage.getItem('theme')
     if (savedTheme === 'light' || savedTheme === 'dark') document.documentElement.dataset.theme = savedTheme
     fetch('/api/user', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
-      .then(async (response) => response.ok ? setUser(await response.json() as User) : undefined)
-      .catch(() => undefined)
+      .then(async (response) => {
+        if (!response.ok) {
+          window.history.replaceState(null, '', '/')
+          return
+        }
+        const authenticatedUser = await response.json() as User
+        setUser(authenticatedUser)
+        window.history.replaceState(null, '', applicationPath(authenticatedUser.role))
+      })
+      .catch(() => { window.history.replaceState(null, '', '/') })
       .finally(() => setChecking(false))
   }, [])
   async function logout() {
     const headers = await csrfHeaders()
     await fetch('/logout', { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json', ...headers } })
     setUser(null)
+    window.history.replaceState(null, '', '/')
   }
   if (checking) return <main className="app-loading" aria-live="polite">Se încarcă…</main>
-  return user ? <ApplicationShell user={user} onLogout={() => void logout()}/> : <SignIn onSignedIn={setUser}/>
+  return user ? <ApplicationShell user={user} onLogout={() => void logout()}/> : <SignIn onSignedIn={signIn}/>
 }
 
 export default App
