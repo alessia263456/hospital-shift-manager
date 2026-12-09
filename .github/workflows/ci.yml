@@ -32,6 +32,8 @@ jobs:
       DB_DATABASE: shift_manager_test
       DB_USERNAME: shift_manager_test
       DB_PASSWORD: local-test-password
+      HASH_DRIVER: argon2id
+      MIGRATION_CYCLE_DISPOSABLE: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
@@ -39,12 +41,23 @@ jobs:
           php-version: '8.4'
           extensions: pdo_pgsql
           coverage: none
+      - name: Verify PHP Argon2id support
+        run: php -r 'if (! in_array("argon2id", password_algos(), true)) { fwrite(STDERR, "PHP runtime does not support Argon2id\n"); exit(1); }'
+      - name: Prepare Laravel test environment
+        run: cp backend/.env.example backend/.env
       - name: Install PHP dependencies
         run: composer install --working-dir=backend --prefer-dist --no-interaction --no-progress
+      - name: Build local PHP image and verify Argon2id
+        run: docker build --file backend/Dockerfile --tag p47-backend-local-check backend
+      - name: Build production PHP image and verify Argon2id
+        run: docker build --file backend/Dockerfile.production --tag p47-backend-production-check backend
       - name: Check PHP formatting
         run: composer --working-dir=backend run lint
       - name: Run PHPUnit
         run: composer --working-dir=backend run test
+      - name: Verify migration rollback and reapplication on disposable PostgreSQL
+        working-directory: backend
+        run: sh tests/migration-cycle.sh
 
   frontend:
     runs-on: ubuntu-latest

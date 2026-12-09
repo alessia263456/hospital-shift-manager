@@ -40,6 +40,7 @@ services:
       APP_ENV: production
       APP_DEBUG: "false"
       APP_URL: https://grafic-smart.me
+      HASH_DRIVER: argon2id
       APP_KEY: ${APP_KEY:?APP_KEY is required}
       LOG_CHANNEL: ${LOG_CHANNEL:-stack}
       LOG_LEVEL: ${LOG_LEVEL:-warning}
