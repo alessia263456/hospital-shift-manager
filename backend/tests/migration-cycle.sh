@@ -1,0 +1,23 @@
+#!/bin/sh
+set -eu
+
+if [ "${APP_ENV:-}" != "testing" ] || [ "${DB_CONNECTION:-}" != "pgsql" ]; then
+    echo "Migration cycle requires APP_ENV=testing and DB_CONNECTION=pgsql." >&2
+    exit 2
+fi
+
+if [ "${MIGRATION_CYCLE_DISPOSABLE:-}" != "1" ]; then
+    echo "Set MIGRATION_CYCLE_DISPOSABLE=1 only for a throwaway PostgreSQL database." >&2
+    exit 2
+fi
+
+case "${DB_DATABASE:-}" in
+    *_test) ;;
+    *)
+        echo "Migration cycle requires a disposable database name ending in _test." >&2
+        exit 2
+        ;;
+esac
+
+php artisan migrate:reset --force
+php artisan migrate --force
