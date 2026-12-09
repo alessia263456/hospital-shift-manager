@@ -55,6 +55,7 @@
 - D-048 · Configurable versioned multi-role shift staffing and conditional substitution
 - D-049 · Mutually exclusive planned leave categories
 - D-050 · Porter and registrar contracted weekly hours
+- D-051 · Application password policy and Argon2id hashing
 
 ## D-001 · Standalone frontend and REST backend
 - **Status:** approved
@@ -485,4 +486,13 @@
 - **Rule:** The porter and registrar have 40-hour weekly contracts. Keep contractual hours separate from D-044's maximum of 48 scheduled hours per week. This does not establish contract hours for other roles, an additional scheduling cap, overtime rules, 12-hour shift payroll treatment or payroll reconciliation behavior.
 - **Why:** The project owner clarified the two contract values and their relationship to the approved scheduling limit while reviewing the relational schema.
 - **Evidence:** Project-owner clarification recorded under Q-014 on 2026-12-09 and explicit approval of the schema and D-050 proposal on 2026-12-09.
+- **Source:** user · confidence high
+
+## D-051 · Application password policy and Argon2id hashing
+- **Status:** approved
+- **Date:** 2026-12-09
+- **Confirmed:** 2026-12-09
+- **Rule:** All application account passwords must be at least 15 characters. Support passwords of at least 64 characters, including spaces and passphrases; impose no mandatory character-composition rules. Reject missing or empty passwords, never silently truncate a password, and persist only password hashes. Use Laravel's native Argon2id hashing facilities application-wide, configured with `HASH_DRIVER=argon2id` in local development, tests, CI and production. Retain Laravel's standard Argon2id cost parameters unless measured performance justifies a change and the project owner approves it. Ensure the entire submitted password is verified, including inputs beyond bcrypt's 72-byte limit.
+- **Why:** The project requires long passphrases without composition rules and must avoid bcrypt's 72-byte input limit. NIST SP 800-63B-4 specifies a 15-character minimum for single-factor passwords, recommends allowing at least 64 characters, and advises accepting spaces, avoiding composition rules and verifying the full password.
+- **Evidence:** Project owner's explicit approval on 2026-12-09; [NIST SP 800-63B-4, Password Verifiers](https://pages.nist.gov/800-63-4/sp800-63b.html).
 - **Source:** user · confidence high

@@ -28,6 +28,7 @@ services:
       APP_KEY: ${APP_KEY:-}
       APP_DEBUG: "false"
       APP_URL: http://localhost:8000
+      HASH_DRIVER: argon2id
       DB_CONNECTION: pgsql
       DB_HOST: postgres
       DB_PORT: 5432

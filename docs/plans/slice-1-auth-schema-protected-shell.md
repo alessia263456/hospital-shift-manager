@@ -1,6 +1,6 @@
 # Plan — Slice 1: authentication, protected shell and initial schema
 
-**Status:** Approved; implementation not started
+**Status:** Approved; Subplan 1 implemented, awaiting owner review
 
 **Approved:** 2026-12-09
 
@@ -18,7 +18,7 @@ Implement confirmed DS-002 sign-in and DS-013 shared shell. Add PHPUnit tests an
 
 ## Implementation subplans
 
-1. **Schema and account foundation:** Leave the already-applied `create_users_table` migration unchanged. Add a new migration for `users.application_role` and its constraint. Handle existing accounts without assigning an unapproved or elevated role: only explicitly authorized role assignments may enable sign-in; unresolved accounts remain unable to authenticate until provisioned. Add the eight tables below, required constraints, `btree_gist`, the approved contract-period exclusion constraint, and initial Head Doctor provisioning support.
+1. **Schema and account foundation:** See [the approved Subplan 1 implementation plan](slice-1-subplan-1-schema-account-foundation.md). Leave the already-applied `create_users_table` migration unchanged. Add a new migration for `users.application_role` and its constraint. Fail safely if existing accounts violate the empty-table precondition; never delete them or assign a role. Add the eight tables below, required constraints, `btree_gist`, the approved contract-period exclusion constraint, and initial Head Doctor provisioning support. Apply D-051's password validation and application-wide Argon2id hashing safeguards.
 2. **Session authentication and API contract:** Implement same-origin Sanctum CSRF bootstrap, login, logout, current-user endpoint, protected access, 30-minute inactivity expiry, password hashing and login rate limiting. Document endpoint and error shapes in `docs/API.md`. Add PHPUnit tests for authentication, rate limiting, session expiry, CSRF enforcement through active middleware, and server-side authorization: anonymous `401`, permitted access and forbidden `403`. Use only approved role permissions; test the authorization boundary without introducing a future workflow feature.
 3. **Sign-in and shared shell:** Implement confirmed DS-002 and DS-013 only, including role-directed routes and navigation. Do not expand into future dashboards, scheduling, swaps, attendance or payroll functionality.
 4. **CI, production smoke and checkpoint evidence:** Add the first Chromium Playwright flow and explicit backend/frontend dependency vulnerability audits to CI. Extend smoke checks for homepage, database health and anonymous protected access. After authorized deployment, record the deployed SHA and live acceptance using dedicated accounts for `employee`, `head_nurse`, `head_doctor` and `admin`. Keep owner checkpoint documentation and genuine `AI_LOG` entries as evidence tasks, not product features.

@@ -6,6 +6,8 @@ RUN apt-get update \
     && a2enmod rewrite \
     && rm -rf /var/lib/apt/lists/*
 
+RUN php -r 'if (! in_array("argon2id", password_algos(), true)) { fwrite(STDERR, "PHP runtime does not support Argon2id\\n"); exit(1); }'
+
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 COPY apache-vhost.conf /etc/apache2/sites-available/000-default.conf
 
@@ -14,5 +16,5 @@ COPY --chown=www-data:www-data . .
 RUN composer install --no-dev --no-interaction --no-progress --prefer-dist --optimize-autoloader
 RUN chown -R www-data:www-data storage bootstrap/cache
 
-ENV APP_ENV=production APP_DEBUG=false
+ENV APP_ENV=production APP_DEBUG=false HASH_DRIVER=argon2id
 EXPOSE 80
