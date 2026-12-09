@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ro" data-theme="light" data-role="head_nurse">
+<html lang="ro" data-theme="light" data-role="admin">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -44,7 +44,7 @@
         --type-caption-size: 12px;
         --type-caption-line: 16px;
         --sidebar-collapsed-width: calc(var(--space-6) + var(--target-touch));
-        --mobile-nav-reserve: calc(var(--target-touch) + var(--space-1) + var(--type-data-line) + var(--space-2) + var(--space-2) + env(safe-area-inset-bottom));
+        --mobile-nav-reserve: calc(var(--target-touch) + var(--space-1) + var(--type-data-line) + var(--space-1) + var(--space-1) + env(safe-area-inset-bottom));
         --radius-control: 6px;
         --radius-card: 8px;
         --radius-dialog: 12px;
@@ -78,6 +78,8 @@
       * { box-sizing: border-box; }
       html, body { width: 100%; height: 100%; margin: 0; }
       body {
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr);
         overflow: hidden;
         min-height: 100vh;
         min-height: 100dvh;
@@ -95,6 +97,29 @@
         outline-offset: var(--space-1);
       }
       input:focus-visible, select:focus-visible, .remove-assignment:focus-visible { outline: var(--space-1) solid var(--color-accent-primary); outline-offset: var(--space-1); }
+      .mock-preview-controls {
+        display: flex;
+        min-width: 0;
+        min-height: calc(var(--target-touch) + var(--space-2));
+        align-items: center;
+        justify-content: flex-end;
+        gap: var(--space-3);
+        padding: var(--space-2) var(--space-4);
+        border-bottom: thin solid var(--color-border);
+        background: var(--color-surface);
+      }
+      .mock-preview-label { color: var(--color-text-secondary); font-size: var(--type-caption-size); line-height: var(--type-caption-line); }
+      .mock-preview-controls select {
+        min-height: var(--target-touch);
+        padding: var(--space-2) var(--space-3);
+        border: thin solid var(--color-border);
+        border-radius: var(--radius-control);
+        background: var(--color-surface);
+        color: var(--color-text-primary);
+        font: inherit;
+        font-size: var(--type-button-size);
+        line-height: var(--type-button-line);
+      }
       .icon-button {
         display: grid;
         width: var(--target-touch);
@@ -114,8 +139,8 @@
       .desktop-shell {
         display: grid;
         width: 100%;
-        height: 100vh;
-        height: 100dvh;
+        height: 100%;
+        min-height: 0;
         grid-template-rows: auto minmax(0, 1fr);
         background: var(--color-background);
       }
@@ -293,13 +318,17 @@
         line-height: var(--type-caption-line);
       }
       .desktop-shell[data-collapsed="true"] .desktop-workspace { grid-template-columns: var(--sidebar-collapsed-width) minmax(0, 1fr); }
-      .desktop-shell[data-collapsed="true"] .desktop-sidebar { align-items: stretch; padding-inline: var(--space-4); }
+      .desktop-shell[data-collapsed="true"] .desktop-sidebar { align-items: center; padding-inline: 0; }
+      .desktop-shell[data-collapsed="true"] .sidebar-menu-heading span { display: none; }
       .desktop-shell[data-collapsed="true"] .sidebar-menu-heading span,
       .desktop-shell[data-collapsed="true"] .nav-text,
       .desktop-shell[data-collapsed="true"] .account-copy,
       .desktop-shell[data-collapsed="true"] .logout-label { max-width: 0; opacity: 0; }
-      .desktop-shell[data-collapsed="true"] .sidebar-nav { width: 100%; }
-      .desktop-shell[data-collapsed="true"] .nav-link { justify-content: flex-start; gap: 0; padding-inline-start: var(--space-3); padding-inline-end: var(--space-1); }
+      .desktop-shell[data-collapsed="true"] .sidebar-menu-heading,
+      .desktop-shell[data-collapsed="true"] .sidebar-nav { width: var(--target-touch); }
+      .desktop-shell[data-collapsed="true"] .sidebar-menu-heading { justify-content: center; }
+      .desktop-shell[data-collapsed="true"] .collapse-button { flex: 0 0 var(--target-touch); }
+      .desktop-shell[data-collapsed="true"] .nav-link { width: var(--target-touch); justify-content: center; gap: 0; padding-inline: 0; }
       .desktop-shell[data-collapsed="true"] .sidebar-logout { align-self: center; width: var(--target-touch); justify-content: center; padding-inline: 0; }
 
       .mobile-shell { display: none; }
@@ -357,7 +386,7 @@
         bottom: 0;
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
-        padding: var(--space-2);
+        padding: var(--space-1);
         background: var(--color-accent-primary);
         color: var(--color-accent-primary-text);
       }
@@ -377,7 +406,7 @@
       }
       .mobile-nav-icon {
         display: grid;
-        width: calc(var(--target-touch) + var(--space-4));
+        width: var(--target-touch);
         height: var(--target-touch);
         place-items: center;
         border-radius: var(--radius-dialog);
@@ -410,12 +439,12 @@
       .search-control input { min-width: 0; min-height: 0; flex: 1; padding: 0; border: 0; outline: 0; background: transparent; color: var(--color-text-primary); font: inherit; font-size: var(--type-button-size); line-height: var(--type-button-line); }
       .search-control:focus-within { outline: var(--space-1) solid var(--color-accent-primary); outline-offset: var(--space-1); }
       .table-wrap { overflow: visible; border: thin solid var(--color-border); border-radius: 0 0 var(--radius-card) var(--radius-card); background: var(--color-surface); box-shadow: var(--shadow-elevated); }
-      .staff-table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+      .staff-table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: auto; }
       .staff-table th { position: sticky; z-index: 2; top: 0; padding: var(--space-2) var(--space-4); border-bottom: thin solid var(--color-border); background: var(--color-neutral); color: var(--color-text-primary); font-size: var(--type-caption-size); line-height: var(--type-caption-line); font-weight: 600; text-align: start; }
-      .staff-table th:first-child { width: 44%; }
-      .staff-table th:nth-child(2) { width: 38%; }
-      .staff-table th:last-child { width: 18%; text-align: center; }
+      .staff-table th:first-child { width: 46%; }
+      .staff-table th:last-child { width: calc(var(--target-touch) + var(--target-touch) + var(--space-2) + var(--space-4) + var(--space-4)); text-align: center; white-space: nowrap; }
       .staff-table td { min-width: 0; padding: var(--space-2) var(--space-4); border-bottom: thin solid var(--color-border); vertical-align: middle; }
+      .staff-table tbody tr { height: calc(var(--target-touch) + var(--space-2) + var(--space-2)); }
       .staff-table tr:last-child td { border-bottom: 0; }
       .staff-table tbody tr { background: var(--color-surface); transition: background var(--motion-quick) var(--motion-easing); }
       .staff-table tbody tr:hover { background: var(--color-neutral); }
@@ -424,12 +453,12 @@
       .person-copy { min-width: 0; }
       .person-name { display: block; overflow-wrap: anywhere; color: var(--color-text-primary); font-weight: 600; }
       .person-email { display: block; overflow-wrap: anywhere; color: var(--color-text-secondary); font-size: var(--type-caption-size); line-height: var(--type-caption-line); }
+      .profession-details { display: grid; min-width: 0; gap: var(--space-1); }
       .profession { color: var(--color-text-primary); font-weight: 500; }
-      .profession.leadership-badge { display: inline-flex; max-width: 100%; align-items: center; padding: var(--space-1) var(--space-2); border-radius: var(--radius-control); background: var(--color-selection); color: var(--color-text-primary); font-weight: 600; overflow-wrap: anywhere; }
-      .qualifications { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); margin-top: var(--space-1); }
+      .qualifications { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
       .qualification-chip { display: inline-flex; max-width: 100%; align-items: center; padding: var(--space-1) var(--space-2); border-radius: var(--radius-control); background: var(--color-accent-lilac); color: var(--color-text-primary); font-size: var(--type-caption-size); line-height: var(--type-caption-line); overflow-wrap: anywhere; }
       .row-actions { display: flex; justify-content: center; flex-wrap: nowrap; gap: var(--space-2); }
-      .row-actions .button-icon { width: var(--target-touch); height: var(--target-touch); min-height: var(--target-touch); flex: 0 0 var(--target-touch); padding: var(--space-2); gap: 0; }
+      .row-actions .icon-button { flex: 0 0 var(--target-touch); }
       .state-message { display: none; padding: var(--space-5); color: var(--color-text-secondary); text-align: center; }
       .state-message[data-visible="true"] { display: block; }
       .success-message { color: var(--color-text-primary); }
@@ -469,23 +498,14 @@
         .staff-actions { justify-content: flex-start; }
         .toolbar { grid-template-columns: minmax(0, 1fr); }
         .table-wrap { overflow: visible; }
-        .staff-table, .staff-table tbody { display: block; width: 100%; }
-        .staff-table thead { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
-        .staff-table tr { display: grid; grid-template-columns: minmax(0, 1fr); padding: var(--space-2) var(--space-3); border-bottom: thin solid var(--color-border); }
-        .staff-table tr:last-child { border-bottom: 0; }
-        .staff-table td { display: block; padding: var(--space-1) 0; border: 0; }
-        .staff-table td[data-label]::before { display: block; margin-bottom: var(--space-1); color: var(--color-text-secondary); content: attr(data-label); font-size: var(--type-caption-size); line-height: var(--type-caption-line); }
-        .staff-table td:first-child::before { content: none; }
-        .row-actions { justify-content: flex-start; }
-        .row-actions .button-icon { flex: 0 0 var(--target-touch); }
       }
       @media (max-width: 639px) {
         .desktop-shell { display: none; }
         .mobile-shell {
           display: grid;
           width: 100%;
-          height: 100vh;
-          height: 100dvh;
+          height: 100%;
+          min-height: 0;
           grid-template-rows: auto minmax(0, 1fr);
           background: var(--color-background);
         }
@@ -514,7 +534,7 @@
         }
         .mobile-header .icon-button, .mobile-header .account-trigger { border-radius: 50%; background: var(--color-neutral); }
         .mobile-header .account-menu[open] > summary { background: var(--color-selection); color: var(--color-accent-primary); }
-        .mobile-bottom-nav { padding-bottom: calc(var(--space-2) + env(safe-area-inset-bottom)); }
+        .mobile-bottom-nav { padding-bottom: calc(var(--space-1) + env(safe-area-inset-bottom)); }
         html[data-role="admin"] .desktop-shell,
         html[data-role="head_nurse"] .desktop-shell { display: grid; }
         html[data-role="admin"] .mobile-shell,
@@ -534,21 +554,15 @@
         html[data-role="admin"] .mobile-nav-admin,
         html[data-role="head_nurse"] .mobile-nav-nurse { display: grid; }
         .staff-page { padding: var(--space-3); }
+        .mock-preview-controls { min-height: auto; justify-content: space-between; gap: var(--space-2); padding-inline: var(--space-3); }
+        .mock-preview-label { max-width: 50%; }
+        .mock-preview-controls select { max-width: 55%; }
         .staff-heading { display: grid; gap: var(--space-3); }
         .staff-heading h1 { font-size: var(--type-section-size); line-height: var(--type-section-line); }
         .staff-actions { justify-content: flex-start; }
         .staff-actions .button { flex: 1 1 auto; white-space: normal; }
         .toolbar { grid-template-columns: minmax(0, 1fr); padding: var(--space-3); }
         .table-wrap { overflow: visible; border-radius: 0 0 var(--radius-card) var(--radius-card); }
-        .staff-table, .staff-table tbody { display: block; width: 100%; }
-        .staff-table thead { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
-        .staff-table tr { display: grid; grid-template-columns: minmax(0, 1fr); padding: var(--space-2) var(--space-3); border-bottom: thin solid var(--color-border); }
-        .staff-table tr:last-child { border-bottom: 0; }
-        .staff-table td { display: block; padding: var(--space-1) 0; border: 0; }
-        .staff-table td[data-label]::before { display: block; margin-bottom: var(--space-1); color: var(--color-text-secondary); content: attr(data-label); font-size: var(--type-caption-size); line-height: var(--type-caption-line); }
-        .staff-table td:first-child::before { content: none; }
-        .row-actions { justify-content: flex-start; }
-        .row-actions .button-icon { flex: 0 0 var(--target-touch); }
         .modal-backdrop { padding: var(--space-2); }
         .qualification-modal { width: 100%; max-height: calc(100dvh - var(--space-4)); }
         .modal-header, .modal-footer { padding: var(--space-3); }
@@ -556,12 +570,44 @@
         .assignment-add { grid-template-columns: minmax(0, 1fr); }
         .qualified-person { align-items: flex-start; }
       }
+      @media (max-width: 1023px) {
+        .staff-table, .staff-table tbody { display: block; width: 100%; }
+        .staff-table thead { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
+        .staff-table tbody tr {
+          display: grid;
+          height: auto;
+          grid-template-columns: minmax(0, 1fr) auto;
+          grid-template-areas: "person person" "profession actions";
+          align-items: center;
+          column-gap: var(--space-3);
+          row-gap: var(--space-2);
+          padding: var(--space-2) var(--space-3);
+          border-bottom: thin solid var(--color-border);
+        }
+        .staff-table tbody tr:last-child { border-bottom: 0; }
+        .staff-table tbody td { min-width: 0; padding: 0; border: 0; }
+        .staff-table tbody td:first-child { grid-area: person; }
+        .staff-table tbody td:nth-child(2) { grid-area: profession; }
+        .staff-table tbody td:last-child { grid-area: actions; align-self: center; justify-self: end; }
+        .staff-table td[data-label]::before { content: none; }
+        .profession-details { min-width: 0; overflow-wrap: anywhere; }
+        .qualifications { min-width: 0; align-content: center; }
+        .person { gap: var(--space-2); }
+        .row-actions { justify-content: center; }
+      }
       @media (prefers-reduced-motion: reduce) {
         *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0ms !important; animation-duration: 0ms !important; }
       }
     </style>
   </head>
   <body>
+    <div class="mock-preview-controls" aria-label="Controale de previzualizare, doar pentru machetă">
+      <label class="mock-preview-label" for="preview-role">Rol pentru previzualizare · doar pentru machetă</label>
+      <select id="preview-role" data-preview-role aria-label="Selectează rolul pentru previzualizare">
+        <option value="admin">Administrator</option>
+        <option value="head_nurse">Asistentă șefă</option>
+      </select>
+    </div>
     <div class="desktop-shell" data-collapsed="false">
       <header class="desktop-header">
         <div class="header-brand">
@@ -656,35 +702,34 @@
           <main class="desktop-main" aria-label="Conținut principal">
             <section class="staff-page" aria-labelledby="page-title">
               <div class="staff-heading">
-                <div><h1 id="page-title">Gestionare personal</h1><p>Gestionează personalul și calificările secției.</p></div>
+                <div><h1 id="page-title">Gestionare personal</h1></div>
                 <div class="staff-actions" aria-label="Acțiuni pentru personal">
                   <button class="button" type="button" data-open-qualifications><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3"/><path d="M5 20a7 7 0 0 1 14 0M19 3v5m-2.5-2.5h5"/></svg>Gestionare înlocuitori</button>
                   <button class="button button-primary" type="button" data-admin-only><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Adaugă angajat</button>
                 </div>
               </div>
               <div class="toolbar">
-                <label class="field"><span>Caută după nume sau e-mail</span><span class="search-control"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input type="search" data-search placeholder="Caută după nume sau e-mail..." /></span></label>
-                <label class="field"><span>Profesie</span><select data-profession-filter><option value="">Toate profesiile</option><option>Medic șef</option><option>Asistentă șefă</option><option>Asistent medical</option><option>Îngrijitor</option><option>Portar</option><option>Registrator</option><option>Infirmier</option></select></label>
+                <div class="field"><div class="search-control"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input type="search" data-search aria-label="Caută după nume sau e-mail" placeholder="Caută după nume sau e-mail..." /></div></div>
+                <div class="field"><select data-profession-filter aria-label="Profesie"><option value="">Toate profesiile</option><option>Medic șef</option><option>Asistentă șefă</option><option>Asistent medical</option><option>Îngrijitor</option><option>Portar</option><option>Registrator</option><option>Infirmier</option></select></div>
               </div>
               <div class="table-wrap">
                 <div class="state-message" data-state-message role="status" aria-live="polite"></div>
                 <table class="staff-table" data-staff-table>
                   <thead><tr><th scope="col">Nume și e-mail</th><th scope="col">Profesie</th><th scope="col">Acțiuni</th></tr></thead>
                   <tbody>
-                    <tr class="lead-row" data-profession="Medic șef" data-searchable="Adrian Ionescu adrian.ionescu@example.com"><td><div class="person"><span class="staff-avatar" aria-hidden="true">AI</span><span class="person-copy"><span class="person-name">Adrian Ionescu</span><span class="person-email">adrian.ionescu@example.com</span></span></div></td><td data-label="Profesie"><span class="profession leadership-badge">Medic șef</span></td><td data-label="Acțiuni"><div class="row-actions"><button class="button button-icon" type="button" aria-label="Editează" title="Editează"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 5.5 4 4"/><path d="M5 19l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/></svg></button><button class="button button-icon" type="button" aria-label="Detalii" title="Detalii"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></button></div></td></tr>
-                    <tr class="lead-row" data-profession="Asistentă șefă" data-searchable="Elena Dumitru elena.dumitru@example.com"><td><div class="person"><span class="staff-avatar" aria-hidden="true">ED</span><span class="person-copy"><span class="person-name">Elena Dumitru</span><span class="person-email">elena.dumitru@example.com</span></span></div></td><td data-label="Profesie"><span class="profession leadership-badge">Asistentă șefă</span></td><td data-label="Acțiuni"><div class="row-actions"><button class="button button-icon" type="button" aria-label="Editează" title="Editează"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 5.5 4 4"/><path d="M5 19l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/></svg></button><button class="button button-icon" type="button" aria-label="Detalii" title="Detalii"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></button></div></td></tr>
-                    <tr data-profession="Asistent medical" data-searchable="Maria Popescu maria.popescu@example.com"><td><div class="person"><span class="staff-avatar" aria-hidden="true">MP</span><span class="person-copy"><span class="person-name">Maria Popescu</span><span class="person-email">maria.popescu@example.com</span></span></div></td><td data-label="Profesie"><span class="profession">Asistent medical</span><div class="qualifications"><span class="qualification-chip">Înlocuitor asistentă șefă</span><span class="qualification-chip">Înlocuitor registrator</span></div></td><td data-label="Acțiuni"><div class="row-actions"><button class="button button-icon" type="button" aria-label="Editează" title="Editează"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 5.5 4 4"/><path d="M5 19l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/></svg></button><button class="button button-icon" type="button" aria-label="Detalii" title="Detalii"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></button></div></td></tr>
-                    <tr data-profession="Asistent medical" data-searchable="Ana Marin ana.marin@example.com"><td><div class="person"><span class="staff-avatar" aria-hidden="true">AM</span><span class="person-copy"><span class="person-name">Ana Marin</span><span class="person-email">ana.marin@example.com</span></span></div></td><td data-label="Profesie"><span class="profession">Asistent medical</span><div class="qualifications"><span class="qualification-chip">Înlocuitor registrator</span></div></td><td data-label="Acțiuni"><div class="row-actions"><button class="button button-icon" type="button" aria-label="Editează" title="Editează"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 5.5 4 4"/><path d="M5 19l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/></svg></button><button class="button button-icon" type="button" aria-label="Detalii" title="Detalii"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></button></div></td></tr>
-                    <tr data-profession="Îngrijitor" data-searchable="Alina Radu alina.radu@example.com"><td><div class="person"><span class="staff-avatar" aria-hidden="true">AR</span><span class="person-copy"><span class="person-name">Alina Radu</span><span class="person-email">alina.radu@example.com</span></span></div></td><td data-label="Profesie"><span class="profession">Îngrijitor</span></td><td data-label="Acțiuni"><div class="row-actions"><button class="button button-icon" type="button" aria-label="Editează" title="Editează"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 5.5 4 4"/><path d="M5 19l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/></svg></button><button class="button button-icon" type="button" aria-label="Detalii" title="Detalii"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></button></div></td></tr>
-                    <tr data-profession="Portar" data-searchable="Mihai Stan mihai.stan@example.com"><td><div class="person"><span class="staff-avatar" aria-hidden="true">MS</span><span class="person-copy"><span class="person-name">Mihai Stan</span><span class="person-email">mihai.stan@example.com</span></span></div></td><td data-label="Profesie"><span class="profession">Portar</span></td><td data-label="Acțiuni"><div class="row-actions"><button class="button button-icon" type="button" aria-label="Editează" title="Editează"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 5.5 4 4"/><path d="M5 19l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/></svg></button><button class="button button-icon" type="button" aria-label="Detalii" title="Detalii"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></button></div></td></tr>
-                    <tr data-profession="Registrator" data-searchable="Ioana Pavel ioana.pavel@example.com"><td><div class="person"><span class="staff-avatar" aria-hidden="true">IP</span><span class="person-copy"><span class="person-name">Ioana Pavel</span><span class="person-email">ioana.pavel@example.com</span></span></div></td><td data-label="Profesie"><span class="profession">Registrator</span></td><td data-label="Acțiuni"><div class="row-actions"><button class="button button-icon" type="button" aria-label="Editează" title="Editează"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 5.5 4 4"/><path d="M5 19l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/></svg></button><button class="button button-icon" type="button" aria-label="Detalii" title="Detalii"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></button></div></td></tr>
-                    <tr data-profession="Infirmier" data-searchable="Raluca Matei raluca.matei@example.com"><td><div class="person"><span class="staff-avatar" aria-hidden="true">RM</span><span class="person-copy"><span class="person-name">Raluca Matei</span><span class="person-email">raluca.matei@example.com</span></span></div></td><td data-label="Profesie"><span class="profession">Infirmier</span></td><td data-label="Acțiuni"><div class="row-actions"><button class="button button-icon" type="button" aria-label="Editează" title="Editează"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 5.5 4 4"/><path d="M5 19l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/></svg></button><button class="button button-icon" type="button" aria-label="Detalii" title="Detalii"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></button></div></td></tr>
+                    <tr data-profession="Medic șef" data-searchable="Adrian Ionescu adrian.ionescu@example.com"><td><div class="person"><span class="staff-avatar" aria-hidden="true">AI</span><span class="person-copy"><span class="person-name">Adrian Ionescu</span><span class="person-email">adrian.ionescu@example.com</span></span></div></td><td data-label="Profesie"><div class="profession-details"><span class="profession">Medic șef</span></div></td><td data-label="Acțiuni"><div class="row-actions"><button class="icon-button" type="button" aria-label="Editează" title="Editează"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 5.5 4 4"/><path d="M5 19l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/></svg></button><button class="icon-button" type="button" aria-label="Detalii" title="Detalii"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></button></div></td></tr>
+                    <tr data-profession="Asistentă șefă" data-searchable="Elena Dumitru elena.dumitru@example.com"><td><div class="person"><span class="staff-avatar" aria-hidden="true">ED</span><span class="person-copy"><span class="person-name">Elena Dumitru</span><span class="person-email">elena.dumitru@example.com</span></span></div></td><td data-label="Profesie"><div class="profession-details"><span class="profession">Asistentă șefă</span></div></td><td data-label="Acțiuni"><div class="row-actions"><button class="icon-button" type="button" aria-label="Editează" title="Editează"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 5.5 4 4"/><path d="M5 19l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/></svg></button><button class="icon-button" type="button" aria-label="Detalii" title="Detalii"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></button></div></td></tr>
+                    <tr data-profession="Asistent medical" data-searchable="Maria Popescu maria.popescu@example.com"><td><div class="person"><span class="staff-avatar" aria-hidden="true">MP</span><span class="person-copy"><span class="person-name">Maria Popescu</span><span class="person-email">maria.popescu@example.com</span></span></div></td><td data-label="Profesie"><div class="profession-details"><span class="profession">Asistent medical</span><div class="qualifications"><span class="qualification-chip">Înlocuitor asistentă șefă</span><span class="qualification-chip">Înlocuitor registrator</span></div></div></td><td data-label="Acțiuni"><div class="row-actions"><button class="icon-button" type="button" aria-label="Editează" title="Editează"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 5.5 4 4"/><path d="M5 19l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/></svg></button><button class="icon-button" type="button" aria-label="Detalii" title="Detalii"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></button></div></td></tr>
+                    <tr data-profession="Asistent medical" data-searchable="Ana Marin ana.marin@example.com"><td><div class="person"><span class="staff-avatar" aria-hidden="true">AM</span><span class="person-copy"><span class="person-name">Ana Marin</span><span class="person-email">ana.marin@example.com</span></span></div></td><td data-label="Profesie"><div class="profession-details"><span class="profession">Asistent medical</span><div class="qualifications"><span class="qualification-chip">Înlocuitor registrator</span></div></div></td><td data-label="Acțiuni"><div class="row-actions"><button class="icon-button" type="button" aria-label="Editează" title="Editează"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 5.5 4 4"/><path d="M5 19l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/></svg></button><button class="icon-button" type="button" aria-label="Detalii" title="Detalii"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></button></div></td></tr>
+                    <tr data-profession="Îngrijitor" data-searchable="Alina Radu alina.radu@example.com"><td><div class="person"><span class="staff-avatar" aria-hidden="true">AR</span><span class="person-copy"><span class="person-name">Alina Radu</span><span class="person-email">alina.radu@example.com</span></span></div></td><td data-label="Profesie"><div class="profession-details"><span class="profession">Îngrijitor</span></div></td><td data-label="Acțiuni"><div class="row-actions"><button class="icon-button" type="button" aria-label="Editează" title="Editează"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 5.5 4 4"/><path d="M5 19l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/></svg></button><button class="icon-button" type="button" aria-label="Detalii" title="Detalii"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></button></div></td></tr>
+                    <tr data-profession="Portar" data-searchable="Mihai Stan mihai.stan@example.com"><td><div class="person"><span class="staff-avatar" aria-hidden="true">MS</span><span class="person-copy"><span class="person-name">Mihai Stan</span><span class="person-email">mihai.stan@example.com</span></span></div></td><td data-label="Profesie"><div class="profession-details"><span class="profession">Portar</span></div></td><td data-label="Acțiuni"><div class="row-actions"><button class="icon-button" type="button" aria-label="Editează" title="Editează"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 5.5 4 4"/><path d="M5 19l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/></svg></button><button class="icon-button" type="button" aria-label="Detalii" title="Detalii"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></button></div></td></tr>
+                    <tr data-profession="Registrator" data-searchable="Ioana Pavel ioana.pavel@example.com"><td><div class="person"><span class="staff-avatar" aria-hidden="true">IP</span><span class="person-copy"><span class="person-name">Ioana Pavel</span><span class="person-email">ioana.pavel@example.com</span></span></div></td><td data-label="Profesie"><div class="profession-details"><span class="profession">Registrator</span></div></td><td data-label="Acțiuni"><div class="row-actions"><button class="icon-button" type="button" aria-label="Editează" title="Editează"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 5.5 4 4"/><path d="M5 19l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/></svg></button><button class="icon-button" type="button" aria-label="Detalii" title="Detalii"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></button></div></td></tr>
+                    <tr data-profession="Infirmier" data-searchable="Raluca Matei raluca.matei@example.com"><td><div class="person"><span class="staff-avatar" aria-hidden="true">RM</span><span class="person-copy"><span class="person-name">Raluca Matei</span><span class="person-email">raluca.matei@example.com</span></span></div></td><td data-label="Profesie"><div class="profession-details"><span class="profession">Infirmier</span></div></td><td data-label="Acțiuni"><div class="row-actions"><button class="icon-button" type="button" aria-label="Editează" title="Editează"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 5.5 4 4"/><path d="M5 19l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/></svg></button><button class="icon-button" type="button" aria-label="Detalii" title="Detalii"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></button></div></td></tr>
                   </tbody>
                 </table>
               </div>
-              <p class="draft-note">Calificările stabilesc eligibilitatea pentru planificare. Ele nu acordă permisiuni în aplicație și nu reprezintă ture atribuite.</p>
             </section>
-            <footer class="desktop-footer">© 2026 Grafic Smart. Toate drepturile rezervate.</footer>
+            <footer class="desktop-footer">© 2026 Grafic Smart.</footer>
           </main>
         </div>
       </div>
@@ -736,7 +781,7 @@
       </header>
       <main class="mobile-main" aria-label="Conținut principal">
         <div class="mobile-main-content"></div>
-        <footer class="mobile-footer">© 2026 Grafic Smart. Toate drepturile rezervate.</footer>
+        <footer class="mobile-footer">© 2026 Grafic Smart.</footer>
       </main>
       <nav class="mobile-bottom-nav mobile-nav-employee" aria-label="Navigare principală">
         <a class="mobile-nav-link" href="#" aria-current="page" aria-label="Acasă, pagina curentă">
@@ -786,6 +831,18 @@
         head_doctor: "Medic șef",
         admin: "Administrator",
       };
+      const roleSelector = document.querySelector("[data-preview-role]");
+      const applyRole = (role) => {
+        if (!roleNames[role]) return;
+        document.documentElement.dataset.role = role;
+        roleSelector.value = role;
+        document.querySelectorAll("[data-role-name]").forEach((label) => {
+          label.textContent = roleNames[role];
+          label.title = roleNames[role];
+        });
+        document.querySelectorAll(".nav-link[aria-current='page']").forEach((link) => link.removeAttribute("aria-current"));
+        document.querySelector(`[data-role-menu="${role}"] [aria-label="Personal"]`)?.setAttribute("aria-current", "page");
+      };
 
       const previewParameters = new URLSearchParams(window.location.search);
       if (previewParameters.get("sidebar") === "collapsed") document.querySelectorAll(".desktop-shell").forEach((item) => item.dataset.collapsed = "true");
@@ -800,13 +857,8 @@
       };
       updateThemeState();
       const requestedRole = previewParameters.get("role");
-      if (requestedRole && roleNames[requestedRole]) {
-        document.documentElement.dataset.role = requestedRole;
-        document.querySelectorAll("[data-role-name]").forEach((label) => {
-          label.textContent = roleNames[requestedRole];
-          label.title = roleNames[requestedRole];
-        });
-      }
+      applyRole(requestedRole && roleNames[requestedRole] ? requestedRole : document.documentElement.dataset.role);
+      roleSelector.addEventListener("change", () => applyRole(roleSelector.value));
       if (previewParameters.get("content") === "long") {
         const content = document.querySelector(".staff-page");
         const preview = document.createElement("section");
@@ -827,9 +879,6 @@
           main.scrollTop = headerTop + header.getBoundingClientRect().height * 3;
         });
       }
-      document.querySelectorAll(".nav-link[aria-current='page']").forEach((link) => link.removeAttribute("aria-current"));
-      document.querySelector(`[data-role-menu="${document.documentElement.dataset.role}"] [aria-label="Personal"]`)?.setAttribute("aria-current", "page");
-
       const qualificationModal = document.querySelector("[data-qualification-modal]");
       let qualificationModalOpener;
       document.querySelectorAll("[data-open-qualifications]").forEach((button) => button.addEventListener("click", () => { qualificationModalOpener = button; qualificationModal.hidden = false; qualificationModal.querySelector("[data-close-qualifications]").focus(); }));

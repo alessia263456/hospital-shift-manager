@@ -93,13 +93,13 @@ designs:
     notes: Text-only foundation placeholder using browser defaults; no product workflow is implied.
   - id: DS-013
     kind: component
-    status: draft
+    status: approved
     source: docs/design/mocks/DS-013.html
     mock: docs/design/mocks/DS-013.html
-    notes: Shared application shell with desktop management and mobile Employee variants; shell refinements pending visual approval.
+    notes: Shared application shell with desktop management and mobile Employee variants; collapsed navigation controls are centered on the same axis, mobile navigation uses token-sized touch targets, and the copyright footer remains in normal flow. Approved by the project owner on 2026-12-09.
   - id: DS-007
     kind: screen
-    status: draft
+    status: approved
     source: docs/design/mocks/DS-007.html
     mock: docs/design/mocks/DS-007.html
-    notes: Shared Admin and Head Nurse staff directory; qualification assignment modal and account creation follow D-026, D-031, D-033 and D-037. Modal and drawer interactions remain draft proposals.
+    notes: Shared Admin and Head Nurse staff directory with employee, profession and action columns; replacement qualification badges appear beneath professions only when present. Qualification assignment modal and account creation follow D-026, D-031, D-033 and D-037. Directory visual layout approved by the project owner on 2026-12-09; modal and drawer interactions remain draft proposals.

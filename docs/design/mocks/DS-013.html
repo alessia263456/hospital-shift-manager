@@ -35,7 +35,7 @@
         --type-data-size: 14px;
         --type-data-line: 20px;
         --sidebar-collapsed-width: calc(var(--space-6) + var(--target-touch));
-        --mobile-nav-reserve: calc(var(--target-touch) + var(--space-1) + var(--type-data-line) + var(--space-2) + var(--space-2) + env(safe-area-inset-bottom));
+        --mobile-nav-reserve: calc(var(--target-touch) + var(--space-1) + var(--type-data-line) + var(--space-1) + var(--space-1) + env(safe-area-inset-bottom));
         --radius-control: 6px;
         --radius-card: 8px;
         --radius-dialog: 12px;
@@ -284,13 +284,17 @@
       .shell-preview-long h1, .shell-preview-long h2 { font-size: var(--type-page-size); line-height: var(--type-page-line); font-weight: 600; }
       .shell-preview-long p { margin-block: var(--space-4); color: var(--color-text-secondary); }
       .desktop-shell[data-collapsed="true"] .desktop-workspace { grid-template-columns: var(--sidebar-collapsed-width) minmax(0, 1fr); }
-      .desktop-shell[data-collapsed="true"] .desktop-sidebar { align-items: stretch; padding-inline: var(--space-4); }
+      .desktop-shell[data-collapsed="true"] .desktop-sidebar { align-items: center; padding-inline: 0; }
+      .desktop-shell[data-collapsed="true"] .sidebar-menu-heading span { display: none; }
       .desktop-shell[data-collapsed="true"] .sidebar-menu-heading span,
       .desktop-shell[data-collapsed="true"] .nav-text,
       .desktop-shell[data-collapsed="true"] .account-copy,
       .desktop-shell[data-collapsed="true"] .logout-label { max-width: 0; opacity: 0; }
-      .desktop-shell[data-collapsed="true"] .sidebar-nav { width: 100%; }
-      .desktop-shell[data-collapsed="true"] .nav-link { justify-content: flex-start; gap: 0; padding-inline-start: var(--space-3); padding-inline-end: var(--space-1); }
+      .desktop-shell[data-collapsed="true"] .sidebar-menu-heading,
+      .desktop-shell[data-collapsed="true"] .sidebar-nav { width: var(--target-touch); }
+      .desktop-shell[data-collapsed="true"] .sidebar-menu-heading { justify-content: center; }
+      .desktop-shell[data-collapsed="true"] .collapse-button { flex: 0 0 var(--target-touch); }
+      .desktop-shell[data-collapsed="true"] .nav-link { width: var(--target-touch); justify-content: center; gap: 0; padding-inline: 0; }
       .desktop-shell[data-collapsed="true"] .sidebar-logout { align-self: center; width: var(--target-touch); justify-content: center; padding-inline: 0; }
 
       .mobile-shell { display: none; }
@@ -348,7 +352,7 @@
         bottom: 0;
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
-        padding: var(--space-2);
+        padding: var(--space-1);
         background: var(--color-accent-primary);
         color: var(--color-accent-primary-text);
       }
@@ -368,7 +372,7 @@
       }
       .mobile-nav-icon {
         display: grid;
-        width: calc(var(--target-touch) + var(--space-4));
+        width: var(--target-touch);
         height: var(--target-touch);
         place-items: center;
         border-radius: var(--radius-dialog);
@@ -394,6 +398,8 @@
           width: 100%;
           height: 100vh;
           height: 100dvh;
+          min-width: 0;
+          min-height: 0;
           grid-template-rows: auto minmax(0, 1fr);
           background: var(--color-background);
         }
@@ -409,7 +415,7 @@
           background: var(--color-surface);
           border-bottom: thin solid var(--color-border);
         }
-        .mobile-brand { color: var(--color-text-primary); font-size: 20px; line-height: 28px; font-weight: 600; white-space: nowrap; }
+        .mobile-brand { color: var(--color-text-primary); font-size: var(--type-section-size); line-height: var(--type-section-line); font-weight: 600; white-space: nowrap; }
         .mobile-header-actions { display: flex; flex: 0 0 auto; align-items: center; gap: var(--space-2); }
         .mobile-account-menu .account-popover {
           position: fixed;
@@ -422,7 +428,7 @@
         }
         .mobile-header .icon-button, .mobile-header .account-trigger { border-radius: 50%; background: var(--color-neutral); }
         .mobile-header .account-menu[open] > summary { background: var(--color-selection); color: var(--color-accent-primary); }
-        .mobile-bottom-nav { padding-bottom: calc(var(--space-2) + env(safe-area-inset-bottom)); }
+        .mobile-bottom-nav { padding-bottom: calc(var(--space-1) + env(safe-area-inset-bottom)); }
       }
       @media (prefers-reduced-motion: reduce) {
         *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0ms !important; animation-duration: 0ms !important; }
@@ -523,7 +529,7 @@
         <div class="desktop-main-column">
           <main class="desktop-main" aria-label="Conținut principal">
             <div class="desktop-main-content"></div>
-            <footer class="desktop-footer">© 2026 Grafic Smart. Toate drepturile rezervate.</footer>
+            <footer class="desktop-footer">© 2026 Grafic Smart.</footer>
           </main>
         </div>
       </div>
@@ -564,7 +570,7 @@
       </header>
       <main class="mobile-main" aria-label="Conținut principal">
         <div class="mobile-main-content"></div>
-        <footer class="mobile-footer">© 2026 Grafic Smart. Toate drepturile rezervate.</footer>
+        <footer class="mobile-footer">© 2026 Grafic Smart.</footer>
       </main>
       <nav class="mobile-bottom-nav" aria-label="Navigare principală">
         <a class="mobile-nav-link" href="#" aria-current="page" aria-label="Acasă, pagina curentă">
