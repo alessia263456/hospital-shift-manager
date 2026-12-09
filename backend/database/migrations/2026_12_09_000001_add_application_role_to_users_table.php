@@ -22,10 +22,18 @@ return new class extends Migration
 
     public function down(): void
     {
-        DB::statement('ALTER TABLE users DROP CONSTRAINT users_application_role_check');
+        DB::transaction(function (): void {
+            DB::statement('LOCK TABLE users IN ACCESS EXCLUSIVE MODE');
 
-        Schema::table('users', function (Blueprint $table): void {
-            $table->dropColumn('application_role');
+            if (DB::table('users')->exists()) {
+                throw new RuntimeException('Cannot remove application roles: the users table must be empty. Existing accounts and role assignments were left unchanged.');
+            }
+
+            DB::statement('ALTER TABLE users DROP CONSTRAINT users_application_role_check');
+
+            Schema::table('users', function (Blueprint $table): void {
+                $table->dropColumn('application_role');
+            });
         });
     }
 };

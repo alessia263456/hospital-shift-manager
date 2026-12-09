@@ -1,6 +1,6 @@
 # P47 relational database architecture
 
-**Status:** approved architecture; not yet implemented. No migrations are implemented by this document. Migration work requires its own approved `/plan`.
+**Status:** approved architecture; Slice 1, Subplan 1 schema and account foundation is implemented. Remaining tables and workflows belong to later approved implementation plans. This document describes the approved design; it does not itself authorize additional migrations.
 
 This document describes one hospital department. It introduces no teams, department hierarchy, configurable application roles, generic rule engine, qualification expiry, certificate files or proficiency levels. Application-role permissions remain in fixed server-side authorization logic; a relational permission/configuration system is out of scope.
 
@@ -36,7 +36,7 @@ flowchart LR
 
 ### Approved physical design
 
-Table names, normalization, row versioning, constraints and the historical-record strategy below are the approved relational design. The architecture is not implemented; migration work requires its own approved `/plan`. Q-entries below remain unresolved and continue to bound implementation behavior.
+Table names, normalization, row versioning, constraints and the historical-record strategy below are the approved relational design. Slice 1, Subplan 1 implements the account role and the eight-table initial subset listed in its plan; later tables remain planned work and require their own approved subplans. Q-entries below remain unresolved and continue to bound implementation behavior.
 
 ### Blocked or provisional under open questions
 
@@ -432,7 +432,7 @@ Diagram labels: `ASSIGNMENT` = `assignment_history`; `ATTENDANCE` = `attendance_
 
 ### Existing framework tables (not product tables)
 
-The current migrations provide `users`, `password_reset_tokens`, `sessions`, `cache`, `cache_locks`, `jobs`, `job_batches` and `failed_jobs`. Only `users` and `sessions` are reused for product authentication. Product tables do not count these framework tables toward COM-03. `password_reset_tokens` is retained only if the eventual approved recovery workflow uses it; no reset flow is proposed by this schema. PostgreSQL-backed Laravel queue tables remain framework infrastructure (D-003).
+The deployed `create_users_table` migration remains unchanged. A subsequent migration adds `users.application_role` with a fixed-role check and no default, after checking that the users table is empty. On rollback, Laravel reverts the dependent product-table migration first; the application-role migration then takes an exclusive table lock and refuses rollback if accounts remain, preserving their role assignments. The product migration creates `professional_roles`, `qualifications`, `employees`, `employee_qualifications`, `employee_contracts`, `shift_definitions`, `shift_definition_versions` and `shift_staffing_requirements`. The migrations also provide Laravel's `password_reset_tokens`, `sessions`, `cache`, `cache_locks`, `jobs`, `job_batches` and `failed_jobs` tables. Only `users` and `sessions` are reused for product authentication. Product tables do not count framework tables toward COM-03. `password_reset_tokens` is retained only if the eventual approved recovery workflow uses it; no reset flow is proposed by this schema. PostgreSQL-backed Laravel queue tables remain framework infrastructure (D-003).
 
 ## How the model supports the workflows
 
@@ -576,9 +576,9 @@ For both roles also verify:
 | Q-003, Q-006, Q-008, Q-011, Q-013–Q-017 | Remaining month, attendance, permission, payroll, chain-notice and evidence boundaries. Q-008's substitution clarification is recorded; unrelated parts remain open. |
 | `INTERVIEW.md:18-58,72-103,118-127,160-198,252-268` | Interviewed shift patterns, staffing, substitutes, porter fallback, time rules, swaps, emergency cover and payroll input. |
 | `docs/API.md`, `docs/agents/BUSINESS-RULES.md` | Endpoint visibility, error behavior, assignment history, approval and whole-roster constraints. |
-| Existing `backend/database/migrations/` | Current Laravel framework tables; no existing product schema. |
+| `backend/database/migrations/` | The deployed users migration, Laravel framework tables, and the implemented Slice 1, Subplan 1 role and eight-table migrations. |
 | `docs/design/DESIGN.md`, `docs/design/registry.yaml` | Approved screen inventory/visual guardrails; design references do not grant database permissions. |
 
 ## Current implementation state
 
-This file is the approved relational architecture. Product migrations, models, route handlers and application-code changes have not been made. The existing migration files create Laravel/framework tables only. Implementation still requires a separate approved `/plan` before any product migrations are written.
+This file remains the approved relational architecture and design boundary. Slice 1, Subplan 1 implements the role and eight initial product tables, guarded initial Head Doctor provisioning, and the two approved qualification seed records. Remaining product tables and workflows are not implemented; they require their own approved subplans. Open questions continue to restrict behavior as described above.
