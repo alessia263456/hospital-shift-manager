@@ -15,6 +15,11 @@ grafic-smart.me {
 		reverse_proxy backend:80
 	}
 
+	@sessionAuth path /sanctum/* /login /logout
+	handle @sessionAuth {
+		reverse_proxy backend:80
+	}
+
 	handle /health {
 		reverse_proxy backend:80
 	}

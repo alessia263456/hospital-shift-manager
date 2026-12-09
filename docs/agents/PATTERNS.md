@@ -8,6 +8,7 @@
 ## Index
 - PATTERN-001 · Isolated database-aware health checks · candidate
 - PATTERN-002 · Smoke checks assert application and database responses · candidate
+- PATTERN-003 · Opt-in live role acceptance with environment credentials · candidate
 
 ## Patterns
 
@@ -30,4 +31,14 @@
 - **Example:** `scripts/smoke.sh` checks the application title/assets and `/health` returning `{"status":"ok"}`.
 - **Why:** A generic reverse-proxy welcome page can return HTTP 200 while the application or its database is unavailable.
 - **Evidence:** Milestone 1 smoke script and its simulated healthy/unavailable response checks.
+- **Source:** agent · confidence medium
+
+### PATTERN-003 · Opt-in live role acceptance with environment credentials
+- **Status:** candidate
+- **Date:** 2026-12-09
+- **Rule:** Keep live authentication acceptance opt-in and supply dedicated role account credentials through environment variables, never source files or command output.
+- **How:** Require an explicit target URL and per-role email/password variables before running the browser suite; exercise sign-in, protected access, reload and logout for each fixed role.
+- **Example:** `frontend/tests/production-acceptance.spec.ts` skips without `E2E_BASE_URL` and the four role-specific account pairs.
+- **Why:** CI can validate the browser flow without storing production credentials, while the same suite can perform live acceptance after deployment approval.
+- **Evidence:** Slice 1 authentication and shell acceptance suite.
 - **Source:** agent · confidence medium
