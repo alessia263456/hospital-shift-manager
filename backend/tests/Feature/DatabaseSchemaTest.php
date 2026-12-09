@@ -49,12 +49,12 @@ class DatabaseSchemaTest extends TestCase
         }
 
         try {
-            DB::table('users')->insert([
+            DB::transaction(fn () => DB::table('users')->insert([
                 'name' => 'Invalid role',
                 'email' => 'invalid-role@example.test',
                 'password' => 'not-used-by-this-schema-test',
                 'application_role' => 'super_admin',
-            ]);
+            ]));
             $this->fail('PostgreSQL accepted an unapproved application role.');
         } catch (QueryException) {
             $this->assertDatabaseMissing('users', ['email' => 'invalid-role@example.test']);
@@ -74,6 +74,21 @@ class DatabaseSchemaTest extends TestCase
             SQL);
 
         $this->assertNotNull($constraint);
+    }
+
+    public function test_database_seeder_adds_the_approved_qualifications_without_creating_a_placeholder_account(): void
+    {
+        $this->seed(\Database\Seeders\DatabaseSeeder::class);
+
+        $this->assertSame(0, DB::table('users')->count());
+        $this->assertDatabaseHas('qualifications', [
+            'code' => 'head_nurse_substitute',
+            'name' => 'head_nurse_substitute',
+        ]);
+        $this->assertDatabaseHas('qualifications', [
+            'code' => 'registrar_substitute',
+            'name' => 'registrar_substitute',
+        ]);
     }
 
     public function test_all_approved_tables_have_the_documented_foreign_keys_and_unique_indexes(): void

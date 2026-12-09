@@ -63,13 +63,16 @@ class ProvisionInitialHeadDoctorTest extends TestCase
 
     public function test_missing_empty_and_short_passwords_are_rejected_without_creating_an_account(): void
     {
-        foreach (['', str_repeat('a', 14)] as $index => $password) {
+        foreach ([
+            ['', 'password field is required'],
+            [str_repeat('a', 14), 'at least 15 characters'],
+        ] as $index => [$password, $expectedMessage]) {
             $this->artisan('accounts:provision-initial-head-doctor', [
                 '--name' => 'Dr Invalid '.$index,
                 '--email' => "invalid-{$index}@example.test",
             ])
                 ->expectsQuestion('Initial password', $password)
-                ->expectsOutputToContain('at least 15 characters')
+                ->expectsOutputToContain($expectedMessage)
                 ->assertExitCode(1);
         }
 

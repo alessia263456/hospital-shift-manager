@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Providers\AppServiceProvider;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Password;
@@ -43,7 +44,9 @@ class PasswordPolicyTest extends TestCase
 
         $hash = Hash::make($password);
 
-        $this->assertSame(PASSWORD_ARGON2ID, Hash::info($hash)['algo']);
+        $information = Hash::info($hash);
+        $this->assertSame(PASSWORD_ARGON2ID, $information['algo']);
+        $this->assertSame(['memory_cost' => 65536, 'time_cost' => 4, 'threads' => 1], $information['options']);
         $this->assertTrue(Hash::check($password, $hash));
     }
 
@@ -55,5 +58,15 @@ class PasswordPolicyTest extends TestCase
 
         $this->assertTrue(Hash::check($first, $hash));
         $this->assertFalse(Hash::check($second, $hash));
+    }
+
+    public function test_application_rejects_a_non_argon2id_hash_driver_instead_of_falling_back(): void
+    {
+        config(['hashing.driver' => 'bcrypt']);
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('Argon2id password hashing is required');
+
+        (new AppServiceProvider($this->app))->boot();
     }
 }

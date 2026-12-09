@@ -23,12 +23,12 @@ class EmployeeContractConstraintTest extends TestCase
         ]);
 
         try {
-            DB::table('employee_contracts')->insert([
+            DB::transaction(fn () => DB::table('employee_contracts')->insert([
                 'employee_id' => $employeeId,
                 'weekly_hours' => 38,
                 'effective_from' => '2026-01-31',
                 'effective_to' => '2026-02-28',
-            ]);
+            ]));
             $this->fail('Overlapping inclusive contract periods were accepted.');
         } catch (QueryException) {
             $this->assertSame(1, DB::table('employee_contracts')->count());
@@ -42,12 +42,12 @@ class EmployeeContractConstraintTest extends TestCase
         ]);
 
         try {
-            DB::table('employee_contracts')->insert([
+            DB::transaction(fn () => DB::table('employee_contracts')->insert([
                 'employee_id' => $employeeId,
                 'weekly_hours' => 35,
                 'effective_from' => '2026-03-01',
                 'effective_to' => null,
-            ]);
+            ]));
             $this->fail('A second current contract was accepted.');
         } catch (QueryException) {
             $this->assertSame(2, DB::table('employee_contracts')->count());
@@ -63,7 +63,7 @@ class EmployeeContractConstraintTest extends TestCase
             ['weekly_hours' => 40, 'effective_from' => '2026-02-01', 'effective_to' => '2026-01-31'],
         ] as $contract) {
             try {
-                DB::table('employee_contracts')->insert(['employee_id' => $employeeId] + $contract);
+                DB::transaction(fn () => DB::table('employee_contracts')->insert(['employee_id' => $employeeId] + $contract));
                 $this->fail('An invalid employee contract was accepted.');
             } catch (QueryException) {
                 $this->assertSame(0, DB::table('employee_contracts')->count());
