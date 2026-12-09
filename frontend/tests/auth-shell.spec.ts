@@ -30,7 +30,7 @@ async function mockSession(page: import('@playwright/test').Page, role: string, 
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ id: 1, name, email: 'elena@spital.ro', role }),
+      body: JSON.stringify({ data: { id: 1, name, email: 'elena@spital.ro', application_role: role } }),
     })
   })
   return () => logoutCount
@@ -109,7 +109,7 @@ test('exposes loading and keyboard focus states on sign-in', async ({ page }) =>
   })
   await page.route('**/login', async (route) => { authenticated = true; await route.fulfill({ status: 204 }) })
   await page.route('**/api/user', (route) => authenticated
-    ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 1, name: 'Test', email: 'test@spital.ro', role: 'employee' }) })
+    ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: { id: 1, name: 'Test', email: 'test@spital.ro', application_role: 'employee' } }) })
     : route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ message: 'Unauthenticated.' }) }))
   await page.goto('/')
   await page.keyboard.press('Tab')
