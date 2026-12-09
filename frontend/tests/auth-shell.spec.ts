@@ -62,6 +62,7 @@ for (const user of users) {
     await page.getByLabel('Parolă', { exact: true }).fill('parola-test')
     await page.getByRole('button', { name: 'Autentificare' }).click()
 
+    await expect(page).toHaveURL(new RegExp(`/app/${user.role}$`))
     const navigation = page.getByRole('navigation', { name: 'Navigare principală' })
     await expect(navigation).toBeVisible()
     await expect(navigation.getByRole('link')).toHaveCount(user.navigation.length)
