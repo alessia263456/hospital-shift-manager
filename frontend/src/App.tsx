@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 
 type Role = 'employee' | 'head_nurse' | 'head_doctor' | 'admin'
 type User = { id: number; name: string; email: string; role: Role }
+type CurrentUserResponse = { data: { id: number; name: string; email: string; application_role: Role } }
 
 const navigation: Record<Role, string[]> = {
   employee: ['Acasă', 'Calendar', 'Schimburi'],
@@ -16,6 +17,11 @@ const roleNames: Record<Role, string> = {
   admin: 'Administrator',
 }
 const applicationPath = (role: Role) => `/app/${role}`
+
+async function readCurrentUser(response: Response): Promise<User> {
+  const { data } = await response.json() as CurrentUserResponse
+  return { id: data.id, name: data.name, email: data.email, role: data.application_role }
+}
 
 function readCookie(name: string) {
   return document.cookie.split('; ').find((cookie) => cookie.startsWith(`${name}=`))?.split('=').slice(1).join('=')
@@ -77,7 +83,7 @@ function SignIn({ onSignedIn }: { onSignedIn: (user: User) => void }) {
       if (!response.ok) throw new Error('Sign-in failed')
       const userResponse = await fetch('/api/user', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
       if (!userResponse.ok) throw new Error('Session could not be loaded')
-      onSignedIn(await userResponse.json() as User)
+      onSignedIn(await readCurrentUser(userResponse))
     } catch {
       setError(true)
     } finally {
@@ -121,7 +127,7 @@ function ApplicationShell({ user, onLogout }: { user: User; onLogout: () => void
   const items = navigation[user.role]
   const initials = user.name.split(' ').map((part) => part[0]).slice(0, 2).join('').toLocaleUpperCase('ro')
   return <div className={`application-shell${collapsed ? ' is-collapsed' : ''}`}>
-    <header className="desktop-header"><div className="header-brand"><span className="product-name">Grafic Smart</span><span className="header-divider"/><span className="department-name">Secția de chirurgie</span></div><div className="header-actions"><ThemeButton onClick={() => undefined}/><button className="icon-button" type="button" aria-label="Notificări"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12h4"/></svg></button><details className="account-menu"><summary className="icon-button account-avatar" aria-label={`Contul meu, ${user.name}`}>{initials}</summary><div className="account-popover"><div className="popover-identity"><span className="avatar" aria-hidden="true">{initials}</span><div className="account-copy"><div className="account-name">{user.name}</div><div className="account-role">{roleNames[user.role]}</div></div></div><button className="popover-action" type="button" aria-label="Schimbă tema din meniul contului" onClick={() => { document.querySelector<HTMLButtonElement>('.header-actions [aria-label="Schimbă tema"]')?.click() }}>Schimbă tema</button><button className="popover-action" type="button" onClick={onLogout}>Deconectare</button></div></details></div></header>
+    <header className="desktop-header"><div className="header-brand"><span className="product-name">Grafic Smart</span><span className="header-divider"/><span className="department-name">Secția de chirurgie</span></div><div className="header-actions"><ThemeButton onClick={() => undefined}/><button className="icon-button" type="button" aria-label="Notificări"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12h4"/></svg></button><details className="account-menu"><summary className="icon-button account-avatar" aria-label={`Contul meu, ${user.name}`}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg></summary><div className="account-popover"><div className="popover-identity"><span className="avatar" aria-hidden="true">{initials}</span><div className="account-copy"><div className="account-name">{user.name}</div><div className="account-role">{roleNames[user.role]}</div></div></div><button className="popover-action" type="button" aria-label="Schimbă tema din meniul contului" onClick={() => { document.querySelector<HTMLButtonElement>('.header-actions [aria-label="Schimbă tema"]')?.click() }}>Schimbă tema</button><button className="popover-action" type="button" onClick={onLogout}>Deconectare</button></div></details></div></header>
     <div className="desktop-workspace">
       <aside className="desktop-sidebar" aria-label="Navigare principală"><div className="sidebar-menu-heading"><span>MENIU</span><button className="icon-button collapse-button" type="button" aria-label={collapsed ? 'Extinde meniul' : 'Restrânge meniul'} aria-expanded={!collapsed} aria-controls="role-navigation" onClick={() => setCollapsed((value) => !value)}>{collapsed ? '›' : '‹'}</button></div>
         <nav className="sidebar-nav" id="role-navigation" aria-label="Navigare principală">{items.map((item, index) => <a className="nav-link" href="#" key={item} aria-label={item} aria-current={index === 0 ? 'page' : undefined}><span className="nav-glyph"><NavigationIcon label={item}/></span><span className="nav-text">{item}</span></a>)}</nav>
@@ -150,7 +156,7 @@ function App() {
           window.history.replaceState(null, '', '/')
           return
         }
-        const authenticatedUser = await response.json() as User
+        const authenticatedUser = await readCurrentUser(response)
         setUser(authenticatedUser)
         window.history.replaceState(null, '', applicationPath(authenticatedUser.role))
       })

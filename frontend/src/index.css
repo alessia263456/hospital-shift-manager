@@ -143,7 +143,7 @@ a { text-decoration: none; }
 .sidebar-logout:hover, .mobile-logout:hover { background: var(--color-neutral); color: var(--color-accent-hover); }
 .logout-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .desktop-main { display: flex; min-width: 0; min-height: 0; flex-direction: column; overflow: auto; padding: var(--space-5); }
-.desktop-footer { margin-top: auto; padding-top: var(--space-5); color: var(--color-text-secondary); font-size: var(--type-caption-size); text-align: center; }
+.desktop-footer { margin-top: auto; padding-top: var(--space-5); color: var(--color-text-secondary); font-size: var(--type-caption-size); text-align: start; }
 .mobile-bottom-nav, .mobile-logout { display: none; }
 .is-collapsed .desktop-workspace { grid-template-columns: var(--sidebar-collapsed-width) minmax(0, 1fr); }
 .is-collapsed .desktop-sidebar { align-items: center; }
