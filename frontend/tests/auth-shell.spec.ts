@@ -47,6 +47,8 @@ test('signs in, restores the session after reload, and logs out', async ({ page 
 
   await expect(page.getByRole('navigation', { name: 'Navigare principală' })).toBeVisible()
   await expect(page.locator('.sidebar-account .account-name')).toHaveText('Elena Popescu')
+  await expect(page.locator('.account-avatar svg')).toBeVisible()
+  await expect(page.locator('.account-avatar')).toHaveText('')
   await page.reload()
   await expect(page.getByRole('navigation', { name: 'Navigare principală' })).toBeVisible()
   await page.getByRole('button', { name: 'Deconectare' }).click()
