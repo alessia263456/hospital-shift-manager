@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
@@ -24,6 +24,7 @@ class SessionAuthController extends Controller
         }
 
         $request->session()->regenerate();
+        $request->session()->put('last_activity_at', now()->timestamp);
 
         return response()->noContent();
     }

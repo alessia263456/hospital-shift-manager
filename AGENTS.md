@@ -68,6 +68,7 @@ without new evidence. A rejected proposal is added there with the reason.
   production container environment values; use quiet validation and report only
   non-secret status.
 - Never push, tag, release, or deploy without the user's go for that action.
+- Do not add a `Co-authored-by` commit trailer unless the user explicitly requests one.
 - When you cite past work, label the intent: **replicate** (only for an `approved`
   pattern) or **for awareness only**. History is not a template.
 - The code wins over any document. When they disagree, say so and fix the document.

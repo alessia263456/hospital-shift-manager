@@ -47,6 +47,8 @@ jobs:
         run: cp backend/.env.example backend/.env
       - name: Install PHP dependencies
         run: composer install --working-dir=backend --prefer-dist --no-interaction --no-progress
+      - name: Audit PHP dependencies
+        run: composer audit --working-dir=backend --locked --no-interaction
       - name: Build local PHP image and verify Argon2id
         run: docker build --file backend/Dockerfile --tag p47-backend-local-check backend
       - name: Build production PHP image and verify Argon2id
@@ -71,6 +73,9 @@ jobs:
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci
+      - name: Audit frontend dependencies
+        working-directory: frontend
+        run: npm audit --audit-level=high
       - name: Check TypeScript
         working-directory: frontend
         run: npm run typecheck
@@ -80,6 +85,12 @@ jobs:
       - name: Build frontend
         working-directory: frontend
         run: npm run build
+      - name: Install Chromium for Playwright
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+      - name: Run Chromium browser acceptance
+        working-directory: frontend
+        run: npm run test:e2e
 
   ledger:
     runs-on: ubuntu-latest
