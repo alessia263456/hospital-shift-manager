@@ -57,10 +57,47 @@ class ApplicationRoleMigrationTest extends TestCase
         $this->assertTrue(Schema::hasColumn('users', 'application_role'));
     }
 
+    public function test_role_migration_refuses_rollback_when_users_exist_and_preserves_role_data(): void
+    {
+        $userId = DB::table('users')->insertGetId([
+            'name' => 'Provisioned Account',
+            'email' => 'provisioned@example.test',
+            'password' => 'existing-hash',
+            'application_role' => 'head_doctor',
+        ]);
+
+        $this->productMigration()->down();
+
+        $this->assertFalse(Schema::hasTable('employees'));
+        $this->assertFalse(Schema::hasTable('professional_roles'));
+
+        try {
+            $this->roleMigration()->down();
+            $this->fail('The application-role migration must not drop role data for existing users.');
+        } catch (\RuntimeException $exception) {
+            $this->assertStringContainsString('users table must be empty', $exception->getMessage());
+        }
+
+        $this->assertTrue(Schema::hasColumn('users', 'application_role'));
+        $this->assertDatabaseHas('users', [
+            'id' => $userId,
+            'email' => 'provisioned@example.test',
+            'application_role' => 'head_doctor',
+        ]);
+    }
+
     private function roleMigration(): object
     {
         $paths = glob(database_path('migrations/*_add_application_role_to_users_table.php'));
         $this->assertNotEmpty($paths, 'The separate application-role migration must exist.');
+
+        return require end($paths);
+    }
+
+    private function productMigration(): object
+    {
+        $paths = glob(database_path('migrations/*_create_account_and_shift_configuration_tables.php'));
+        $this->assertNotEmpty($paths, 'The product-table migration must exist.');
 
         return require end($paths);
     }
