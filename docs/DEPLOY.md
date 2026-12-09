@@ -179,7 +179,25 @@ down -v` on production.
    If the role already exists or existing tables need ownership changes, stop and
    review the required in-place grants before deploying. Never put production
    values in GitHub variables, image build args, or the repository.
-8. **Verified 2026-12-06:** the existing “My Zero-Spend Budget” is US$1.00, actual
+8. **Before applying the Slice 1 schema migration**, verify the target application
+   database and current migration state, then provision PostgreSQL's `btree_gist`
+   extension using the existing database administrator account. The Laravel
+   application role intentionally has no database-level `CREATE` privilege and
+   must not receive it for this migration. On the production host, the
+   administrator can run:
+
+   ```sh
+   docker compose --env-file .env.production -f docker-compose.prod.yml exec -T postgres \
+     sh -eu -c 'psql --set=ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" \
+       -c "CREATE EXTENSION IF NOT EXISTS btree_gist;"'
+   ```
+
+   Confirm `current_database()` is the intended application database and that
+   `btree_gist` appears in `pg_extension`. The product migration also uses
+   `CREATE EXTENSION IF NOT EXISTS btree_gist`, so it safely continues when the
+   administrator has already installed it. Do not change application-role
+   privileges to make the migration create this extension.
+9. **Verified 2026-12-06:** the existing “My Zero-Spend Budget” is US$1.00, actual
    spending is US$0.00, and its actual-cost alert triggers above US$0.01. The
    email recipient is verified. No additional budget is needed. This satisfies
    the Lab 2 cost-alert requirement; retain this evidence and recheck the budget
