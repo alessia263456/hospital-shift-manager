@@ -21,3 +21,9 @@ Unealta: Codex (comanda: interview me).
 Ce am cerut (pe scurt): un interviu prin care să stabilesc detalii de design pentru proiect
 Ce am primit: întrebări legate de font, culori, tonul aplicației
 Ce am făcut cu ea: am găsit o paletă de culori calmă și potrivită pentru aplicația mea, am ales fontul și am stabilit design-ul. La final, am cerut generarea unei pagini în Figma pentru a vizualiza aceste decizii.
+
+## 2026-12-09 · Schema DB
+Unealta: Codex (comanda: /plan apoi /build).
+Ce am cerut (pe scurt): Schema relațională a bazei de date PostgreSQL.
+Ce am primit: O schemă detaliată cu tabele, relații, constrângeri și diagrame.
+Ce am făcut cu ea: Am analizat schema și am cerut mai multe modificări. Am cerut împârțirea diagramei inițiale în mai multe diagrame mai mici pentru a fi ușor de înțeles.

@@ -10,7 +10,7 @@
 - The roadmap estimates 48–67 coding-agent hours plus 19–35 remaining owner hours; update this checklist as actual progress becomes clear.
 - Fixed course gates remain calendar dates even though this checklist is undated: **Dec 13** live auth/checkpoint; target the generator MVP before **Dec 20** for Head Doctor feedback; live demo feedback by **Dec 20**; submission by **Jan 10, 23:59**; evaluation response/demonstration by **Jan 13**.
 - LIVE-01 is recorded `OK`: the owner reports reserving P47 on Dec 3 and supplied a screenshot confirming receipt. The screenshot is not stored here because it contains personal details.
-- Interview questionnaire stays paused at answer 111. The separate design interview and DS-002–DS-013 inventory are complete; DS-001 is unchanged. Mocks remain to be created and approved, and registry entries stay inactive until mocks exist.
+- Interview questionnaire stays paused at answer 111. The separate design interview and DS-002–DS-013 inventory are complete; DS-001 is unchanged. DS-002 and DS-013 mocks are approved. Other screens remain inactive until their mocks are created and approved.
 
 ## Per-slice delivery gate
 
@@ -31,10 +31,10 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 
 **Slice / requirements:** Slice 1, LIVE-02/05/07, COM-03/06/08/15/19/22/23/24; foundation for FUN-23/HOSP-02.
 
-- [ ] **Coding agent:** inspect current auth, migrations, CI/deployment contracts and approved decisions; draft a focused `/plan` for login, protected route, initial related schema and first Playwright CI flow. No application edits.
-- [ ] **Owner:** review/approve or adjust the Slice 1 plan. The design interview and screen inventory are complete. Review the confirmed visual identity and DS-002–DS-013 references; do not restart the requirements interview or draw mocks before the relevant plan.
-- [ ] **Owner:** note the checkpoint evidence still needed: live login, six related tables, CI, existing interview input, twist plan, task list, three commit days and genuine AI_LOG entries. LIVE-01 is already complete.
-- [ ] **Owner:** write a genuine AI_LOG entry in your own words for today’s decisions, if you worked with the agent.
+- [x] **Coding agent:** inspect current auth, migrations, CI/deployment contracts and approved decisions; draft the Slice 1 plan for login, protected route, initial related schema and first Playwright CI flow. Recorded in [`docs/plans/slice-1-auth-schema-protected-shell.md`](plans/slice-1-auth-schema-protected-shell.md); no application edits.
+- [x] **Owner:** review/approve the Slice 1 plan. The design interview and screen inventory are complete. DS-002 and DS-013 are confirmed; no requirements interview restart or redesign was needed.
+- [x] **Owner + coding agent:** record checkpoint evidence and remaining gaps in [`docs/CHECKPOINT-DEC-13.md`](CHECKPOINT-DEC-13.md). Verified items include recorded interviews, approved decisions and twist plan, task list, five commit days, green PostgreSQL CI/ledger lint and a successful production deployment. Login and product schema remain pending.
+- [x] **Owner:** write a genuine AI_LOG entry in your own words for today’s decisions, if you worked with the agent. The 2026-12-09 entry is recorded in `AI_LOG.md`.
 
 **Owner time budget:** 2–4h. **Browser outcome:** none; this is the planning/interview gate.
 
@@ -43,33 +43,33 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 **Slice / requirements:** Slice 1, LIVE-02/03/05/07, COM-03/06/15/19/23/24.
 
 - [ ] **Coding agent:** after plan approval, write tests first and implement Sanctum login/logout/current-user, CSRF, secure cookies, rate limits, hashed passwords and 30-minute inactivity behavior.
-- [ ] **Coding agent:** add migrations for at least six genuinely related account/staff/scheduling tables needed by upcoming slices; run migrations against PostgreSQL. Do not create placeholder tables merely to satisfy the count.
+- [ ] **Coding agent:** add the eight related account/staff/shift-configuration tables specified by the approved Slice 1 plan; run migrations against PostgreSQL. Do not create placeholder tables merely to satisfy the count.
 - [ ] **Coding agent:** document the auth contract and 401/403/422 responses in `docs/API.md`; add the dependency vulnerability audit to CI.
-- [ ] **Owner:** create the DS-002 sign-in mock and DS-013 shared shell mock in the repo’s design workflow. Do not start the frontend screen until you approve the mock.
+- [x] **Owner:** create and review the DS-002 sign-in mock and DS-013 shared shell mock in the repo’s design workflow. Both are approved in `docs/design/registry.yaml`; frontend work follows the approved Slice 1 plan.
 - [ ] **Owner:** review the API contract and approve the backend plan before implementation continues if the contract differs from the plan.
 
 **Owner time budget:** 1–3h. **Parallel work:** backend tests and migrations proceed while the mock is prepared. **Browser outcome:** backend endpoint/auth tests; visual browser acceptance comes on Day 3.
 
-### Day 3 — Slice 1 frontend, role dashboards and E2E
+### Day 3 — Slice 1 frontend, shared shell and E2E
 
 **Slice / requirements:** Slice 1, LIVE-02/05/07, COM-06/08/15/23/24.
 
-- [ ] **Coding agent:** implement DS-002 sign-in, DS-013 responsive role-specific shell and the distinct DS-003–DS-006 dashboard routes after mock approval. Dashboard content that depends on later workflows can arrive with those slices; do not use a generic shared dashboard.
+- [ ] **Coding agent:** implement the approved DS-002 sign-in and DS-013 responsive shared shell, with role-directed routes only. Distinct DS-003–DS-006 dashboards remain future work.
 - [ ] **Coding agent:** add Playwright Chromium E2E for valid/invalid sign-in, protected route, refresh, logout and anonymous 401; wire it into PR CI.
-- [ ] **Owner:** review the DS-002/DS-013 and distinct DS-003–DS-006 mocks and approve them, then verify the app visually against them in a real browser. Check invalid credentials, loading/error/success, keyboard access and both supported themes/sizes per design rules.
+- [ ] **Owner:** verify DS-002 and DS-013 against their approved mocks in a real browser. Check invalid credentials, loading/error/success, keyboard access and both supported themes/sizes per design rules. DS-003–DS-006 mock review remains with their later slices.
 - [ ] **Owner:** review the endpoint responses and confirm no protected route leaks data to an anonymous user.
 
-**Owner time budget:** 1–3h. **Browser acceptance:** sign in with a dedicated test account for each role, verify role-specific shell/dashboard routing, refresh the protected page, log out, and verify an anonymous protected API request receives 401.
+**Owner time budget:** 1–3h. **Browser acceptance:** sign in with a dedicated test account for each role, verify the role-directed route within the shared shell, refresh the protected page, log out, and verify an anonymous protected API request receives 401. Distinct dashboards remain future work.
 
 ### Day 4 — Slice 1 release gate and checkpoint evidence
 
 **Slice / requirements:** Slice 1, LIVE-02/03/04/05/06/07, COM-03/06/08/15/19/23/24.
 
 - [ ] **Coding agent:** review auth/schema diff, run PHPUnit, Playwright, PHP lint, frontend checks/build, dependency audit and ledger lint; fix failures without weakening assertions.
-- [ ] **Owner:** inspect tests and migration schema; verify at least six related tables exist and the sign-in flow is browser-verifiable.
+- [ ] **Owner:** inspect tests and migration schema; verify the eight related tables exist and the sign-in flow is browser-verifiable.
 - [ ] **Owner:** prepare a descriptive commit/PR. Authorize push/merge explicitly; require green CI before merge.
 - [ ] **Owner + coding agent:** after an authorized merge, verify automatic deployment uses the expected SHA and check public HTTPS homepage, `/health`, live login and protected 401.
-- [ ] **Owner:** complete the remaining Dec 13 checkpoint evidence and write a genuine AI_LOG entry. Keep the evidence status honest if a gate is still missing.
+- [ ] **Owner:** complete the remaining Dec 13 checkpoint evidence tracked in [`docs/CHECKPOINT-DEC-13.md`](CHECKPOINT-DEC-13.md) and write a genuine AI_LOG entry. Keep the evidence status honest if a gate is still missing.
 
 **Owner time budget:** 2–4h. **Browser acceptance:** live sign-in and protected access at the production URL; deployment check only after authorized merge.
 
