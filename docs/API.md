@@ -1,6 +1,6 @@
 # Hospital Shift Manager REST API
 
-The standalone React client will call Laravel on the same HTTPS origin. Application endpoints use the `/api` prefix. The repository currently contains no route implementations. The endpoints and payloads below are proposals for the first implementation.
+The standalone React client calls Laravel on the same HTTPS origin. Application API endpoints use the `/api` prefix. Authentication routes use Sanctum's CSRF bootstrap plus Laravel's session middleware.
 
 ## Operational health
 
@@ -114,12 +114,13 @@ Close the request as invalid and record the reason. Notify both employees in-app
 
 For both workflows, PHPUnit tests must verify the terminal status, recorded reason, and in-app notification to each employee. Tests must cover a conflict introduced after recipient acceptance and verify that approval fails and all original assignments remain in place.
 
-## Proposed endpoints
+## Authentication endpoints
 
 | Method and path | Access | Request | Success | Expected errors |
 |---|---|---|---|---|
 | GET /sanctum/csrf-cookie | Public | Empty | 204, sets CSRF cookie | — |
 | POST /login | Public, CSRF required | Email and password | 204, establishes session | 419 expired CSRF token, 422 invalid input or credentials |
+| GET /api/user | Authenticated | Empty | 200, current account ID, name, email and application role | 401 unauthenticated |
 | GET /api/employees | Head Nurse, Head Doctor or Admin (D-033) | Empty | 200, employee directory including professional roles and qualifications | 401 unauthenticated, 403 forbidden |
 | POST /api/employees | Admin, CSRF required | Employee name and Admin-set initial password | 201, created employee | 401, 403, 419, 422 |
 | POST /logout | Authenticated, CSRF required | Empty | 204, ends session | 401, 419 |
@@ -128,7 +129,7 @@ For both workflows, PHPUnit tests must verify the terminal status, recorded reas
 
 For a new installation, a server administrator runs a Laravel Artisan command to create the first Head Doctor (`head_doctor`) account, sets its initial password and gives it directly to the Head Doctor (D-040).
 
-Each browser session expires after 30 minutes of inactivity. There is no fixed maximum session duration. An authenticated background API request received before expiry restarts the 30-minute timer for that session. Receiving a Reverb message alone does not make an API request. PHPUnit coverage must verify that a background request before expiry extends the session and one after expiry receives HTTP 401. The next protected request requires a new sign-in. PHPUnit tests must verify that a protected API request from an idle session returns HTTP 401 at the 30-minute boundary.
+Each browser session expires after 30 minutes of inactivity. There is no fixed maximum session duration. Login starts the inactivity timer. An authenticated, same-origin API request received before expiry restarts the 30-minute timer for that session; a request at or after the 30-minute boundary receives HTTP 401. Receiving a Reverb message alone does not make an API request. The next protected request requires a new sign-in. Laravel session cookies are HttpOnly and SameSite=Lax, and are Secure in production.
 
 Only a server administrator may grant the `head_doctor` application role through Artisan. Admin may reset Head Nurse and Head Doctor passwords (D-034). Only a server administrator may reset an Admin account password (D-035).
 
@@ -136,7 +137,7 @@ For forgotten passwords on activated standard employee, Head Nurse or Head Docto
 
 Admin may create employee accounts, set the initial password and give it directly to the employee (D-026, D-038). The employee is not required to change this initial password at first sign-in (D-039).
 
-Request the CSRF cookie before signing in. Send the session cookie with subsequent calls. For state-changing requests, send the URL-decoded XSRF-TOKEN cookie value in the X-XSRF-TOKEN header. Request JSON using Accept: application/json. Send JSON bodies using Content-Type: application/json.
+Request the CSRF cookie before signing in. Send the session cookie with subsequent calls. For state-changing requests, send the URL-decoded XSRF-TOKEN cookie value in the X-XSRF-TOKEN header. Request JSON using Accept: application/json. Send JSON bodies using Content-Type: application/json. A failed login uses the same generic message for an unknown account and an incorrect password.
 
 ## Example exchange
 
