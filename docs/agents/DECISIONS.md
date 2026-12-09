@@ -51,6 +51,7 @@
 - D-025 · Head Nurse approval for shift changes and replacement chains
 - D-045 · Confirmed screen inventory and role-responsive experience
 - D-046 · Initialize the anonymized roster with a dedicated production seed script
+- D-047 · Powder Blue & Deep Blue visual identity
 
 ## D-001 · Standalone frontend and REST backend
 - **Status:** approved
@@ -445,4 +446,13 @@
 - **Rule:** Keep DOD-03 in scope and load the permitted anonymized monthly roster into the production database through a dedicated seed script. This is demo-data initialization; it does not add a user-facing roster import screen, upload functionality or import API.
 - **Why:** DOD-03 requires the real anonymized monthly roster to be loaded live, while the project owner explicitly excluded user-facing import functionality.
 - **Evidence:** Project owner's approval and clarification on 2026-12-08.
+- **Source:** user · confidence high
+
+## D-047 · Powder Blue & Deep Blue visual identity
+- **Status:** approved
+- **Date:** 2026-12-09
+- **Confirmed:** 2026-12-09
+- **Rule:** Use the Powder Blue & Deep Blue semantic color mapping in `docs/design/DESIGN.md` across Hospital Shift Manager (Grafic Smart). Use powder blue for large brand surfaces, deep blue for primary and interactive accents, and soft lilac as a complementary accent. Keep the roster semantic colors unchanged. This is a color-only identity change; preserve screen and component layouts, dimensions, typography, spacing, radii, shadows, motion, breakpoints, copy and behavior. The repository's design tokens and mocks remain the source of truth for Figma.
+- **Why:** The project owner approved a new global color direction and supplied a login visual reference while explicitly preserving all non-color design decisions.
+- **Evidence:** Project owner's explicit approval of the Powder Blue & Deep Blue palette and plan on 2026-12-09.
 - **Source:** user · confidence high

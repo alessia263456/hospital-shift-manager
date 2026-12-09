@@ -289,6 +289,6 @@ Unresolved policy/evidence can prevent a particular requirement from reaching �
 
 ## Knowledge relied on; approval state
 
-This approved roadmap preserves the approved stack, role mapping, workflow and constraints: D-001–009, D-010–019, D-021–046; C-008; PATTERN-001/002 as candidate patterns; and Q-006–Q-017 as currently recorded. No decision or contract change is proposed. The design interview, visual identity and DS-002–DS-013 inventory are confirmed and recorded under D-045; mocks remain pending and registry entries inactive. DOD-03 data initialization by a dedicated production seed script, with no user-facing import, is confirmed under D-046.
+This approved roadmap preserves the approved stack, role mapping, workflow and constraints: D-001–009, D-010–019, D-021–047; C-008; PATTERN-001/002 as candidate patterns; and Q-006–Q-017 as currently recorded. No API contract change is proposed. The design interview and DS-002–DS-013 inventory are confirmed under D-045; the Powder Blue & Deep Blue visual identity is recorded under D-047. Mocks remain subject to the design approval workflow. DOD-03 data initialization by a dedicated production seed script, with no user-facing import, is confirmed under D-046.
 
 Implementation should begin with a focused `/plan` for Slice 1 after the daily checklist is scheduled. Slice plans remain small and independently approvable; roadmap approval does not authorize implementation.

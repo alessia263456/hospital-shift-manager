@@ -8,16 +8,22 @@
     <style>
       :root {
         color-scheme: light;
-        --color-background: #F6F4FF;
+        --color-background: #F5F8FC;
         --color-surface: #FFFFFF;
         --color-surface-elevated: #FFFFFF;
         --color-text-primary: #282F59;
         --color-text-secondary: #626880;
-        --color-border: #DCD8F1;
+        --color-border: #D5E3F0;
         --color-neutral: #F2F3F6;
-        --color-accent-primary: #5850EC;
+        --color-accent-primary: #195FA6;
         --color-accent-primary-text: #FFFFFF;
-        --color-selection: #EDE8FF;
+        --color-accent-hover: #154D85;
+        --color-accent-active: #123F70;
+        --color-selection: #E8F2FB;
+        --color-accent-lilac: #EDE8FF;
+        --color-brand-panel: #A9C9E8;
+        --color-brand-decoration: #C8DFF2;
+        --color-brand-panel-text: #282F59;
         --space-1: 4px;
         --space-2: 8px;
         --space-3: 12px;
@@ -49,9 +55,15 @@
         --color-text-secondary: #A8ADC3;
         --color-border: #363B52;
         --color-neutral: #292D42;
-        --color-accent-primary: #918AFF;
+        --color-accent-primary: #91BCE5;
         --color-accent-primary-text: #171925;
-        --color-selection: #34314F;
+        --color-accent-hover: #AACDEE;
+        --color-accent-active: #7CAAD6;
+        --color-selection: #2D4058;
+        --color-accent-lilac: #34314F;
+        --color-brand-panel: #263D55;
+        --color-brand-decoration: #354F6B;
+        --color-brand-panel-text: #F0EFF8;
       }
 
       * { box-sizing: border-box; }
@@ -84,10 +96,10 @@
         background: transparent;
         color: var(--color-text-primary);
       }
-      .icon-button:hover { background: var(--color-selection); }
+      .icon-button:hover { background: var(--color-selection); color: var(--color-accent-hover); }
       .icon-button svg { width: var(--type-section-size); height: var(--type-section-size); }
       .header-actions .icon-button { border-radius: 50%; background: var(--color-neutral); }
-      .header-actions .icon-button:hover { background: var(--color-selection); }
+      .header-actions .icon-button:hover { background: var(--color-selection); color: var(--color-accent-hover); }
 
       .desktop-shell {
         display: grid;
@@ -179,13 +191,13 @@
         border-radius: var(--radius-control);
         color: var(--color-text-secondary);
       }
-      .nav-link:hover { background: var(--color-neutral); }
+      .nav-link:hover { background: var(--color-neutral); color: var(--color-accent-hover); }
       .nav-link[aria-current="page"] {
         background: var(--color-selection);
         color: var(--color-accent-primary);
         font-weight: 600;
       }
-      html[data-theme="dark"] .nav-link[aria-current="page"] { color: var(--color-text-primary); }
+      html[data-theme="dark"] .nav-link[aria-current="page"] { color: var(--color-accent-primary); }
       html[data-theme="dark"] .nav-link[aria-current="page"] svg { color: var(--color-accent-primary); }
       .nav-link svg { width: var(--type-section-size); height: var(--type-section-size); flex: 0 0 var(--type-section-size); }
       .nav-text {
@@ -219,7 +231,7 @@
         color: var(--color-text-primary);
         text-align: start;
       }
-      .sidebar-logout:hover { background: var(--color-neutral); color: var(--color-text-primary); }
+      .sidebar-logout:hover { background: var(--color-neutral); color: var(--color-accent-hover); }
       .sidebar-logout svg { width: var(--type-section-size); height: var(--type-section-size); flex: 0 0 var(--type-section-size); }
       .logout-label {
         min-width: 0;
@@ -277,7 +289,7 @@
       .account-trigger { border-radius: 50%; background: var(--color-neutral); }
       .account-menu > summary { display: grid; width: var(--target-touch); height: var(--target-touch); place-items: center; list-style: none; cursor: pointer; }
       .account-menu > summary::-webkit-details-marker { display: none; }
-      .account-menu[open] > summary { background: var(--color-selection); }
+      .account-menu[open] > summary { background: var(--color-selection); color: var(--color-accent-primary); }
       .account-popover {
         position: absolute;
         z-index: 2;
@@ -308,7 +320,7 @@
         color: var(--color-text-primary);
         text-align: start;
       }
-      .popover-action:hover { background: var(--color-selection); }
+      .popover-action:hover { background: var(--color-selection); color: var(--color-accent-hover); }
       .popover-action svg { width: var(--type-section-size); height: var(--type-section-size); flex: 0 0 var(--type-section-size); }
       .mobile-main { min-height: 0; background: var(--color-background); }
       .mobile-footer {
@@ -355,9 +367,9 @@
       .mobile-nav-icon svg { width: var(--type-section-size); height: var(--type-section-size); }
       .mobile-nav-link[aria-current="page"] .mobile-nav-icon {
         background: var(--color-selection);
-        color: var(--color-text-primary);
+        color: var(--color-accent-primary);
       }
-      .mobile-nav-link:hover .mobile-nav-icon { background: var(--color-selection); color: var(--color-text-primary); }
+      .mobile-nav-link:hover .mobile-nav-icon { background: var(--color-selection); color: var(--color-accent-hover); }
 
       @media (min-width: 640px) and (max-width: 1023px) {
         .desktop-workspace { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); }
@@ -400,7 +412,7 @@
           max-height: calc(100dvh - var(--space-5) - var(--space-5) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
         }
         .mobile-header .icon-button, .mobile-header .account-trigger { border-radius: 50%; background: var(--color-neutral); }
-        .mobile-header .account-menu[open] > summary { background: var(--color-selection); }
+        .mobile-header .account-menu[open] > summary { background: var(--color-selection); color: var(--color-accent-primary); }
         .mobile-bottom-nav { padding-bottom: calc(var(--space-2) + env(safe-area-inset-bottom)); }
       }
       @media (prefers-reduced-motion: reduce) {

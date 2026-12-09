@@ -10,7 +10,7 @@
 
 ## Index
 - Q-001 · What should proiect2 do and who will use it? · _answered_
-- Q-002 · How will the project capture light and dark screenshots?
+- Q-002 · How will the project capture light and dark screenshots? · _answered_
 - Q-003 · Which month publishes an overnight shift that crosses a month boundary? · _deferred_
 - Q-004 · How long does each emergency replacement offer remain open? · _answered_
 - Q-005 · Which fields and layout does payroll require on the printed PDF? · _answered_
@@ -34,8 +34,9 @@
 - **Who answers:** Project owner
 
 ## Q-002 · How will the project capture light and dark screenshots?
-- **Status:** open
-- **Blocks:** Screenshot verification of the first screen
+- **Status:** answered 2026-12-09
+- **Answer:** Use Chromium to capture light and dark screenshots at the smallest and largest supported viewport sizes. Save them under `docs/design/screens/` using the `<DS-id>.<theme>.<size>.png` naming convention.
+- **Blocks:** —
 - **Who answers:** Project owner
 
 ## Q-003 · Which month publishes an overnight shift that crosses a month boundary?

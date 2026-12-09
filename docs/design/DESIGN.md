@@ -103,29 +103,37 @@ them; a ticket with UI has a design subtask instead (team addon).
 
 ## Source
 - Design board: none supplied (published from `mocks/`, never pulled)
-- Figma: [Electric Periwinkle foundations](https://www.figma.com/design/Lb2RhahqXgi6CvYmehmDKP) (generated from approved tokens on request; repo remains the source)
+- Figma: [Powder Blue & Deep Blue foundations](https://www.figma.com/design/Lb2RhahqXgi6CvYmehmDKP) (generated from approved tokens on request; repo remains the source)
 - Token source in code: pending the first frontend implementation
 
 ## Tokens
 
-### Approved — Electric Periwinkle visual identity and remaining tokens
-Approved by the project owner on 2026-12-08, including the semantic token names and
-mappings below. No website reference was selected; the direction is an original
-interface focused on practical hospital workflows.
+### Approved — Powder Blue & Deep Blue visual identity and remaining tokens
+Approved by the project owner on 2026-12-09, including the semantic token names and
+mappings below. Powder blue is used for large branding surfaces; deep blue is used
+for primary actions and interactive accents. Soft lilac is complementary. The login
+reference defines the color direction while this document remains the source for
+exact token values.
 
 ### Color
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `color.background` | `#F6F4FF` | `#171925` | Page background |
+| `color.background` | `#F5F8FC` | `#171925` | Page background |
 | `color.surface` | `#FFFFFF` | `#202334` | Main surface |
 | `color.surface.elevated` | `#FFFFFF` | `#292D42` | Elevated surface; use shadow to distinguish light surface |
 | `color.text.primary` | `#282F59` | `#F0EFF8` | Headings and primary text |
-| `color.text.secondary` | `#626880` | `#A8ADC3` | Secondary text |
-| `color.border` | `#DCD8F1` | `#363B52` | Borders |
+| `color.text.secondary` | `#626880` | `#A8ADC3` | Secondary text and accessible interactive input borders |
+| `color.border` | `#D5E3F0` | `#363B52` | Decorative borders and separators |
 | `color.neutral` | `#F2F3F6` | `#292D42` | Neutral fill |
-| `color.accent.primary` | `#5850EC` | `#918AFF` | Primary buttons and active states |
-| `color.accent.primary-text` | `#FFFFFF` | `#171925` | Text and icons on primary buttons |
-| `color.selection` | `#EDE8FF` | `#34314F` | Highlights and selected backgrounds |
+| `color.accent.primary` | `#195FA6` | `#91BCE5` | Primary buttons, active navigation, links, focus rings and selected controls |
+| `color.accent.primary-text` | `#FFFFFF` | `#171925` | Text and icons on primary fills |
+| `color.accent.hover` | `#154D85` | `#AACDEE` | Hovered primary controls and interactive accents |
+| `color.accent.active` | `#123F70` | `#7CAAD6` | Pressed primary controls |
+| `color.selection` | `#E8F2FB` | `#2D4058` | Highlights and selected backgrounds |
+| `color.accent.lilac` | `#EDE8FF` | `#34314F` | Subtle complementary accent |
+| `color.brand.panel` | `#A9C9E8` | `#263D55` | Large branding surfaces |
+| `color.brand.decoration` | `#C8DFF2` | `#354F6B` | Decorative circles and non-interactive brand details |
+| `color.brand.panel-text` | `#282F59` | `#F0EFF8` | Text on brand panels |
 | `color.roster.blue` | `#8096F9` | `#8096F9` | Roster blue |
 | `color.roster.green` | `#49C5A2` | `#49C5A2` | Roster green and positive actions |
 | `color.roster.red` | `#F47B91` | `#F47B91` | Roster red and negative actions |
@@ -180,6 +188,9 @@ interface focused on practical hospital workflows.
 ### Approved design notes
 - Direction: calm and clinical in usability; modern, vibrant, approachable and
   professional in visual expression, without generic SaaS dashboard conventions.
+- Use powder blue for large brand surfaces and deep blue for primary buttons, active
+  navigation, links, focus rings, interactive icons and selected controls. Use soft
+  lilac as a subtle complementary accent.
 - Keep desktop roster rows compact at 36–40px while preserving readability. On touch
   devices, roster rows are at least 44px high and controls have 44 × 44px minimum
   targets.
@@ -189,9 +200,15 @@ interface focused on practical hospital workflows.
 - Keep roster blue, green and red values the same in both themes. Pair color-coded
   meaning with text or an icon, and verify every actual text, icon, border and focus
   pairing against the contrast guardrails above before implementation.
-The approved foregrounds for roster fills meet the existing 4.5:1 text contrast
-requirement when used as stated. The light primary button pair has 5.56:1 contrast;
-the dark primary button pair has 6.06:1 contrast.
+- Use `color.border` for decorative dividers and outlines. Interactive input borders
+  use `color.text.secondary` where the decorative border token does not meet the
+  3:1 interactive-border threshold.
+- The light primary button pair has 6.50:1 contrast; the dark primary pair has
+  8.76:1. Hover and active button pairs remain above 4.5:1 in both themes.
+- Brand-panel text contrast is 7.44:1 in light mode and 9.79:1 in dark mode. The
+  specified roster foregrounds remain above 4.5:1 in both themes.
+- `color.brand.decoration` and `color.border` do not reach 3:1 against their adjacent
+  surfaces; use them only for non-interactive decoration and separators.
 
 ## Hard-coded values found (to migrate)
 | path:line | Value | Should be |
