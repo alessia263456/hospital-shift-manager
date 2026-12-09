@@ -3,9 +3,8 @@
 # status: draft (mock drawn) | approved (confirmed on the board) | implemented | deprecated (never delete an entry)
 
 # APPROVED PROPOSED INVENTORY — screen scopes and IDs confirmed by the project owner
-# on 2026-12-08. These IDs are reserved, but are not active entries until mocks exist.
-# Drawings have not been created. Move an item into `designs` with `status: draft`
-# when its mock is drawn. DS-001 remains unchanged.
+# on 2026-12-08. These IDs remain reserved until their mocks are drawn. Move each
+# item into `designs` with `status: draft` when its mock is drawn. DS-001 remains unchanged.
 #
 # - id: DS-002
 #   kind: screen
@@ -94,7 +93,13 @@ designs:
     notes: Text-only foundation placeholder using browser defaults; no product workflow is implied.
   - id: DS-013
     kind: component
-    status: approved
+    status: draft
     source: docs/design/mocks/DS-013.html
     mock: docs/design/mocks/DS-013.html
-    notes: Shared application shell with desktop management and mobile Employee variants; Powder Blue & Deep Blue color update approved by the project owner on 2026-12-09.
+    notes: Shared application shell with desktop management and mobile Employee variants; shell refinements pending visual approval.
+  - id: DS-007
+    kind: screen
+    status: draft
+    source: docs/design/mocks/DS-007.html
+    mock: docs/design/mocks/DS-007.html
+    notes: Shared Admin and Head Nurse staff directory; qualification assignment modal and account creation follow D-026, D-031, D-033 and D-037. Modal and drawer interactions remain draft proposals.

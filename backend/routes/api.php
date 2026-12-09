@@ -1,3 +1,6 @@
 <?php
 
-// API routes are added here as approved functionality is implemented.
+use App\Http\Controllers\SessionAuthController;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware('auth:sanctum')->get('/user', [SessionAuthController::class, 'currentUser']);

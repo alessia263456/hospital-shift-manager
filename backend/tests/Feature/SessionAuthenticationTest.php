@@ -4,9 +4,11 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Http\Request;
 use Tests\TestCase;
 
 class SessionAuthenticationTest extends TestCase
@@ -17,28 +19,22 @@ class SessionAuthenticationTest extends TestCase
     {
         parent::setUp();
 
-        Gate::define('view-employee-directory', fn (User $user): bool => in_array(
-            $user->application_role,
-            ['head_nurse', 'head_doctor', 'admin'],
-            true,
-        ));
+        config(['app.key' => 'base64:'.base64_encode(random_bytes(32))]);
 
         Route::get('/api/test/employee-directory', fn () => response()->json(['data' => []]))
             ->middleware(['auth:sanctum', 'can:view-employee-directory']);
+        Route::get('/api/test/session', fn (Request $request) => response()->json([
+            'has_session' => $request->hasSession(),
+        ]));
     }
 
     public function test_csrf_bootstrap_login_current_user_and_logout_follow_the_contract(): void
     {
         $user = $this->user('head_nurse');
 
-        $this->get('/sanctum/csrf-cookie')->assertNoContent();
+        $this->login($user)->assertNoContent();
 
-        $this->postJson('/login', [
-            'email' => $user->email,
-            'password' => 'a sufficiently long passphrase',
-        ])->assertNoContent();
-
-        $this->getJson('/api/user')
+        $this->currentUser()
             ->assertOk()
             ->assertExactJson(['data' => [
                 'id' => $user->id,
@@ -47,13 +43,17 @@ class SessionAuthenticationTest extends TestCase
                 'application_role' => 'head_nurse',
             ]]);
 
-        $this->postJson('/logout')->assertNoContent();
-        $this->getJson('/api/user')->assertUnauthorized();
+        $this->bootstrapCsrf();
+        $logout = $this->postJson('/logout')->assertNoContent();
+        $this->rememberSessionCookie($logout);
+        $this->currentUser()->assertUnauthorized();
     }
 
     public function test_invalid_credentials_and_passwords_shorter_than_policy_are_rejected(): void
     {
         $user = $this->user('employee');
+
+        $this->bootstrapCsrf();
 
         $this->postJson('/login', [
             'email' => $user->email,
@@ -69,6 +69,7 @@ class SessionAuthenticationTest extends TestCase
     public function test_login_attempts_are_rate_limited(): void
     {
         $user = $this->user('employee');
+        $this->bootstrapCsrf();
 
         for ($attempt = 0; $attempt < 6; $attempt++) {
             $this->postJson('/login', [
@@ -85,7 +86,7 @@ class SessionAuthenticationTest extends TestCase
 
     public function test_protected_api_requires_authentication_and_directory_gate_uses_approved_roles(): void
     {
-        $this->getJson('/api/user')->assertUnauthorized();
+        $this->currentUser()->assertUnauthorized();
         $this->getJson('/api/test/employee-directory')->assertUnauthorized();
 
         $employee = $this->user('employee');
@@ -104,6 +105,42 @@ class SessionAuthenticationTest extends TestCase
         $this->assertSame(30, config('session.lifetime'));
     }
 
+    public function test_active_csrf_middleware_rejects_a_state_changing_request_without_a_token(): void
+    {
+        $this->app['env'] = 'production';
+
+        $this->postJson('/login', [
+            'email' => 'employee@example.test',
+            'password' => 'a sufficiently long passphrase',
+        ])->assertStatus(419);
+    }
+
+    public function test_authenticated_api_activity_extends_the_idle_session_and_expiry_returns_401(): void
+    {
+        config(['session.driver' => 'database']);
+        $this->app['session']->forgetDrivers();
+        $user = $this->user('employee');
+
+        $this->login($user)->assertNoContent();
+        $this->assertSame('database', config('session.driver'));
+        $this->assertNotNull(DB::table('sessions')->first());
+
+        $this->withHeader('Origin', 'http://localhost')
+            ->getJson('/api/test/session')
+            ->assertExactJson(['has_session' => true]);
+
+        $this->travel(29)->minutes();
+        $this->currentUser()->assertOk();
+        $this->assertSame(now()->timestamp, DB::table('sessions')->max('last_activity'));
+
+        $this->travel(29)->minutes();
+        $this->currentUser()->assertOk();
+
+        $this->travel(30)->minutes();
+        $this->travel(1)->second();
+        $this->currentUser()->assertUnauthorized();
+    }
+
     private function user(string $role): User
     {
         $user = User::factory()->make([
@@ -113,5 +150,50 @@ class SessionAuthenticationTest extends TestCase
         $user->save();
 
         return $user;
+    }
+
+    private function login(User $user): \Illuminate\Testing\TestResponse
+    {
+        $this->bootstrapCsrf();
+
+        $response = $this->postJson('/login', [
+            'email' => $user->email,
+            'password' => 'a sufficiently long passphrase',
+        ]);
+
+        $this->rememberSessionCookie($response);
+
+        return $response;
+    }
+
+    private function bootstrapCsrf(): void
+    {
+        $response = $this->get('/sanctum/csrf-cookie');
+        $response->assertNoContent();
+
+        $sessionCookie = $response->getCookie(config('session.cookie'), false);
+        $csrfCookie = $response->getCookie('XSRF-TOKEN', false);
+        $token = urldecode($csrfCookie?->getValue() ?? '');
+
+        if ($sessionCookie !== null) {
+            $this->withCookie(config('session.cookie'), $sessionCookie->getValue());
+        }
+
+        $this->withCookie('XSRF-TOKEN', $token)->withHeader('X-XSRF-TOKEN', $token);
+    }
+
+    private function rememberSessionCookie(\Illuminate\Testing\TestResponse $response): void
+    {
+        $sessionCookie = $response->getCookie(config('session.cookie'), false);
+        if ($sessionCookie !== null) {
+            $this->withCookie(config('session.cookie'), $sessionCookie->getValue());
+        }
+    }
+
+    private function currentUser(): \Illuminate\Testing\TestResponse
+    {
+        Auth::forgetGuards();
+
+        return $this->withHeader('Origin', 'http://localhost')->getJson('/api/user');
     }
 }

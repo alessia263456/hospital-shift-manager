@@ -174,7 +174,11 @@
         font-weight: 600;
         white-space: nowrap;
       }
-      .desktop-shell[data-collapsed="true"] .collapse-button svg { transform: rotate(180deg); }
+      .collapse-button .icon-expanded { display: block; }
+      .collapse-button .icon-collapsed { display: none; }
+      .desktop-shell[data-collapsed="true"] .collapse-button .icon-expanded { display: none; }
+      .desktop-shell[data-collapsed="true"] .collapse-button .icon-collapsed { display: block; }
+      .collapse-button:hover { background: var(--color-neutral); color: var(--color-accent-hover); }
       .sidebar-nav { display: none; min-width: 0; gap: var(--space-1); }
       html[data-role="employee"] [data-role-menu="employee"],
       html[data-role="head_nurse"] [data-role-menu="head_nurse"],
@@ -267,13 +271,18 @@
       .account-role, .account-department { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
       .sidebar-account .account-name, .sidebar-account .account-role { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .desktop-main-column { display: flex; min-width: 0; min-height: 0; flex-direction: column; background: var(--color-background); }
-      .desktop-main { min-height: 0; flex: 1; background: var(--color-background); }
+      .desktop-main { display: flex; min-height: 0; flex: 1; flex-direction: column; overflow: auto; background: var(--color-background); }
+      .desktop-main-content { flex: 1 0 auto; }
       .desktop-footer {
+        flex: 0 0 auto;
         padding: var(--space-3) var(--space-5);
         color: var(--color-text-secondary);
-        font-size: 12px;
-        line-height: 16px;
+        font-size: var(--type-caption-size);
+        line-height: var(--type-caption-line);
       }
+      .shell-preview-long { padding: var(--space-5); }
+      .shell-preview-long h1, .shell-preview-long h2 { font-size: var(--type-page-size); line-height: var(--type-page-line); font-weight: 600; }
+      .shell-preview-long p { margin-block: var(--space-4); color: var(--color-text-secondary); }
       .desktop-shell[data-collapsed="true"] .desktop-workspace { grid-template-columns: var(--sidebar-collapsed-width) minmax(0, 1fr); }
       .desktop-shell[data-collapsed="true"] .desktop-sidebar { align-items: stretch; padding-inline: var(--space-4); }
       .desktop-shell[data-collapsed="true"] .sidebar-menu-heading span,
@@ -322,15 +331,15 @@
       }
       .popover-action:hover { background: var(--color-selection); color: var(--color-accent-hover); }
       .popover-action svg { width: var(--type-section-size); height: var(--type-section-size); flex: 0 0 var(--type-section-size); }
-      .mobile-main { min-height: 0; background: var(--color-background); }
+      .mobile-main { display: flex; min-height: 0; flex-direction: column; overflow: auto; background: var(--color-background); padding-bottom: var(--mobile-nav-reserve); }
+      .mobile-main-content { flex: 1 0 auto; }
       .mobile-footer {
-        position: relative;
-        z-index: 1;
-        margin-bottom: var(--mobile-nav-reserve);
+        flex: 0 0 auto;
+        margin-top: auto;
         padding: var(--space-3) var(--space-4);
         color: var(--color-text-secondary);
-        font-size: 12px;
-        line-height: 16px;
+        font-size: var(--type-caption-size);
+        line-height: var(--type-caption-line);
       }
       .mobile-bottom-nav {
         position: fixed;
@@ -385,7 +394,7 @@
           width: 100%;
           height: 100vh;
           height: 100dvh;
-          grid-template-rows: auto minmax(0, 1fr) auto;
+          grid-template-rows: auto minmax(0, 1fr);
           background: var(--color-background);
         }
         .mobile-header {
@@ -463,7 +472,8 @@
           <div class="sidebar-menu-heading">
             <span>MENIU</span>
             <button class="icon-button collapse-button" type="button" aria-label="Restrânge meniul" title="Restrânge meniul" aria-expanded="true" aria-controls="sidebar-navigation">
-              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18m6-12-3 3 3 3"/></svg>
+              <svg class="icon-expanded" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m11 17-5-5 5-5"/><path d="m18 17-5-5 5-5"/></svg>
+              <svg class="icon-collapsed" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 17 5-5-5-5"/><path d="m13 17 5-5-5-5"/></svg>
             </button>
           </div>
 
@@ -511,8 +521,10 @@
         </aside>
 
         <div class="desktop-main-column">
-          <main class="desktop-main" aria-label="Conținut principal"></main>
-          <footer class="desktop-footer">Grafic Smart</footer>
+          <main class="desktop-main" aria-label="Conținut principal">
+            <div class="desktop-main-content"></div>
+            <footer class="desktop-footer">© 2026 Grafic Smart. Toate drepturile rezervate.</footer>
+          </main>
         </div>
       </div>
     </div>
@@ -550,8 +562,10 @@
           </details>
         </div>
       </header>
-      <main class="mobile-main" aria-label="Conținut principal"></main>
-      <footer class="mobile-footer">Grafic Smart</footer>
+      <main class="mobile-main" aria-label="Conținut principal">
+        <div class="mobile-main-content"></div>
+        <footer class="mobile-footer">© 2026 Grafic Smart. Toate drepturile rezervate.</footer>
+      </main>
       <nav class="mobile-bottom-nav" aria-label="Navigare principală">
         <a class="mobile-nav-link" href="#" aria-current="page" aria-label="Acasă, pagina curentă">
           <span class="mobile-nav-icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z"/></svg></span>
@@ -582,6 +596,7 @@
       };
 
       const previewParameters = new URLSearchParams(window.location.search);
+      if (previewParameters.get("sidebar") === "collapsed") document.querySelectorAll(".desktop-shell").forEach((item) => item.dataset.collapsed = "true");
       if (previewParameters.get("theme") === "dark") document.documentElement.dataset.theme = "dark";
       const updateThemeState = () => {
         const darkTheme = document.documentElement.dataset.theme === "dark";
@@ -592,6 +607,18 @@
         });
       };
       updateThemeState();
+      if (previewParameters.get("content") === "long") {
+        document.querySelectorAll(".desktop-main-content, .mobile-main-content").forEach((content) => {
+          const preview = document.createElement("section");
+          preview.className = "shell-preview-long";
+          preview.setAttribute("aria-label", "Conținut demonstrativ pentru verificarea derulării");
+          preview.innerHTML = "<h1>Conținut demonstrativ</h1>" + Array.from({ length: 18 }, () => "<p>Conținut demonstrativ pentru verificarea derulării și a poziției footerului în pagini lungi.</p>").join("");
+          content.append(preview);
+        });
+      }
+      if (previewParameters.get("scroll") === "bottom") {
+        requestAnimationFrame(() => document.querySelectorAll(".desktop-main, .mobile-main").forEach((main) => { main.scrollTop = main.scrollHeight; }));
+      }
       const requestedRole = previewParameters.get("role");
       if (requestedRole && roleNames[requestedRole]) {
         document.documentElement.dataset.role = requestedRole;
@@ -601,12 +628,17 @@
         });
       }
 
-      collapseButton.addEventListener("click", () => {
-        const collapsed = shell.dataset.collapsed !== "true";
-        shell.dataset.collapsed = String(collapsed);
+      const updateCollapseState = () => {
+        const collapsed = shell.dataset.collapsed === "true";
         collapseButton.setAttribute("aria-expanded", String(!collapsed));
         collapseButton.setAttribute("aria-label", collapsed ? "Extinde meniul" : "Restrânge meniul");
         collapseButton.title = collapsed ? "Extinde meniul" : "Restrânge meniul";
+      };
+      updateCollapseState();
+      collapseButton.addEventListener("click", () => {
+        const collapsed = shell.dataset.collapsed !== "true";
+        shell.dataset.collapsed = String(collapsed);
+        updateCollapseState();
       });
 
       themeToggles.forEach((button) => {
