@@ -56,6 +56,7 @@
 - D-049 · Mutually exclusive planned leave categories
 - D-050 · Porter and registrar contracted weekly hours
 - D-051 · Application password policy and Argon2id hashing
+- D-052 · Dedicated acceptance account provisioning commands
 
 ## D-001 · Standalone frontend and REST backend
 - **Status:** approved
@@ -495,4 +496,13 @@
 - **Rule:** All application account passwords must be at least 15 characters. Support passwords of at least 64 characters, including spaces and passphrases; impose no mandatory character-composition rules. Reject missing or empty passwords, never silently truncate a password, and persist only password hashes. Use Laravel's native Argon2id hashing facilities application-wide, configured with `HASH_DRIVER=argon2id` in local development, tests, CI and production. Retain Laravel's standard Argon2id cost parameters unless measured performance justifies a change and the project owner approves it. Ensure the entire submitted password is verified, including inputs beyond bcrypt's 72-byte limit.
 - **Why:** The project requires long passphrases without composition rules and must avoid bcrypt's 72-byte input limit. NIST SP 800-63B-4 specifies a 15-character minimum for single-factor passwords, recommends allowing at least 64 characters, and advises accepting spaces, avoiding composition rules and verifying the full password.
 - **Evidence:** Project owner's explicit approval on 2026-12-09; [NIST SP 800-63B-4, Password Verifiers](https://pages.nist.gov/800-63-4/sp800-63b.html).
+- **Source:** user · confidence high
+
+## D-052 · Dedicated acceptance account provisioning commands
+- **Status:** approved
+- **Date:** 2026-12-10
+- **Confirmed:** 2026-12-10
+- **Rule:** Provide four separate Artisan commands, `acceptance:provision-employee`, `acceptance:provision-head-nurse`, `acceptance:provision-head-doctor` and `acceptance:provision-admin`. Each command creates one dedicated acceptance account with its fixed application role and accepts no configurable role. Prompt interactively for name, email and a hidden password. Share the provisioning logic; reject duplicate emails and never overwrite an existing account or change its role. Apply D-051 validation and Argon2id hashing. Restrict command use to authorized server administrators through server-side command access. Do not expose acceptance provisioning through APIs or the frontend. This authorization applies only to dedicated acceptance accounts and does not authorize general staff account management. Preserve D-040's initial Head Doctor provisioning command.
+- **Why:** Dedicated role accounts are required for Slice 1 production acceptance, and the owner explicitly authorized a constrained server-side provisioning mechanism after existing approved provisioning mechanisms proved insufficient.
+- **Evidence:** Project owner's explicit approval of the four fixed-role commands and constraints on 2026-12-10.
 - **Source:** user · confidence high
