@@ -13,7 +13,7 @@ The repository contains the React frontend and Laravel API foundation, local Doc
 | Application foundation | Backend, frontend tooling, local Compose services and CI initialized; hospital features remain pending |
 | Local installation instructions | See [Installation and development](#installation-and-development); Compose startup verified during Milestone 0 |
 | Production deployment pipeline | M1 deployed from `main`; CI, GHCR publication and production deployment run automatically after passing checks on `main`. The owner retains release control by reviewing and merging PRs. |
-| Production live URL | [https://grafic-smart.me](https://grafic-smart.me) — M1 homepage and database-aware health are live; login and authenticated workflows remain unimplemented. |
+| Production live URL | [https://grafic-smart.me](https://grafic-smart.me) — M1 homepage and database-aware health are live. Session login is implemented on this development branch but has not been merged or deployed. |
 | Anonymized December 2026 roster | Transcribed in [ROSTER.md](ROSTER.md); permission and sufficient anonymization for live use are confirmed. Production initialization through the dedicated seed script remains pending (D-046); there is no user-facing roster import. |
 | Database architecture | The approved relational schema is documented in [docs/DATABASE.md](docs/DATABASE.md) (D-048–D-050; C-009). It is approved architecture, not yet implemented; migrations require a separate approved `/plan`. |
 
@@ -66,7 +66,7 @@ The approved project decisions specify:
 - **Verification:** PHPUnit for backend tests and Playwright with Chromium for end-to-end tests, locally and on GitHub-hosted Ubuntu runners.
 - **Release pipeline:** GitHub Actions builds commit-SHA images, publishes them to GHCR and deploys them to AWS Lightsail automatically after passing CI on `main`.
 
-The local foundation runs the standalone frontend, Laravel API and PostgreSQL through Docker Compose. CI checks the API against a real PostgreSQL service. Milestone 1 adds production images, persistent PostgreSQL, Caddy routing and a GHCR-to-Lightsail deployment pipeline. The first M1 release is live; see [deployment evidence and operations](docs/DEPLOY.md). CI, GHCR publication and deployment run automatically for eligible pushes to `main`; the owner controls releases through PR review and merge. Login and authenticated workflows remain unimplemented; live login is required for the December 13 checkpoint.
+The local foundation runs the standalone frontend, Laravel API and PostgreSQL through Docker Compose. CI checks the API against a real PostgreSQL service. Milestone 1 adds production images, persistent PostgreSQL, Caddy routing and a GHCR-to-Lightsail deployment pipeline. The first M1 release is live; see [deployment evidence and operations](docs/DEPLOY.md). CI, GHCR publication and deployment run automatically for eligible pushes to `main`; the owner controls releases through PR review and merge. Session login is implemented on this development branch and remains local until the branch is merged and deployed.
 
 ```text
 Browser
@@ -91,34 +91,72 @@ The deployment uses a single Lightsail instance with Docker Compose and a persis
 
 - Docker Desktop with Docker Compose
 
-### Start locally
+### First-time local setup
 
-1. Copy the environment template and set a private password for the local PostgreSQL container:
+Requirements: Docker with Docker Compose, and free local ports `5432`, `8000` and `5173`.
 
-   ```bash
-   cp .env.example .env
-   ```
+Create the ignored development environment file:
 
-   Edit `POSTGRES_PASSWORD` in `.env` before starting the services. This file is ignored by Git.
+```bash
+umask 077 && cp .env.example .env
+```
 
-2. Install the locked PHP dependencies, then generate an application key:
+In root `.env`, replace the sample `POSTGRES_PASSWORD` with a private local-only value. Install the locked PHP dependencies, then generate an application key:
 
-   ```bash
-   docker compose run --build --rm backend composer install --no-interaction
-   docker compose run --build --rm backend php artisan key:generate --show
-   ```
+```bash
+docker compose -p p47-local run --build --rm backend composer install --no-interaction
+docker compose -p p47-local run --rm backend php artisan key:generate --show
+```
 
-   Copy the printed `base64:...` value into `APP_KEY` in `.env`.
+Copy that `base64:...` key into `APP_KEY` in root `.env`. This file is ignored by Git. Compose uses it to configure the local PostgreSQL container and the local Laravel runtime. Keep its credentials local and never reuse production credentials. The `p47-local` Compose project uses the development `compose.yaml`, its own network and the persistent `p47-local_postgres_data` volume. It does not use `docker-compose.prod.yml` or production database settings.
 
-3. Start the frontend, Laravel API and PostgreSQL:
+Start the services from the repository root:
 
-   ```bash
-   docker compose up --build
-   ```
+```bash
+docker compose -p p47-local up --build -d
+```
 
-   Open the frontend at <http://localhost:5173>. The API listens at <http://localhost:8000>; its database-aware health check is <http://localhost:8000/health>.
+Compose installs locked Composer and npm dependencies when the services start. The backend runs Laravel's bundled PHP development server with the Compose-provided local environment. The frontend source is bind-mounted from this checkout, and Vite HMR updates the browser when files change. Vite's `/api`, `/sanctum`, `/login` and `/logout` proxy targets the Compose backend (`http://backend:8000`), not production.
 
-Compose installs locked Composer and npm dependencies when the services start. PostgreSQL data stays in the `postgres_data` Docker volume.
+Initialize the local database once:
+
+```bash
+docker compose -p p47-local exec backend php artisan migrate --force
+docker compose -p p47-local exec backend php artisan db:seed --force
+```
+
+These commands run in the local backend container, which connects only to the `postgres` service on the `p47-local` network using the local credentials in root `.env`. The seeder adds the development qualification records. The PostgreSQL volume keeps migrations and accounts across normal stops and starts; do not use `down -v` if you want to retain them.
+
+### Local test accounts
+
+Provision the Head Nurse and Administrator accounts in the local backend container:
+
+```bash
+docker compose -p p47-local exec backend php artisan acceptance:provision-head-nurse
+docker compose -p p47-local exec backend php artisan acceptance:provision-admin
+```
+
+Each command interactively asks for a name, email and password. Laravel hides password input and enforces the application password policy. Suggested local usernames (email addresses) are `head-nurse@local.test` and `admin@local.test`. Choose and retain the passwords locally; they are not stored in this repository. Provisioning is separate for each role and refuses duplicate email addresses.
+
+### URLs and daily commands
+
+- Frontend and normal login page: <http://localhost:5173>
+- Backend health (checks PostgreSQL): <http://localhost:8000/health>
+- PostgreSQL (local development only): `localhost:5432`
+
+Start or resume the development environment:
+
+```bash
+docker compose -p p47-local up --build -d
+```
+
+Stop containers while preserving the database and accounts:
+
+```bash
+docker compose -p p47-local stop
+```
+
+To remove stopped containers and their network while keeping the database volume, use `docker compose -p p47-local down`. Do not add `-v` unless you intentionally want to permanently delete the local database. Use `docker compose -p p47-local logs -f` to inspect service logs.
 
 ### Checks
 
@@ -146,7 +184,7 @@ CI runs the same checks with a PostgreSQL service on GitHub Actions.
 
 ## Deployment
 
-The production deployment pipeline and manual setup steps are documented in [docs/DEPLOY.md](docs/DEPLOY.md). M1 is deployed to Lightsail; the live site serves the application and database-aware `/health` over HTTPS. M1 also implements CSP/HSTS headers and a separate non-superuser database runtime account. Login and hospital-specific workflows remain unimplemented; login is due at the December 13 checkpoint.
+The production deployment pipeline and manual setup steps are documented in [docs/DEPLOY.md](docs/DEPLOY.md). M1 is deployed to Lightsail; the live site serves the application and database-aware `/health` over HTTPS. M1 also implements CSP/HSTS headers and a separate non-superuser database runtime account. The login implementation on this development branch is not deployed to production.
 
 ## Project records
 

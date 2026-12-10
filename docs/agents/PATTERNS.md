@@ -9,6 +9,7 @@
 - PATTERN-001 · Isolated database-aware health checks · candidate
 - PATTERN-002 · Smoke checks assert application and database responses · candidate
 - PATTERN-003 · Opt-in live role acceptance with environment credentials · candidate
+- PATTERN-004 · Preserve Compose environment in the local Laravel HTTP worker · candidate
 
 ## Patterns
 
@@ -41,4 +42,14 @@
 - **Example:** `frontend/tests/production-acceptance.spec.ts` skips without `E2E_BASE_URL` and the four role-specific account pairs.
 - **Why:** CI can validate the browser flow without storing production credentials, while the same suite can perform live acceptance after deployment approval.
 - **Evidence:** Slice 1 authentication and shell acceptance suite.
+- **Source:** agent · confidence medium
+
+### PATTERN-004 · Preserve Compose environment in the local Laravel HTTP worker
+- **Status:** candidate
+- **Date:** 2026-12-10
+- **Rule:** In a local Compose development service, the Laravel HTTP worker must receive the same explicit local runtime environment as Artisan commands.
+- **How:** If `artisan serve` starts a worker that omits required Compose variables, run PHP's bundled development server directly from `public/` with Laravel's bundled `server.php` router so the worker inherits the container environment.
+- **Example:** `compose.yaml` starts `php -S` from `public/`; health and Sanctum CSRF requests use the local PostgreSQL database and app key.
+- **Why:** Laravel's `artisan serve` forwards a restricted set of variables to its PHP worker, which can otherwise fall back to an incomplete or host-specific `.env` file.
+- **Evidence:** Local Compose environment verification on 2026-12-10.
 - **Source:** agent · confidence medium
