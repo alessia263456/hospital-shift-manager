@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use App\Services\AcceptanceAccountProvisioner;
 use Illuminate\Console\Command;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -72,3 +73,14 @@ Artisan::command('accounts:provision-initial-head-doctor {--name=} {--email=}', 
 
     return Command::SUCCESS;
 })->purpose('Provision the first Head Doctor account');
+
+foreach ([
+    'acceptance:provision-employee' => 'employee',
+    'acceptance:provision-head-nurse' => 'head_nurse',
+    'acceptance:provision-head-doctor' => 'head_doctor',
+    'acceptance:provision-admin' => 'admin',
+] as $commandName => $role) {
+    Artisan::command($commandName, function (AcceptanceAccountProvisioner $provisioner) use ($role): int {
+        return $provisioner->provision($this, $role);
+    })->purpose('Provision one dedicated acceptance account');
+}
