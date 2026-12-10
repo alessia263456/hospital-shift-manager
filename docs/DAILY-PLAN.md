@@ -25,6 +25,14 @@ Apply this to each vertical slice before calling it done:
 
 Use separate ownership while work overlaps: coding agent owns API/migrations/business logic/backend tests; owner owns mock files and visual review; frontend screen/API integration begins after mock approval and contract freeze. Avoid simultaneous edits to API docs, ledgers or shared UI components. A reusable validator is shared by generation, manual edits, exchanges and emergency chains.
 
+## Progress snapshot — 2026-12-10
+
+- **Slice 1:** implementation, deployment and four-role production acceptance are complete. PR #11 merged as `a80aee92af1440d5174d8b0ebf71406f6ddf0688`; main CI/deployment run [48517243613](https://github.com/alessia263456/hospital-shift-manager/actions/runs/48517243613) passed backend tests, frontend checks including Chromium, dependency audits, ledger lint, image publication and deployment smoke.
+- **Production evidence:** the owner manually verified all four roles on desktop and mobile. Separately, the owner reports all four production Playwright cases passed (4 passed in 5.1 seconds; exit status 0), preserving the HTTP 200 authenticated and HTTP 401 anonymous checks. Details remain separate in [`docs/CHECKPOINT-DEC-13.md`](CHECKPOINT-DEC-13.md); credentials are not recorded.
+- **Daily checklist:** Slice 1 tasks in Days 1–3 are complete. Day 4 release, CI and production tasks are complete; the remaining aggregate checkpoint evidence is still open. No Day 5/Slice 2 work has started.
+- **Checkpoint evidence still open:** COM-19 remains TODO pending the December 13 gate. LIVE-05 remains partial because production secret, HSTS/CSP, database-role and authenticated idle-expiry evidence is incomplete. M1-04 still needs a PostgreSQL restart/data-survival check. COM-13 requires at least ten genuine AI_LOG entries; the log currently has seven dated entries. DOD-03 production roster seeding and COM-18 live client demo feedback remain future work.
+- **Schedule:** the numbered days are work sessions without calendar assignments. Day 5 is next, and Days 5–12 cover the Slice 2–5 work leading to the December 20 generator/demo target. With eight sessions remaining and owner availability not scheduled here, the December 20 target is **at risk and not yet verifiably on track**; no deadline is reported as missed.
+
 ## Daily checklist
 
 ### Day 1 — Slice 1 plan and confirmed design inventory
@@ -33,7 +41,7 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 
 - [x] **Coding agent:** inspect current auth, migrations, CI/deployment contracts and approved decisions; draft the Slice 1 plan for login, protected route, initial related schema and first Playwright CI flow. Recorded in [`docs/plans/slice-1-auth-schema-protected-shell.md`](plans/slice-1-auth-schema-protected-shell.md); no application edits.
 - [x] **Owner:** review/approve the Slice 1 plan. The design interview and screen inventory are complete. DS-002 and DS-013 are confirmed; no requirements interview restart or redesign was needed.
-- [x] **Owner + coding agent:** record checkpoint evidence and remaining gaps in [`docs/CHECKPOINT-DEC-13.md`](CHECKPOINT-DEC-13.md). Verified items include recorded interviews, approved decisions and twist plan, task list, five commit days, green PostgreSQL CI/ledger lint and a successful production deployment. Login and product schema remain pending.
+- [x] **Owner + coding agent:** record checkpoint evidence and remaining gaps in [`docs/CHECKPOINT-DEC-13.md`](CHECKPOINT-DEC-13.md). Verified items include recorded interviews, approved decisions and twist plan, task list, five commit days, green PostgreSQL CI/ledger lint, production deployment, and completed Slice 1 authentication and schema. The later roadmap slices remain pending.
 - [x] **Owner:** write a genuine AI_LOG entry in your own words for today’s decisions, if you worked with the agent. The 2026-12-09 entry is recorded in `AI_LOG.md`.
 
 **Owner time budget:** 2–4h. **Browser outcome:** none; this is the planning/interview gate.
@@ -42,36 +50,37 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 
 **Slice / requirements:** Slice 1, LIVE-02/03/05/07, COM-03/06/15/19/23/24.
 
-- [ ] **Coding agent:** after plan approval, write tests first and implement Sanctum login/logout/current-user, CSRF, secure cookies, rate limits, hashed passwords and 30-minute inactivity behavior.
-- [ ] **Coding agent:** add the eight related account/staff/shift-configuration tables specified by the approved Slice 1 plan; run migrations against PostgreSQL. Do not create placeholder tables merely to satisfy the count.
-- [ ] **Coding agent:** document the auth contract and 401/403/422 responses in `docs/API.md`; add the dependency vulnerability audit to CI.
+- [x] **Coding agent:** wrote tests first and implemented Sanctum login/logout/current-user, CSRF, secure cookies, rate limits, hashed passwords and 30-minute inactivity behavior. PHPUnit and main CI passed; see the Slice 1 plan and checkpoint evidence.
+- [x] **Coding agent:** added the eight related account/staff/shift-configuration tables specified by the approved Slice 1 plan and ran migrations against PostgreSQL. CI migration rollback/reapplication and PHPUnit passed; no placeholder tables were added.
+- [x] **Coding agent:** documented the auth contract and 401/403/422 responses in `docs/API.md`; backend and frontend dependency audits pass in main CI.
 - [x] **Owner:** create and review the DS-002 sign-in mock and DS-013 shared shell mock in the repo’s design workflow. Both are approved in `docs/design/registry.yaml`; frontend work follows the approved Slice 1 plan.
-- [ ] **Owner:** review the API contract and approve the backend plan before implementation continues if the contract differs from the plan.
+- [x] **Owner:** reviewed and approved the Slice 1 plan. The implemented API contract is recorded in `docs/API.md`; no contract divergence requiring a new decision was identified.
 
-**Owner time budget:** 1–3h. **Parallel work:** backend tests and migrations proceed while the mock is prepared. **Browser outcome:** backend endpoint/auth tests; visual browser acceptance comes on Day 3.
+**Owner time budget:** 1–3h. **Completed:** backend tests and migrations ran against PostgreSQL while the approved mock work proceeded. Browser and visual acceptance are recorded on Day 3 and in the checkpoint.
 
 ### Day 3 — Slice 1 frontend, shared shell and E2E
 
 **Slice / requirements:** Slice 1, LIVE-02/05/07, COM-06/08/15/23/24.
 
-- [ ] **Coding agent:** implement the approved DS-002 sign-in and DS-013 responsive shared shell, with role-directed routes only. Distinct DS-003–DS-006 dashboards remain future work.
-- [ ] **Coding agent:** add Playwright Chromium E2E for valid/invalid sign-in, protected route, refresh, logout and anonymous 401; wire it into PR CI.
-- [ ] **Owner:** verify DS-002 and DS-013 against their approved mocks in a real browser. Check invalid credentials, loading/error/success, keyboard access and both supported themes/sizes per design rules. DS-003–DS-006 mock review remains with their later slices.
-- [ ] **Owner:** review the endpoint responses and confirm no protected route leaks data to an anonymous user.
+- [x] **Coding agent:** implemented the approved DS-002 sign-in and DS-013 responsive shared shell with role-directed routes only. Distinct DS-003–DS-006 dashboards remain future work.
+- [x] **Coding agent:** added Playwright Chromium coverage for valid/invalid sign-in, protected routes, refresh, logout and anonymous 401, and wired it into PR CI. Main CI run [48517243613](https://github.com/alessia263456/hospital-shift-manager/actions/runs/48517243613) passed.
+- [x] **Owner:** approved DS-002 and DS-013 and accepted the implementation against the approved mocks. Browser checks cover invalid credentials, loading/error/success, keyboard focus, light/dark theme switching and responsive compact/wide layouts; the owner also manually verified all four roles on desktop and mobile. DS-003–DS-006 mock review remains with their later slices.
+- [x] **Owner:** confirmed protected access behavior through the four-role production acceptance; authenticated `/api/user` returned HTTP 200 and anonymous access returned HTTP 401.
 
-**Owner time budget:** 1–3h. **Browser acceptance:** sign in with a dedicated test account for each role, verify the role-directed route within the shared shell, refresh the protected page, log out, and verify an anonymous protected API request receives 401. Distinct dashboards remain future work.
+**Owner time budget:** 1–3h. **Completed browser acceptance:** the owner reports all four dedicated roles passed sign-in, role-directed navigation, session refresh, protected API access, logout and anonymous HTTP 401 on production. Distinct dashboards remain future work.
 
 ### Day 4 — Slice 1 release gate and checkpoint evidence
 
 **Slice / requirements:** Slice 1, LIVE-02/03/04/05/06/07, COM-03/06/08/15/19/23/24.
 
-- [ ] **Coding agent:** review auth/schema diff, run PHPUnit, Playwright, PHP lint, frontend checks/build, dependency audit and ledger lint; fix failures without weakening assertions.
-- [ ] **Owner:** inspect tests and migration schema; verify the eight related tables exist and the sign-in flow is browser-verifiable.
-- [ ] **Owner:** prepare a descriptive commit/PR. Authorize push/merge explicitly; require green CI before merge.
-- [ ] **Owner + coding agent:** after an authorized merge, verify automatic deployment uses the expected SHA and check public HTTPS homepage, `/health`, live login and protected 401.
-- [ ] **Owner:** complete the remaining Dec 13 checkpoint evidence tracked in [`docs/CHECKPOINT-DEC-13.md`](CHECKPOINT-DEC-13.md) and write a genuine AI_LOG entry. Keep the evidence status honest if a gate is still missing.
+- [x] **Coding agent:** reviewed the auth/schema diff and ran PHPUnit, Playwright, PHP lint, frontend checks/build, dependency audits and ledger lint. Main run [48517243613](https://github.com/alessia263456/hospital-shift-manager/actions/runs/48517243613) passed the required CI jobs and deployment smoke.
+- [x] **Owner:** accepted the Slice 1 implementation report; PostgreSQL migration checks and tests verify the eight related tables, and production browser acceptance verifies the sign-in flow.
+- [x] **Owner:** reviewed and authorized the Slice 1 PR workflow. PR #11 merged after green PR checks; main CI passed.
+- [x] **Owner + coding agent:** verified the automatic deployment at SHA `a80aee92af1440d5174d8b0ebf71406f6ddf0688` in run [48517243613](https://github.com/alessia263456/hospital-shift-manager/actions/runs/48517243613); deployment smoke passed. Production smoke and role acceptance are recorded in the checkpoint.
+- [x] **Owner:** wrote two genuine AI_LOG entries in their own words, dated 2026-12-09–2026-12-10 and 2026-12-10. The wording is preserved in `AI_LOG.md`.
+- [ ] **Owner + coding agent:** complete the remaining Dec 13 checkpoint evidence tracked in [`docs/CHECKPOINT-DEC-13.md`](CHECKPOINT-DEC-13.md). COM-19 remains TODO; keep the evidence status honest until all applicable gates are met.
 
-**Owner time budget:** 2–4h. **Browser acceptance:** live sign-in and protected access at the production URL; deployment check only after authorized merge.
+**Owner time budget:** 2–4h. **Completed browser acceptance:** live sign-in and protected access passed for all four roles; deployment followed the authorized merge. **Still pending:** the aggregate Dec 13 checkpoint gate.
 
 ### Day 5 — Slice 2 staff-profile plan and mock
 
