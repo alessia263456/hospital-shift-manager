@@ -1,6 +1,6 @@
 # Plan — Slice 1, Subplan 1: Schema and account foundation
 
-**Status:** Implemented; awaiting owner review  
+**Status:** Complete; accepted as part of Slice 1 on 2026-12-10
 **Approved:** 2026-12-09
 
 ## Scope

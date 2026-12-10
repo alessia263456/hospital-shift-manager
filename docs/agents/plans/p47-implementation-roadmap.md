@@ -28,7 +28,7 @@ The requirements matrix already distinguishes `OK`, `PARTIAL` and `TODO`; keep t
 
 ## Day 1 checkpoint documentation · 2026-12-09
 
-The Day 1 planning deliverable is complete: the approved Slice 1 plan is recorded at `docs/plans/slice-1-auth-schema-protected-shell.md`; the project owner reviewed DS-002 and DS-013; both designs are approved in the registry; checkpoint evidence is recorded in `docs/CHECKPOINT-DEC-13.md`; and the owner added a 2026-12-09 `AI_LOG.md` entry. The approved twist plan, task list, five commit days, PostgreSQL-backed CI, ledger lint and latest main deployment are evidenced in the checkpoint report. These completed planning/evidence tasks do not complete Slice 1 implementation. Login, protected access, product migrations, Playwright CI, dependency auditing and four-role live sign-in remain pending.
+The Day 1 planning deliverable is complete: the approved Slice 1 plan is recorded at `docs/plans/slice-1-auth-schema-protected-shell.md`; the project owner reviewed DS-002 and DS-013; both designs are approved in the registry; checkpoint evidence is recorded in `docs/CHECKPOINT-DEC-13.md`; and the owner added a 2026-12-09 `AI_LOG.md` entry. The approved twist plan, task list, five commit days, PostgreSQL-backed CI, ledger lint and latest main deployment are evidenced in the checkpoint report. Slice 1 implementation and four-role production acceptance are complete; the remaining December 13 checkpoint requirements are tracked separately in `docs/CHECKPOINT-DEC-13.md`.
 
 ## Priorities and recommended design work
 
@@ -48,13 +48,13 @@ Additional remaining owner effort is separate and estimated at **19–35 hours**
 
 ### Milestone 1 — Live access and checkpoint (Dec 8–13)
 
-#### Slice 1 — Authentication, protected shell and initial schema · 6–8h
+#### Slice 1 — Authentication, protected shell and initial schema · 6–8h — COMPLETE (2026-12-10)
 
 - **Outcome / dependencies:** sign in at the production URL and reach the correct role-directed route within the shared shell; anonymous protected API request returns 401. Slice 1 implements DS-002 and DS-013 only; distinct DS-003–DS-006 dashboards remain later work. Existing Laravel, React, Caddy, health endpoint and CI are the base.
 - **Database/backend:** implement same-origin Sanctum session login/logout/current-user, CSRF, secure cookies, rate limiting, hashed passwords and approved 30-minute inactivity expiry. By the December 13 checkpoint, add versioned migrations for at least six genuinely related tables in the account/staff/scheduling domain (for example employee accounts/profiles, professional roles, qualifications, employee qualifications, contracts and shift definitions/staffing places). These are real schema needed by subsequent slices; their user interfaces and behavior still arrive incrementally. Provision the first Head Doctor through the approved server-admin process.
 - **API contract:** document CSRF bootstrap, login, current user, logout, status/error shapes and protected route behavior in `docs/API.md`; record provider contract only if a provided contract actually changes.
 - **Design / parallel mock:** the DS-002 sign-in and DS-013 shared-shell mocks are approved. Backend schema/auth work and implementation can proceed under the approved Slice 1 plan. Frontend work uses those repository mocks and tokens; DS-003–DS-006 are out of scope for Slice 1.
-- **Tests / acceptance:** PHPUnit auth/session/CSRF/401/role serialization tests; Playwright Chromium sign-in, refresh-protected-page, logout and anonymous 401 run in CI from this slice. Run dependency vulnerability audit in CI from this slice and retain current PHP/TS/lint/build/ledger checks. Browser acceptance on `https://grafic-smart.me` with a dedicated test account.
+- **Tests / acceptance:** PHPUnit auth/session/CSRF/401/role serialization tests; Playwright Chromium sign-in, refresh-protected-page, logout and anonymous 401 run in CI from this slice. Run dependency vulnerability audit in CI from this slice and retain current PHP/TS/lint/build/ledger checks. **Complete:** owner-reported production Playwright acceptance passed for all four roles on 2026-12-10; owner-confirmed manual desktop/mobile acceptance is recorded separately in `docs/CHECKPOINT-DEC-13.md`.
 - **Requirements:** LIVE-02/05/07, COM-03/06/08/15/19/22/23/24; foundation for FUN-23/HOSP-02.
 - **Blocking questions:** none for basic login. Role identifiers and initial Head Doctor provisioning are approved.
 

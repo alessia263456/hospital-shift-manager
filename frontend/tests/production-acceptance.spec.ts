@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 const acceptanceRoles = [
   { role: 'employee', navigation: 'Calendar' },
@@ -7,6 +7,17 @@ const acceptanceRoles = [
   { role: 'admin', navigation: 'Calificări' },
 ] as const
 
+async function currentUserStatus(page: Page): Promise<number> {
+  return page.evaluate(async () => {
+    const response = await fetch('/api/user', {
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+    })
+
+    return response.status
+  })
+}
+
 for (const account of acceptanceRoles) {
   const email = process.env[`E2E_${account.role.toUpperCase()}_EMAIL`]
   const password = process.env[`E2E_${account.role.toUpperCase()}_PASSWORD`]
@@ -14,9 +25,8 @@ for (const account of acceptanceRoles) {
   test(`production sign-in, session refresh, protected access, and logout for ${account.role}`, async ({ page }) => {
     test.skip(!process.env.E2E_BASE_URL || !email || !password, 'Set E2E_BASE_URL and the role-specific E2E email/password variables after authorized deployment.')
 
-    const anonymous = await page.request.get('/api/user', { headers: { Accept: 'application/json' } })
-    expect(anonymous.status()).toBe(401)
     await page.goto('/')
+    expect(await currentUserStatus(page)).toBe(401)
     await page.getByLabel('Adresă de e-mail').fill(email!)
     await page.getByLabel('Parolă', { exact: true }).fill(password!)
     await page.getByRole('button', { name: 'Autentificare' }).click()
@@ -25,11 +35,11 @@ for (const account of acceptanceRoles) {
     const shellNavigation = page.getByRole('navigation', { name: 'Navigare principală' })
     await expect(shellNavigation).toBeVisible()
     await expect(shellNavigation.getByRole('link', { name: account.navigation }).first()).toBeVisible()
-    expect((await page.request.get('/api/user', { headers: { Accept: 'application/json' } })).status()).toBe(200)
+    expect(await currentUserStatus(page)).toBe(200)
     await page.reload()
     await expect(shellNavigation).toBeVisible()
     await page.getByRole('button', { name: 'Deconectare' }).click()
     await expect(page.getByRole('heading', { name: 'Bine ai venit!' })).toBeVisible()
-    expect((await page.request.get('/api/user', { headers: { Accept: 'application/json' } })).status()).toBe(401)
+    expect(await currentUserStatus(page)).toBe(401)
   })
 }
