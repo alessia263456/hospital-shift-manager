@@ -57,6 +57,7 @@
 - D-050 · Porter and registrar contracted weekly hours
 - D-051 · Application password policy and Argon2id hashing
 - D-052 · Dedicated acceptance account provisioning commands
+- D-053 · Temporary exception for Laravel file-validation advisory metadata
 
 ## D-001 · Standalone frontend and REST backend
 - **Status:** approved
@@ -506,3 +507,13 @@
 - **Why:** Dedicated role accounts are required for Slice 1 production acceptance, and the owner explicitly authorized a constrained server-side provisioning mechanism after existing approved provisioning mechanisms proved insufficient.
 - **Evidence:** Project owner's explicit approval of the four fixed-role commands and constraints on 2026-12-10.
 - **Source:** user · confidence high
+
+## D-053 · Temporary exception for Laravel file-validation advisory metadata
+- **Status:** approved
+- **Date:** 2026-12-10
+- **Rule:** Temporarily configure Composer to ignore only Packagist advisory `PKSA-8qx3-n5y5-vvnd` (`GHSA-78fx-h6xr-vch4`) for security blocking and audit reporting. Omit `on-block` and `on-audit` so Composer applies the ignore in both contexts. Keep Composer audit enabled and retain default blocking and reporting for every other advisory. This is a metadata false-positive exception, not a code-level vulnerability waiver.
+- **Why:** The original GitHub advisory lists affected versions as `<11.44.1, >=12, <12.1.1`, which excludes Laravel 13. Packagist currently reports `<11.44.1|>=12|<12.1.1`; Composer interprets `|` as OR, incorrectly classifying every Laravel 12+ release as affected and blocking Laravel 13.46.0.
+- **Risks:** This ID-level exception also hides and unblocks this advisory if its affected range is later expanded to include Laravel 13 or another version used by this project.
+- **Removal condition:** Remove the exception after Packagist publishes the corrected range and a cache-cleared Composer audit and dependency resolution confirm the advisory no longer matches the project's Laravel version. Until then, review the upstream advisory and Packagist metadata periodically.
+- **Evidence:** [GitHub advisory GHSA-78fx-h6xr-vch4](https://github.com/laravel/framework/security/advisories/GHSA-78fx-h6xr-vch4); [Composer version constraint syntax](https://getcomposer.org/doc/articles/versions.md); [Composer advisory ignore-id configuration](https://getcomposer.org/doc/06-config.md#ignore-id); Composer 2.11.3's `IgnoreIdRule` and `AdvisoriesPolicyConfig::getIgnoreIdForOperation` default both scope flags to `true`; Packagist audit output dated 2026-12-10.
+- **Source:** user approval dated 2026-12-10 · confidence high

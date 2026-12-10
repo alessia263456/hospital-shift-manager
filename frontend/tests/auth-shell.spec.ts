@@ -146,3 +146,38 @@ test('supports the collapsible desktop role menu', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Extinde meniul' })).toHaveAttribute('aria-expanded', 'false')
   await expect(page.getByRole('navigation', { name: 'Navigare principală' }).getByRole('link', { name: 'Planificare' })).toBeVisible()
 })
+
+for (const theme of ['light', 'dark']) {
+  for (const user of users) {
+    test(`keeps ${user.role} account details visible in the collapsed header menu in ${theme} theme`, async ({ page }) => {
+      await page.addInitScript((savedTheme) => localStorage.setItem('theme', savedTheme), theme)
+      await mockSession(page, user.role)
+      await page.setViewportSize({ width: 1280, height: 900 })
+      await page.goto('/')
+      await page.getByLabel('Adresă de e-mail').fill(`${user.role}@spital.ro`)
+      await page.getByLabel('Parolă', { exact: true }).fill('parola-test')
+      await page.getByRole('button', { name: 'Autentificare' }).click()
+
+      await page.getByRole('button', { name: 'Restrânge meniul' }).click()
+      const accountMenu = page.locator('.desktop-header .account-menu')
+      await accountMenu.locator('summary').click()
+      const identity = accountMenu.locator('.account-popover .popover-identity')
+      await expect(identity.locator('.avatar')).toBeVisible()
+      await expect(identity.locator('.account-copy')).toBeVisible()
+      await expect(identity.locator('.avatar')).toHaveText('EP')
+      await expect(identity.locator('.account-name')).toHaveText('Elena Popescu')
+      await expect(identity.locator('.account-name')).toBeVisible()
+      await expect(identity.locator('.account-role')).toHaveText({
+        employee: 'Angajat',
+        head_nurse: 'Asistentă șefă',
+        head_doctor: 'Medic șef',
+        admin: 'Administrator',
+      }[user.role])
+      await expect(identity.locator('.account-role')).toBeVisible()
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+      if (user.role === 'head_nurse') {
+        await page.screenshot({ path: `../docs/design/screens/implementation/DS-013.${theme}.large.png` })
+      }
+    })
+  }
+}

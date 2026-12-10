@@ -149,7 +149,7 @@ a { text-decoration: none; }
 .is-collapsed .desktop-sidebar { align-items: center; }
 .is-collapsed .sidebar-menu-heading, .is-collapsed .sidebar-nav { width: var(--target-touch); }
 .is-collapsed .sidebar-menu-heading { justify-content: center; }
-.is-collapsed .sidebar-menu-heading > span, .is-collapsed .nav-text, .is-collapsed .account-copy, .is-collapsed .logout-label { display: none; }
+.is-collapsed .sidebar-menu-heading > span, .is-collapsed .nav-text, .is-collapsed .desktop-sidebar .account-copy, .is-collapsed .logout-label { display: none; }
 .is-collapsed .desktop-sidebar { padding-inline: 0; }
 .is-collapsed .nav-link, .is-collapsed .sidebar-logout { width: var(--target-touch); justify-content: center; gap: 0; padding-inline: 0; }
 
