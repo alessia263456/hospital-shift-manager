@@ -93,6 +93,43 @@ passed for the public HTTPS homepage and database-aware `/health`; HSTS, CSP and
 the `www` redirect also passed. The PostgreSQL restart/data-survival procedure
 remains unexecuted; no restart test is claimed by this evidence.
 
+## D-052 acceptance provisioning deployment · 2026-12-10
+
+PR #9 merged as `fb4ec7225bfb416691e7efbc61102d21de152227`. Main CI run
+[48500457089](https://github.com/alessia263456/hospital-shift-manager/actions/runs/48500457089)
+passed backend, frontend/Chromium, dependency audits and ledger checks, published
+both SHA-tagged images, and deployed the merge SHA. The deploy job reported
+healthy backend/frontend services, passed HTTPS headers and the `www` redirect,
+and completed `scripts/smoke.sh`. An independent run of that smoke script also
+passed homepage, PostgreSQL health, CSRF bootstrap (204) and anonymous protected
+access (401).
+
+D-052 adds `acceptance:provision-employee`,
+`acceptance:provision-head-nurse`, `acceptance:provision-head-doctor` and
+`acceptance:provision-admin` to the deployed source. A direct `artisan list`
+query against the running container was not completed in this session because
+no authorized `ubuntu` administrator SSH key was available; the GitHub deploy
+key is restricted to its fixed deployment command. An authorized administrator
+can verify the runtime command list and provision accounts interactively:
+
+```sh
+ssh -i <path-to-your-Lightsail-admin-private-key> ubuntu@16.16.23.193
+cd /home/ubuntu/hospital-shift-manager
+BACKEND_CID=$(sudo docker ps -q --filter label=com.docker.compose.project=hospital-shift-manager --filter label=com.docker.compose.service=backend)
+BACKEND_IMAGE=$(sudo docker inspect --format '{{.Config.Image}}' "$BACKEND_CID")
+IMAGE_TAG=${BACKEND_IMAGE##*:}
+sudo env IMAGE_TAG="$IMAGE_TAG" docker compose --env-file .env.production -f m1-prepared/docker-compose.prod.yml -p hospital-shift-manager exec -T backend php artisan list --raw | grep '^acceptance:'
+sudo env IMAGE_TAG="$IMAGE_TAG" docker compose --env-file .env.production -f m1-prepared/docker-compose.prod.yml -p hospital-shift-manager exec backend php artisan acceptance:provision-employee
+sudo env IMAGE_TAG="$IMAGE_TAG" docker compose --env-file .env.production -f m1-prepared/docker-compose.prod.yml -p hospital-shift-manager exec backend php artisan acceptance:provision-head-nurse
+sudo env IMAGE_TAG="$IMAGE_TAG" docker compose --env-file .env.production -f m1-prepared/docker-compose.prod.yml -p hospital-shift-manager exec backend php artisan acceptance:provision-head-doctor
+sudo env IMAGE_TAG="$IMAGE_TAG" docker compose --env-file .env.production -f m1-prepared/docker-compose.prod.yml -p hospital-shift-manager exec backend php artisan acceptance:provision-admin
+```
+
+Use the administrator SSH key or Lightsail browser SSH as `ubuntu`; do not use
+the restricted `p47deploy` key. The provisioning commands prompt for account
+details and read the password without echo. Never put passwords in shell command
+arguments, files in the repository or logs.
+
 ## AWS Lightsail setup
 
 ### Setup status · 2026-12-06
