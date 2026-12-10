@@ -160,25 +160,32 @@ To remove stopped containers and their network while keeping the database volume
 
 ### Checks
 
-Run the backend tests against the PostgreSQL service on the Compose network. PHPUnit uses `DB_HOST` from the runner environment (`postgres` in Compose; `127.0.0.1` in GitHub Actions).
+Run backend tests against a separate local test database so they cannot reset the development database or local accounts. Create it once:
 
 ```bash
-docker compose run --rm backend sh -c 'composer install --no-interaction && vendor/bin/phpunit'
+docker compose -p p47-local exec -T postgres sh -c 'createdb -U "$POSTGRES_USER" shift_manager_test'
+```
+
+Run PHPUnit and the migration rollback/reapplication check against that database:
+
+```bash
+docker compose -p p47-local exec -e APP_ENV=testing -e DB_DATABASE=shift_manager_test backend composer run test
+docker compose -p p47-local exec -e APP_ENV=testing -e DB_DATABASE=shift_manager_test -e MIGRATION_CYCLE_DISPOSABLE=1 backend sh tests/migration-cycle.sh
 ```
 
 Run backend formatting, frontend checks/build, and ledger validation:
 
 ```bash
-docker compose exec backend composer lint
-docker compose exec frontend npm run typecheck
-docker compose exec frontend npm run lint
-docker compose exec frontend npm run build
+docker compose -p p47-local exec backend composer lint
+docker compose -p p47-local exec frontend npm run typecheck
+docker compose -p p47-local exec frontend npm run lint
+docker compose -p p47-local exec frontend npm run build -- --outDir /tmp/proiect2-frontend-dist
 python3 docs/agents/tools/ledger-lint.py
 ```
 
 If the ignored `frontend/dist` output is not writable by the current user, keep
 its existing permissions and direct Vite output to a user-writable directory:
-`docker compose exec frontend npm run build -- --outDir /tmp/proiect2-frontend-dist`.
+`docker compose -p p47-local exec frontend npm run build -- --outDir /tmp/proiect2-frontend-dist`.
 
 CI runs the same checks with a PostgreSQL service on GitHub Actions.
 
