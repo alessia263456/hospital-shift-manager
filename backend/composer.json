@@ -65,6 +65,15 @@
     "config": {
         "optimize-autoloader": true,
         "preferred-install": "dist",
+        "policy": {
+            "advisories": {
+                "ignore-id": {
+                    "PKSA-8qx3-n5y5-vvnd": {
+                        "reason": "Packagist's range incorrectly includes Laravel 13, while GHSA-78fx-h6xr-vch4 only affects Laravel below 11.44.1 and Laravel 12 below 12.1.1. Remove after Packagist corrects the metadata."
+                    }
+                }
+            }
+        },
         "sort-packages": true,
         "allow-plugins": {
             "pestphp/pest-plugin": true,
