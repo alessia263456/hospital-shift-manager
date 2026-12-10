@@ -27,3 +27,15 @@ Unealta: Codex (comanda: /plan apoi /build).
 Ce am cerut (pe scurt): Schema relațională a bazei de date PostgreSQL.
 Ce am primit: O schemă detaliată cu tabele, relații, constrângeri și diagrame.
 Ce am făcut cu ea: Am analizat schema și am cerut mai multe modificări. Am cerut împârțirea diagramei inițiale în mai multe diagrame mai mici pentru a fi ușor de înțeles.
+
+## 2026-12-09 - 2026-12-10 · Implementare autentificare funcțională pe url-ul live
+Unealta: Codex (comanda: /plan, abpoi /build).
+Ce am cerut (pe scurt): Implemntarea autentificării cu cele 4 roluri, interfața de login, structura comună a aplicației conform mock-urilor aprobate, teste automate și deploy.
+Ce am primit: Login funcțional, cu interfața din mock-uri pe grafic-smart.me.
+Ce am făcut cu ea: Am verificat implementarea pe url-ul live.
+
+## 2026-12-10 · Crearea conturilor pentru testare
+Unealta: Codex (prompt liber).
+Ce am cerut (pe scurt): Comenzi prin care să pot crea conturi pentru aplicația live.
+Ce am primit: Comenzi Arisan dedicate conturilor de test.
+Ce am făcut cu ea: Am creat conturile și am verificat autentificarea, menținerea autentificării la refresh și deconectarea pe desktop și mobil.
