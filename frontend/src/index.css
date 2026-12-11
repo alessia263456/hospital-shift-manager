@@ -171,7 +171,7 @@ a { text-decoration: none; }
 .staff-actions { display: flex; justify-content: flex-end; gap: var(--space-1); }
 .staff-button { display: inline-flex; min-height: var(--target-touch); align-items: center; justify-content: center; padding: var(--space-2) var(--space-3); border: thin solid transparent; border-radius: var(--radius-control); font-size: var(--type-button-size); font-weight: 600; }
 .staff-button svg { width: var(--type-section-size); height: var(--type-section-size); flex: 0 0 var(--type-section-size); margin-inline-end: var(--space-2); }
-.staff-button:disabled { cursor: wait; opacity: .7; }
+.staff-button:disabled { cursor: not-allowed; opacity: .7; }
 .staff-button-primary { background: var(--color-accent-primary); color: var(--color-accent-primary-text); }
 .staff-button-primary:hover { background: var(--color-accent-hover); }
 .staff-button-secondary { border-color: var(--color-border); background: var(--color-surface); color: var(--color-accent-primary); }
