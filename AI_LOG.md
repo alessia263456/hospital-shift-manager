@@ -29,7 +29,7 @@ Ce am primit: O schemă detaliată cu tabele, relații, constrângeri și diagra
 Ce am făcut cu ea: Am analizat schema și am cerut mai multe modificări. Am cerut împârțirea diagramei inițiale în mai multe diagrame mai mici pentru a fi ușor de înțeles.
 
 ## 2026-12-09 - 2026-12-10 · Implementare autentificare funcțională pe url-ul live
-Unealta: Codex (comanda: /plan, abpoi /build).
+Unealta: Codex (comanda: /plan, apoi /build).
 Ce am cerut (pe scurt): Implemntarea autentificării cu cele 4 roluri, interfața de login, structura comună a aplicației conform mock-urilor aprobate, teste automate și deploy.
 Ce am primit: Login funcțional, cu interfața din mock-uri pe grafic-smart.me.
 Ce am făcut cu ea: Am verificat implementarea pe url-ul live.
@@ -39,3 +39,15 @@ Unealta: Codex (prompt liber).
 Ce am cerut (pe scurt): Comenzi prin care să pot crea conturi pentru aplicația live.
 Ce am primit: Comenzi Arisan dedicate conturilor de test.
 Ce am făcut cu ea: Am creat conturile și am verificat autentificarea, menținerea autentificării la refresh și deconectarea pe desktop și mobil.
+
+## 2026-12-10 · Implementare Gestionare personal
+Unealta: Codex (comanda: /plan, apoi /build).
+Ce am cerut (pe scurt): Implementarea ecranului pentru gestionarea personalului, după mock-ul aprobat anterior.
+Ce am primit: Un ecran funcțional pentru gestionarea personalului și a atribuților suplimentare.
+Ce am făcut cu ea: Am verificat local modificările și am cerut îmbunătățiri pentru interfață.
+
+## 2026-12-11 · Îmbunătățiri pentru meniul lateral și gestionarea personalului
+Unealta: Codex (comanda: /build).
+Ce am cerut (pe scurt): Ajustări de interfață conform mock-urilor aprobate pentru meniul lateral, login și ecranul Personal.
+Ce am primit: Meniu lateral cu pictograme clare și poziție fixă, ilustrație de login extinsă până la ziua 30, eliminarea intrării redundante pentru atribuții suplimentare din meniul Admin, editor în masă cu salvare atomică pentru cele două atribuții fixe și filtru după profesie combinat cu căutarea după nume și e-mail.
+Ce am făcut cu ea: Am inspectat interfața local și am cerut îmbunătățirea indicației pentru selectarea angajatului în editorul de atribuții suplimentare.

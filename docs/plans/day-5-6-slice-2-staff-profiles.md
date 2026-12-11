@@ -73,6 +73,8 @@ Shift configuration (Day 7 / Slice 3), account creation and password resets (sep
 
 The owner approved shell icon and fixed-sidebar refinements, extending the DS-002 login illustration through day 30, removing the redundant Admin “Atribuții suplimentare” navigation item, and adding the DS-007 “Gestionează atribuții suplimentare” bulk editor on Personal. The bulk editor is available to Admin and Head Nurse under D-037 and saves complete fixed-qualification assignment sets through `PATCH /api/employee-qualifications`; the endpoint validates and commits all assignments atomically. The qualification catalogue remains fixed under D-056.
 
+Follow-up refinements aligned the Personal directory with DS-007's profession filter and clarified the bulk editor's empty selection hint and disabled-button cursor. The profession filter combines with name and email search; the result count reflects both filters.
+
 ## Knowledge used
 
 | Entry | What it says | Why it applies | Call |
