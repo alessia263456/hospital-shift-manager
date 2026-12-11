@@ -27,11 +27,11 @@ flowchart LR
 - One dated shift may contain multiple professional-role staffing requirements. Each count expands to independent staffing places. The D-010 schedule and counts are initial configuration records, not hardcoded count logic (D-010, D-048).
 - A reusable shift definition is versioned. An occurrence holds the exact definition version it was created from. Configuration changes create a new version for future occurrences and never silently rewrite an existing or published roster (D-048).
 - Unless a `Concediu`, `Liber`, `Eveniment` or declared-unavailability input recorded before generation makes them unavailable for the applicable shift, the designated Head Nurse and designated registrar occupy their day-shift places. Only then may a substitute with the matching qualification fill the place. An unassigned employee is not absent. If no available, qualified substitute satisfies the other approved constraints, the place is a shortage (D-048).
-- The porter fallback is separate: an unfilled weekday morning porter place requires two nurse aide/care worker places (D-010, D-048).
+- The Brancardier fallback is separate: an unfilled weekday morning Brancardier place requires two nurse aide/care worker places (D-010, D-048).
 - `Concediu`, `Liber` and `Eveniment` are mutually exclusive per employee/calendar date; declared unavailability remains separate (D-049). Preserve the distinct input categories for their existing payroll and working-hour treatment; this document does not invent a category formula.
-- The porter and registrar have 40-hour weekly contracts, separate from D-044's 48-hour scheduled-hours limit (D-050). No other role contract hours or payroll behavior is inferred.
+- The Brancardier and registrar have 40-hour weekly contracts, separate from D-044's 48-hour scheduled-hours limit (D-050). No other role contract hours or payroll behavior is inferred.
 - Leave and availability are planning inputs, not an employee leave-request or leave-approval workflow (D-015–D-019).
-- The Head Nurse maintains per-shift qualification requirements; Admin maintains the qualification catalogue; Admin and Head Nurse may maintain employee qualification records and professional-role assignments (D-031, D-032, D-037).
+- The Head Nurse maintains per-shift qualification requirements; the shared qualification catalogue is fixed to the two replacement responsibilities; Admin and Head Nurse may maintain employee qualification records and professional-role assignments (D-032, D-037, D-056).
 - Shift edits, swaps, transfers, chains and replacements use the whole-roster constraints and preserve assignment history (D-023–D-025, D-041, D-044).
 
 ### Approved physical design
@@ -47,16 +47,16 @@ Table names, normalization, row versioning, constraints and the historical-recor
 | Q-008 | The approved pre-generation substitution activation inputs are resolved by D-048. The weekly boundary and hospital confirmation of its existing leave process remain open. Unexpected Head Nurse or registrar absences after publication are unresolved; do not infer that a reported absence activates qualification-based substitution. Leave-category exclusivity is recorded in D-049; unrelated parts of Q-008 remain open. |
 | Q-011 | Permissions to edit shift definitions, required roles, headcounts and substitute configuration remain unresolved. The tables are configurable; no application role is granted those permissions here. Existing approved qualification permissions remain as stated above. |
 | Q-013 | The shared numeric code is selected, but code issuance, storage, presentation, rotation and validation are unsettled. No code-storage table is proposed yet. |
-| Q-014 | Porter and registrar 40-hour weekly contracts are resolved in D-050, separately from D-044's 48 scheduled-hour limit. Other employees' contract hours, overtime, 12-hour payroll treatment, payment adjustments and the real-month benchmark remain open. |
+| Q-014 | Brancardier and registrar 40-hour weekly contracts are resolved in D-050, separately from D-044's 48 scheduled-hour limit. Other employees' contract hours, overtime, 12-hour payroll treatment, payment adjustments and the real-month benchmark remain open. |
 | Q-015 | Persist chain participants and their consent. Warning recipients and renewed consent/approval after later invalidation remain open. |
 | Q-016 | Store in-app notifications when their recipients are known. General publication-notice recipients and contents remain open. |
 | Q-017 | Head Doctor rule validation and live swap trials are evidence actions, not schema behavior. |
 
 ## Role and department relationships
 
-`users.application_role` is constrained to exactly `employee`, `head_nurse`, `head_doctor` or `admin`. There is no `application_roles` table and no permission matrix table. An account may be an Admin without an employee profile. Each roster employee has one linked user account and one `professional_roles` record. Professional roles are data such as assistant, nurse aide/care worker, porter, registrar or Head Nurse; they are not the application role.
+`users.application_role` is constrained to exactly `employee`, `head_nurse`, `head_doctor` or `admin`. There is no `application_roles` table and no permission matrix table. An account may be an Admin without an employee profile. Each roster employee has one linked user account and one `professional_roles` record. Professional roles are data such as assistant, nurse aide/care worker, Brancardier, registrar or Head Nurse; they are not the application role.
 
-`qualifications` are independent records. `employee_qualifications` is the many-to-many link from employees to qualifications. The initial data includes `head_nurse_substitute` and `registrar_substitute`; those strings are not enum values, professional roles or application roles. Assigning either qualification does not change the employee's other roles or permissions.
+`qualifications` are independent records. `employee_qualifications` is the many-to-many link from employees to qualifications. The initial data is fixed to `head_nurse_substitute` (`Înlocuitor asistentă șefă`) and `registrar_substitute` (`Înlocuitor registrator`) under D-056; those strings are not enum values, professional roles or application roles. Assigning either qualification does not change the employee's other roles or permissions.
 
 The system serves one department and has no separate teams. A `departments` table would add multi-department behavior the project does not require. Roster, shared qualification, holiday and notification records are scoped to this one department.
 
@@ -84,16 +84,17 @@ Conventions: `bigint generated by default as identity` is abbreviated `bigint PK
 - Relationships: one user may have zero or one employee profile; an Admin account may have none. User audit references elsewhere are many-to-one.
 - Indexes: unique email supports authentication; role index is not required for normal lookup but may support fixed-role account lists.
 - Lifecycle: do not delete accounts referenced by business records. Account deactivation/recovery policy remains outside this schema under Q-011. No personal access token table is needed for cookie sessions.
-- Knowledge: D-002, D-024, D-026–D-040; C-009; COM-06, FUN-23, HOSP-02. Slice 1.
+- Knowledge: D-002, D-024, D-026–D-040; C-010; COM-06, FUN-23, HOSP-02. Slice 1.
 
 #### `professional_roles` — roster roles
 
 - Columns: `id bigint PK`; `code varchar(64) NOT NULL`; `name text NOT NULL`; `created_at`, `updated_at`.
 - Keys/constraints: `UNIQUE (code)`; referenced role labels cannot be deleted while used.
+- Initial catalogue: `medic-sef` / Medic șef, `asistenta-sefa` / Asistentă șefă, `asistent-medical` / Asistent medical, `ingrijitor` / Îngrijitor, `brancardier` / Brancardier, `registrator` / Registrator, and `infirmier` / Infirmier. Codes are stable lowercase ASCII slugs of the Romanian labels.
 - Relationships: one role has many employees and staffing requirements.
 - Indexes: unique code and FK indexes.
 - Lifecycle: initial role records are configuration data. Permission to maintain this catalogue is not inferred under Q-011. Historical assignment rows retain the role code used at assignment time.
-- Knowledge: D-010, D-037; C-009; FUN-01, FUN-05, TW-07. Slice 2 / Slice 3.
+- Knowledge: D-010, D-037; C-010; FUN-01, FUN-05, TW-07. Slice 2 / Slice 3.
 
 #### `employees` — employee profile
 
@@ -102,16 +103,16 @@ Conventions: `bigint generated by default as identity` is abbreviated `bigint PK
 - Relationships: one employee has one user account and one current professional role; employee has many qualifications, contracts and roster inputs.
 - Indexes: unique user FK; `professional_role_id` for eligible staff lookup.
 - Lifecycle: profiles remain while assignments, attendance or payroll refer to them. Changing the professional role does not change `users.application_role`.
-- Knowledge: D-024, D-033, D-037; C-009; FUN-01, FUN-23, HOSP-02. Slice 2.
+- Knowledge: D-024, D-033, D-037; C-010; FUN-01, FUN-23, HOSP-02. Slice 2.
 
-#### `qualifications` — shared department qualification catalogue
+#### `qualifications` — fixed two-item department qualification catalogue (D-056)
 
 - Columns: `id bigint PK`; `code varchar(64) NOT NULL`; `name text NOT NULL`; `created_at`, `updated_at`.
 - Keys/constraints: `UNIQUE (code)`; seed rows `head_nurse_substitute` and `registrar_substitute` as ordinary rows, not enum values.
 - Relationships: many-to-many with employees; referenced by required and substitute qualification links on staffing requirements.
 - Indexes: unique code.
-- Lifecycle: referenced qualifications are retained; removing a catalogue entry means it cannot be hard-deleted. No expiry, evidence file or proficiency fields.
-- Knowledge: D-030–D-032, D-037, D-048; C-009; FUN-01, FUN-05, TW-07. Slice 2 / Slice 3.
+- Lifecycle: the two qualification rows are fixed seeder data; catalogue creation, rename and retirement are out of scope. Referenced rows are not hard-deleted. No expiry, evidence file or proficiency fields.
+- Knowledge: D-032, D-037, D-048, D-056; C-010; FUN-01, FUN-05, TW-07. Slice 2 / Slice 3.
 
 #### `employee_qualifications` — employee-to-qualification link
 
@@ -120,13 +121,13 @@ Conventions: `bigint generated by default as identity` is abbreviated `bigint PK
 - Relationships: employee↔qualification many-to-many.
 - Indexes: composite PK supports employee lookup; add index `(qualification_id, employee_id)` for eligible-candidate lookup.
 - Lifecycle: delete a current link only through an authorized qualification edit. No qualification-expiry or separate qualification-history table is proposed; immutable assignment snapshots preserve qualification codes held when each assignment was made.
-- Knowledge: D-030, D-031, D-037, D-048; FUN-01, TW-07. Slice 2.
+- Knowledge: D-030, D-037, D-048, D-056; FUN-01, TW-07. Slice 2.
 
 #### `employee_contracts` — contracted weekly hours
 
 - Columns: `id bigint PK`; `employee_id bigint NOT NULL`; `weekly_hours numeric(5,2) NOT NULL`; `effective_from date NOT NULL`; `effective_to date NULL`; `created_at`, `updated_at`.
 - Keys/constraints: `CHECK (weekly_hours > 0)`; `CHECK (effective_to IS NULL OR effective_to >= effective_from)`; partial unique index on `employee_id WHERE effective_to IS NULL` for one current contract; PostgreSQL GiST exclusion constraint on `(employee_id WITH =, daterange(effective_from, effective_to, '[]') WITH &&)` prevents any effective-period overlap, including concurrent inserts. This uses `btree_gist`.
-- Relationships: employee has dated contract records. The porter and registrar contract records use 40 weekly hours as confirmed by the project owner; these values are contract data, separate from D-044's 48-hour weekly scheduling ceiling.
+- Relationships: employee has dated contract records. The Brancardier and registrar contract records use 40 weekly hours as confirmed by the project owner; these values are contract data, separate from D-044's 48-hour weekly scheduling ceiling.
 - Indexes: `(employee_id, effective_from DESC)`; GiST exclusion index for period overlap; partial unique current-contract index.
 - Lifecycle: close an old row by setting `effective_to`, then insert a new row; do not overwrite past contract hours. The exclusion constraint also serializes conflicting period inserts at the database level. Do not infer that the scheduler must cap work at contract hours or how any excess affects payroll; those rules remain open under Q-014.
 - Knowledge: D-044, D-050, Q-014; FUN-02, COM-03. Slice 2.
@@ -140,7 +141,7 @@ Conventions: `bigint generated by default as identity` is abbreviated `bigint PK
 - Relationships: one definition may have zero or more immutable versions; the database does not require the first version to be created in the same transaction.
 - Indexes: unique code.
 - Lifecycle: do not delete a definition with versions or occurrences. Editing creates a version; it does not mutate referenced rows. Who may edit remains Q-011.
-- Knowledge: D-010, D-048; C-009; FUN-05, COM-03. Slice 3.
+- Knowledge: D-010, D-048; C-010; FUN-05, COM-03. Slice 3.
 
 #### `shift_definition_versions` — versioned schedule template
 
@@ -149,7 +150,7 @@ Conventions: `bigint generated by default as identity` is abbreviated `bigint PK
 - Relationships: one version may have zero or more staffing requirements and is referenced by zero or more dated occurrences.
 - Indexes: `(shift_definition_id, effective_from DESC)` to select the applicable version for a future occurrence.
 - Lifecycle: immutable after creation. New versions apply when creating future occurrences; already-created occurrences keep their version. Existing drafts change only through explicit user action. The values in D-010 become seed rows across the weekday/weekend-holiday configurations; exact configuration authorization remains Q-011.
-- Knowledge: D-010, D-012, D-017, D-048; C-009; FUN-05, FUN-06, HOSP-02. Slice 3.
+- Knowledge: D-010, D-012, D-017, D-048; C-010; FUN-05, FUN-06, HOSP-02. Slice 3.
 
 #### `shift_staffing_requirements` — role-specific requirement in a definition version
 
@@ -158,7 +159,7 @@ Conventions: `bigint generated by default as identity` is abbreviated `bigint PK
 - Relationships: one version may have zero or more role requirements; a requirement has `required_count` generated places when an occurrence is materialized. Optional designated employee supports the named Head Nurse/registrar place, and the count check ensures exactly one place, without equating professional and application roles.
 - Indexes: `(shift_definition_version_id, professional_role_id)`; `(designated_employee_id)` for schedule validation.
 - Lifecycle: immutable with its definition version. Retain the designated employee reference while any occurrence refers to the version. Permission to edit counts/designation remains Q-011.
-- Knowledge: D-010, D-032, D-048; C-009; FUN-05, TW-07. Slice 3.
+- Knowledge: D-010, D-032, D-048; C-010; FUN-05, TW-07. Slice 3.
 
 #### `shift_requirement_qualifications` — mandatory credentials for a requirement
 
@@ -167,7 +168,7 @@ Conventions: `bigint generated by default as identity` is abbreviated `bigint PK
 - Relationships: many-to-many between a role-specific staffing requirement and qualifications.
 - Indexes: composite PK plus `(qualification_id, shift_staffing_requirement_id)` for candidate validation.
 - Lifecycle: immutable with the shift-definition version. An empty set means no additional qualification requirement for that staffing requirement.
-- Knowledge: D-031–D-032, D-048; C-009; TW-07. Slice 3.
+- Knowledge: D-032, D-048, D-056; C-010; TW-07. Slice 3.
 
 #### `shift_requirement_substitute_qualifications` — eligibility, separate from activation
 
@@ -176,16 +177,16 @@ Conventions: `bigint generated by default as identity` is abbreviated `bigint PK
 - Relationships: each staffing requirement may list qualifications that make an employee eligible to substitute for its designated place.
 - Indexes: composite PK plus reverse `(qualification_id, shift_staffing_requirement_id)`.
 - Lifecycle: immutable with the definition version. The link proves eligibility only. Activation is computed from the designated employee's existing planned inputs: `Concediu`, `Liber`, `Eveniment` or declared unavailability for the applicable date. Without such an input, the designated employee occupies the place. Activation is not stored as a separate absence record and does not follow from the employee being unassigned. Both designated roles use this same activation rule (D-048).
-- Knowledge: D-032, D-048; C-009; Q-008; TW-07. Slice 3.
+- Knowledge: D-032, D-048; C-010; Q-008; TW-07. Slice 3.
 
-#### `shift_requirement_fallbacks` — D-010 porter fallback
+#### `shift_requirement_fallbacks` — D-010 Brancardier fallback
 
 - Columns: `source_requirement_id bigint NOT NULL`; `fallback_requirement_id bigint NOT NULL`; `shift_definition_version_id bigint NOT NULL`; `minimum_required_count smallint NOT NULL DEFAULT 2`.
 - Keys/constraints: `PRIMARY KEY (source_requirement_id)`; composite FKs `(source_requirement_id, shift_definition_version_id)` and `(fallback_requirement_id, shift_definition_version_id)` reference `shift_staffing_requirements (id, shift_definition_version_id)`, ensuring source and target belong to the same definition version; `CHECK (source_requirement_id <> fallback_requirement_id)`; `CHECK (minimum_required_count > 0)`.
-- Relationships: one unfilled porter requirement can raise the aide/care-worker requirement's effective count to the fallback minimum; it does not fill the porter requirement itself.
+- Relationships: one unfilled Brancardier requirement can raise the aide/care-worker requirement's effective count to the fallback minimum; it does not fill the Brancardier requirement itself.
 - Indexes: PK supports lookup by source; `(fallback_requirement_id, shift_definition_version_id)` supports target lookup.
-- Lifecycle: version-scoped through the two same-version requirement FKs. When the porter place is unfilled, the effective aide/care-worker count is the greater of its configured count and the fallback minimum of two. A higher configured count is not reduced and does not receive an extra place merely because it exceeds the initial D-010 baseline. The porter staffing place remains unfilled; the fallback does not satisfy porter coverage for shortage calculation or publication. D-014 therefore reports the porter vacancy and requires explicit Head Nurse confirmation to publish with it. This is a fixed, simple fallback relation, not the substitute-qualification relation or a generic expression/rule engine.
-- Knowledge: D-010, D-048; C-009; FUN-05. Slice 3.
+- Lifecycle: version-scoped through the two same-version requirement FKs. When the Brancardier place is unfilled, the effective aide/care-worker count is the greater of its configured count and the fallback minimum of two. A higher configured count is not reduced and does not receive an extra place merely because it exceeds the initial D-010 baseline. The Brancardier staffing place remains unfilled; the fallback does not satisfy Brancardier coverage for shortage calculation or publication. D-014 therefore reports the Brancardier vacancy and requires explicit Head Nurse confirmation to publish with it. This is a fixed, simple fallback relation, not the substitute-qualification relation or a generic expression/rule engine.
+- Knowledge: D-010, D-048; C-010; FUN-05. Slice 3.
 
 ```mermaid
 erDiagram
@@ -211,7 +212,7 @@ Diagram labels: `SHIFT_DEF` = `shift_definitions`; `SHIFT_VERSION` = `shift_defi
 - Relationships: one roster month may have zero or more dated shifts and employee planning inputs.
 - Indexes: unique month lookup; `(status, month_start)` for management lists.
 - Lifecycle: publish the month atomically; increment `revision` when draft content changes so stale shortage confirmation can be rejected. Published roster state is retained. Q-003 leaves cross-month overnight ownership unresolved.
-- Knowledge: D-013, D-014, D-048; C-009; FUN-08, FUN-20–22. Slice 10.
+- Knowledge: D-013, D-014, D-048; C-010; FUN-08, FUN-20–22. Slice 10.
 
 #### `shift_occurrences` — dated shift interval
 
@@ -220,7 +221,7 @@ Diagram labels: `SHIFT_DEF` = `shift_definitions`; `SHIFT_VERSION` = `shift_defi
 - Relationships: one occurrence belongs to one roster and one immutable definition version; it may have zero or more materialized staffing places.
 - Indexes: `(roster_month_id, starts_at)`; `(starts_at, ends_at)` for time-window queries.
 - Lifecycle: interval is stored as timezone-aware instants; local display and calendar calculations use Europe/Bucharest. It keeps its original definition version. Do not impose a month-boundary assignment rule until Q-003 is answered.
-- Knowledge: D-010, D-017, D-044, D-048; C-009; FUN-05, FUN-22, TW-03–06. Slice 3 / Slice 10.
+- Knowledge: D-010, D-017, D-044, D-048; C-010; FUN-05, FUN-22, TW-03–06. Slice 3 / Slice 10.
 
 #### `shift_occurrence_staffing_requirements` — occurrence-specific required-count snapshot
 
@@ -228,8 +229,8 @@ Diagram labels: `SHIFT_DEF` = `shift_definitions`; `SHIFT_VERSION` = `shift_defi
 - Keys/constraints: composite FKs `(shift_occurrence_id, shift_definition_version_id)` and `(shift_staffing_requirement_id, shift_definition_version_id)` ensure the occurrence and configured requirement use the same version; `UNIQUE (shift_occurrence_id, shift_staffing_requirement_id)`; `CHECK (effective_required_count > 0)`.
 - Relationships: one occurrence may snapshot zero or more configured requirements; each snapshot belongs to exactly one occurrence and one requirement from its version. A snapshot has zero or more staffing places.
 - Indexes: unique occurrence/requirement index; `(shift_staffing_requirement_id, shift_definition_version_id)` and `(shift_occurrence_id, shift_definition_version_id)` support the composite FKs.
-- Lifecycle: initialize `effective_required_count` from the version's configured `required_count`. During roster generation or an explicit draft edit, if the weekday-morning porter place has no assignee, set the linked aide/care-worker count to `GREATEST(configured_count, fallback.minimum_required_count)`. Materialize places against this snapshot. Draft edits update the snapshot and places in one roster-revision transaction; publication freezes the resulting count. The fallback changes aide staffing only and never satisfies the separate porter requirement.
-- Knowledge: D-010, D-014, D-048; C-009; Q-011; FUN-05, FUN-08. Slice 3 / Slice 10.
+- Lifecycle: initialize `effective_required_count` from the version's configured `required_count`. During roster generation or an explicit draft edit, if the weekday-morning Brancardier place has no assignee, set the linked aide/care-worker count to `GREATEST(configured_count, fallback.minimum_required_count)`. Materialize places against this snapshot. Draft edits update the snapshot and places in one roster-revision transaction; publication freezes the resulting count. The fallback changes aide staffing only and never satisfies the separate Brancardier requirement.
+- Knowledge: D-010, D-014, D-048; C-010; Q-011; FUN-05, FUN-08. Slice 3 / Slice 10.
 
 #### `shift_staffing_places` — independently assignable position
 
@@ -238,7 +239,7 @@ Diagram labels: `SHIFT_DEF` = `shift_definitions`; `SHIFT_VERSION` = `shift_defi
 - Relationships: each place belongs to exactly one occurrence-specific requirement snapshot; a place has zero or more historical assignment rows and at most one current holder. The generation transaction creates numbered places `1..effective_required_count`.
 - Indexes: unique snapshot/place-number index supports coverage counts and the snapshot FK.
 - Lifecycle: place rows are generated from the selected version. Reconfiguration does not mutate published places. Current vacancies are represented by no current assignment row.
-- Knowledge: D-010, D-023, D-048; C-009; FUN-05–08, FUN-14. Slice 3 / Slice 8.
+- Knowledge: D-010, D-023, D-048; C-010; FUN-05–08, FUN-14. Slice 3 / Slice 8.
 
 #### `employee_roster_inputs` — date-specific availability and planned leave
 
@@ -247,7 +248,7 @@ Diagram labels: `SHIFT_DEF` = `shift_definitions`; `SHIFT_VERSION` = `shift_defi
 - Relationships: employee has zero or more date-specific input rows in a roster month; each row is one typed planning input recorded by the Head Nurse.
 - Indexes: `(roster_month_id, input_date, input_kind)` for generation; `(employee_id, input_date)` for eligibility and monthly payroll calculations.
 - Lifecycle: rows are inputs before monthly generation. `Concediu`, `Liber` and `Eveniment` are mutually exclusive per employee/calendar date at both database and application validation levels. `declared_unavailability` remains a separate input category and is excluded from that leave-category uniqueness rule. Any one of these four conditions activates the approved designated-role substitution rule. Preserve the categories separately; no new payroll or working-hour behavior is inferred. These are the existing planned leave/availability concepts, not a separate substitute-absence mechanism. Availability edit permissions follow D-016/D-018; no new permission is granted.
-- Knowledge: D-015–D-019, D-048–D-049; C-009; Q-008; FUN-03/04, HOSP-03/04. Slice 4.
+- Knowledge: D-015–D-019, D-048–D-049; C-010; Q-008; FUN-03/04, HOSP-03/04. Slice 4.
 
 #### `employee_shift_preferences` — preferred shift types
 
@@ -256,7 +257,7 @@ Diagram labels: `SHIFT_DEF` = `shift_definitions`; `SHIFT_VERSION` = `shift_defi
 - Relationships: an employee may express preferences for a reusable shift definition on a date; a later definition version retains the same preference target.
 - Indexes: `(roster_month_id, preference_date, employee_id)` for generation; `(shift_definition_id, preference_date)` for definition-based preference lookup and FK actions.
 - Lifecycle: update/remove as planning input before generation. Preferences refer to the stable reusable definition, not an implementation version; no priority or scoring is stored because preference weighting is not specified.
-- Knowledge: D-016, D-018; C-009; FUN-03/06. Slice 4.
+- Knowledge: D-016, D-018; C-010; FUN-03/06. Slice 4.
 
 #### `assignment_history` — current and past holders for each place
 
@@ -265,7 +266,7 @@ Diagram labels: `SHIFT_DEF` = `shift_definitions`; `SHIFT_VERSION` = `shift_defi
 - Relationships: one staffing place has zero or more chronological holders; an employee can hold many assignments over time. `eligibility_snapshot` has the shape `{"professional_role_code":"...","qualification_codes":["..."]}` and stores the role and qualification codes held at assignment time; it is immutable evidence, not the current source for eligibility checks.
 - Indexes: partial current-holder unique index; GiST exclusion index for current interval conflicts; `(employee_id, valid_from DESC)`; `(shift_staffing_place_id, valid_from DESC)`.
 - Lifecycle: changes close the current row and insert a new row in one transaction. Historical rows and their eligibility snapshots are append-only and never deleted. The snapshot contains only role and qualification codes, not a second employee profile or permission record. `reason` records why each changed assignment changed; the initial assignment is not a change. Current eligibility uses current employee records.
-- Knowledge: D-023–D-025, D-029, D-041, D-048; C-009; FUN-07, FUN-14/15. Slice 8 / Slices 11–13.
+- Knowledge: D-023–D-025, D-029, D-041, D-048; C-010; FUN-07, FUN-14/15. Slice 8 / Slices 11–13.
 
 ```mermaid
 erDiagram
@@ -295,7 +296,7 @@ Diagram labels: `ROSTER` = `roster_months`; `OCCURRENCE` = `shift_occurrences`; 
 - Relationships: one offer references the assignment offered and may receive zero or more proposals.
 - Indexes: `(status, created_at)` for the marketplace; `(named_recipient_employee_id, status)`; offered assignment index.
 - Lifecycle: an offer never changes the assignment itself. Close on approval, withdrawal, expiry or invalidation; exact lifecycle events remain in the proposal record. D-041 expires unapproved changes at affected shift start.
-- Knowledge: D-023, D-025, D-041; C-009; FUN-09–14. Slice 11.
+- Knowledge: D-023, D-025, D-041; C-010; FUN-09–14. Slice 11.
 
 #### `shift_change_proposals` — one candidate response to an offer
 
@@ -304,7 +305,7 @@ Diagram labels: `ROSTER` = `roster_months`; `OCCURRENCE` = `shift_occurrences`; 
 - Relationships: one offer may have zero or more proposals; a proposal may have zero or more participant, leg and consent rows while being assembled.
 - Indexes: `(offer_id, status)`; `(proposed_by_employee_id, submitted_at DESC)`; partial unique pending proposal index.
 - Lifecycle: proposal rows retain decisions and cannot be deleted. A well-formed conflict returns 409 and does not create a pending proposal.
-- Knowledge: D-023–D-025, D-041; C-009; FUN-09–14, TECH-04. Slice 11.
+- Knowledge: D-023–D-025, D-041; C-010; FUN-09–14, TECH-04. Slice 11.
 
 #### `shift_change_participants` — proposal participants and consent
 
@@ -313,7 +314,7 @@ Diagram labels: `ROSTER` = `roster_months`; `OCCURRENCE` = `shift_occurrences`; 
 - Relationships: proposal↔employee many-to-many; a proposal may have zero or more participants before submission.
 - Indexes: employee index for inbox and consent checks.
 - Lifecycle: retain consent time with proposal history. Every participant in a chain must consent before Head Nurse approval. Q-015 still governs renewed consent after later invalidation.
-- Knowledge: D-025, Q-015; C-009; TW-01/02/09. Slice 12.
+- Knowledge: D-025, Q-015; C-010; TW-01/02/09. Slice 12.
 
 #### `shift_change_legs` — staffing places changed by a proposal
 
@@ -322,7 +323,7 @@ Diagram labels: `ROSTER` = `roster_months`; `OCCURRENCE` = `shift_occurrences`; 
 - Relationships: a proposal may have zero or more assignment legs before submission; a direct swap uses two place changes, a transfer one, and a chain has changes across its participants.
 - Indexes: `(shift_staffing_place_id)` for conflict/locking and FK indexes.
 - Lifecycle: immutable after submission; approval applies all legs atomically to `assignment_history`. The application enforces the maximum of three participants and validates every link and resulting roster.
-- Knowledge: D-023–D-025, D-044; C-009; TW-01–07, TECH-01/04. Slice 11 / Slice 12.
+- Knowledge: D-023–D-025, D-044; C-010; TW-01–07, TECH-01/04. Slice 11 / Slice 12.
 
 #### `reported_absences` — reported inability to work an assignment
 
@@ -331,7 +332,7 @@ Diagram labels: `ROSTER` = `roster_months`; `OCCURRENCE` = `shift_occurrences`; 
 - Relationships: one assignment holder can have a reported absence; a report may have replacement chains.
 - Indexes: unique assignment FK; `(recorded_at DESC)` for review.
 - Lifecycle: record the report for attendance/payroll. It does not start a replacement chain automatically. This table is not used to activate Head Nurse/registrar substitution; those use pre-generation roster inputs.
-- Knowledge: D-025, D-029; C-009; FUN-15. Slice 13.
+- Knowledge: D-025, D-029; C-010; FUN-15. Slice 13.
 
 #### `replacement_chains` — persistent ordered search for emergency cover
 
@@ -340,7 +341,7 @@ Diagram labels: `ROSTER` = `roster_months`; `OCCURRENCE` = `shift_occurrences`; 
 - Relationships: one report may have zero or more sequential chains; one chain may have zero or more ordered offers.
 - Indexes: `(status, started_at)` for workers; report FK.
 - Lifecycle: persist state across worker restart. A later search is a new chain. The Head Nurse starts it separately from reporting absence.
-- Knowledge: D-025; C-009; FUN-15, TECH-05. Slice 13.
+- Knowledge: D-025; C-010; FUN-15, TECH-05. Slice 13.
 
 #### `replacement_offers` — one ordered candidate offer
 
@@ -349,7 +350,7 @@ Diagram labels: `ROSTER` = `roster_months`; `OCCURRENCE` = `shift_occurrences`; 
 - Relationships: chain has ordered candidate offers; each candidate may receive multiple offers over time.
 - Indexes: `(status, deadline_at)` for timeout processing; `(candidate_employee_id, status)`.
 - Lifecycle: unanswered offers expire after 10 minutes; at most one offer is active per chain. A final approval revalidates the candidate before updating assignment history.
-- Knowledge: D-025, D-044; C-009; FUN-15, TECH-05. Slice 13.
+- Knowledge: D-025, D-044; C-010; FUN-15, TECH-05. Slice 13.
 
 ```mermaid
 erDiagram
@@ -370,7 +371,7 @@ erDiagram
     EMPLOYEE ||--o{ REPLACEMENT_OFFER : candidate
 ```
 
-Diagram labels: `ASSIGNMENT` = `assignment_history`; `OFFER` = `shift_change_offers`; `EMPLOYEE` = `employees`; `PROPOSAL` = `shift_change_proposals`; `PARTICIPANT` = `shift_change_participants`; `LEG` = `shift_change_legs`; `PLACE` = `shift_staffing_places`; `ABSENCE` = `reported_absences`; `CHAIN` = `replacement_chains`; `REPLACEMENT_OFFER` = `replacement_offers`. It omits the absence reporter, proposal reviewer and chain-starter audit-user foreign keys. Proposal participants, legs and replacement offers may be empty while a workflow is being built; the application validates completeness at submission or approval.
+Diagram labels: `ASSIGNMENT` = `assignment_history`; `OFFER` = `shift_change_offers`; `EMPLOYEE` = `employees`; `PROPOSAL` = `shift_change_proposals`; `PARTICIPANT` = `shift_change_participants`; `LEG` = `shift_change_legs`; `PLACE` = `shift_staffing_places`; `ABSENCE` = `reported_absences`; `CHAIN` = `replacement_chains`; `REPLACEMENT_OFFER` = `replacement_offers`. It omits the absence reBrancardier, proposal reviewer and chain-starter audit-user foreign keys. Proposal participants, legs and replacement offers may be empty while a workflow is being built; the application validates completeness at submission or approval.
 
 ### Attendance, payroll and in-app notification — Slices 14–15
 
@@ -381,7 +382,7 @@ Diagram labels: `ASSIGNMENT` = `assignment_history`; `OFFER` = `shift_change_off
 - Relationships: one assignment holder has zero or one attendance record.
 - Indexes: assignment unique index; time indexes for month reporting.
 - Lifecycle: correction authority is Head Nurse (D-028), but missed-clock-out estimation, audit detail and correction workflow remain Q-006. No estimate flag, code secret or correction reason policy is specified here.
-- Knowledge: D-021, D-028, D-042–D-043; C-009; FUN-16/17, HOSP-05. Slice 14.
+- Knowledge: D-021, D-028, D-042–D-043; C-010; FUN-16/17, HOSP-05. Slice 14.
 
 #### `payroll_reports` — monthly calculation and Head Doctor approval
 
@@ -390,7 +391,7 @@ Diagram labels: `ASSIGNMENT` = `assignment_history`; `OFFER` = `shift_change_off
 - Relationships: one report may have zero or more employee summary lines; Head Doctor approval is recorded on the report.
 - Indexes: unique roster month; status/date for workflow list.
 - Lifecycle: report values are snapshots used for review; do not overwrite an approved report. Regeneration/version history can be added if approved workflow requires it. This table does not add payment or deduction records.
-- Knowledge: D-013, D-021–D-022; C-009; FUN-17–19, HOSP-01/05. Slice 15.
+- Knowledge: D-013, D-021–D-022; C-010; FUN-17–19, HOSP-01/05. Slice 15.
 
 #### `payroll_report_lines` — planned/actual employee totals
 
@@ -399,7 +400,7 @@ Diagram labels: `ASSIGNMENT` = `assignment_history`; `OFFER` = `shift_change_off
 - Relationships: one report has one line per included employee.
 - Indexes: report FK; employee FK.
 - Lifecycle: snapshot preserves reviewed values. No premium amount, overtime total, 12-hour payroll conversion or payment/deduction field is proposed while Q-014 remains open. Leave input categories remain available to approved calculations.
-- Knowledge: D-012, D-021–D-022; C-009; FUN-17–19, HOSP-01/05. Slice 15.
+- Knowledge: D-012, D-021–D-022; C-010; FUN-17–19, HOSP-01/05. Slice 15.
 
 #### `user_notifications` — persisted in-app notifications
 
@@ -408,7 +409,7 @@ Diagram labels: `ASSIGNMENT` = `assignment_history`; `OFFER` = `shift_change_off
 - Relationships: one user has many notifications.
 - Indexes: `(recipient_user_id, read_at, created_at DESC)` for inbox retrieval.
 - Lifecycle: Reverb delivers changes in real time; this table stores in-app records. Only notifications with approved recipients/content are emitted. Q-015/Q-016 still restrict unspecified warning/publication notifications.
-- Knowledge: D-003, D-023–D-025; C-009; FUN-08/11/15, TECH-03, Q-015/Q-016. Slices 10–13.
+- Knowledge: D-003, D-023–D-025; C-010; FUN-08/11/15, TECH-03, Q-015/Q-016. Slices 10–13.
 
 #### `legal_holidays` — dates excluded from workday caps
 
@@ -417,7 +418,7 @@ Diagram labels: `ASSIGNMENT` = `assignment_history`; `OFFER` = `shift_change_off
 - Relationships: read by calendar/roster calculations; no employee or shift FK.
 - Indexes: PK supports date lookup.
 - Lifecycle: seed/maintain date records from the applicable legal calendar. The data source and maintainer are not assigned a new application permission by this proposal.
-- Knowledge: D-010, D-044; C-009; TW-06. Slice 7.
+- Knowledge: D-010, D-044; C-010; TW-06. Slice 7.
 
 ```mermaid
 erDiagram
@@ -444,7 +445,7 @@ The weekday/weekend shift definitions are reusable. Each definition version stor
 
 `shift_requirement_substitute_qualifications` answers **who is eligible**. The pre-generation `employee_roster_inputs` answer **whether the designated employee is unavailable for that shift**. The validator uses those independently: for both the designated Head Nurse and registrar, when the relevant recorded input is `concediu`, `liber`, `eveniment` or `declared_unavailability`, a candidate with the corresponding qualification may fill the place if that candidate is also available and passes all approved rules. Without one of those unavailability inputs, the designated person must occupy the place, regardless of substitute-qualified staff. Being unassigned never enables substitution. No separate absence record is created for this decision.
 
-If no eligible substitute exists, the place remains a shortage. The porter fallback is represented independently by `shift_requirement_fallbacks`: when the porter place is unfilled, the effective nurse aide/care worker count is at least two, while any higher configured count is preserved. It does not use a substitute qualification and does not satisfy the separate porter requirement. The porter vacancy remains on D-014's publication shortage list; the Head Nurse may publish with it only after explicit confirmation.
+If no eligible substitute exists, the place remains a shortage. The Brancardier fallback is represented independently by `shift_requirement_fallbacks`: when the Brancardier place is unfilled, the effective nurse aide/care worker count is at least two, while any higher configured count is preserved. It does not use a substitute qualification and does not satisfy the separate Brancardier requirement. The Brancardier vacancy remains on D-014's publication shortage list; the Head Nurse may publish with it only after explicit confirmation.
 
 An unexpected Head Nurse or registrar absence reported after publication is not a new activation input under D-048. The existing reported-absence/replacement-chain workflow remains applicable, but whether a substitute qualification can be used in that post-publication case is unresolved under Q-008. This proposal assigns no new trigger or fallback behavior.
 
@@ -454,7 +455,7 @@ Each assignment belongs to exactly one `shift_staffing_place`; a shift with seve
 
 ### API responses
 
-Roster and shift responses should represent `staffing_requirements[]`; each configured requirement includes one professional role, configured count, required qualification names and its occurrence-specific `effective_required_count` and `places[]`. A place reports its assignment or vacancy and its eligible substitute qualifications. When the porter fallback applies, the effective aide count is reported separately from the still-unfilled porter place; publication shortage details include that porter vacancy. Generation, publication shortages, manual staffing edits, swaps, transfers, chains and emergency replacements refer to place IDs. Employee-facing payloads still expose only the approved colleague fields. No `shift.required_professional_role` singular field should represent an entire multi-role shift.
+Roster and shift responses should represent `staffing_requirements[]`; each configured requirement includes one professional role, configured count, required qualification names and its occurrence-specific `effective_required_count` and `places[]`. A place reports its assignment or vacancy and its eligible substitute qualifications. When the Brancardier fallback applies, the effective aide count is reported separately from the still-unfilled Brancardier place; publication shortage details include that Brancardier vacancy. Generation, publication shortages, manual staffing edits, swaps, transfers, chains and emergency replacements refer to place IDs. Employee-facing payloads still expose only the approved colleague fields. No `shift.required_professional_role` singular field should represent an entire multi-role shift.
 
 ## Dec 13 minimum coherent product subset
 
@@ -510,10 +511,10 @@ These tests belong with the relevant implementation slices; they are design acce
 - Reject a staffing place whose occurrence and requirement use different definition versions, and reject a place number greater than its requirement count.
 - Change a definition to a new version. A newly created occurrence uses the new version; an already-created draft and a published occurrence retain their old version and place counts. An existing draft changes only after an explicit edit.
 - Confirm D-010 counts live in seed/config rows. Editing those rows through an unauthorized role is denied; which role is authorized for counts/definition edits must first be decided under Q-011.
-- Confirm the porter fallback raises a configured aide count of one to an effective count of two when the porter place is unfilled, and preserves a configured count already above two; the generated second aide place passes the place-count trigger.
-- Reject a fallback whose porter source and aide target requirements belong to different shift-definition versions.
-- With the porter unfilled and two aide places covered, include the porter vacancy in publication shortages; publication remains blocked until explicit Head Nurse confirmation under D-014.
-- Seed 40-hour weekly contracts for the porter and registrar, and verify those contract values remain distinct from the 48-hour scheduled-hours limit. Do not infer that contract hours are an additional schedule cap or determine payroll treatment.
+- Confirm the Brancardier fallback raises a configured aide count of one to an effective count of two when the Brancardier place is unfilled, and preserves a configured count already above two; the generated second aide place passes the place-count trigger.
+- Reject a fallback whose Brancardier source and aide target requirements belong to different shift-definition versions.
+- With the Brancardier unfilled and two aide places covered, include the Brancardier vacancy in publication shortages; publication remains blocked until explicit Head Nurse confirmation under D-014.
+- Seed 40-hour weekly contracts for the Brancardier and registrar, and verify those contract values remain distinct from the 48-hour scheduled-hours limit. Do not infer that contract hours are an additional schedule cap or determine payroll treatment.
 - Concurrently insert overlapping employee contracts and confirm the PostgreSQL exclusion constraint rejects the overlap; allow adjacent non-overlapping periods.
 
 ### Designated-role substitution — Slice 4 / Slice 5 / Slice 8 / Slices 11–13
@@ -541,12 +542,12 @@ For both roles also verify:
 - Confirm `declared_unavailability` remains a separate input, is not included in the three-category exclusivity check, and independently activates substitution.
 - An unexpected post-publication Head Nurse or registrar absence does not gain an inferred qualification-substitution trigger; test behavior only after Q-008's remaining case is resolved.
 
-### Porter fallback — Slice 3 / Slice 5
+### Brancardier fallback — Slice 3 / Slice 5
 
-- When weekday shift 1 has a porter assigned, keep the configured aide/care worker count.
-- When its porter place is unfilled, require two aide/care worker places.
-- The additional aide place does not fill the porter place or clear its publication shortage; verify explicit publication confirmation is required.
-- Aide/care worker places do not satisfy the porter place; the fallback does not use either substitute qualification.
+- When weekday shift 1 has a Brancardier assigned, keep the configured aide/care worker count.
+- When its Brancardier place is unfilled, require two aide/care worker places.
+- The additional aide place does not fill the Brancardier place or clear its publication shortage; verify explicit publication confirmation is required.
+- Aide/care worker places do not satisfy the Brancardier place; the fallback does not use either substitute qualification.
 
 ### Other boundaries
 
@@ -572,9 +573,9 @@ For both roles also verify:
 | D-026–D-040 | Account provisioning, fixed role duties, employee roles and qualification permissions. |
 | D-041–D-044 | Expiry, attendance-code prototype and whole-roster rest/hour constraints. |
 | D-045–D-048 | Confirmed screen inventory, production roster seed, design identity and versioned multi-role staffing/substitution. |
-| C-009 | Current API contract for auth roles, multi-role staffing, conditional substitution, place-level payloads and statuses. |
+| C-010 | Current API contract for roles, staffing, substitution, staff profiles, qualifications and contract-hour statuses. |
 | Q-003, Q-006, Q-008, Q-011, Q-013–Q-017 | Remaining month, attendance, permission, payroll, chain-notice and evidence boundaries. Q-008's substitution clarification is recorded; unrelated parts remain open. |
-| `INTERVIEW.md:18-58,72-103,118-127,160-198,252-268` | Interviewed shift patterns, staffing, substitutes, porter fallback, time rules, swaps, emergency cover and payroll input. |
+| `INTERVIEW.md:18-58,72-103,118-127,160-198,252-268` | Interviewed shift patterns, staffing, substitutes, Brancardier fallback, time rules, swaps, emergency cover and payroll input. |
 | `docs/API.md`, `docs/agents/BUSINESS-RULES.md` | Endpoint visibility, error behavior, assignment history, approval and whole-roster constraints. |
 | `backend/database/migrations/` | The deployed users migration, Laravel framework tables, and the implemented Slice 1, Subplan 1 role and eight-table migrations. |
 | `docs/design/DESIGN.md`, `docs/design/registry.yaml` | Approved screen inventory/visual guardrails; design references do not grant database permissions. |

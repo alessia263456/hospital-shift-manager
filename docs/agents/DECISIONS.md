@@ -16,7 +16,6 @@
 - D-007 · Automated release from main
 - D-008 · Key-only public SSH deployment access
 - D-009 · Owner-controlled releases with automatic deployment
-- D-010 · Department shift patterns and staffing baseline
 - D-012 · Monthly shift premium eligibility
 - D-013 · Department roster and timesheet responsibilities
 - D-014 · Reconfirm changed publication shortages
@@ -35,7 +34,7 @@
 - D-028 · Head Nurse corrects attendance records
 - D-029 · Head Nurse records reported absences
 - D-030 · Admin maintains employee qualification records
-- D-031 · Admin maintains the shared qualification list
+- D-056 · Fixed department qualification catalogue
 - D-032 · Head Nurse maintains shift qualification requirements
 - D-033 · Head Nurse, Head Doctor and Admin view employee directory
 - D-034 · Admin resets Head Nurse and Head Doctor passwords
@@ -52,12 +51,12 @@
 - D-045 · Confirmed screen inventory and role-responsive experience
 - D-046 · Initialize the anonymized roster with a dedicated production seed script
 - D-047 · Powder Blue & Deep Blue visual identity
-- D-048 · Configurable versioned multi-role shift staffing and conditional substitution
 - D-049 · Mutually exclusive planned leave categories
-- D-050 · Porter and registrar contracted weekly hours
 - D-051 · Application password policy and Argon2id hashing
 - D-052 · Dedicated acceptance account provisioning commands
 - D-053 · Temporary exception for Laravel file-validation advisory metadata
+- D-054 · Admin maintains contracted weekly hours
+- D-055 · Brancardier professional role naming
 
 ## D-001 · Standalone frontend and REST backend
 - **Status:** approved
@@ -138,15 +137,6 @@
 - **Why:** Satisfy the automatic deployment requirement while retaining owner control of intended releases through PR review.
 - **Evidence:** Project owner's explicit final decision on 2026-12-06; read-only GitHub API verification confirmed no required reviewer, `main`-only Environment deployment policy and disabled administrator bypass.
 - **Source:** user · confidence high
-
-## D-010 · Department shift patterns and staffing baseline
-- **Status:** approved
-- **Date:** 2026-12-07
-- **Confirmed:** 2026-12-07
-- **Rule:** Use three 8-hour shifts on weekdays (07:00–15:00, 15:00–23:00, 23:00–07:00) and two 12-hour shifts on weekends and public holidays (07:00–19:00, 19:00–07:00). Apply the department's stated minimum coverage: weekday shift 1 has three assistants plus a Head Nurse, one nurse aide/care worker, one porter and one registrar; weekday shifts 2 and 3 each have one assistant and one nurse aide/care worker; each weekend/holiday shift has one assistant and one nurse aide/care worker. The weekday morning shift requires Head Nurse coverage (the Head Nurse or one substitute) and registrar coverage (the registrar or one substitute). If no porter is assigned on weekday shift 1, assign two nurse aides/care workers. The Head Doctor stated that the listed scheduling rules are mandatory.
-- **Why:** The department's real shift pattern and minimum coverage are inputs to assisted scheduling and validation.
-- **Evidence:** Head Doctor interview, `INTERVIEW.md:17-19,45-57,96-102`; the 19:00–07:00 end time was clarified by the project owner on 2026-12-07.
-- **Source:** user-confirmed hospital requirements · confidence high
 
 ## D-012 · Monthly shift premium eligibility
 - **Status:** approved
@@ -310,20 +300,20 @@
 - **Evidence:** Project owner's answer C to question 98 on 2026-12-08.
 - **Source:** user · confidence high
 
-## D-031 · Admin maintains the shared qualification list
+## D-056 · Fixed department qualification catalogue
 - **Status:** approved
-- **Date:** 2026-12-08
-- **Confirmed:** 2026-12-08
-- **Rule:** The `admin` application role may maintain the shared department qualification list used by employee qualification records and shift qualification requirements. This decision does not determine who maintains the qualifications required by individual shifts.
-- **Why:** The project owner selected Admin to maintain the shared qualification list, extending the existing Admin permission to maintain employee qualification records (D-030).
-- **Evidence:** Project owner's answer A to question 99 on 2026-12-08.
+- **Date:** 2026-12-11
+- **Confirmed:** 2026-12-11
+- **Rule:** Keep the shared department qualification catalogue fixed to exactly two seeded entries: `head_nurse_substitute` named `Înlocuitor asistentă șefă` and `registrar_substitute` named `Înlocuitor registrator`. Do not provide catalogue creation, rename or retirement management. Admin and Head Nurse may still assign or change these qualifications on employee records under D-037; the Head Nurse may maintain shift qualification requirements under D-032.
+- **Why:** The project owner limited Slice 2 to the two current replacement responsibilities and excluded dynamic catalogue management.
+- **Evidence:** Project owner's explicit approval of the fixed two-item catalogue replacing D-031 on 2026-12-11.
 - **Source:** user · confidence high
 
 ## D-032 · Head Nurse maintains shift qualification requirements
 - **Status:** approved
 - **Date:** 2026-12-08
-- **Confirmed:** 2026-12-08
-- **Rule:** The `head_nurse` application role may maintain the qualification requirements for individual shifts. Admin continues to maintain the shared department qualification list under D-031.
+- **Confirmed:** 2026-12-11
+- **Rule:** The `head_nurse` application role may maintain the qualification requirements for individual shifts using the fixed shared qualification catalogue under D-056.
 - **Why:** The project owner selected the Head Nurse for this permission, which is tied to operational roster management.
 - **Evidence:** Project owner's answer A to question 100 on 2026-12-08.
 - **Source:** user · confidence high
@@ -367,8 +357,8 @@
 ## D-037 · Admin and Head Nurse maintain employee professional roles and qualifications
 - **Status:** approved
 - **Date:** 2026-12-08
-- **Confirmed:** 2026-12-08
-- **Rule:** Both the `admin` and `head_nurse` application roles may assign or change an employee's professional role and qualification records. This does not change Admin's authority to maintain the shared department qualification list (D-031) or the Head Nurse's authority to maintain qualification requirements for individual shifts (D-032).
+- **Confirmed:** 2026-12-11
+- **Rule:** Both the `admin` and `head_nurse` application roles may assign or change an employee's professional role and qualification records. Assignments use the fixed shared catalogue under D-056; the Head Nurse may maintain qualification requirements for individual shifts under D-032.
 - **Why:** The project owner selected both roles to maintain these employee records.
 - **Evidence:** Project owner's answer to question 105 and clarification on 2026-12-08.
 - **Source:** user · confidence high
@@ -463,15 +453,6 @@
 - **Evidence:** Project owner's explicit approval of the Powder Blue & Deep Blue palette and plan on 2026-12-09.
 - **Source:** user · confidence high
 
-## D-048 · Configurable versioned multi-role shift staffing and conditional substitution
-- **Status:** approved
-- **Date:** 2026-12-09
-- **Confirmed:** 2026-12-09
-- **Rule:** Represent one dated shift occurrence as one time interval with one or more staffing requirements. Each requirement identifies one professional role, required count, required qualifications and applicable substitute qualifications, and expands into independently assignable places. Store reusable shift definitions as immutable versions. D-010's patterns and counts are initial configuration data, not hardcoded staffing logic. A dated occurrence remains tied to the version used when created; changing configuration creates a new version for future occurrences and does not silently alter existing or published rosters. A change to an existing draft occurrence must be explicit. The designated Head Nurse and designated registrar must each fill their respective day-shift places unless a recorded `Concediu`, `Liber`, `Eveniment` or declared-unavailability input makes that employee unavailable for the applicable shift. Substitution eligibility is represented separately by qualifications: `head_nurse_substitute` and `registrar_substitute`. Only when the corresponding designated employee is unavailable under one of those recorded inputs may an employee with the matching substitute qualification fill that place. Being unassigned is not an activation condition. The substitute must also be available and satisfy all other approved scheduling constraints. If no eligible substitute exists, report a staffing shortage. Preserve the leave/unavailability input category for its existing payroll and working-hour treatment. Do not add a separate absence mechanism for these substitutions. If no porter is assigned on weekday shift 1, require two nurse aides/care workers through a separate staffing fallback, not substitution. Keep exactly four fixed application roles; the roles allowed to edit shift definitions and staffing counts remain subject to Q-011. The Admin maintains the shared qualification list; the Head Nurse maintains per-shift qualification requirements; Admin and Head Nurse may maintain employee qualification records, as already approved. Do not add a generic rule engine, qualification expiry, documents or proficiency levels.
-- **Why:** The staffing baseline includes several professional roles in one dated shift. Versioned configuration supports authorized changes while preserving existing roster meaning, and the substitution gate prevents a qualified substitute from displacing a present designated employee.
-- **Evidence:** Project owner's explicit clarifications on 2026-12-09, read with D-010, D-015–D-019, D-031–D-032, D-037 and Q-008.
-- **Source:** user · confidence high
-
 ## D-049 · Mutually exclusive planned leave categories
 - **Status:** approved
 - **Date:** 2026-12-09
@@ -479,15 +460,6 @@
 - **Rule:** An employee may have at most one of `Concediu`, `Liber` or `Eveniment` recorded for the same calendar date. Declared unavailability remains a separate input category and is not included in this mutual-exclusion rule. Preserve the categories and their existing payroll and working-hour implications; this decision adds no payroll behavior.
 - **Why:** The project owner clarified the relationship between the three planned leave categories while approving the relational schema.
 - **Evidence:** Project-owner clarification recorded under Q-008 on 2026-12-09 and explicit approval of the schema and D-049 proposal on 2026-12-09.
-- **Source:** user · confidence high
-
-## D-050 · Porter and registrar contracted weekly hours
-- **Status:** approved
-- **Date:** 2026-12-09
-- **Confirmed:** 2026-12-09
-- **Rule:** The porter and registrar have 40-hour weekly contracts. Keep contractual hours separate from D-044's maximum of 48 scheduled hours per week. This does not establish contract hours for other roles, an additional scheduling cap, overtime rules, 12-hour shift payroll treatment or payroll reconciliation behavior.
-- **Why:** The project owner clarified the two contract values and their relationship to the approved scheduling limit while reviewing the relational schema.
-- **Evidence:** Project-owner clarification recorded under Q-014 on 2026-12-09 and explicit approval of the schema and D-050 proposal on 2026-12-09.
 - **Source:** user · confidence high
 
 ## D-051 · Application password policy and Argon2id hashing
@@ -517,3 +489,21 @@
 - **Removal condition:** Remove the exception after Packagist publishes the corrected range and a cache-cleared Composer audit and dependency resolution confirm the advisory no longer matches the project's Laravel version. Until then, review the upstream advisory and Packagist metadata periodically.
 - **Evidence:** [GitHub advisory GHSA-78fx-h6xr-vch4](https://github.com/laravel/framework/security/advisories/GHSA-78fx-h6xr-vch4); [Composer version constraint syntax](https://getcomposer.org/doc/articles/versions.md); [Composer advisory ignore-id configuration](https://getcomposer.org/doc/06-config.md#ignore-id); Composer 2.11.3's `IgnoreIdRule` and `AdvisoriesPolicyConfig::getIgnoreIdForOperation` default both scope flags to `true`; Packagist audit output dated 2026-12-10.
 - **Source:** user approval dated 2026-12-10 · confidence high
+
+## D-054 · Admin maintains contracted weekly hours
+- **Status:** approved
+- **Date:** 2026-12-11
+- **Confirmed:** 2026-12-11
+- **Rule:** Only the `admin` application role may create or change employees’ contracted weekly hours. This permission does not make contract hours a scheduling cap or define payroll, overtime, or additional-pay treatment.
+- **Why:** The project owner selected Admin-only access for contracted-hours maintenance while planning Slice 2 staff profiles.
+- **Evidence:** Project owner's explicit approval of the combined Day 5/Day 6 Slice 2 plan on 2026-12-11.
+- **Source:** user · confidence high
+
+## D-055 · Brancardier professional role naming
+- **Status:** approved
+- **Date:** 2026-12-11
+- **Confirmed:** 2026-12-11
+- **Rule:** Use `Brancardier` as the current professional-role name for the role previously called porter. This is a naming update only: keep the weekday shift 1 staffing place, the two-nurse-aide/care-worker fallback when that place is unfilled, and the 40-hour weekly contract. Contract hours remain separate from D-044's 48-hour scheduled-work limit. All other staffing, substitution, scheduling and payroll behavior in D-010, D-048 and D-050 remains unchanged. Current product data and documentation use `Brancardier`; superseded entries remain as historical records.
+- **Why:** The project owner requested consistent current terminology and confirmed the existing role should be renamed without changing staffing or contract behavior.
+- **Evidence:** Project owner's explicit approval of the D-055/C-010 naming change on 2026-12-11; the December roster already uses `Brancardier`.
+- **Source:** user · confidence high

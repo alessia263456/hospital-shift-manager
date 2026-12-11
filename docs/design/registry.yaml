@@ -96,10 +96,10 @@ designs:
     status: implemented
     source: frontend/src/App.tsx
     mock: docs/design/mocks/DS-013.html
-    notes: Shared role-directed application shell with responsive desktop/mobile layouts, theme control and collapsible desktop navigation. Chromium light/dark compact/wide evidence is under docs/design/screens/implementation/. Approved mock confirmed 2026-12-09.
+    notes: Shared role-directed application shell with responsive desktop/mobile layouts, theme control, fixed-height desktop sidebar, double-chevron collapse control and clear logout icon. Admin navigation goes to Personal for employee qualification editing. Chromium light/dark compact/wide evidence is under docs/design/screens/implementation/. Approved mock confirmed 2026-12-09.
   - id: DS-007
     kind: screen
-    status: approved
-    source: docs/design/mocks/DS-007.html
+    status: implemented
+    source: frontend/src/StaffDirectory.tsx
     mock: docs/design/mocks/DS-007.html
-    notes: Shared Admin and Head Nurse staff directory with employee, profession and action columns; replacement qualification badges appear beneath professions only when present. Qualification assignment modal and account creation follow D-026, D-031, D-033 and D-037. Directory visual layout approved by the project owner on 2026-12-09; modal and drawer interactions remain draft proposals.
+    notes: Shared staff directory with role-specific edit access, Admin-only contract hours, name/email search, profession filter, profile editor and read-only details dialog with automatically derived replacement staff. Admin and Head Nurse can bulk edit the two fixed responsibilities from Personal; changes save atomically. Responsibility labels use “Atribuții suplimentare”; catalogue management remains out of scope. Project owner confirmed the directory on 2026-12-09 and profile, save-confirmation, details and replacement interactions on 2026-12-11. Light/dark compact/wide Chromium evidence is under docs/design/screens/implementation/.

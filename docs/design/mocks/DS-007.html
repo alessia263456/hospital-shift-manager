@@ -33,6 +33,8 @@
         --target-touch: 44px;
         --type-section-size: 20px;
         --type-section-line: 28px;
+        --type-component-size: 16px;
+        --type-component-line: 24px;
         --type-page-size: 28px;
         --type-page-line: 36px;
         --type-body-size: 15px;
@@ -442,6 +444,7 @@
       .staff-table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: auto; }
       .staff-table th { position: sticky; z-index: 2; top: 0; padding: var(--space-2) var(--space-4); border-bottom: thin solid var(--color-border); background: var(--color-neutral); color: var(--color-text-primary); font-size: var(--type-caption-size); line-height: var(--type-caption-line); font-weight: 600; text-align: start; }
       .staff-table th:first-child { width: 46%; }
+      .staff-table th[data-admin-only] { width: 14%; }
       .staff-table th:last-child { width: calc(var(--target-touch) + var(--target-touch) + var(--space-2) + var(--space-4) + var(--space-4)); text-align: center; white-space: nowrap; }
       .staff-table td { min-width: 0; padding: var(--space-2) var(--space-4); border-bottom: thin solid var(--color-border); vertical-align: middle; }
       .staff-table tbody tr { height: calc(var(--target-touch) + var(--space-2) + var(--space-2)); }
@@ -463,8 +466,42 @@
       .state-message[data-visible="true"] { display: block; }
       .success-message { color: var(--color-text-primary); }
       .draft-note { margin: var(--space-3) 0 0; color: var(--color-text-secondary); font-size: var(--type-caption-size); line-height: var(--type-caption-line); }
+      .contract-note { margin: var(--space-2) 0 0; color: var(--color-text-secondary); font-size: var(--type-caption-size); line-height: var(--type-caption-line); }
       .modal-backdrop { position: fixed; z-index: 5; inset: 0; display: grid; place-items: center; padding: var(--space-4); background: color-mix(in srgb, var(--color-text-primary) 55%, transparent); }
       .modal-backdrop[hidden] { display: none; }
+      .profile-dialog { width: min(calc(100% - var(--space-5)), 46rem); max-height: calc(100dvh - var(--space-5) - var(--space-5)); padding: 0; overflow: hidden; border: thin solid var(--color-border); border-radius: var(--radius-dialog); background: var(--color-surface-elevated); color: var(--color-text-primary); box-shadow: var(--shadow-elevated); }
+      .profile-dialog::backdrop { background: color-mix(in srgb, var(--color-text-primary) 55%, transparent); }
+      .profile-dialog.profile-details-dialog { width: min(calc(100% - var(--space-5)), 58rem); }
+      .profile-dialog form { display: grid; max-height: inherit; grid-template-rows: auto minmax(0, 1fr) auto; }
+      .profile-dialog-header, .profile-dialog-footer { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-3) var(--space-4); }
+      .profile-dialog-header { border-bottom: thin solid var(--color-border); }
+      .profile-dialog-header h2 { margin: 0; font-size: var(--type-section-size); line-height: var(--type-section-line); }
+      .profile-dialog-body { display: grid; align-content: start; gap: var(--space-2); overflow: auto; padding: var(--space-3) var(--space-4); }
+      .profile-identity, .profile-section { min-width: 0; padding: var(--space-3); border: thin solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); }
+      .profile-identity { display: flex; align-items: center; gap: var(--space-2); }
+      .profile-identity p, .profile-section p { margin: 0; color: var(--color-text-secondary); }
+      .profile-section h3 { margin: 0 0 var(--space-2); font-size: var(--type-component-size); line-height: var(--type-component-line); }
+      .profile-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: var(--space-2) var(--space-3); }
+      .profile-dialog .field input:not([type="checkbox"]), .profile-dialog .field select { min-height: var(--target-touch); }
+      .profile-dialog .field { align-content: start; gap: var(--space-1); }
+      .profile-fieldset { display: grid; gap: var(--space-1); min-width: 0; margin: 0; padding: var(--space-2) var(--space-3); border: thin solid var(--color-border); border-radius: var(--radius-control); }
+      .profile-fieldset legend { padding-inline: var(--space-1); font-weight: 600; }
+      .profile-option { display: flex; min-height: var(--target-touch); align-items: center; gap: var(--space-2); color: var(--color-text-primary); }
+      .profile-option input { width: 1.1em; height: 1.1em; min-width: 1.1em; min-height: 1.1em; flex: 0 0 auto; margin: 0; padding: 0; border: 0; accent-color: var(--color-accent-primary); }
+      .contract-history { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+      .contract-history li { display: flex; justify-content: space-between; gap: var(--space-2); padding: var(--space-2); border-radius: var(--radius-control); background: var(--color-neutral); }
+      .dialog-status { margin: 0; color: var(--color-text-secondary); }
+      .profile-readonly-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); margin: 0; }
+      .profile-readonly-item { display: grid; align-content: start; gap: var(--space-1); min-width: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); background: var(--color-neutral); }
+      .replacement-list { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+      .replacement-list li { padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); background: var(--color-neutral); }
+      .profile-readonly-item dt { color: var(--color-text-secondary); font-size: var(--type-caption-size); }
+      .profile-readonly-item dd { margin: 0; overflow-wrap: anywhere; font-weight: 600; }
+      .confirmation-dialog { width: min(calc(100% - var(--space-5)), 28rem); padding: var(--space-4); border: thin solid var(--color-border); border-radius: var(--radius-dialog); background: var(--color-surface-elevated); color: var(--color-text-primary); box-shadow: var(--shadow-elevated); }
+      .confirmation-dialog::backdrop { background: color-mix(in srgb, var(--color-text-primary) 55%, transparent); }
+      .confirmation-dialog h2 { margin: 0 0 var(--space-2); font-size: var(--type-section-size); line-height: var(--type-section-line); }
+      .confirmation-dialog p { margin: 0; color: var(--color-text-secondary); }
+      .confirmation-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-3); }
       .qualification-modal { display: grid; width: min(100%, 62vw); max-height: calc(100dvh - var(--space-5) - var(--space-5)); grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; border: thin solid var(--color-border); border-radius: var(--radius-dialog); background: var(--color-surface-elevated); box-shadow: var(--shadow-elevated); }
       .modal-header, .modal-footer { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-4) var(--space-5); }
       .modal-header { border-bottom: thin solid var(--color-border); }
@@ -480,10 +517,7 @@
       .qualified-person { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); background: var(--color-neutral); }
       .remove-assignment { min-height: var(--target-touch); padding: var(--space-2) var(--space-3); border: thin solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-text-primary); }
       .assignment-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--space-2); }
-      .add-qualification { display: none; }
-      html[data-role="admin"] .add-qualification { display: inline-flex; }
       html[data-role="head_nurse"] [data-admin-only] { display: none !important; }
-      html[data-role="head_nurse"] [data-admin-qualification] { display: none; }
       .mobile-nav-management { display: none; }
 
       @media (min-width: 640px) and (max-width: 1023px) {
@@ -569,6 +603,10 @@
         .modal-body { padding: var(--space-3); }
         .assignment-add { grid-template-columns: minmax(0, 1fr); }
         .qualified-person { align-items: flex-start; }
+        .profile-dialog-header, .profile-dialog-footer { padding: var(--space-3); }
+        .profile-dialog-body { padding: var(--space-3); }
+        .profile-fields, .profile-readonly-grid { grid-template-columns: minmax(0, 1fr); }
+        .confirmation-actions .button { flex: 1 1 auto; }
       }
       @media (max-width: 1023px) {
         .staff-table, .staff-table tbody { display: block; width: 100%; }
@@ -577,7 +615,7 @@
           display: grid;
           height: auto;
           grid-template-columns: minmax(0, 1fr) auto;
-          grid-template-areas: "person person" "profession actions";
+          grid-template-areas: "person person" "profession hours" "actions actions";
           align-items: center;
           column-gap: var(--space-3);
           row-gap: var(--space-2);
@@ -588,6 +626,7 @@
         .staff-table tbody td { min-width: 0; padding: 0; border: 0; }
         .staff-table tbody td:first-child { grid-area: person; }
         .staff-table tbody td:nth-child(2) { grid-area: profession; }
+        .staff-table tbody td:nth-child(3) { grid-area: hours; justify-self: end; }
         .staff-table tbody td:last-child { grid-area: actions; align-self: center; justify-self: end; }
         .staff-table td[data-label]::before { content: none; }
         .profession-details { min-width: 0; overflow-wrap: anywhere; }
@@ -680,7 +719,6 @@
           <nav class="sidebar-nav" data-role-menu="admin" aria-label="Meniu administrator">
             <a class="nav-link" href="#" aria-label="Panou" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="5" rx="1"/><rect x="13" y="10" width="8" height="11" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/></svg><span class="nav-text">Panou</span></a>
             <a class="nav-link" href="#" aria-label="Personal"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3"/><path d="M3 20v-1a6 6 0 0 1 12 0v1M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v1"/></svg><span class="nav-text">Personal</span></a>
-            <a class="nav-link" href="#" aria-label="Calificări"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3 2.5 5.2 5.7.8-4.1 4 .9 5.7-5-2.7-5 2.7.9-5.7-4.1-4 5.7-.8z"/></svg><span class="nav-text">Calificări</span></a>
             <a class="nav-link" href="#" aria-label="Conturi"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8m-8 4h8m-8 4h5"/></svg><span class="nav-text">Conturi</span></a>
           </nav>
 
@@ -693,7 +731,7 @@
             </div>
           </div>
           <button class="sidebar-logout" type="button" aria-label="Deconectare" title="Deconectare">
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17l5-5-5-5m5 5H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
             <span class="logout-label">Deconectare</span>
           </button>
         </aside>
@@ -704,14 +742,15 @@
               <div class="staff-heading">
                 <div><h1 id="page-title">Gestionare personal</h1></div>
                 <div class="staff-actions" aria-label="Acțiuni pentru personal">
-                  <button class="button" type="button" data-open-qualifications><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3"/><path d="M5 20a7 7 0 0 1 14 0M19 3v5m-2.5-2.5h5"/></svg>Gestionare înlocuitori</button>
+                  <button class="button" type="button" data-open-qualifications><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3"/><path d="M5 20a7 7 0 0 1 14 0M19 3v5m-2.5-2.5h5"/></svg>Gestionare atribuții suplimentare</button>
                   <button class="button button-primary" type="button" data-admin-only><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Adaugă angajat</button>
                 </div>
               </div>
               <div class="toolbar">
                 <div class="field"><div class="search-control"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input type="search" data-search aria-label="Caută după nume sau e-mail" placeholder="Caută după nume sau e-mail..." /></div></div>
-                <div class="field"><select data-profession-filter aria-label="Profesie"><option value="">Toate profesiile</option><option>Medic șef</option><option>Asistentă șefă</option><option>Asistent medical</option><option>Îngrijitor</option><option>Portar</option><option>Registrator</option><option>Infirmier</option></select></div>
+                <div class="field"><select data-profession-filter aria-label="Profesie"><option value="">Toate profesiile</option><option>Medic șef</option><option>Asistentă șefă</option><option>Asistent medical</option><option>Îngrijitor</option><option>Brancardier</option><option>Registrator</option><option>Infirmier</option></select></div>
               </div>
+              <p class="contract-note" data-admin-only>Orele afișate sunt valori demonstrative; Admin poate vedea și modifica perioadele contractuale din profil.</p>
               <div class="table-wrap">
                 <div class="state-message" data-state-message role="status" aria-live="polite"></div>
                 <table class="staff-table" data-staff-table>
@@ -722,7 +761,7 @@
                     <tr data-profession="Asistent medical" data-searchable="Maria Popescu maria.popescu@example.com"><td><div class="person"><span class="staff-avatar" aria-hidden="true">MP</span><span class="person-copy"><span class="person-name">Maria Popescu</span><span class="person-email">maria.popescu@example.com</span></span></div></td><td data-label="Profesie"><div class="profession-details"><span class="profession">Asistent medical</span><div class="qualifications"><span class="qualification-chip">Înlocuitor asistentă șefă</span><span class="qualification-chip">Înlocuitor registrator</span></div></div></td><td data-label="Acțiuni"><div class="row-actions"><button class="icon-button" type="button" aria-label="Editează" title="Editează"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 5.5 4 4"/><path d="M5 19l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/></svg></button><button class="icon-button" type="button" aria-label="Detalii" title="Detalii"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></button></div></td></tr>
                     <tr data-profession="Asistent medical" data-searchable="Ana Marin ana.marin@example.com"><td><div class="person"><span class="staff-avatar" aria-hidden="true">AM</span><span class="person-copy"><span class="person-name">Ana Marin</span><span class="person-email">ana.marin@example.com</span></span></div></td><td data-label="Profesie"><div class="profession-details"><span class="profession">Asistent medical</span><div class="qualifications"><span class="qualification-chip">Înlocuitor registrator</span></div></div></td><td data-label="Acțiuni"><div class="row-actions"><button class="icon-button" type="button" aria-label="Editează" title="Editează"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 5.5 4 4"/><path d="M5 19l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/></svg></button><button class="icon-button" type="button" aria-label="Detalii" title="Detalii"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></button></div></td></tr>
                     <tr data-profession="Îngrijitor" data-searchable="Alina Radu alina.radu@example.com"><td><div class="person"><span class="staff-avatar" aria-hidden="true">AR</span><span class="person-copy"><span class="person-name">Alina Radu</span><span class="person-email">alina.radu@example.com</span></span></div></td><td data-label="Profesie"><div class="profession-details"><span class="profession">Îngrijitor</span></div></td><td data-label="Acțiuni"><div class="row-actions"><button class="icon-button" type="button" aria-label="Editează" title="Editează"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 5.5 4 4"/><path d="M5 19l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/></svg></button><button class="icon-button" type="button" aria-label="Detalii" title="Detalii"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></button></div></td></tr>
-                    <tr data-profession="Portar" data-searchable="Mihai Stan mihai.stan@example.com"><td><div class="person"><span class="staff-avatar" aria-hidden="true">MS</span><span class="person-copy"><span class="person-name">Mihai Stan</span><span class="person-email">mihai.stan@example.com</span></span></div></td><td data-label="Profesie"><div class="profession-details"><span class="profession">Portar</span></div></td><td data-label="Acțiuni"><div class="row-actions"><button class="icon-button" type="button" aria-label="Editează" title="Editează"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 5.5 4 4"/><path d="M5 19l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/></svg></button><button class="icon-button" type="button" aria-label="Detalii" title="Detalii"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></button></div></td></tr>
+                    <tr data-profession="Brancardier" data-searchable="Mihai Stan mihai.stan@example.com"><td><div class="person"><span class="staff-avatar" aria-hidden="true">MS</span><span class="person-copy"><span class="person-name">Mihai Stan</span><span class="person-email">mihai.stan@example.com</span></span></div></td><td data-label="Profesie"><div class="profession-details"><span class="profession">Brancardier</span></div></td><td data-label="Acțiuni"><div class="row-actions"><button class="icon-button" type="button" aria-label="Editează" title="Editează"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 5.5 4 4"/><path d="M5 19l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/></svg></button><button class="icon-button" type="button" aria-label="Detalii" title="Detalii"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></button></div></td></tr>
                     <tr data-profession="Registrator" data-searchable="Ioana Pavel ioana.pavel@example.com"><td><div class="person"><span class="staff-avatar" aria-hidden="true">IP</span><span class="person-copy"><span class="person-name">Ioana Pavel</span><span class="person-email">ioana.pavel@example.com</span></span></div></td><td data-label="Profesie"><div class="profession-details"><span class="profession">Registrator</span></div></td><td data-label="Acțiuni"><div class="row-actions"><button class="icon-button" type="button" aria-label="Editează" title="Editează"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 5.5 4 4"/><path d="M5 19l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/></svg></button><button class="icon-button" type="button" aria-label="Detalii" title="Detalii"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></button></div></td></tr>
                     <tr data-profession="Infirmier" data-searchable="Raluca Matei raluca.matei@example.com"><td><div class="person"><span class="staff-avatar" aria-hidden="true">RM</span><span class="person-copy"><span class="person-name">Raluca Matei</span><span class="person-email">raluca.matei@example.com</span></span></div></td><td data-label="Profesie"><div class="profession-details"><span class="profession">Infirmier</span></div></td><td data-label="Acțiuni"><div class="row-actions"><button class="icon-button" type="button" aria-label="Editează" title="Editează"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 5.5 4 4"/><path d="M5 19l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/></svg></button><button class="icon-button" type="button" aria-label="Detalii" title="Detalii"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></button></div></td></tr>
                   </tbody>
@@ -738,7 +777,7 @@
     <nav class="mobile-bottom-nav mobile-nav-management mobile-nav-admin" aria-label="Navigare administrator">
       <a class="mobile-nav-link" href="#"><span class="mobile-nav-icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="5" rx="1"/><rect x="13" y="10" width="8" height="11" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/></svg></span><span>Panou</span></a>
       <a class="mobile-nav-link" href="#" aria-current="page"><span class="mobile-nav-icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3"/><path d="M3 20v-1a6 6 0 0 1 12 0v1M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v1"/></svg></span><span>Personal</span></a>
-      <a class="mobile-nav-link" href="#"><span class="mobile-nav-icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 3 2.5 5.2 5.7.8-4.1 4 .9 5.7-5-2.7-5 2.7.9-5.7-4.1-4 5.7-.8z"/></svg></span><span>Calificări</span></a>
+      <a class="mobile-nav-link" href="#"><span class="mobile-nav-icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8m-8 4h8m-8 4h5"/></svg></span><span>Conturi</span></a>
     </nav>
     <nav class="mobile-bottom-nav mobile-nav-management mobile-nav-nurse" aria-label="Navigare asistentă șefă">
       <a class="mobile-nav-link" href="#"><span class="mobile-nav-icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="5" rx="1"/><rect x="13" y="10" width="8" height="11" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/></svg></span><span>Panou</span></a>
@@ -801,9 +840,9 @@
 
     <div class="modal-backdrop" data-qualification-modal hidden>
       <section class="qualification-modal" role="dialog" aria-modal="true" aria-labelledby="qualification-title">
-        <header class="modal-header"><h2 id="qualification-title">Gestionare înlocuitori</h2><button class="button" type="button" data-close-qualifications aria-label="Închide">Închide</button></header>
+        <header class="modal-header"><h2 id="qualification-title">Gestionare atribuții suplimentare</h2><button class="button" type="button" data-close-qualifications aria-label="Închide">Închide</button></header>
         <div class="modal-body">
-          <p class="modal-intro">Propunere de dialog pentru revizuire. Atribuie angajați calificărilor existente; un angajat poate avea mai multe calificări simultan.</p>
+          <p class="modal-intro">Atribuie angajați atribuțiilor suplimentare existente; un angajat poate avea mai multe simultan. Lista fixă conține cele două responsabilități de înlocuire aprobate.</p>
           <details class="qualification-section" open>
             <summary><span>Înlocuitor asistentă șefă</span><span class="qualification-count">1 angajat</span></summary>
             <div class="qualification-content"><ul class="qualified-list"><li class="qualified-person"><span>Maria Popescu · Asistent medical</span><button class="remove-assignment" type="button">Elimină</button></li></ul><div class="assignment-add"><label class="field"><span>Caută angajat</span><input type="search" placeholder="Nume angajat..." list="employee-options" /></label><button class="button" type="button">Adaugă</button></div></div>
@@ -813,11 +852,48 @@
             <div class="qualification-content"><ul class="qualified-list"><li class="qualified-person"><span>Maria Popescu · Asistent medical</span><button class="remove-assignment" type="button">Elimină</button></li><li class="qualified-person"><span>Ana Marin · Asistent medical</span><button class="remove-assignment" type="button">Elimină</button></li></ul><div class="assignment-add"><label class="field"><span>Caută angajat</span><input type="search" placeholder="Nume angajat..." list="employee-options" /></label><button class="button" type="button">Adaugă</button></div></div>
           </details>
           <datalist id="employee-options"><option value="Maria Popescu"><option value="Ana Marin"><option value="Adrian Ionescu"><option value="Elena Dumitru"><option value="Alina Radu"><option value="Mihai Stan"><option value="Ioana Pavel"><option value="Raluca Matei"></datalist>
-          <p class="draft-note">Calificările acordă eligibilitate pentru planificare. Nu acordă permisiuni în aplicație și nu reprezintă ture atribuite.</p>
+          <p class="draft-note">Atribuțiile suplimentare acordă eligibilitate pentru planificare. Nu acordă permisiuni în aplicație și nu reprezintă ture atribuite.</p>
         </div>
-        <footer class="modal-footer"><button class="button add-qualification" type="button" data-admin-qualification><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Adaugă calificare</button><button class="button button-primary" type="button" data-close-qualifications>Gata</button></footer>
+        <footer class="modal-footer"><button class="button button-primary" type="button" data-save-qualifications>Salvează</button></footer>
       </section>
     </div>
+
+    <dialog class="profile-dialog" data-profile-edit aria-labelledby="profile-edit-title">
+      <form data-profile-form>
+        <header class="profile-dialog-header"><h2 id="profile-edit-title">Editează profilul</h2><button class="button" type="button" data-close-profile>Închide</button></header>
+        <div class="profile-dialog-body">
+          <div class="profile-identity"><span class="staff-avatar" data-profile-avatar aria-hidden="true">MP</span><div><strong data-profile-name>Maria Popescu</strong><p data-profile-email>maria.popescu@example.com</p></div></div>
+          <section class="profile-section"><h3>Date profesionale</h3><div class="profile-fields">
+            <label class="field"><span>Profesie</span><select data-profile-profession><option>Medic șef</option><option>Asistentă șefă</option><option>Asistent medical</option><option>Îngrijitor</option><option>Brancardier</option><option>Registrator</option><option>Infirmier</option></select></label>
+            <div class="field"><span>Atribuții suplimentare</span><fieldset class="profile-fieldset"><legend>Alege atribuțiile suplimentare ale angajatului</legend><label class="profile-option"><input type="checkbox" value="Înlocuitor asistentă șefă" data-profile-qualification />Înlocuitor asistentă șefă</label><label class="profile-option"><input type="checkbox" value="Înlocuitor registrator" data-profile-qualification />Înlocuitor registrator</label></fieldset></div>
+          </div><p class="draft-note">Atribuțiile suplimentare sunt distincte de profesie și de rolul de acces în aplicație.</p></section>
+          <section class="profile-section" data-admin-only><h3>Ore contractate</h3><ul class="contract-history" data-contract-history><li><span>Perioada curentă</span><strong data-current-contract>Valoare demonstrativă indisponibilă</strong></li></ul><div class="profile-fields" style="margin-top: var(--space-3)">
+            <label class="field"><span>Ore pe săptămână pentru noua perioadă</span><input type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Ex.: 40" data-contract-hours /></label>
+            <label class="field"><span>Valabil de la</span><input type="date" data-contract-effective-from /></label>
+          </div><p class="draft-note">O nouă perioadă păstrează istoricul contractului. Orele contractuale nu stabilesc limitele de planificare sau plata suplimentară.</p></section>
+        </div>
+        <footer class="profile-dialog-footer"><button class="button" type="button" data-close-profile>Anulează</button><button class="button button-primary" type="submit">Salvează</button></footer>
+      </form>
+    </dialog>
+
+    <dialog class="profile-dialog profile-details-dialog" data-profile-details aria-labelledby="profile-details-title">
+      <div class="profile-dialog-header"><h2 id="profile-details-title">Detalii profil</h2><button class="button" type="button" data-close-details>Închide</button></div>
+      <div class="profile-dialog-body">
+        <div class="profile-identity"><span class="staff-avatar" data-details-avatar aria-hidden="true">MP</span><div><strong data-details-name>Maria Popescu</strong><p data-details-email>maria.popescu@example.com</p></div></div>
+        <section class="profile-section"><h3>Profil profesional</h3><dl class="profile-readonly-grid"><div class="profile-readonly-item"><dt>Profesie</dt><dd data-details-profession>Asistent medical</dd></div><div class="profile-readonly-item"><dt>Atribuții suplimentare</dt><dd data-details-qualifications>Înlocuitor asistentă șefă · Înlocuitor registrator</dd></div><div class="profile-readonly-item" data-details-contract><dt>Ore contractate</dt><dd data-details-hours>Valoare demonstrativă indisponibilă</dd></div></dl></section>
+        <section class="profile-section" data-replacements-section hidden><h3>Înlocuitori</h3><ul class="replacement-list" data-replacement-list></ul><p class="dialog-status" data-replacements-empty hidden>Niciun înlocuitor desemnat</p></section>
+      </div>
+      <footer class="profile-dialog-footer"><button class="button" type="button" data-close-details>Închide</button><button class="button button-primary" type="button" data-edit-from-details>Editează</button></footer>
+    </dialog>
+
+    <dialog class="confirmation-dialog" data-save-confirm aria-labelledby="save-confirm-title">
+      <h2 id="save-confirm-title">Confirmă salvarea</h2><p data-confirm-copy>Salvezi modificările acestui profil?</p>
+      <div class="confirmation-actions"><button class="button" type="button" data-cancel-confirm>Revino la editare</button><button class="button button-primary" type="button" data-confirm-save>Confirmă și salvează</button></div>
+    </dialog>
+    <dialog class="confirmation-dialog" data-save-success aria-labelledby="save-success-title">
+      <h2 id="save-success-title">Modificări salvate</h2><p data-success-copy>Modificările profilului au fost salvate.</p>
+      <div class="confirmation-actions"><button class="button button-primary" type="button" data-close-success>Închide</button></div>
+    </dialog>
 
     <script>
       const shell = document.querySelector(".desktop-shell");
@@ -881,15 +957,179 @@
       }
       const qualificationModal = document.querySelector("[data-qualification-modal]");
       let qualificationModalOpener;
-      document.querySelectorAll("[data-open-qualifications]").forEach((button) => button.addEventListener("click", () => { qualificationModalOpener = button; qualificationModal.hidden = false; qualificationModal.querySelector("[data-close-qualifications]").focus(); }));
+      document.querySelectorAll("[data-open-qualifications]").forEach((button) => button.addEventListener("click", () => { qualificationModalOpener = button; profileDialogOpener = undefined; qualificationModal.hidden = false; qualificationModal.querySelector("[data-close-qualifications]").focus(); }));
       document.querySelectorAll("[data-close-qualifications]").forEach((button) => button.addEventListener("click", () => { qualificationModal.hidden = true; qualificationModalOpener?.focus(); }));
       document.addEventListener("keydown", (event) => {
         if (event.key === "Escape" && !qualificationModal.hidden) { qualificationModal.hidden = true; qualificationModalOpener?.focus(); }
       });
+      const staffTable = document.querySelector("[data-staff-table]");
+      const contractHeader = document.createElement("th");
+      contractHeader.scope = "col";
+      contractHeader.dataset.adminOnly = "";
+      contractHeader.textContent = "Ore contractate";
+      staffTable.querySelector("thead tr").insertBefore(contractHeader, staffTable.querySelector("thead th:last-child"));
+      staffTable.querySelectorAll("tbody tr").forEach((row) => {
+        const profession = row.dataset.profession;
+        const hours = ["Brancardier", "Registrator"].includes(profession) ? "40" : "";
+        row.dataset.contractHours = hours;
+        const cell = document.createElement("td");
+        cell.dataset.adminOnly = "";
+        cell.dataset.label = "Ore contractate";
+        cell.dataset.contractCell = "";
+        cell.textContent = hours ? `${hours} h/săpt.` : "—";
+        row.insertBefore(cell, row.lastElementChild);
+        const [editButton, detailsButton] = row.querySelectorAll(".row-actions button");
+        editButton.dataset.rowEdit = "";
+        detailsButton.dataset.rowDetails = "";
+      });
+
+      const profileEdit = document.querySelector("[data-profile-edit]");
+      const profileDetails = document.querySelector("[data-profile-details]");
+      const profileForm = document.querySelector("[data-profile-form]");
+      const saveConfirm = document.querySelector("[data-save-confirm]");
+      const saveSuccess = document.querySelector("[data-save-success]");
+      let selectedProfileRow;
+      let profileDialogOpener;
+      let pendingSave;
+      const getRowQualifications = (row) => [...row.querySelectorAll(".qualification-chip")].map((chip) => chip.textContent.trim());
+      const openEditProfile = (row, opener) => {
+        selectedProfileRow = row;
+        profileDialogOpener = opener;
+        const name = row.querySelector(".person-name").textContent.trim();
+        const email = row.querySelector(".person-email").textContent.trim();
+        const profession = row.querySelector(".profession").textContent.trim();
+        document.querySelector("[data-profile-name]").textContent = name;
+        document.querySelector("[data-profile-email]").textContent = email;
+        document.querySelector("[data-profile-avatar]").textContent = name.split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toLocaleUpperCase("ro");
+        document.querySelector("[data-profile-profession]").value = profession;
+        const qualifications = getRowQualifications(row);
+        document.querySelectorAll("[data-profile-qualification]").forEach((input) => { input.checked = qualifications.includes(input.value); });
+        document.querySelector("[data-contract-hours]").value = "";
+        document.querySelector("[data-current-contract]").textContent = row.dataset.contractHours ? `${row.dataset.contractHours} h/săpt.${row.dataset.contractEffectiveFrom ? ` · de la ${row.dataset.contractEffectiveFrom}` : ""}` : "Valoare demonstrativă indisponibilă";
+        profileEdit.showModal();
+        document.querySelector("[data-profile-profession]").focus();
+      };
+      const openProfileDetails = (row, opener) => {
+        selectedProfileRow = row;
+        profileDialogOpener = opener;
+        const name = row.querySelector(".person-name").textContent.trim();
+        document.querySelector("[data-details-name]").textContent = name;
+        document.querySelector("[data-details-email]").textContent = row.querySelector(".person-email").textContent.trim();
+        document.querySelector("[data-details-avatar]").textContent = name.split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toLocaleUpperCase("ro");
+        const profession = row.querySelector(".profession").textContent.trim();
+        document.querySelector("[data-details-profession]").textContent = profession;
+        document.querySelector("[data-details-qualifications]").textContent = getRowQualifications(row).join(" · ") || "Nicio atribuție suplimentară înregistrată";
+        document.querySelector("[data-details-hours]").textContent = row.dataset.contractHours ? `${row.dataset.contractHours} h/săpt.${row.dataset.contractEffectiveFrom ? ` · de la ${row.dataset.contractEffectiveFrom}` : ""}` : "Valoare demonstrativă indisponibilă";
+        const replacementQualification = { "Asistentă șefă": "Înlocuitor asistentă șefă", "Registrator": "Înlocuitor registrator" }[profession];
+        const replacementSection = document.querySelector("[data-replacements-section]");
+        const replacementList = document.querySelector("[data-replacement-list]");
+        const replacementEmpty = document.querySelector("[data-replacements-empty]");
+        replacementSection.hidden = !replacementQualification;
+        replacementList.replaceChildren();
+        if (replacementQualification) {
+          const replacements = [...staffTable.querySelectorAll("tbody tr")].filter((candidate) => candidate !== row && getRowQualifications(candidate).includes(replacementQualification));
+          replacements.forEach((candidate) => {
+            const item = document.createElement("li");
+            item.textContent = `${candidate.querySelector(".person-name").textContent.trim()} · ${candidate.querySelector(".profession").textContent.trim()}`;
+            replacementList.append(item);
+          });
+          replacementEmpty.hidden = replacements.length > 0;
+        } else {
+          replacementEmpty.hidden = true;
+        }
+        profileDetails.showModal();
+        document.querySelector("[data-close-details]").focus();
+      };
+      document.querySelectorAll("[data-row-edit]").forEach((button) => button.addEventListener("click", () => openEditProfile(button.closest("tr"), button)));
+      document.querySelectorAll("[data-row-details]").forEach((button) => button.addEventListener("click", () => openProfileDetails(button.closest("tr"), button)));
+      const closeProfile = () => { profileEdit.close(); profileDialogOpener?.focus(); };
+      document.querySelectorAll("[data-close-profile]").forEach((button) => button.addEventListener("click", closeProfile));
+      document.querySelectorAll("[data-close-details]").forEach((button) => button.addEventListener("click", () => { profileDetails.close(); profileDialogOpener?.focus(); }));
+      document.querySelector("[data-edit-from-details]").addEventListener("click", () => {
+        const row = selectedProfileRow;
+        profileDetails.close();
+        openEditProfile(row, profileDialogOpener);
+      });
+      const askToConfirmSave = (copy, saveAction) => {
+        pendingSave = saveAction;
+        document.querySelector("[data-confirm-copy]").textContent = copy;
+        saveConfirm.showModal();
+        document.querySelector("[data-cancel-confirm]").focus();
+      };
+      profileForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const hoursInput = document.querySelector("[data-contract-hours]");
+        const effectiveFromInput = document.querySelector("[data-contract-effective-from]");
+        if (document.documentElement.dataset.role === "admin" && hoursInput.value && !effectiveFromInput.value) {
+          effectiveFromInput.setCustomValidity("Alege data de la care se aplică noul contract.");
+          effectiveFromInput.reportValidity();
+          effectiveFromInput.addEventListener("input", () => effectiveFromInput.setCustomValidity(""), { once: true });
+          return;
+        }
+        askToConfirmSave("Salvezi profesia, atribuțiile suplimentare și, pentru Admin, contractul afișat pentru acest angajat?", () => {
+          const profession = document.querySelector("[data-profile-profession]").value;
+          selectedProfileRow.dataset.profession = profession;
+          selectedProfileRow.querySelector(".profession").textContent = profession;
+          const qualifications = [...document.querySelectorAll("[data-profile-qualification]:checked")].map((input) => input.value);
+          let qualificationContainer = selectedProfileRow.querySelector(".qualifications");
+          if (!qualificationContainer && qualifications.length) {
+            qualificationContainer = document.createElement("div");
+            qualificationContainer.className = "qualifications";
+            selectedProfileRow.querySelector(".profession-details").append(qualificationContainer);
+          }
+          if (qualificationContainer) {
+            qualificationContainer.replaceChildren(...qualifications.map((label) => {
+              const chip = document.createElement("span");
+              chip.className = "qualification-chip";
+              chip.textContent = label;
+              return chip;
+            }));
+            if (!qualifications.length) qualificationContainer.remove();
+          }
+          const hoursInput = document.querySelector("[data-contract-hours]");
+          if (document.documentElement.dataset.role === "admin" && hoursInput.value) {
+            selectedProfileRow.dataset.contractHours = hoursInput.value;
+            selectedProfileRow.dataset.contractEffectiveFrom = effectiveFromInput.value;
+            selectedProfileRow.querySelector("[data-contract-cell]").textContent = `${hoursInput.value} h/săpt.`;
+          }
+          closeProfile();
+          applyFilters();
+          return "Modificările profilului au fost salvate.";
+        });
+      });
+      document.querySelector("[data-cancel-confirm]").addEventListener("click", () => {
+        saveConfirm.close();
+        pendingSave = undefined;
+        if (!qualificationModal.hidden) qualificationModal.querySelector("[data-save-qualifications]").focus();
+        else profileForm.querySelector('[type="submit"]').focus();
+      });
+      document.querySelector("[data-confirm-save]").addEventListener("click", () => {
+        saveConfirm.close();
+        const successCopy = pendingSave?.();
+        pendingSave = undefined;
+        document.querySelector("[data-success-copy]").textContent = successCopy || "Modificările profilului au fost salvate.";
+        saveSuccess.showModal();
+        document.querySelector("[data-close-success]").focus();
+      });
+      document.querySelector("[data-close-success]").addEventListener("click", () => {
+        saveSuccess.close();
+        if (profileDialogOpener) profileDialogOpener.focus();
+        else if (qualificationModalOpener) qualificationModalOpener.focus();
+      });
+      document.querySelector("[data-save-qualifications]").addEventListener("click", () => askToConfirmSave("Salvezi modificările atribuțiilor suplimentare și ale angajaților desemnați?", () => {
+        qualificationModal.hidden = true;
+        return "Modificările atribuțiilor suplimentare au fost salvate.";
+      }));
+      const updateProfilePermission = () => {
+        const canEdit = ["admin", "head_nurse"].includes(document.documentElement.dataset.role);
+        document.querySelectorAll("[data-row-edit], [data-edit-from-details]").forEach((button) => { button.hidden = !canEdit; });
+      };
+      updateProfilePermission();
+      roleSelector.addEventListener("change", updateProfilePermission);
       const stateName = previewParameters.get("state");
       if (stateName) {
         document.querySelectorAll("[data-state-message]").forEach((message) => {
-          const messages = { loading: "Se încarcă personalul…", empty: "Nu există angajați pentru filtrele selectate. Modifică filtrele sau șterge criteriul de căutare.", error: "Personalul nu a putut fi încărcat. Încearcă din nou.", success: "Calificările au fost actualizate.", one: "Este afișat un singur rezultat.", long: "Sunt afișate nume și adrese de e-mail lungi, cu textul complet disponibil." };
+          const messages = { loading: "Se încarcă personalul…", empty: "Nu există angajați pentru filtrele selectate. Modifică filtrele sau șterge criteriul de căutare.", error: "Personalul nu a putut fi încărcat. Încearcă din nou.", success: "Atribuțiile suplimentare au fost actualizate.", one: "Este afișat un singur rezultat.", long: "Sunt afișate nume și adrese de e-mail lungi, cu textul complet disponibil." };
           if (messages[stateName]) { message.textContent = messages[stateName]; message.dataset.visible = "true"; if (stateName === "success") message.classList.add("success-message"); }
         });
         if (["loading", "empty", "error"].includes(stateName)) document.querySelectorAll("[data-staff-table]").forEach((table) => table.hidden = true);

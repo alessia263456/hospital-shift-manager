@@ -87,7 +87,7 @@ Additional remaining owner effort is separate and estimated at **19–35 hours**
 #### Slice 3 — Shift templates, roles and staffing places · 2–3h
 
 - **Outcome / dependencies:** Head Nurse can configure and view a date’s required shift types and multiple staffing places, before generation. Slice 1 roles and Slice 2 profiles.
-- **Database/backend:** shift templates, date-specific shifts, required professional role and qualification requirements, staffing-place counts; encode D-010 patterns and substitution/porter rule exactly. Head Nurse maintains per-shift qualification requirements.
+- **Database/backend:** shift templates, date-specific shifts, required professional role and qualification requirements, staffing-place counts; encode D-010 patterns and substitution/Brancardier rule exactly. Head Nurse maintains per-shift qualification requirements.
 - **API contract:** shift template and date-shift create/read/update endpoints; return staffing places and explicit coverage requirements.
 - **Design / parallel mock:** owner prepares the DS-008 roster-planning workspace, including its normally closed shift-configuration drawer while backend schema/API/tests proceed; implement frontend after approval. Keep the roster grid UI in its own files; backend changes stay in migrations/controllers/tests until integration.
 - **Tests / acceptance:** PHPUnit coverage for weekday, weekend and holiday shift patterns, staffing counts, role/qualification requirement mapping; browser creates a weekday morning shift and sees all required places.

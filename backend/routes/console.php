@@ -2,6 +2,7 @@
 
 use App\Models\User;
 use App\Services\AcceptanceAccountProvisioner;
+use Database\Seeders\LocalDemoEmployeeSeeder;
 use Illuminate\Console\Command;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -12,6 +13,19 @@ use Illuminate\Validation\Rules\Password;
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+Artisan::command('demo:seed-employees', function (LocalDemoEmployeeSeeder $seeder): int {
+    if (! app()->environment('local')) {
+        $this->error('Demo employees can only be seeded in the local environment.');
+
+        return Command::FAILURE;
+    }
+
+    $seeder->run();
+    $this->info('DS-007 demo employees are ready.');
+
+    return Command::SUCCESS;
+})->purpose('Seed fictional DS-007 employees for local design review');
 
 Artisan::command('accounts:provision-initial-head-doctor {--name=} {--email=}', function (): int {
     if (User::query()->where('application_role', 'head_doctor')->exists()) {

@@ -12,8 +12,8 @@ class QualificationSeeder extends Seeder
         $now = now();
 
         DB::table('qualifications')->upsert([
-            ['code' => 'head_nurse_substitute', 'name' => 'head_nurse_substitute', 'created_at' => $now, 'updated_at' => $now],
-            ['code' => 'registrar_substitute', 'name' => 'registrar_substitute', 'created_at' => $now, 'updated_at' => $now],
+            ['code' => 'head_nurse_substitute', 'name' => 'Înlocuitor asistentă șefă', 'created_at' => $now, 'updated_at' => $now],
+            ['code' => 'registrar_substitute', 'name' => 'Înlocuitor registrator', 'created_at' => $now, 'updated_at' => $now],
         ], ['code'], ['name', 'updated_at']);
     }
 }

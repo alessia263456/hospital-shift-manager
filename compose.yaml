@@ -1,3 +1,5 @@
+name: p47-local
+
 services:
   postgres:
     image: postgres:18-alpine

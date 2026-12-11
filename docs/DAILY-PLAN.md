@@ -33,6 +33,12 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 - **Checkpoint evidence still open:** COM-19 remains TODO pending the December 13 gate. LIVE-05 remains partial because production secret, HSTS/CSP, database-role and authenticated idle-expiry evidence is incomplete. M1-04 still needs a PostgreSQL restart/data-survival check. COM-13 requires at least ten genuine AI_LOG entries; the log currently has seven dated entries. DOD-03 production roster seeding and COM-18 live client demo feedback remain future work.
 - **Schedule:** the numbered days are work sessions without calendar assignments. Day 5 is next, and Days 5–12 cover the Slice 2–5 work leading to the December 20 generator/demo target. With eight sessions remaining and owner availability not scheduled here, the December 20 target is **at risk and not yet verifiably on track**; no deadline is reported as missed.
 
+## Progress update — 2026-12-11
+
+- **Slice 2 implementation:** Days 5–6 API, directory/profile interface, fixed qualification assignments, contract-hour editing and DS-007 interactions are implemented and recorded in the [Slice 2 plan](plans/day-5-6-slice-2-staff-profiles.md). Follow-ups added the fixed sidebar and shell icons, the day-30 login calendar, an atomic bulk qualification endpoint/editor, and the profession filter shown in DS-007.
+- **Verification:** the latest frontend follow-up passed `npm run lint`, `npm run typecheck` and `npm run build`; the batch controller passed PHP syntax validation and ledger lint passed. Tests were not rerun for these follow-up UI changes. The owner’s browser acceptance and green CI before merge remain open.
+- **Commits:** implementation and follow-ups are committed locally on `feat/slice-2-staff-profiles`; no push or merge is recorded.
+
 ## Daily checklist
 
 ### Day 1 — Slice 1 plan and confirmed design inventory
@@ -86,9 +92,9 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 
 **Slice / requirements:** Slice 2, FUN-01/02/23, HOSP-02, COM-03/06/07/08/14/15/22.
 
-- [ ] **Coding agent:** write `/plan` and API contract for staff professional role, qualifications, contracted weekly hours and directory visibility.
-- [ ] **Owner:** approve/adjust the plan; prepare DS-007 staff management from the confirmed inventory.
-- [ ] **Coding agent:** after approval, add tests for Head Nurse/Admin role and qualification edits; full directory access for Head Nurse, Head Doctor and Admin; employee denial; role fields independent from professional role.
+- [x] **Coding agent:** write `/plan` and API contract for staff professional role, qualifications, contracted weekly hours and directory visibility. Recorded in the [Slice 2 plan](plans/day-5-6-slice-2-staff-profiles.md) and `docs/API.md`.
+- [x] **Owner:** approve/adjust the plan; prepare DS-007 staff management from the confirmed inventory. DS-007 interactions were confirmed on 2026-12-11.
+- [x] **Coding agent:** after approval, add tests for Head Nurse/Admin role and qualification edits; full directory access for Head Nurse, Head Doctor and Admin; employee denial; role fields independent from professional role. Feature coverage is in `backend/tests/Feature/`.
 
 **Owner time budget:** 1–3h. **Browser outcome:** none until implementation; mock review is the design acceptance.
 
@@ -96,10 +102,10 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 
 **Slice / requirements:** Slice 2, FUN-01/02/23, HOSP-02, COM-06/07/08/14/22.
 
-- [ ] **Coding agent:** build the approved profile/directory interface against the real API; preserve exact role permissions and explicit colleague field selection.
-- [ ] **Coding agent:** run PHPUnit role tests, frontend checks and Playwright acceptance; review and commit after owner review; CI must pass before merge.
+- [x] **Coding agent:** build the approved profile/directory interface against the real API; preserve exact role permissions and explicit colleague field selection. The approved follow-ups and profession filter are recorded in the Slice 2 plan and DS-007 registry entry.
+- [x] **Coding agent:** run the planned PHPUnit role tests, frontend checks and Playwright acceptance; review and commit. The Slice 2 plan records these checks complete on 2026-12-11. The later UI follow-up passed frontend lint, typecheck and build; its tests were not rerun.
 - [ ] **Owner:** in the browser, update a staff professional role/qualification as Head Nurse and verify persistence; verify the full directory is available to the three approved roles and denied to employee.
-- [ ] **Owner:** write a genuine AI_LOG entry if this is one of your work sessions.
+- [x] **Owner:** write a genuine AI_LOG entry if this is one of your work sessions. The 2026-12-11 follow-up is recorded in `AI_LOG.md`.
 
 **Owner time budget:** 1–3h. **Browser acceptance:** saved staff profile and correct role-based directory access.
 
@@ -109,7 +115,7 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 
 - [ ] **Coding agent:** write a small `/plan` and contract for weekday/weekend/holiday shifts, professional roles, qualifications and staffing places.
 - [ ] **Owner:** approve/adjust; prepare the DS-008 roster-planning workspace and shift-configuration drawer.
-- [ ] **Coding agent:** add tests for D-010 shift patterns, minimum staffing, Head Nurse/registrar substitution and the two-aide porter fallback.
+- [ ] **Coding agent:** add tests for D-010 shift patterns, minimum staffing, Head Nurse/registrar substitution and the two-aide Brancardier fallback.
 
 **Owner time budget:** 1–3h. **Browser outcome:** none until Day 8.
 

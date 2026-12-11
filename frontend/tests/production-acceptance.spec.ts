@@ -4,7 +4,7 @@ const acceptanceRoles = [
   { role: 'employee', navigation: 'Calendar' },
   { role: 'head_nurse', navigation: 'Planificare' },
   { role: 'head_doctor', navigation: 'Graficul secției' },
-  { role: 'admin', navigation: 'Calificări' },
+  { role: 'admin', navigation: 'Personal' },
 ] as const
 
 async function currentUserStatus(page: Page): Promise<number> {

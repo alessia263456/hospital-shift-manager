@@ -104,7 +104,7 @@
 
 ## Q-011 · Which additional permissions remain for the hospital-specific application roles?
 - **Status:** open
-- **Blocks:** Remaining authorization rules beyond the confirmed hospital-role mapping.
+- **Blocks:** Remaining authorization rules beyond the confirmed hospital-role mapping and permissions recorded in D-026–D-054.
 - **Who answers:** Project owner with hospital staff
 - **Project-owner role mapping (2026-12-08):** Use exactly four fixed application roles: `employee`, `head_nurse`, `head_doctor` and `admin`. They fulfill the P47 Employee, Shift Lead, Manager and Admin role requirements, with the Head Nurse carrying P47's operational manager duties for shift approvals and replacement chains. The Head Doctor handles oversight, roster viewing, and payroll review and approval. See D-024 and D-025.
 - **Project-owner answer to question 93 (2026-12-07):** Admin may create employee accounts (D-026).
@@ -120,9 +120,11 @@
 - **Project-owner answer to question 103 (2026-12-08):** Only a server administrator may reset an Admin account password (D-035; approved by the project owner on 2026-12-08). The recovery procedure remains open.
 - **Project-owner answer to question 104 (2026-12-08):** Do not require a password change at the next sign-in after an Admin resets a standard employee, Head Nurse or Head Doctor password (D-036; approved by the project owner on 2026-12-08). Other reset steps remain unresolved.
 - **Project-owner answer to question 105 (2026-12-08):** Both Admin and the Head Nurse may assign or change employees' professional roles and qualification records (D-037; approved by the project owner on 2026-12-08). The qualification concepts identified by the project owner are Head Nurse replacement and registrator replacement; the project owner did not specify whether those exhaust the shared list.
+- **Project-owner clarification (2026-12-11):** Keep the shared qualification catalogue fixed to `Înlocuitor asistentă șefă` and `Înlocuitor registrator`; dynamic catalogue management is out of scope (D-056). This resolves catalogue scope; other employee-management permissions remain open.
 - **Project-owner answer to question 106 (2026-12-08):** Admin sets an employee's initial password and gives it directly to the employee (D-038; approved by the project owner on 2026-12-08).
 - **Project-owner answer to question 107 (2026-12-08):** Do not require a new employee to change the Admin-provided initial password at first sign-in (D-039; approved by the project owner on 2026-12-08).
 - **Project-owner answer to question 108 (2026-12-08):** A server administrator sets the first Head Doctor account's initial password and gives it directly to the Head Doctor (D-040; approved by the project owner on 2026-12-08).
+- **Project-owner answer (2026-12-11):** Only Admin may create or change employees’ contracted weekly hours (D-054; approved by the project owner on 2026-12-11).
 - **Still open:** Remaining password-reset procedures, excluding confirmed next-sign-in behavior in D-036 and D-039; further employee-management permissions. Do not infer permissions from role titles.
 
 ## Q-012 · What deadline and expiry behavior apply to Head Nurse shift-change approvals?
@@ -149,7 +151,7 @@
 - **Project-owner answer (2026-12-07):** Calculate planned hours from the published roster, actual hours from clock-in/out records, and show both plus their differences in the payroll report. Calculate premiums from the roster. Do not automatically convert differences into additional pay or deductions. See D-021.
 - **Project-owner answer to question 88 (2026-12-07):** Leave the payroll treatment of a 12-hour shift unresolved pending confirmation from the Head Doctor or payroll staff.
 - **Project-owner answer (2026-12-08):** The project owner has a private calculation for the real roster month, but it records hours worked only and does not provide the required planned-versus-actual, overtime or premium reconciliation. The project owner will check again with the hospital. Treat the manual payroll benchmark and its interpretation as unanswered; do not copy private payroll data into this repository.
-- **Project-owner clarification (2026-12-09; recorded in D-050):** The porter and registrar have 40-hour weekly contracts. Store these as employee contract hours, separately from D-044's maximum of 48 scheduled hours per week. This does not resolve other employees' contract hours, overtime, 12-hour shift treatment or payroll reconciliation.
+- **Project-owner clarification (2026-12-09; recorded in D-050):** The Brancardier and registrar have 40-hour weekly contracts. Store these as employee contract hours, separately from D-044's maximum of 48 scheduled hours per week. This does not resolve other employees' contract hours, overtime, 12-hour shift treatment or payroll reconciliation.
 - **Still open:** The hospital's exact treatment of discrepancies and 12-hour shifts, compensatory-time and overtime rules, and a sufficient manual payroll benchmark for the real-month reconciliation.
 
 ## Q-015 · Who must consent to a three-person chain and who receives warnings if an approved exchange later becomes invalid?
