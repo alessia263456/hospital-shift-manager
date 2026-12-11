@@ -105,12 +105,27 @@ class DatabaseSchemaTest extends TestCase
         $this->assertSame(0, DB::table('users')->count());
         $this->assertDatabaseHas('qualifications', [
             'code' => 'head_nurse_substitute',
-            'name' => 'head_nurse_substitute',
+            'name' => 'Înlocuitor asistentă șefă',
         ]);
         $this->assertDatabaseHas('qualifications', [
             'code' => 'registrar_substitute',
-            'name' => 'registrar_substitute',
+            'name' => 'Înlocuitor registrator',
         ]);
+    }
+
+    public function test_database_seeder_registers_the_ds_007_professional_roles_with_stable_ascii_codes(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $this->assertSame([
+            'asistent-medical' => 'Asistent medical',
+            'asistenta-sefa' => 'Asistentă șefă',
+            'brancardier' => 'Brancardier',
+            'infirmier' => 'Infirmier',
+            'ingrijitor' => 'Îngrijitor',
+            'medic-sef' => 'Medic șef',
+            'registrator' => 'Registrator',
+        ], DB::table('professional_roles')->orderBy('code')->pluck('name', 'code')->all());
     }
 
     public function test_all_approved_tables_have_the_documented_foreign_keys_and_unique_indexes(): void
