@@ -1,11 +1,11 @@
 <?php
 
-use App\Http\Controllers\SessionAuthController;
-use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\EmployeeContractController;
+use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\EmployeeQualificationAssignmentController;
-use App\Http\Controllers\QualificationController;
 use App\Http\Controllers\ProfessionalRoleController;
+use App\Http\Controllers\QualificationController;
+use App\Http\Controllers\SessionAuthController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('auth:sanctum')->get('/user', [SessionAuthController::class, 'currentUser']);
