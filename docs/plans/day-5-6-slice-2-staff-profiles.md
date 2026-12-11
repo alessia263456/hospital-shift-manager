@@ -14,10 +14,10 @@ Use the existing employee, qualification, and contract tables; the approved dire
 
 | Action | Path | What |
 |---|---|---|
-| Update | `docs/API.md` | Document directory, employee profile, professional-role list, fixed qualification list, and contract-hour endpoints, payloads, response fields, and 401/403/422 behavior. |
+| Update | `docs/API.md` | Document directory, employee profile, professional-role list, fixed qualification list, bulk qualification assignment, and contract-hour endpoints, payloads, response fields, and 401/403/422 behavior. |
 | Update | `backend/routes/api.php` | Register protected staff routes. |
 | Add | `backend/app/Models/Employee.php`, `ProfessionalRole.php`, `Qualification.php`, `EmployeeContract.php` | Model the existing schema and relations. |
-| Add | `backend/app/Http/Controllers/EmployeeController.php`, `ProfessionalRoleController.php`, `QualificationController.php`, `EmployeeContractController.php` | Serve directory and profile/list/contract operations with explicit role checks and validated inputs. |
+| Add | `backend/app/Http/Controllers/EmployeeController.php`, `ProfessionalRoleController.php`, `QualificationController.php`, `EmployeeContractController.php`, `EmployeeQualificationAssignmentController.php` | Serve directory and profile/list/contract operations with explicit role checks and validated inputs. |
 | Add | `backend/tests/Feature/StaffDirectoryTest.php`, `StaffProfileManagementTest.php`, `QualificationCatalogueTest.php`, `EmployeeContractTest.php` | Cover access, edits, fixed catalogue, response fields, and validation over HTTP. |
 | Update | `docs/design/mocks/DS-007.html` | Complete the profile and qualification interactions against the approved directory design; account provisioning remains outside this delivery. |
 | Update | `docs/design/registry.yaml` | Record the approved DS-007 interaction scope after mock confirmation. |
@@ -36,7 +36,7 @@ No schema migration is planned: the current migration already provides the emplo
 | 1 | Head Nurse, Head Doctor, and Admin can view the full directory; employee and unauthenticated requests are denied. | `StaffDirectoryTest.php` · PHPUnit | — |
 | 2 | Directory responses include only approved staff fields, including professional role, qualifications, and contract records. | `StaffDirectoryTest.php` · PHPUnit | — |
 | 3 | Head Nurse and Admin can update professional roles and employee qualifications; Head Doctor and employee cannot. | `StaffProfileManagementTest.php` · PHPUnit | — |
-| 4 | Directory roles can read the fixed two-item responsibility list; employees cannot, and no dynamic management route exists. | `QualificationCatalogueTest.php` · PHPUnit | — |
+| 4 | Directory roles can read the fixed two-item responsibility list; employees cannot, and no catalogue write route exists. | `QualificationCatalogueTest.php` · PHPUnit | — |
 | 5 | Admin can create or change effective-dated weekly contract hours; other application roles cannot. Validate positive hours, effective dates, and non-overlapping periods. | `EmployeeContractTest.php` · PHPUnit | — |
 | 6 | Contract hours remain separate from scheduling-hour limits and do not imply payroll or overtime treatment. | `EmployeeContractTest.php` · PHPUnit | — |
 | 7 | As Head Nurse, update a staff professional role or qualification and see the saved value; verify read-only Head Doctor, editable Admin, save confirmation, keyboard focus and Escape handling. Employee denial is covered by PHPUnit. | `staff-management.spec.ts` · Playwright/Chromium | — |
@@ -68,6 +68,10 @@ Shift configuration (Day 7 / Slice 3), account creation and password resets (sep
 ## Local visual-review data
 
 `demo:seed-employees` is an explicit, local-environment-only command for loading the fictional DS-007 directory records into a developer database. It is not called by `db:seed`; it requires an existing Admin account for the qualification audit fields. Fixture employee accounts receive generated random passwords and cannot be used as demo logins. Use the existing acceptance-account command to provision the Admin login separately. It includes the mock’s replacement qualifications and D-055’s 40-hour Brancardier and Registrator contracts, effective from the seed date.
+
+## Approved frontend follow-up — 2026-12-11
+
+The owner approved shell icon and fixed-sidebar refinements, extending the DS-002 login illustration through day 30, removing the redundant Admin “Atribuții suplimentare” navigation item, and adding the DS-007 “Gestionează atribuții suplimentare” bulk editor on Personal. The bulk editor is available to Admin and Head Nurse under D-037 and saves complete fixed-qualification assignment sets through `PATCH /api/employee-qualifications`; the endpoint validates and commits all assignments atomically. The qualification catalogue remains fixed under D-056.
 
 ## Knowledge used
 

@@ -4,7 +4,7 @@ const users = [
   { role: 'employee', navigation: ['Acasă', 'Calendar', 'Schimburi'] },
   { role: 'head_nurse', navigation: ['Panou', 'Planificare', 'Personal', 'Schimburi', 'Prezență', 'Salarizare'] },
   { role: 'head_doctor', navigation: ['Panou', 'Graficul secției', 'Personal', 'Salarizare'] },
-  { role: 'admin', navigation: ['Panou', 'Personal', 'Atribuții suplimentare', 'Conturi'] },
+  { role: 'admin', navigation: ['Panou', 'Personal', 'Conturi'] },
 ] as const
 
 async function mockSession(page: import('@playwright/test').Page, role: string, name = 'Elena Popescu') {

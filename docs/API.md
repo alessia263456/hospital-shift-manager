@@ -128,6 +128,14 @@ For both workflows, PHPUnit tests must verify the terminal status, recorded reas
 {"professional_role_id":3,"qualification_ids":[1]}
 ```
 
+`PATCH /api/employee-qualifications` replaces the fixed qualification assignments for each employee included in `assignments`. Employees omitted from the request are unchanged. The server validates every employee and qualification first, then applies all sets in one database transaction; a failure leaves every employee unchanged.
+
+```json
+{"assignments":[{"employee_id":42,"qualification_ids":[1,2]},{"employee_id":43,"qualification_ids":[]}]}
+```
+
+The response contains the saved employee IDs and qualification IDs. The endpoint is restricted to Admin and Head Nurse under D-037.
+
 `GET /api/professional-roles` returns the seeded role IDs, stable lowercase ASCII codes and Romanian names. `GET /api/qualifications` returns the fixed two-item list; there is no catalogue write endpoint.
 
 Admin creates a contract period through `POST /api/employees/{id}/contracts`:
@@ -148,6 +156,7 @@ The endpoint returns `201` and the new contract object. Hours must be positive w
 | GET /api/employees | Head Nurse, Head Doctor or Admin (D-033) | Empty | 200, employee directory with IDs, names, email, professional role, fixed qualification assignments, and contract periods | 401 unauthenticated, 403 forbidden |
 | GET /api/employees/{id} | Head Nurse, Head Doctor or Admin (D-033) | Empty | 200, one profile with the same fields as a directory item | 401, 403, 404 |
 | PATCH /api/employees/{id} | Head Nurse or Admin (D-037) | `professional_role_id`, `qualification_ids[]` | 200, updated profile | 401, 403, 404, 422 |
+| PATCH /api/employee-qualifications | Head Nurse or Admin (D-037) | `assignments: [{employee_id, qualification_ids[]}]` | 200, saved qualification assignments | 401, 403, 404, 422; all updates roll back together on failure |
 | GET /api/professional-roles | Head Nurse, Head Doctor or Admin | Empty | 200, seeded professional-role IDs, codes and Romanian names | 401, 403 |
 | GET /api/qualifications | Head Nurse, Head Doctor or Admin | Empty | 200, the two seeded qualification IDs, codes and Romanian names (D-056) | 401, 403 |
 | POST /api/employees/{id}/contracts | Admin only (D-054), CSRF required | `weekly_hours`, `effective_from` | 201, new effective-dated contract period | 401, 403, 404, 419, 422 |

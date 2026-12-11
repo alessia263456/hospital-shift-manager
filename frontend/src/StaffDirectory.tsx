@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import type { ApplicationRole, EmployeeProfile, ProfessionalRole, Qualification } from './types'
 
 type Props = { role: ApplicationRole }
-type Dialog = { kind: 'edit' | 'details'; employee: EmployeeProfile } | { kind: 'confirm'; employee: EmployeeProfile } | { kind: 'success'; employee: EmployeeProfile } | null
+type Dialog = { kind: 'edit' | 'details'; employee: EmployeeProfile } | { kind: 'confirm'; employee: EmployeeProfile } | { kind: 'success'; employee: EmployeeProfile } | { kind: 'bulk' | 'bulk-confirm' } | { kind: 'bulk-success'; updatedEmployees: number } | null
+type BulkAssignment = { employee_id: number; qualification_ids: number[] }
 
 function StaffDirectory({ role }: Props) {
   const [employees, setEmployees] = useState<EmployeeProfile[]>([])
@@ -16,9 +17,12 @@ function StaffDirectory({ role }: Props) {
   const [dialogError, setDialogError] = useState('')
   const [editorRoleId, setEditorRoleId] = useState('')
   const [editorQualificationIds, setEditorQualificationIds] = useState<number[]>([])
+  const [bulkQualificationIds, setBulkQualificationIds] = useState<Record<number, number[]>>({})
+  const [bulkSelections, setBulkSelections] = useState<Record<number, string>>({})
   const [contractHours, setContractHours] = useState('')
   const [contractStart, setContractStart] = useState('')
-  const dialogOpener = useRef<{ employeeId: number; action: 'edit' | 'details'; element: HTMLElement | null } | null>(null)
+  const dialogOpener = useRef<{ employeeId?: number; action?: 'edit' | 'details'; element: HTMLElement | null } | null>(null)
+  const bulkDialogOpener = useRef<HTMLElement | null>(null)
   const canEdit = role === 'admin' || role === 'head_nurse'
   const isAdmin = role === 'admin'
 
@@ -65,9 +69,10 @@ function StaffDirectory({ role }: Props) {
   useEffect(() => {
     if (!dialog) {
       const opener = dialogOpener.current
-      const refreshedOpener = opener ? document.querySelector<HTMLElement>(`[data-staff-employee-id="${opener.employeeId}"][data-staff-action="${opener.action}"]`) : null
-      ;(refreshedOpener ?? opener?.element)?.focus()
+      const refreshedOpener = opener?.employeeId && opener.action ? document.querySelector<HTMLElement>(`[data-staff-employee-id="${opener.employeeId}"][data-staff-action="${opener.action}"]`) : null
+      ;(refreshedOpener ?? opener?.element ?? bulkDialogOpener.current)?.focus()
       dialogOpener.current = null
+      bulkDialogOpener.current = null
       return
     }
     const activeDialog = document.querySelector<HTMLElement>('.staff-dialog[role="dialog"], .staff-dialog[role="alertdialog"]')
@@ -102,6 +107,13 @@ function StaffDirectory({ role }: Props) {
     return employees.filter((employee) => `${employee.name} ${employee.email} ${employee.professional_role.name} ${employee.qualifications.map((item) => item.name).join(' ')}`.toLocaleLowerCase('ro').includes(query))
   }, [employees, search])
 
+  const bulkAssignments = useMemo<BulkAssignment[]>(() => employees.flatMap((employee) => {
+    const qualificationIds = bulkQualificationIds[employee.id] ?? employee.qualifications.map((item) => item.id)
+    const currentIds = employee.qualifications.map((item) => item.id)
+    if (qualificationIds.length === currentIds.length && qualificationIds.every((id) => currentIds.includes(id))) return []
+    return [{ employee_id: employee.id, qualification_ids: qualificationIds }]
+  }), [employees, bulkQualificationIds])
+
   function openEdit(employee: EmployeeProfile) {
     if (!dialog) dialogOpener.current = { employeeId: employee.id, action: 'edit', element: document.activeElement instanceof HTMLElement ? document.activeElement : null }
     setEditorRoleId(String(employee.professional_role.id))
@@ -115,6 +127,61 @@ function StaffDirectory({ role }: Props) {
   function openDetails(employee: EmployeeProfile) {
     dialogOpener.current = { employeeId: employee.id, action: 'details', element: document.activeElement instanceof HTMLElement ? document.activeElement : null }
     setDialog({ kind: 'details', employee })
+  }
+
+  function openBulkEditor() {
+    bulkDialogOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    setBulkQualificationIds(Object.fromEntries(employees.map((employee) => [employee.id, employee.qualifications.map((item) => item.id)])))
+    setBulkSelections({})
+    setDialogError('')
+    setDialog({ kind: 'bulk' })
+  }
+
+  function addBulkQualification(qualificationId: number) {
+    const employeeId = Number(bulkSelections[qualificationId])
+    if (!employeeId) return
+    setBulkQualificationIds((current) => ({
+      ...current,
+      [employeeId]: [...new Set([...(current[employeeId] ?? []), qualificationId])],
+    }))
+    setBulkSelections((current) => ({ ...current, [qualificationId]: '' }))
+  }
+
+  function removeBulkQualification(employeeId: number, qualificationId: number) {
+    setBulkQualificationIds((current) => ({
+      ...current,
+      [employeeId]: (current[employeeId] ?? []).filter((id) => id !== qualificationId),
+    }))
+  }
+
+  async function saveBulkQualifications() {
+    if (dialog?.kind !== 'bulk-confirm' || !bulkAssignments.length) return
+    setSaving(true)
+    setDialogError('')
+    try {
+      const csrf = await fetch('/sanctum/csrf-cookie', { credentials: 'same-origin' })
+      const token = decodeURIComponent(document.cookie.split('; ').find((cookie) => cookie.startsWith('XSRF-TOKEN='))?.split('=').slice(1).join('=') ?? '')
+      const headers: Record<string, string> = { Accept: 'application/json', 'Content-Type': 'application/json' }
+      if (token) headers['X-XSRF-TOKEN'] = token
+      if (!csrf.ok) throw new Error('Sesiunea nu a putut fi verificată. Reîncarcă pagina și încearcă din nou.')
+      const response = await fetch('/api/employee-qualifications', {
+        method: 'PATCH', credentials: 'same-origin', headers,
+        body: JSON.stringify({ assignments: bulkAssignments }),
+      })
+      if (!response.ok) throw new Error(response.status === 422 ? 'Verifică angajații și atribuțiile selectate.' : 'Atribuțiile suplimentare nu au putut fi salvate.')
+      const saved = await response.json() as { data: BulkAssignment[] }
+      const savedByEmployee = new Map(saved.data.map((assignment) => [assignment.employee_id, assignment.qualification_ids] as const))
+      setEmployees((current) => current.map((employee) => {
+        const qualificationIds = savedByEmployee.get(employee.id)
+        return qualificationIds ? { ...employee, qualifications: qualifications.filter((item) => qualificationIds.includes(item.id)) } : employee
+      }))
+      setDialog({ kind: 'bulk-success', updatedEmployees: saved.data.length })
+    } catch (saveError) {
+      setDialogError(saveError instanceof Error ? saveError.message : 'Atribuțiile suplimentare nu au putut fi salvate.')
+      setDialog({ kind: 'bulk' })
+    } finally {
+      setSaving(false)
+    }
   }
 
   async function save(event?: FormEvent) {
@@ -158,7 +225,7 @@ function StaffDirectory({ role }: Props) {
   const replacementCode = (employee: EmployeeProfile) => employee.professional_role.code === 'asistenta-sefa' ? 'head_nurse_substitute' : employee.professional_role.code === 'registrator' ? 'registrar_substitute' : null
 
   return <section className="staff-page" aria-labelledby="staff-title">
-    <div className="staff-heading"><div><p className="staff-eyebrow">Administrare</p><h1 id="staff-title">Personal</h1><p className="staff-intro">Consultă profesiile și atribuțiile suplimentare ale angajaților.</p></div></div>
+    <div className="staff-heading"><div><p className="staff-eyebrow">Administrare</p><h1 id="staff-title">Personal</h1><p className="staff-intro">Consultă profesiile și atribuțiile suplimentare ale angajaților.</p></div>{canEdit && <div className="staff-heading-actions"><button className="staff-button staff-button-secondary" data-staff-action="bulk" type="button" onClick={openBulkEditor}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="3"/><path d="M5 20a7 7 0 0 1 14 0M19 3v5m-2.5-2.5h5"/></svg>Gestionare atribuții suplimentare</button></div>}</div>
     <div className="staff-toolbar"><label className="staff-search"><span>Caută angajați</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nume, e-mail sau profesie" type="search"/></label><span className="staff-count">{visibleEmployees.length} angajați</span></div>
     {error && <div className="staff-alert" role="alert">{error}</div>}
     {loading ? <div className="staff-state" aria-live="polite">Se încarcă personalul…</div> : visibleEmployees.length === 0 ? <div className="staff-state"><strong>{employees.length === 0 ? 'Nu există angajați înregistrați' : 'Nu au fost găsiți angajați'}</strong><span>{employees.length === 0 ? 'Angajații vor apărea aici după înregistrare.' : 'Încearcă alt nume, e-mail sau profesie.'}</span></div> : <div className="staff-table-wrap"><table className="staff-table"><thead><tr><th>Angajat</th><th>Profesie și atribuții suplimentare</th>{isAdmin && <th>Ore contractate</th>}<th>Acțiuni</th></tr></thead><tbody>{visibleEmployees.map((employee) => <tr key={employee.id}>
@@ -169,6 +236,21 @@ function StaffDirectory({ role }: Props) {
     </tr>)}</tbody></table></div>}
 
     {dialog && <div className="staff-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) setDialog(null) }}>
+      {dialog.kind === 'bulk' && <section className="staff-dialog staff-dialog-wide staff-dialog-bulk" role="dialog" aria-modal="true" aria-labelledby="staff-bulk-title"><header className="staff-dialog-header"><div><p className="staff-eyebrow">Personal</p><h2 id="staff-bulk-title">Gestionare atribuții suplimentare</h2></div><button className="staff-close" type="button" disabled={saving} onClick={() => setDialog(null)} aria-label="Închide">×</button></header>
+        <div className="staff-dialog-body"><p className="staff-help">Atribuie angajați atribuțiilor suplimentare existente; un angajat poate avea mai multe simultan. Lista fixă conține cele două responsabilități de înlocuire aprobate.</p>
+          {dialogError && <p className="staff-alert" role="alert">{dialogError}</p>}
+          <div className="staff-bulk-sections">{qualifications.map((qualification) => {
+            const assignedEmployees = employees.filter((employee) => (bulkQualificationIds[employee.id] ?? employee.qualifications.map((item) => item.id)).includes(qualification.id))
+            const availableEmployees = employees.filter((employee) => !(bulkQualificationIds[employee.id] ?? employee.qualifications.map((item) => item.id)).includes(qualification.id))
+            return <section className="staff-bulk-section" key={qualification.id} aria-labelledby={`bulk-qualification-${qualification.id}`}>
+              <h3 id={`bulk-qualification-${qualification.id}`}>{qualification.name}</h3>
+              <p className="staff-bulk-count">{assignedEmployees.length} {assignedEmployees.length === 1 ? 'angajat' : 'angajați'}</p>
+              {assignedEmployees.length ? <ul className="staff-qualified-list">{assignedEmployees.map((employee) => <li className="staff-qualified-person" key={employee.id}><span><strong>{employee.name}</strong><small>{employee.professional_role.name}</small></span><button className="staff-button staff-button-quiet" type="button" disabled={saving} onClick={() => removeBulkQualification(employee.id, qualification.id)}>Elimină</button></li>)}</ul> : <p className="staff-muted">Niciun angajat atribuit.</p>}
+              <div className="staff-bulk-add"><label>Adaugă angajat<select value={bulkSelections[qualification.id] ?? ''} disabled={saving || availableEmployees.length === 0} onChange={(event) => setBulkSelections((current) => ({ ...current, [qualification.id]: event.target.value }))}><option value="">{availableEmployees.length ? 'Selectează un angajat' : 'Toți angajații sunt deja atribuiți'}</option>{availableEmployees.map((employee) => <option value={employee.id} key={employee.id}>{employee.name} · {employee.professional_role.name}</option>)}</select></label><button className="staff-button staff-button-secondary" type="button" disabled={saving || !bulkSelections[qualification.id]} onClick={() => addBulkQualification(qualification.id)}>Adaugă</button></div>
+            </section>
+          })}</div>
+        </div><footer className="staff-dialog-footer"><button className="staff-button staff-button-quiet" type="button" disabled={saving} onClick={() => setDialog(null)}>Anulează</button><button className="staff-button staff-button-primary" type="button" disabled={saving || bulkAssignments.length === 0} onClick={() => { setDialogError(''); setDialog({ kind: 'bulk-confirm' }) }}>Salvează</button></footer>
+      </section>}
       {dialog.kind === 'edit' && <section className="staff-dialog" role="dialog" aria-modal="true" aria-labelledby="staff-dialog-title"><header className="staff-dialog-header"><div><p className="staff-eyebrow">Profil angajat</p><h2 id="staff-dialog-title">Editează profilul</h2></div><button className="staff-close" type="button" onClick={() => setDialog(null)} aria-label="Închide">×</button></header>
         <form onSubmit={(event) => { event.preventDefault(); if (isAdmin && contractHours && !contractStart) { setDialogError('Alege data de la care se aplică noul contract.'); return } setDialogError(''); setDialog({ kind: 'confirm', employee: dialog.employee }) }}><div className="staff-dialog-body">
           {dialogError && <p className="staff-alert" role="alert">{dialogError}</p>}
@@ -183,6 +265,8 @@ function StaffDirectory({ role }: Props) {
         </div><footer className="staff-dialog-footer"><button className="staff-button staff-button-quiet" type="button" onClick={() => setDialog(null)}>Închide</button>{canEdit && <button className="staff-button staff-button-primary" type="button" onClick={() => openEdit(dialog.employee)}>Editează</button>}</footer></section>}
       {dialog.kind === 'confirm' && <section className="staff-dialog staff-dialog-confirm" role="alertdialog" aria-modal="true" aria-labelledby="staff-confirm-title" aria-describedby="staff-confirm-copy"><h2 id="staff-confirm-title">Salvezi modificările?</h2><p id="staff-confirm-copy">Se vor salva profesia și atribuțiile suplimentare pentru {dialog.employee.name}{isAdmin && contractHours ? ', împreună cu noua perioadă contractuală' : ''}.</p><footer className="staff-dialog-footer"><button className="staff-button staff-button-quiet" data-dialog-autofocus type="button" disabled={saving} onClick={() => setDialog({ kind: 'edit', employee: dialog.employee })}>Înapoi la editare</button><button className="staff-button staff-button-primary" type="button" disabled={saving} onClick={() => void save()}>{saving ? 'Se salvează…' : 'Confirmă salvarea'}</button></footer></section>}
       {dialog.kind === 'success' && <section className="staff-dialog staff-dialog-confirm" role="alertdialog" aria-modal="true" aria-labelledby="staff-success-title"><h2 id="staff-success-title">Modificările au fost salvate</h2><p>Profilul {dialog.employee.name} a fost actualizat.</p><footer className="staff-dialog-footer"><button className="staff-button staff-button-primary" type="button" onClick={() => setDialog(null)}>Închide</button></footer></section>}
+      {dialog.kind === 'bulk-confirm' && <section className="staff-dialog staff-dialog-confirm" role="alertdialog" aria-modal="true" aria-labelledby="staff-bulk-confirm-title" aria-describedby="staff-bulk-confirm-copy"><h2 id="staff-bulk-confirm-title">Salvezi modificările?</h2><p id="staff-bulk-confirm-copy">Se vor actualiza atribuțiile suplimentare pentru {bulkAssignments.length} {bulkAssignments.length === 1 ? 'angajat' : 'angajați'}.</p><footer className="staff-dialog-footer"><button className="staff-button staff-button-quiet" data-dialog-autofocus type="button" disabled={saving} onClick={() => setDialog({ kind: 'bulk' })}>Înapoi la listă</button><button className="staff-button staff-button-primary" type="button" disabled={saving} onClick={() => void saveBulkQualifications()}>{saving ? 'Se salvează…' : 'Confirmă salvarea'}</button></footer></section>}
+      {dialog.kind === 'bulk-success' && <section className="staff-dialog staff-dialog-confirm" role="alertdialog" aria-modal="true" aria-labelledby="staff-bulk-success-title"><h2 id="staff-bulk-success-title">Modificările au fost salvate</h2><p>Atribuțiile suplimentare au fost actualizate pentru {dialog.updatedEmployees} {dialog.updatedEmployees === 1 ? 'angajat' : 'angajați'}.</p><footer className="staff-dialog-footer"><button className="staff-button staff-button-primary" type="button" onClick={() => setDialog(null)}>Închide</button></footer></section>}
     </div>}
   </section>
 }

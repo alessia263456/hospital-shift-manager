@@ -11,6 +11,7 @@
 - PATTERN-003 · Opt-in live role acceptance with environment credentials · candidate
 - PATTERN-004 · Preserve Compose environment in the local Laravel HTTP worker · candidate
 - PATTERN-005 · Keep local visual-review data opt-in and environment-guarded · candidate
+- PATTERN-006 · Apply bulk employee assignment changes transactionally · candidate
 
 ## Patterns
 
@@ -63,4 +64,14 @@
 - **Example:** `demo:seed-employees` adds the DS-007 directory records only when explicitly invoked in `APP_ENV=local`.
 - **Why:** Local visual review needs realistic directory content while normal setup, CI and production seeding must not gain placeholder accounts.
 - **Evidence:** DS-007 employee records and the opt-in local demo seeder.
+- **Source:** agent · confidence medium
+
+### PATTERN-006 · Apply bulk employee assignment changes transactionally
+- **Status:** candidate
+- **Date:** 2026-12-11
+- **Rule:** A bulk edit that changes related records across multiple employees should commit all changes together or leave every employee unchanged.
+- **How:** Validate the full request, lock the target employees, and apply all assignment sets in one database transaction; report success only after commit.
+- **Example:** `PATCH /api/employee-qualifications` saves the fixed qualification assignments for multiple employees atomically.
+- **Why:** A failed batch must not leave the interface showing only part of the requested responsibility changes.
+- **Evidence:** Owner-approved all-or-nothing bulk edit behavior for DS-007.
 - **Source:** agent · confidence medium
