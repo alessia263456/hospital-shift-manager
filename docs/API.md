@@ -15,23 +15,23 @@ Use exactly four fixed application role identifiers, mapped to P47's required ro
 | `employee` | Employee | Standard employee access. |
 | `head_nurse` | Shift Lead plus operational Manager duties | View the full employee directory; generate, edit and publish the roster; assign and change employee professional roles and qualifications; maintain qualification requirements for individual shifts; approve shift changes; manage emergency replacement chains; export payroll (D-032, D-033, D-037). |
 | `head_doctor` | Manager for department oversight | View the roster and full employee directory; review and approve payroll. The Head Doctor does not approve employee shift changes (D-033). |
-| `admin` | Admin | View the full employee directory; create accounts; assign and change employee professional roles and qualifications; reset standard employee, Head Nurse and Head Doctor passwords without requiring a password change at next sign-in (D-026, D-027, D-030, D-031, D-033, D-034, D-036, D-037); and maintain the shared department qualification list. Only a server administrator may reset an Admin account password (D-035). Other permissions remain unresolved under Q-011. |
+| `admin` | Admin | View the full employee directory; create accounts; assign and change employee professional roles and qualifications; reset standard employee, Head Nurse and Head Doctor passwords without requiring a password change at next sign-in (D-026, D-027, D-030, D-033, D-034, D-036, D-037). The qualification catalogue is fixed to the two replacement responsibilities in D-056. Only a server administrator may reset an Admin account password (D-035). Other permissions remain unresolved under Q-011. |
 
 The Head Nurse performs P47's operational manager approval function; this is a deliberate responsibility difference from a generic role-title mapping. Keep permissions fixed, without automatic inheritance or a configurable permission system. Do not introduce additional roles or permissions solely to imitate generic job titles.
 
-Each employee has exactly one professional role, which the roster displays. Track qualifications separately; do not track expiry dates. Admin and the Head Nurse may assign or change employee professional roles and qualification records (D-037). Admin maintains the shared qualification list (D-031), and the Head Nurse maintains per-shift qualification requirements (D-032). Employee qualifications, staffing requirements and substitute eligibility reference entries from that list. P47 access permissions are assigned independently from professional roles.
+Each employee has exactly one professional role, which the roster displays. Track qualifications separately; do not track expiry dates. Admin and the Head Nurse may assign or change employee professional roles and qualification records (D-037). The fixed qualification catalogue contains only `head_nurse_substitute` (`Înlocuitor asistentă șefă`) and `registrar_substitute` (`Înlocuitor registrator`); do not add catalogue management (D-056). The Head Nurse maintains per-shift qualification requirements (D-032). Employee qualifications, staffing requirements and substitute eligibility reference entries from the fixed list. P47 access permissions are assigned independently from professional roles.
 
 A dated shift occurrence represents one time interval and may contain several staffing requirements. Each requirement names exactly one professional role, a required count, any required qualifications and applicable substitute qualifications. It expands into independently assignable places. An assignee must match the place's professional role and hold every required qualification. A substitute qualification establishes eligibility only; it does not by itself permit substitution.
 
 Reusable shift definitions and staffing requirements are versioned configuration. D-010 supplies initial configuration values, not hardcoded counts. An occurrence retains the definition version used when created. A configuration change creates a new version for future occurrences and does not silently change existing or published rosters; changes to an existing draft occurrence are explicit. Permissions to edit shift definitions and staffing counts are not inferred under Q-011.
 
-The designated Head Nurse and designated registrar must each fill their day-shift place unless a recorded `Concediu`, `Liber`, `Eveniment` or declared-unavailability input for that date makes that employee unavailable. For either place, only that recorded unavailability permits a substitute, who must hold the matching `head_nurse_substitute` or `registrar_substitute` qualification, be available and satisfy all other scheduling constraints. Determine this from the planned leave/availability records before monthly roster generation, independently of current assignments. Being unassigned does not activate substitution. If no eligible substitute is available, return a staffing shortage. Preserve the recorded input category and its payroll/working-hour treatment; do not add a separate absence mechanism. If no porter is assigned on weekday shift 1, require two nurse aide/care worker places as a separate fallback, not as substitution (D-010, D-048).
+The designated Head Nurse and designated registrar must each fill their day-shift place unless a recorded `Concediu`, `Liber`, `Eveniment` or declared-unavailability input for that date makes that employee unavailable. For either place, only that recorded unavailability permits a substitute, who must hold the matching `head_nurse_substitute` or `registrar_substitute` qualification, be available and satisfy all other scheduling constraints. Determine this from the planned leave/availability records before monthly roster generation, independently of current assignments. Being unassigned does not activate substitution. If no eligible substitute is available, return a staffing shortage. Preserve the recorded input category and its payroll/working-hour treatment; do not add a separate absence mechanism. If no Brancardier is assigned on weekday shift 1, require two nurse aide/care worker places as a separate fallback, not as substitution (D-010, D-048).
 
 Roster and shift responses use `staffing_requirements[]`, each with one professional role, required count, required qualification codes and independently addressable `places[]`. A place identifies its staffing requirement and place number, then includes either its current assignment or vacancy. Substitution qualification codes are included for the designated place; they express eligibility, while the recorded planning input determines activation. Shortage results identify the date, shift occurrence, staffing requirement, role and missing count. Swap, transfer, chain and replacement requests reference place IDs rather than a single role on the whole shift. Employee-facing responses continue to include only the approved colleague fields.
 
 Only a server administrator may grant the `head_doctor` application role through Laravel Artisan. The `admin` application role may create standard employee accounts and reset their passwords (D-026, D-027).
 
-The `head_nurse`, `head_doctor` and `admin` roles may view the full employee directory (D-033). Admin and the Head Nurse may assign or change employee professional roles and qualification records (D-037). Admin maintains the shared qualification list and the Head Nurse maintains per-shift qualification requirements (D-031, D-032). Other employee-management permissions remain unresolved under Q-011. Employee-facing roster and marketplace responses expose only colleague names, professional roles and relevant scheduling information.
+The `head_nurse`, `head_doctor` and `admin` roles may view the full employee directory (D-033). Admin and the Head Nurse may assign or change employee professional roles and qualification records (D-037). The fixed qualification catalogue is listed read-only; the Head Nurse maintains per-shift qualification requirements (D-032, D-056). Other employee-management permissions remain unresolved under Q-011. Employee-facing roster and marketplace responses expose only colleague names, professional roles and relevant scheduling information.
 
 Through the team roster and shift swap workflows, employees may see colleagues’ names, professional roles and scheduling information relevant to the workflow. These responses must explicitly select the permitted fields and exclude confidential employment records.
 
@@ -114,6 +114,30 @@ Close the request as invalid and record the reason. Notify both employees in-app
 
 For both workflows, PHPUnit tests must verify the terminal status, recorded reason, and in-app notification to each employee. Tests must cover a conflict introduced after recipient acceptance and verify that approval fails and all original assignments remain in place.
 
+## Staff directory and profiles
+
+`GET /api/employees` and `GET /api/employees/{id}` return the same explicit profile shape. `contracts` are ordered newest first; contract hours are represented as decimal strings. The current effective contract has a null `effective_to`.
+
+```json
+{"data":[{"id":42,"name":"Maria Popescu","email":"maria@example.test","professional_role":{"id":3,"code":"asistent-medical","name":"Asistent medical"},"qualifications":[{"id":1,"code":"head_nurse_substitute","name":"Înlocuitor asistentă șefă"}],"contracts":[{"id":9,"weekly_hours":"40.00","effective_from":"2026-01-01","effective_to":null}]}]}
+```
+
+`PATCH /api/employees/{id}` replaces the professional role and the full qualification assignment set. `qualification_ids` must be present, even when the employee has no additional responsibilities. Only the two seeded qualification IDs are accepted; a profile edit does not alter the employee's application role.
+
+```json
+{"professional_role_id":3,"qualification_ids":[1]}
+```
+
+`GET /api/professional-roles` returns the seeded role IDs, stable lowercase ASCII codes and Romanian names. `GET /api/qualifications` returns the fixed two-item list; there is no catalogue write endpoint.
+
+Admin creates a contract period through `POST /api/employees/{id}/contracts`:
+
+```json
+{"weekly_hours":32,"effective_from":"2026-07-01"}
+```
+
+The endpoint returns `201` and the new contract object. Hours must be positive with at most two decimal places. `effective_from` must be a valid, non-overlapping date. If an open current period exists, the server closes it on the preceding day and retains its row. Validation failures return `422` with field-specific `errors`.
+
 ## Authentication endpoints
 
 | Method and path | Access | Request | Success | Expected errors |
@@ -121,7 +145,12 @@ For both workflows, PHPUnit tests must verify the terminal status, recorded reas
 | GET /sanctum/csrf-cookie | Public | Empty | 204, sets CSRF cookie | — |
 | POST /login | Public, CSRF required | Email and password | 204, establishes session | 419 expired CSRF token, 422 invalid input or credentials |
 | GET /api/user | Authenticated | Empty | 200, current account ID, name, email and application role | 401 unauthenticated |
-| GET /api/employees | Head Nurse, Head Doctor or Admin (D-033) | Empty | 200, employee directory including professional roles and qualifications | 401 unauthenticated, 403 forbidden |
+| GET /api/employees | Head Nurse, Head Doctor or Admin (D-033) | Empty | 200, employee directory with IDs, names, email, professional role, fixed qualification assignments, and contract periods | 401 unauthenticated, 403 forbidden |
+| GET /api/employees/{id} | Head Nurse, Head Doctor or Admin (D-033) | Empty | 200, one profile with the same fields as a directory item | 401, 403, 404 |
+| PATCH /api/employees/{id} | Head Nurse or Admin (D-037) | `professional_role_id`, `qualification_ids[]` | 200, updated profile | 401, 403, 404, 422 |
+| GET /api/professional-roles | Head Nurse, Head Doctor or Admin | Empty | 200, seeded professional-role IDs, codes and Romanian names | 401, 403 |
+| GET /api/qualifications | Head Nurse, Head Doctor or Admin | Empty | 200, the two seeded qualification IDs, codes and Romanian names (D-056) | 401, 403 |
+| POST /api/employees/{id}/contracts | Admin only (D-054), CSRF required | `weekly_hours`, `effective_from` | 201, new effective-dated contract period | 401, 403, 404, 419, 422 |
 | POST /api/employees | Admin, CSRF required | Employee name and Admin-set initial password | 201, created employee | 401, 403, 419, 422 |
 | POST /logout | Authenticated, CSRF required | Empty | 204, ends session | 401, 419 |
 
@@ -153,7 +182,7 @@ A successful creation returns 201 with the employee record.
 {"data":{"id":42,"name":"Alex Morgan"}}
 ```
 
-GET /api/employees returns 200 with a collection, including an empty array when there are no employees.
+GET /api/employees returns 200 with a collection, including an empty array when there are no employees. PATCH replaces the employee's qualification assignments with the supplied list. Contract creation closes the current period on the day before the new `effective_from`, preserves historical rows, and rejects overlapping dates. Contract hours are not scheduling limits or payroll calculations (D-044, D-054, Q-014).
 
 ```json
 {"data":[{"id":42,"name":"Alex Morgan"}]}

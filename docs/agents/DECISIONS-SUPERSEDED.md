@@ -10,6 +10,10 @@
 ## Index
 - D-011 · Human approval for swaps and emergency cover · _superseded-by D-025_
 - D-020 · Rest and consecutive-work limits · _superseded-by D-044_
+- D-010 · Department shift patterns and staffing baseline · _superseded-by D-055_
+- D-048 · Configurable versioned multi-role shift staffing and conditional substitution · _superseded-by D-055_
+- D-050 · Porter and registrar contracted weekly hours · _superseded-by D-055_
+- D-031 · Admin maintains the shared qualification list · _superseded-by D-056_
 
 ---
 
@@ -28,3 +32,39 @@
 - **Why:** The department's confirmed rest and consecutive-day constraints must be applied consistently to every way a roster assignment can be created or changed.
 - **Evidence:** Head Doctor interview, `INTERVIEW.md:75-90`; project-owner clarifications on 2026-12-07. The project owner reports that the supplied roster includes weeks exceeding 40 worked hours (`ROSTER.md:18-62`).
 - **Source:** user-confirmed requirements · confidence high
+
+## D-010 · Department shift patterns and staffing baseline
+- **Status:** superseded-by D-055
+- **Date:** 2026-12-07
+- **Confirmed:** 2026-12-07
+- **Rule:** Use three 8-hour shifts on weekdays (07:00–15:00, 15:00–23:00, 23:00–07:00) and two 12-hour shifts on weekends and public holidays (07:00–19:00, 19:00–07:00). Apply the department's stated minimum coverage: weekday shift 1 has three assistants plus a Head Nurse, one nurse aide/care worker, one porter and one registrar; weekday shifts 2 and 3 each have one assistant and one nurse aide/care worker; each weekend/holiday shift has one assistant and one nurse aide/care worker. The weekday morning shift requires Head Nurse coverage (the Head Nurse or one substitute) and registrar coverage (the registrar or one substitute). If no porter is assigned on weekday shift 1, assign two nurse aides/care workers. The Head Doctor stated that the listed scheduling rules are mandatory.
+- **Why:** The department's real shift pattern and minimum coverage are inputs to assisted scheduling and validation.
+- **Evidence:** Head Doctor interview, `INTERVIEW.md:17-19,45-57,96-102`; the 19:00–07:00 end time was clarified by the project owner on 2026-12-07.
+- **Source:** user-confirmed hospital requirements · confidence high
+
+## D-048 · Configurable versioned multi-role shift staffing and conditional substitution
+- **Status:** superseded-by D-055
+- **Date:** 2026-12-09
+- **Confirmed:** 2026-12-09
+- **Rule:** Represent one dated shift occurrence as one time interval with one or more staffing requirements. Each requirement identifies one professional role, required count, required qualifications and applicable substitute qualifications, and expands into independently assignable places. Store reusable shift definitions as immutable versions. D-010's patterns and counts are initial configuration data, not hardcoded staffing logic. A dated occurrence remains tied to the version used when created; changing configuration creates a new version for future occurrences and does not silently alter existing or published rosters. A change to an existing draft occurrence must be explicit. The designated Head Nurse and designated registrar must each fill their respective day-shift places unless a recorded `Concediu`, `Liber`, `Eveniment` or declared-unavailability input makes that employee unavailable for the applicable shift. Substitution eligibility is represented separately by qualifications: `head_nurse_substitute` and `registrar_substitute`. Only when the corresponding designated employee is unavailable under one of those recorded inputs may an employee with the matching substitute qualification fill that place. Being unassigned is not an activation condition. The substitute must also be available and satisfy all other approved scheduling constraints. If no eligible substitute exists, report a staffing shortage. Preserve the leave/unavailability input category for its existing payroll and working-hour treatment. Do not add a separate absence mechanism for these substitutions. If no porter is assigned on weekday shift 1, require two nurse aides/care workers through a separate staffing fallback, not substitution. Keep exactly four fixed application roles; the roles allowed to edit shift definitions and staffing counts remain subject to Q-011. The Admin maintains the shared qualification list; the Head Nurse maintains per-shift qualification requirements; Admin and Head Nurse may maintain employee qualification records, as already approved. Do not add a generic rule engine, qualification expiry, documents or proficiency levels.
+- **Why:** The staffing baseline includes several professional roles in one dated shift. Versioned configuration supports authorized changes while preserving existing roster meaning, and the substitution gate prevents a qualified substitute from displacing a present designated employee.
+- **Evidence:** Project owner's explicit clarifications on 2026-12-09, read with D-010, D-015–D-019, D-031–D-032, D-037 and Q-008.
+- **Source:** user · confidence high
+
+## D-050 · Porter and registrar contracted weekly hours
+- **Status:** superseded-by D-055
+- **Date:** 2026-12-09
+- **Confirmed:** 2026-12-09
+- **Rule:** The porter and registrar have 40-hour weekly contracts. Keep contractual hours separate from D-044's maximum of 48 scheduled hours per week. This does not establish contract hours for other roles, an additional scheduling cap, overtime rules, 12-hour shift payroll treatment or payroll reconciliation behavior.
+- **Why:** The project owner clarified the two contract values and their relationship to the approved scheduling limit while reviewing the relational schema.
+- **Evidence:** Project-owner clarification recorded under Q-014 on 2026-12-09 and explicit approval of the schema and D-050 proposal on 2026-12-09.
+- **Source:** user · confidence high
+
+## D-031 · Admin maintains the shared qualification list
+- **Status:** superseded-by D-056
+- **Date:** 2026-12-08
+- **Confirmed:** 2026-12-08
+- **Rule:** The `admin` application role may maintain the shared department qualification list used by employee qualification records and shift qualification requirements. This decision does not determine who maintains the qualifications required by individual shifts.
+- **Why:** The project owner selected Admin to maintain the shared qualification list, extending the existing Admin permission to maintain employee qualification records (D-030).
+- **Evidence:** Project owner's answer A to question 99 on 2026-12-08.
+- **Source:** user · confidence high

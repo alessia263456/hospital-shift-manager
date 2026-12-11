@@ -76,7 +76,7 @@ Add ordered Laravel migrations matching `docs/DATABASE.md`. The role migration h
 | D-024 | Exactly four fixed application roles | Role check and no configurable roles | Confirmed |
 | D-026–D-040 | Account provisioning/password duties, including first Head Doctor setup by server administrator | Bounds the included provisioning operation | Confirmed |
 | D-048 | Versioned shift configuration and multi-role staffing rules | Defines shift-table structures; workflow behavior remains out of scope | Confirmed |
-| D-050, Q-014 | Porter and registrar have 40-hour contracts; other contract/payroll behavior remains unresolved | Contract schema and preservation of open payroll details | Confirmed; preserve Q-014 |
+| D-050, Q-014 | Brancardier and registrar have 40-hour contracts; other contract/payroll behavior remains unresolved | Contract schema and preservation of open payroll details | Confirmed; preserve Q-014 |
 | D-051 | 15-character minimum; support at least 64 characters/spaces; no composition rules or truncation; hash only with Laravel Argon2id application-wide | Governs provisioning validation and password persistence | Confirmed |
 | C-009 | API contract uses fixed roles and Laravel | Ensure role representation stays compatible; API work is out of scope | Confirmed |
 | Q-008, Q-011 | Scheduling/leave details and additional permissions remain open | No new workflow or permissions may be inferred | Preserve unchanged |

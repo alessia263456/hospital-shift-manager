@@ -109,7 +109,7 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 
 - [ ] **Coding agent:** write a small `/plan` and contract for weekday/weekend/holiday shifts, professional roles, qualifications and staffing places.
 - [ ] **Owner:** approve/adjust; prepare the DS-008 roster-planning workspace and shift-configuration drawer.
-- [ ] **Coding agent:** add tests for D-010 shift patterns, minimum staffing, Head Nurse/registrar substitution and the two-aide porter fallback.
+- [ ] **Coding agent:** add tests for D-010 shift patterns, minimum staffing, Head Nurse/registrar substitution and the two-aide Brancardier fallback.
 
 **Owner time budget:** 1–3h. **Browser outcome:** none until Day 8.
 

@@ -5,7 +5,7 @@
 > of speech given. Never swap in a synonym; never use a word on an _Avoid_ line.
 <!-- graffino-agentic:end -->
 
-**Qualification** — A credential relevant to assigning an employee to a shift.
+**Qualification** — A credential relevant to assigning an employee to a shift. In the Romanian interface, show an employee's qualifications under **Atribuții suplimentare**. This label does not change their scheduling meaning or grant application permissions.
 
 **Availability** — The times an employee can work.
 
@@ -29,7 +29,7 @@
 
 **Head Doctor (`head_doctor`)** — Corresponds to P47's Manager for department oversight, roster and full employee-directory viewing, and payroll review and approval. The Head Doctor does not receive shift-approval permissions solely to match P47's generic Manager title; those operational approvals belong to the Head Nurse.
 
-**Admin (`admin`)** — Corresponds to P47's Admin role. May view the full employee directory, create employee accounts and directly provide their initial passwords, assign and change employee professional roles and qualifications, reset standard employee, Head Nurse and Head Doctor passwords, and maintain the shared department qualification list (D-026, D-027, D-030, D-031, D-033, D-034, D-037, D-038). New employees are not required to change the initial password at first sign-in (D-039). Only a server administrator may reset an Admin account password (D-035); reset and recovery procedures and other permissions remain under Q-011.
+**Admin (`admin`)** — Corresponds to P47's Admin role. May view the full employee directory, create employee accounts and directly provide their initial passwords, assign and change employee professional roles and qualifications, and reset standard employee, Head Nurse and Head Doctor passwords (D-026, D-027, D-030, D-033, D-034, D-037, D-038). The fixed qualification catalogue contains only `Înlocuitor asistentă șefă` and `Înlocuitor registrator`; dynamic catalogue management is out of scope (D-056). New employees are not required to change the initial password at first sign-in (D-039). Only a server administrator may reset an Admin account password (D-035); reset and recovery procedures and other permissions remain under Q-011.
 
 On a new installation, a server administrator creates the first Head Doctor account through Artisan, sets its initial password and gives it directly to the Head Doctor (D-040).
 

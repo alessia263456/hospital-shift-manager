@@ -102,7 +102,7 @@ Future dashboards, scheduling and roster workflows, swaps, attendance, payroll, 
 | D-026–D-040 | Account provisioning, password reset and first Head Doctor setup rules | Governs initial account setup; only approved Slice 1 provisioning is included | Confirmed |
 | D-044 | Approved rest, working-day and scheduled-hours constraints | Schema context for following scheduling slices; Slice 1 adds no scheduling validation behavior | Confirmed |
 | D-048 | Versioned multi-role staffing and conditional substitution rules | Governs initial shift configuration schema shape; scheduling behavior remains out of scope | Confirmed |
-| D-050 | Porter and registrar contracted weekly hours are 40, separate from the 48-hour scheduling cap | Governs contract data and exclusion constraint; no scheduling or payroll behavior added | Confirmed |
+| D-050 | Brancardier and registrar contracted weekly hours are 40, separate from the 48-hour scheduling cap | Governs contract data and exclusion constraint; no scheduling or payroll behavior added | Confirmed |
 | PATTERN-001 | Isolated database-aware health checks | Applies to smoke-check design | Confirmed |
 | PATTERN-002 | Smoke checks assert application and database responses | Applies to production smoke coverage | Confirmed |
 | C-009 | Laravel API under `/api`, same-origin Sanctum, fixed roles, status/error conventions and handwritten types/tests | Governs endpoints and consumer relationship | Confirmed |

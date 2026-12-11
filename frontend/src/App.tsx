@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import StaffDirectory from './StaffDirectory'
+import type { ApplicationRole } from './types'
 
-type Role = 'employee' | 'head_nurse' | 'head_doctor' | 'admin'
+type Role = ApplicationRole
 type User = { id: number; name: string; email: string; role: Role }
 type CurrentUserResponse = { data: { id: number; name: string; email: string; application_role: Role } }
 
@@ -8,7 +10,7 @@ const navigation: Record<Role, string[]> = {
   employee: ['Acasă', 'Calendar', 'Schimburi'],
   head_nurse: ['Panou', 'Planificare', 'Personal', 'Schimburi', 'Prezență', 'Salarizare'],
   head_doctor: ['Panou', 'Graficul secției', 'Personal', 'Salarizare'],
-  admin: ['Panou', 'Personal', 'Calificări', 'Conturi'],
+  admin: ['Panou', 'Personal', 'Atribuții suplimentare', 'Conturi'],
 }
 const roleNames: Record<Role, string> = {
   employee: 'Angajat',
@@ -57,7 +59,7 @@ function NavigationIcon({ label }: { label: string }) {
     {label === 'Schimburi' ? <><path d="M4 5h16M4 12h16M4 19h16"/><circle cx="8" cy="5" r="2" fill="currentColor"/><circle cx="16" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="19" r="2" fill="currentColor"/></> : null}
     {label === 'Prezență' ? <path d="M4 19V5m0 14h16M8 15l3-4 3 2 5-7"/> : null}
     {label === 'Salarizare' ? <><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-13 5h4"/></> : null}
-    {label === 'Calificări' ? <path d="m12 3 2.5 5.2 5.7.8-4.1 4 .9 5.7-5-2.7-5 2.7.9-5.7-4.1-4 5.7-.8z"/> : null}
+    {label === 'Atribuții suplimentare' ? <path d="m12 3 2.5 5.2 5.7.8-4.1 4 .9 5.7-5-2.7-5 2.7.9-5.7-4.1-4 5.7-.8z"/> : null}
     {label === 'Conturi' ? <><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8m-8 4h8m-8 4h5"/></> : null}
     {label === 'Panou' ? <><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="5" rx="1"/><rect x="13" y="10" width="8" height="11" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/></> : null}
   </svg>
@@ -124,17 +126,18 @@ function SignIn({ onSignedIn }: { onSignedIn: (user: User) => void }) {
 
 function ApplicationShell({ user, onLogout }: { user: User; onLogout: () => void }) {
   const [collapsed, setCollapsed] = useState(false)
+  const [activePage, setActivePage] = useState(navigation[user.role][0])
   const items = navigation[user.role]
   const initials = user.name.split(' ').map((part) => part[0]).slice(0, 2).join('').toLocaleUpperCase('ro')
   return <div className={`application-shell${collapsed ? ' is-collapsed' : ''}`}>
     <header className="desktop-header"><div className="header-brand"><span className="product-name">Grafic Smart</span><span className="header-divider"/><span className="department-name">Secția de chirurgie</span></div><div className="header-actions"><ThemeButton onClick={() => undefined}/><button className="icon-button" type="button" aria-label="Notificări"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12h4"/></svg></button><details className="account-menu"><summary className="icon-button account-avatar" aria-label={`Contul meu, ${user.name}`}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg></summary><div className="account-popover"><div className="popover-identity"><span className="avatar" aria-hidden="true">{initials}</span><div className="account-copy"><div className="account-name">{user.name}</div><div className="account-role">{roleNames[user.role]}</div></div></div><button className="popover-action" type="button" aria-label="Schimbă tema din meniul contului" onClick={() => { document.querySelector<HTMLButtonElement>('.header-actions [aria-label="Schimbă tema"]')?.click() }}>Schimbă tema</button><button className="popover-action" type="button" onClick={onLogout}>Deconectare</button></div></details></div></header>
     <div className="desktop-workspace">
       <aside className="desktop-sidebar" aria-label="Navigare principală"><div className="sidebar-menu-heading"><span>MENIU</span><button className="icon-button collapse-button" type="button" aria-label={collapsed ? 'Extinde meniul' : 'Restrânge meniul'} aria-expanded={!collapsed} aria-controls="role-navigation" onClick={() => setCollapsed((value) => !value)}>{collapsed ? '›' : '‹'}</button></div>
-        <nav className="sidebar-nav" id="role-navigation" aria-label="Navigare principală">{items.map((item, index) => <a className="nav-link" href="#" key={item} aria-label={item} aria-current={index === 0 ? 'page' : undefined}><span className="nav-glyph"><NavigationIcon label={item}/></span><span className="nav-text">{item}</span></a>)}</nav>
+        <nav className="sidebar-nav" id="role-navigation" aria-label="Navigare principală">{items.map((item) => <a className="nav-link" href="#" key={item} aria-label={item} aria-current={activePage === item ? 'page' : undefined} onClick={(event) => { event.preventDefault(); setActivePage(item) }}><span className="nav-glyph"><NavigationIcon label={item}/></span><span className="nav-text">{item}</span></a>)}</nav>
         <div className="sidebar-spacer"/><div className="sidebar-account"><span className="avatar" aria-hidden="true">{initials}</span><div className="account-copy"><div className="account-name" title={user.name}>{user.name}</div><div className="account-role">{roleNames[user.role]}</div></div></div><button className="sidebar-logout" type="button" onClick={onLogout}><span aria-hidden="true">↪</span><span className="logout-label">Deconectare</span></button>
       </aside>
-      <main className="desktop-main" aria-label="Conținut principal"><footer className="desktop-footer">© 2026 Grafic Smart.</footer></main>
-      <nav className="mobile-bottom-nav" aria-label="Navigare pe mobil">{items.slice(0, 3).map((item, index) => <a className="mobile-nav-link" href="#" key={item} aria-label={item} aria-current={index === 0 ? 'page' : undefined}><span className="mobile-nav-icon"><NavigationIcon label={item}/></span><span>{item}</span></a>)}</nav>
+      <main className="desktop-main" aria-label="Conținut principal">{activePage === 'Personal' && user.role !== 'employee' ? <StaffDirectory role={user.role}/> : null}<footer className="desktop-footer">© 2026 Grafic Smart.</footer></main>
+      <nav className="mobile-bottom-nav" aria-label="Navigare pe mobil">{items.slice(0, 3).map((item) => <a className="mobile-nav-link" href="#" key={item} aria-label={item} aria-current={activePage === item ? 'page' : undefined} onClick={(event) => { event.preventDefault(); setActivePage(item) }}><span className="mobile-nav-icon"><NavigationIcon label={item}/></span><span>{item}</span></a>)}</nav>
     </div>
     <button className="mobile-logout" type="button" onClick={onLogout}>Deconectare</button>
   </div>

@@ -14,6 +14,9 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        $this->call(QualificationSeeder::class);
+        $this->call([
+            ProfessionalRoleSeeder::class,
+            QualificationSeeder::class,
+        ]);
     }
 }

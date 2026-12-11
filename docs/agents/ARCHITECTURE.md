@@ -7,7 +7,7 @@
 
 ## Planned application behavior
 
-- The approved PostgreSQL relational schema, ER diagrams, table lifecycles, dependencies and unresolved boundaries are documented in [the database architecture](../DATABASE.md). D-048–D-050 and C-009 govern the approved staffing, substitution, leave-category and contract-hour rules. The architecture is not implemented; no product migrations exist yet, and migration work requires a separate approved `/plan`.
+- The approved PostgreSQL relational schema, ER diagrams, table lifecycles, dependencies and unresolved boundaries are documented in [the database architecture](../DATABASE.md). Product migrations already provide the employee, qualification, contract and shift-configuration tables. Slice 2 staff profiles use those existing tables and add no schema migration. D-048–D-050, D-055 and C-010 govern the approved staffing, substitution, leave-category, role-naming and contract-hour rules. Any schema change requires a separate approved `/plan`.
 - Laravel proposes schedules using PHP rules for qualifications, availability and scheduling limits. Managers review unfilled shifts.
 - The React roster grid shows employees in rows and days in columns.
 - Reverb delivers live in-app updates. Staff see pending replacement requests when they reopen P47. No external notification channels are planned.
@@ -16,7 +16,7 @@
 ## Current foundation
 
 - `frontend/` is the standalone React, strict TypeScript, Vite and Tailwind application.
-- `backend/` is the Laravel REST API. Application routes are registered under `/api`; the operational `GET /health` route is outside browser session middleware and checks PostgreSQL with a minimal query.
+- `backend/` is the Laravel REST API. Application routes are registered under `/api`; the operational `GET /health` route is outside browser session middleware and checks PostgreSQL with a minimal query. Current product models/controllers cover authentication and acceptance-account provisioning; Slice 2 adds employee directory/profile, qualification-catalogue and contract-hour API behavior over the existing schema.
 - `compose.yaml` runs the frontend, API and PostgreSQL for local development. PostgreSQL data uses a named Docker volume.
 - `.github/workflows/ci.yml` runs PHPUnit against a PostgreSQL service, PHP formatting, frontend type checking/lint/build and ledger validation.
 - Authentication, hospital workflows, Reverb runtime and queue workers are not implemented in Milestone 1.
