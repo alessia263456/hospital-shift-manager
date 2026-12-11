@@ -65,6 +65,10 @@ One builder, in order:
 
 Shift configuration (Day 7 / Slice 3), account creation and password resets (separate Slice 2B), employee self-service, unapproved profile fields or permissions, and payroll interpretation of contracted hours.
 
+## Local visual-review data
+
+`demo:seed-employees` is an explicit, local-environment-only command for loading the fictional DS-007 directory records into a developer database. It is not called by `db:seed`; it requires an existing Admin account for the qualification audit fields. Fixture employee accounts receive generated random passwords and cannot be used as demo logins. Use the existing acceptance-account command to provision the Admin login separately. It includes the mock’s replacement qualifications and D-055’s 40-hour Brancardier and Registrator contracts, effective from the seed date.
+
 ## Knowledge used
 
 | Entry | What it says | Why it applies | Call |

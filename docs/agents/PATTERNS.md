@@ -10,6 +10,7 @@
 - PATTERN-002 · Smoke checks assert application and database responses · candidate
 - PATTERN-003 · Opt-in live role acceptance with environment credentials · candidate
 - PATTERN-004 · Preserve Compose environment in the local Laravel HTTP worker · candidate
+- PATTERN-005 · Keep local visual-review data opt-in and environment-guarded · candidate
 
 ## Patterns
 
@@ -52,4 +53,14 @@
 - **Example:** `compose.yaml` starts `php -S` from `public/`; health and Sanctum CSRF requests use the local PostgreSQL database and app key.
 - **Why:** Laravel's `artisan serve` forwards a restricted set of variables to its PHP worker, which can otherwise fall back to an incomplete or host-specific `.env` file.
 - **Evidence:** Local Compose environment verification on 2026-12-10.
+- **Source:** agent · confidence medium
+
+### PATTERN-005 · Keep local visual-review data opt-in and environment-guarded
+- **Status:** candidate
+- **Date:** 2026-12-11
+- **Rule:** Keep fictional UI-review records in a dedicated explicit command, guard it to the local environment, and leave ordinary database seeding free of demo accounts.
+- **How:** Use approved mock data, generate inaccessible random passwords for fixture employees, and require an existing Admin account when seeded audit fields need an actor.
+- **Example:** `demo:seed-employees` adds the DS-007 directory records only when explicitly invoked in `APP_ENV=local`.
+- **Why:** Local visual review needs realistic directory content while normal setup, CI and production seeding must not gain placeholder accounts.
+- **Evidence:** DS-007 employee records and the opt-in local demo seeder.
 - **Source:** agent · confidence medium
