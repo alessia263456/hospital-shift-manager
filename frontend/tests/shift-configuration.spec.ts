@@ -1,0 +1,144 @@
+import { expect, test } from '@playwright/test'
+import { resolve } from 'node:path'
+
+const employees = [{ id: 1, name: 'Maria Popescu', email: 'maria@test', professional_role: { id: 1, code: 'asistent-medical', name: 'Asistent medical' }, qualifications: [], contracts: [] }]
+
+async function openRoster(page: import('@playwright/test').Page, calendarAvailable = true, withOccurrence = false, requested: string[] = [], shiftHandler?: (route: import('@playwright/test').Route) => Promise<void>) {
+  await page.route('**/sanctum/csrf-cookie', (route) => route.fulfill({ status: 204 }))
+  await page.route('**/api/user', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: { id: 1, name: 'Elena', email: 'e@test', application_role: 'head_nurse' } }) }))
+  await page.route('**/api/employees', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: employees }) }))
+  await page.route('**/api/shifts?*', shiftHandler ?? (async (route) => {
+    const month = new URL(route.request().url()).searchParams.get('month') ?? '2026-12'
+    requested.push(month)
+    const count = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate()
+    const calendar = Array.from({ length: count }, (_, index) => ({ date: `${month}-${String(index + 1).padStart(2, '0')}`, classification: 'weekday', underlying_day_class: 'weekday', is_public_holiday: false, public_holiday_name: null, closure: null, automatic_generation_allowed: true }))
+    const occurrence = { id: 2, roster_date: `${month}-01`, end_date: `${month}-01`, shift_code: 'weekday_morning', status: 'draft', starts_local: '07:00:00', ends_local: '15:00:00', staffing_requirements: [{ role_code: 'asistent-medical', role_name: 'Asistent medical', required_count: 1, qualification_codes: [], places: [{ id: 3, number: 1, status: 'vacant', assignee: null }] }], calendar: { classification: 'weekday', underlying_day_class: 'weekday', is_public_holiday: false, public_holiday_name: null, closure: null, automatic_generation_allowed: true } }
+    return route.fulfill({ status: calendarAvailable ? 200 : 503, contentType: 'application/json', body: JSON.stringify(calendarAvailable ? { data: withOccurrence ? [occurrence] : [], meta: { calendar } } : { message: 'Clasificarea calendarului nu este disponibilă.' }) })
+  }))
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Planificare' }).click()
+}
+
+test('Head Nurse sees the roster without inferred assignments and can navigate months', async ({ page }) => {
+  const requested: string[] = []
+  await openRoster(page, true, true, requested)
+  await expect(page.getByRole('heading', { name: 'Planificare' })).toBeVisible()
+  await expect(page.getByText('Maria Popescu')).toBeVisible()
+  await expect(page.locator('[data-roster-employee="1"]')).not.toContainText('07:00')
+  await expect(page.getByText(/locuri libere|posturi neocupate/i)).toHaveCount(0)
+  await page.getByRole('button', { name: 'Luna următoare' }).click()
+  await expect.poll(() => requested.at(-1)).toBe('2027-01')
+})
+
+test('unavailable calendar classification fails closed', async ({ page }) => {
+  await openRoster(page, false)
+  await expect(page.getByRole('alert')).toContainText('calendar')
+  await expect(page.locator('[data-calendar-class="weekday"]')).toHaveCount(0)
+})
+
+test('configuration and closure tools open in separate accessible dialogs', async ({ page }) => {
+  await page.route('**/api/shift-definitions', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], meta: { professional_roles: [] } }) }))
+  await page.route('**/api/hospital-closure-periods?*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }))
+  await page.route('**/api/qualifications', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }))
+  await openRoster(page)
+  await page.getByRole('button', { name: 'Configurează ture' }).click()
+  await expect(page.getByRole('dialog', { name: 'Configurează ture' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Perioade de închidere' }).click()
+  await expect(page.getByRole('dialog', { name: 'Perioade de închidere' })).toBeVisible()
+})
+
+test('calendar metadata styles holidays and closures and keeps both labels when they overlap', async ({ page }) => {
+  const shiftHandler = async (route: import('@playwright/test').Route) => {
+    const month = new URL(route.request().url()).searchParams.get('month') ?? '2026-12'
+    const calendar = Array.from({ length: new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate() }, (_, index) => ({ date: `${month}-${String(index + 1).padStart(2, '0')}`, classification: 'weekday', underlying_day_class: 'weekday', is_public_holiday: false, public_holiday_name: null, closure: null, automatic_generation_allowed: true }))
+    if (month === '2026-12') {
+      calendar[4] = { ...calendar[4], classification: 'weekend_holiday', underlying_day_class: 'weekend_holiday' }
+      calendar[24] = { ...calendar[24], classification: 'public_holiday', is_public_holiday: true, public_holiday_name: 'Sărbătoare de iarnă' }
+      calendar[25] = { ...calendar[25], classification: 'hospital_closure', is_public_holiday: true, public_holiday_name: 'Sărbătoare de iarnă', closure: { id: 8, start_date: '2026-12-26', end_date: '2026-12-26' } }
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], meta: { calendar } }) })
+  }
+  await openRoster(page, true, false, [], shiftHandler)
+  await expect(page.locator('th[data-calendar-class="weekend_holiday"]')).toHaveCount(1)
+  await expect(page.locator('th[data-calendar-class="public_holiday"]')).toContainText('Sărbătoare de iarnă')
+  const overlap = page.locator('th[data-calendar-class="hospital_closure"]')
+  await expect(overlap).toContainText('Închidere')
+  await expect(overlap).toContainText('Sărbătoare de iarnă')
+})
+
+test('configuration saves fixed patterns and reports the effective date when no shifts exist', async ({ page }) => {
+  const role = { id: 1, code: 'asistent-medical', name: 'Asistent medical' }
+  const codes = ['weekday_morning', 'weekday_afternoon', 'weekday_night', 'weekend_morning', 'weekend_night']
+  const definitions = () => codes.map((code) => ({ id: codes.indexOf(code) + 1, code, name: code, version: { effective_from: '2027-01-01' }, starts_local: '07:00:00', ends_local: '15:00:00', ends_next_day: false, shift_period: 'morning', day_class: 'weekday', requirements: [{ id: 1, role_code: role.code, role_name: role.name, required_count: 1, qualifications: [] }] }))
+  let savedBody: { definitions: { code: string; requirements: { required_count: number; qualification_codes: string[] }[] }[] } | null = null
+  await page.route('**/api/shift-definitions', async (route) => {
+    if (route.request().method() === 'PUT') savedBody = route.request().postDataJSON()
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: definitions(), meta: { professional_roles: [role] } }) })
+  })
+  await page.route('**/api/qualifications', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [{ id: 4, code: 'head_nurse_substitute', name: 'Înlocuitor asistentă șefă' }] }) }))
+  await openRoster(page)
+  await page.getByRole('button', { name: 'Configurează ture' }).click()
+  await page.getByRole('spinbutton', { name: 'weekday_morning: Asistent medical' }).fill('3')
+  await page.getByRole('checkbox', { name: 'weekday_morning: Asistent medical: Înlocuitor asistentă șefă' }).check()
+  await page.getByRole('button', { name: 'Salvează configurația' }).click()
+  await expect.poll(() => savedBody?.definitions.length).toBe(5)
+  expect(savedBody?.definitions[0].requirements[0]).toMatchObject({ required_count: 3, qualification_codes: ['head_nurse_substitute'] })
+  await expect(page.locator('.roster-dialog-status')).toContainText('1 ianuarie 2027')
+  await expect(page.locator('.roster-dialog-status')).toContainText('Nu s-au creat sau modificat ture')
+})
+
+test('closure periods create, edit and delete with occurrence warnings and validation', async ({ page }) => {
+  let periods = [{ id: 7, start_date: '2026-12-10', end_date: '2026-12-11' }]
+  let nextId = 8
+  await page.route('**/api/hospital-closure-periods**', async (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    if (request.method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: periods }) })
+    if (request.method() === 'DELETE') {
+      periods = periods.filter((period) => period.id !== Number(url.pathname.split('/').at(-1)))
+      return route.fulfill({ status: 204 })
+    }
+    const body = request.postDataJSON() as { start_date: string; end_date: string }
+    if (body.start_date <= '2026-12-11' && body.end_date >= '2026-12-10') return route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ message: 'Datele se suprapun cu o perioadă existentă.' }) })
+    if (request.method() === 'PATCH') periods = periods.map((period) => period.id === Number(url.pathname.split('/').at(-1)) ? { ...period, ...body } : period)
+    else periods = [...periods, { id: nextId++, ...body }]
+    return route.fulfill({ status: request.method() === 'POST' ? 201 : 200, contentType: 'application/json', body: JSON.stringify({ data: periods.at(-1), warnings: [{ date: body.start_date, occurrence_id: 54, shift_code: 'weekday_morning', status: 'draft' }] }) })
+  })
+  await openRoster(page)
+  await page.getByRole('button', { name: 'Perioade de închidere' }).click()
+  await expect(page.getByText('10 decembrie 2026 – 11 decembrie 2026')).toBeVisible()
+  await page.getByLabel('Data de început').fill('2026-12-11')
+  await page.getByLabel('Data de sfârșit').fill('2026-12-12')
+  await page.getByRole('button', { name: 'Adaugă perioada' }).click()
+  await expect(page.getByRole('alert')).toContainText('se suprapun')
+  await page.getByLabel('Data de început').fill('2026-12-20')
+  await page.getByLabel('Data de sfârșit').fill('2026-12-21')
+  await page.getByRole('button', { name: 'Adaugă perioada' }).click()
+  await expect(page.locator('.roster-dialog-status')).toContainText('Turele existente')
+  await expect(page.locator('.roster-dialog-status')).toContainText('au rămas neschimbate')
+  const addedPeriod = page.locator('.roster-closure-list li').filter({ hasText: '20 decembrie 2026' })
+  await addedPeriod.getByRole('button', { name: 'Editează' }).click()
+  await page.getByLabel('Data de sfârșit').fill('2026-12-22')
+  await page.getByRole('button', { name: 'Salvează modificările' }).click()
+  await expect(page.locator('.roster-closure-list')).toContainText('22 decembrie 2026')
+  await addedPeriod.getByRole('button', { name: 'Elimină' }).click()
+  await expect(addedPeriod).toContainText('Elimini această perioadă?')
+  await addedPeriod.getByRole('button', { name: 'Confirmă eliminarea' }).click()
+  await expect(page.locator('.roster-closure-list')).not.toContainText('20 decembrie 2026')
+})
+
+test('captures the scoped roster in light and dark at compact and wide viewports', async ({ page }) => {
+  await openRoster(page)
+  for (const [theme, size, viewport] of [
+    ['light', 'small', { width: 390, height: 844 }],
+    ['light', 'large', { width: 1440, height: 960 }],
+    ['dark', 'small', { width: 390, height: 844 }],
+    ['dark', 'large', { width: 1440, height: 960 }],
+  ] as const) {
+    await page.setViewportSize(viewport)
+    await page.evaluate((value) => { document.documentElement.dataset.theme = value }, theme)
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    await page.screenshot({ path: resolve(process.cwd(), `../docs/design/screens/implementation/DS-008.${theme}.${size}.png`), fullPage: false })
+  }
+})

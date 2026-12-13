@@ -349,6 +349,63 @@ a { text-decoration: none; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
 
+.roster-workspace { display: grid; min-width: 0; gap: var(--space-4); color: var(--color-text-primary); }
+.roster-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4); }
+.roster-heading h1 { margin: 0; font-size: var(--type-page-size); line-height: var(--type-page-line); font-weight: 600; }
+.roster-eyebrow { margin: 0 0 var(--space-1); color: var(--color-text-secondary); font-size: var(--type-caption-size); }
+.roster-tools { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.roster-monthbar { display: flex; align-items: center; justify-content: center; gap: var(--space-4); }
+.roster-monthbar h2 { min-width: 12ch; margin: 0; font-size: var(--type-section-size); line-height: var(--type-section-line); text-align: center; text-transform: capitalize; }
+.roster-state { display: grid; min-height: calc(var(--target-touch) * 3); place-content: center; justify-items: center; gap: var(--space-3); padding: var(--space-5); border: thin solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); text-align: center; }
+.roster-error { color: var(--color-text-primary); }
+.roster-grid-wrap { max-width: 100%; overflow: auto; border: thin solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); }
+.roster-grid { width: 100%; min-width: 980px; border-collapse: separate; border-spacing: 0; font-size: var(--type-caption-size); }
+.roster-grid th, .roster-grid td { min-width: 40px; padding: var(--space-1); border-inline-end: thin solid var(--color-border); border-bottom: thin solid var(--color-border); text-align: center; vertical-align: top; }
+.roster-grid thead th { height: 72px; background: var(--color-surface); font-weight: 500; }
+.roster-grid thead th:first-child { position: sticky; z-index: 1; left: 0; min-width: 180px; text-align: left; }
+.roster-grid thead th span:not(.roster-day-note) { display: block; color: var(--color-text-secondary); text-transform: capitalize; }
+.roster-grid thead th strong { display: block; font-size: var(--type-data-size); }
+.roster-grid tbody th { position: sticky; z-index: 1; left: 0; width: 180px; min-width: 180px; background: var(--color-surface); text-align: left; }
+.roster-grid tbody th strong, .roster-grid tbody th span { display: block; overflow-wrap: anywhere; }
+.roster-grid tbody th span { color: var(--color-text-secondary); font-weight: 400; }
+.roster-grid tbody td { height: 40px; background: var(--color-surface); }
+.roster-grid .roster-weekend { background: var(--color-selection); }
+.roster-grid .roster-closure { background: var(--color-accent-lilac); }
+.roster-grid .roster-day-note { display: block; max-width: 8rem; overflow: hidden; color: var(--color-text-primary); font-size: var(--type-caption-size); text-overflow: ellipsis; white-space: nowrap; }
+.roster-shift { display: grid; gap: 2px; margin: 1px; padding: var(--space-1); border-radius: var(--radius-control); background: var(--color-roster-blue); color: var(--color-text-on-roster); }
+.roster-weekday_afternoon, .roster-weekend_morning { background: var(--color-roster-green); }
+.roster-weekday_night, .roster-weekend_night { background: var(--color-roster-red); }
+.roster-shift small { font-size: var(--type-caption-size); }
+.roster-shift-segments { display: flex; gap: 0; overflow: hidden; border-radius: var(--radius-control); }
+.roster-shift-segments i { flex: 2; padding: 0 var(--space-1); background: var(--color-roster-blue); font-size: var(--type-caption-size); font-style: normal; }
+.roster-shift-segments i + i { flex: 1; background: var(--color-roster-green); }
+.roster-dialog { max-width: 54rem; }
+.roster-dialog-alert, .roster-dialog-status { margin: var(--space-4) var(--space-5) 0; padding: var(--space-3); border-radius: var(--radius-control); background: var(--color-selection); }
+.roster-dialog-alert { border: thin solid var(--color-text-secondary); }
+.roster-dialog-status { background: var(--color-accent-lilac); }
+.roster-dialog-body { display: grid; gap: var(--space-4); padding: var(--space-4) var(--space-5); }
+.roster-definition { display: grid; gap: var(--space-2); min-width: 0; padding: var(--space-3); border: thin solid var(--color-border); border-radius: var(--radius-control); }
+.roster-definition legend { padding-inline: var(--space-2); font-weight: 600; }
+.roster-requirement { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.roster-requirement label, .roster-dialog-body > label { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.roster-requirement input, .roster-dialog-body input { width: 5rem; min-height: var(--target-touch); padding: var(--space-2); border: thin solid var(--color-text-secondary); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-text-primary); }
+.roster-requirement > span { color: var(--color-text-secondary); font-size: var(--type-caption-size); }
+.roster-requirement .roster-qualification { flex: 0 1 auto; justify-content: flex-start; color: var(--color-text-secondary); font-size: var(--type-caption-size); }
+.roster-requirement .roster-qualification input { width: var(--type-component-size); min-height: var(--type-component-size); accent-color: var(--color-accent-primary); }
+.roster-closure-list { display: grid; gap: var(--space-2); margin: 0; padding: 0 var(--space-5) var(--space-4); list-style: none; }
+.roster-closure-list li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2); border-radius: var(--radius-control); background: var(--color-neutral); }
+.roster-closure-list li span { flex: 1; }
+@media (max-width: 639px) {
+  .roster-workspace { gap: var(--space-3); }
+  .roster-heading { align-items: flex-start; }
+  .roster-tools { width: 100%; }
+  .roster-tools .staff-button { flex: 1; }
+  .roster-grid { min-width: 880px; }
+  .roster-grid tbody td { height: var(--target-touch); }
+  .roster-grid thead th:first-child, .roster-grid tbody th { min-width: 148px; width: 148px; }
+  .roster-dialog-body { padding-inline: var(--space-3); }
+}
+
 [data-slot="button"] {
   min-height: var(--target-touch);
   border-radius: var(--radius-control);

@@ -1,0 +1,160 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { CalendarDate, ClosurePeriod, ClosureWarning, EmployeeProfile, Qualification, ShiftDefinition, ShiftOccurrence } from './types'
+
+type CalendarDay = CalendarDate
+type ShiftResponse = { data: ShiftOccurrence[]; meta?: { calendar?: CalendarDay[] } }
+type DialogName = 'shifts' | 'closures' | null
+const shiftLabels: Record<string, string> = { weekday_morning: 'Dimineață', weekday_afternoon: 'După-amiază', weekday_night: 'Noapte', weekend_morning: 'Zi weekend', weekend_night: 'Noapte weekend' }
+const monthTitle = (month: string) => new Date(`${month}-01T12:00:00`).toLocaleDateString('ro-RO', { month: 'long', year: 'numeric', timeZone: 'Europe/Bucharest' })
+const iso = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+const currentMonth = () => {
+  const parts = new Intl.DateTimeFormat('en', { timeZone: 'Europe/Bucharest', year: 'numeric', month: '2-digit' }).formatToParts(new Date())
+  return `${parts.find((part) => part.type === 'year')?.value}-${parts.find((part) => part.type === 'month')?.value}`
+}
+const daysInMonth = (month: string) => new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate()
+const dateLabel = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString('ro-RO', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Bucharest' })
+
+async function csrfHeaders(): Promise<Record<string, string>> {
+  await fetch('/sanctum/csrf-cookie', { credentials: 'same-origin' })
+  const token = document.cookie.split('; ').find((cookie) => cookie.startsWith('XSRF-TOKEN='))?.split('=').slice(1).join('=')
+  return token ? { 'X-XSRF-TOKEN': decodeURIComponent(token) } : {}
+}
+
+async function json<T>(url: string, init?: RequestInit): Promise<T> {
+  const method = init?.method?.toUpperCase() ?? 'GET'
+  const csrf = method === 'GET' || method === 'HEAD' ? {} : await csrfHeaders()
+  const response = await fetch(url, { credentials: 'same-origin', ...init, headers: { Accept: 'application/json', ...(init?.body ? { 'Content-Type': 'application/json' } : {}), ...csrf, ...init?.headers } })
+  const body = await response.json().catch(() => ({}))
+  if (!response.ok) {
+    const errors = body.errors ? Object.values(body.errors).flat().join(' ') : body.message
+    throw new Error(errors || 'Solicitarea nu a putut fi efectuată.')
+  }
+  return body as T
+}
+
+function RosterPlanning() {
+  const [month, setMonth] = useState(currentMonth)
+  const [employees, setEmployees] = useState<EmployeeProfile[]>([])
+  const [occurrences, setOccurrences] = useState<ShiftOccurrence[]>([])
+  const [calendar, setCalendar] = useState<CalendarDay[]>([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  const [dialog, setDialog] = useState<DialogName>(null)
+  const [definitions, setDefinitions] = useState<ShiftDefinition[]>([])
+  const [roles, setRoles] = useState<{ id: number; code: string; name: string }[]>([])
+  const [qualifications, setQualifications] = useState<Qualification[]>([])
+  const [saving, setSaving] = useState(false)
+  const [dialogError, setDialogError] = useState('')
+  const [status, setStatus] = useState('')
+  const [closures, setClosures] = useState<ClosurePeriod[]>([])
+  const [closureForm, setClosureForm] = useState({ start_date: '', end_date: '' })
+  const [editingClosure, setEditingClosure] = useState<number | null>(null)
+  const [confirmingDelete, setConfirmingDelete] = useState<number | null>(null)
+  const opener = useRef<HTMLElement | null>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
+
+  async function loadRoster(target = month) {
+    setLoading(true); setLoadError('')
+    try {
+      const [staff, shifts] = await Promise.all([
+        json<{ data: EmployeeProfile[] }>('/api/employees'),
+        json<ShiftResponse>(`/api/shifts?month=${target}`),
+      ])
+      const expectedDates = Array.from({ length: daysInMonth(target) }, (_, index) => `${target}-${String(index + 1).padStart(2, '0')}`)
+      const classifiedDates = new Set((shifts.meta?.calendar ?? []).filter((item) => typeof item.classification === 'string').map((item) => item.date))
+      if (!Array.isArray(shifts.meta?.calendar) || expectedDates.some((date) => !classifiedDates.has(date))) throw new Error('Clasificarea calendarului nu este disponibilă pentru toate zilele acestei luni. Reîncearcă mai târziu.')
+      setEmployees(staff.data); setOccurrences(shifts.data); setCalendar(shifts.meta.calendar)
+    } catch (error) {
+      setOccurrences([]); setCalendar([]); setLoadError(error instanceof Error ? error.message : 'Calendarul nu a putut fi încărcat.')
+    } finally { setLoading(false) }
+  }
+  useEffect(() => { void loadRoster(month) }, [month])
+  useEffect(() => {
+    if (!dialog) { opener.current?.focus(); opener.current = null; return }
+    const focusables = () => [...(dialogRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])') ?? [])]
+    focusables()[0]?.focus()
+    const trap = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !saving) { setDialog(null); return }
+      if (event.key === 'Tab') {
+        const items = focusables(); if (!items.length) return
+        if (event.shiftKey && document.activeElement === items[0]) { event.preventDefault(); items.at(-1)?.focus() }
+        else if (!event.shiftKey && document.activeElement === items.at(-1)) { event.preventDefault(); items[0].focus() }
+      }
+    }
+    document.addEventListener('keydown', trap)
+    return () => document.removeEventListener('keydown', trap)
+  }, [dialog, saving])
+
+  async function openDialog(name: Exclude<DialogName, null>, button: HTMLElement) {
+    opener.current = button; setDialog(name); setDialogError(''); setStatus('')
+    try {
+      if (name === 'shifts') {
+        const [result, qualificationResult] = await Promise.all([
+          json<{ data: ShiftDefinition[]; meta: { professional_roles: typeof roles } }>('/api/shift-definitions'),
+          json<{ data: Qualification[] }>('/api/qualifications'),
+        ])
+        setDefinitions(result.data); setRoles(result.meta.professional_roles); setQualifications(qualificationResult.data)
+      } else await loadClosures()
+    } catch (error) { setDialogError(error instanceof Error ? error.message : 'Datele nu au putut fi încărcate.') }
+  }
+  async function loadClosures() {
+    const years = [Number(month.slice(0, 4))]
+    const responses = await Promise.all(years.map((year) => json<{ data: ClosurePeriod[] }>(`/api/hospital-closure-periods?year=${year}`)))
+    setClosures([...new Map(responses.flatMap((response) => response.data).map((period) => [period.id, period])).values()])
+  }
+
+  async function saveDefinitions(event: React.FormEvent) {
+    event.preventDefault(); setSaving(true); setDialogError(''); setStatus('')
+    try {
+      const payload = { definitions: definitions.map((definition) => ({ code: definition.code, requirements: definition.requirements.map((requirement) => ({ role_code: requirement.role_code, required_count: requirement.required_count, qualification_codes: requirement.qualifications.map((qualification) => qualification.code) })) })) }
+      const result = await json<{ data: ShiftDefinition[] }>('/api/shift-definitions', { method: 'PUT', body: JSON.stringify(payload) })
+      setDefinitions(result.data)
+      const effective = result.data[0]?.version?.effective_from ?? result.data[0]?.effective_from
+      if (effective) {
+        setStatus(`Configurația este salvată și se aplică din ${dateLabel(effective)}.`)
+        try {
+          const check = await json<ShiftResponse>(`/api/shifts?month=${effective.slice(0, 7)}`)
+          if (check.data.length === 0) setStatus(`Configurația este salvată și se aplică din ${dateLabel(effective)}. Nu s-au creat sau modificat ture.`)
+        } catch { /* Save remains confirmed; availability of the occurrence check is unknown. */ }
+      } else setStatus('Configurația turelor a fost salvată.')
+      await loadRoster()
+    } catch (error) { setDialogError(error instanceof Error ? error.message : 'Configurația nu a putut fi salvată.') }
+    finally { setSaving(false) }
+  }
+
+  async function saveClosure(event: React.FormEvent) {
+    event.preventDefault(); setSaving(true); setDialogError(''); setStatus('')
+    try {
+      const url = editingClosure ? `/api/hospital-closure-periods/${editingClosure}` : '/api/hospital-closure-periods'
+      const result = await json<{ warnings?: ClosureWarning[] }>(url, { method: editingClosure ? 'PATCH' : 'POST', body: JSON.stringify(closureForm) })
+      setStatus(result.warnings?.length ? `Perioada a fost salvată. Turele existente pentru ${result.warnings.map((warning) => `${dateLabel(warning.date)} (${warning.shift_code})`).join(', ')} au rămas neschimbate.` : 'Perioada de închidere a fost salvată.')
+      setClosureForm({ start_date: '', end_date: '' }); setEditingClosure(null)
+      await loadClosures(); await loadRoster()
+    } catch (error) { setDialogError(error instanceof Error ? error.message : 'Perioada nu a putut fi salvată.') }
+    finally { setSaving(false) }
+  }
+  async function removeClosure(id: number) {
+    setSaving(true); setDialogError(''); setStatus('')
+    try { await json(`/api/hospital-closure-periods/${id}`, { method: 'DELETE' }); setStatus('Perioada de închidere a fost eliminată.'); await loadClosures(); await loadRoster() }
+    catch (error) { setDialogError(error instanceof Error ? error.message : 'Perioada nu a putut fi eliminată.') }
+    finally { setSaving(false) }
+  }
+  const days = useMemo(() => Array.from({ length: daysInMonth(month) }, (_, index) => {
+    const day = `${month}-${String(index + 1).padStart(2, '0')}`
+    const dateMeta = calendar.find((item) => item.date === day)
+    return { day, dateMeta, weekday: new Date(`${day}T12:00:00`).getDay() }
+  }), [month, calendar])
+  const byCell = (employeeId: number, date: string) => occurrences.filter((item) => item.roster_date === date && item.staffing_requirements.some((requirement) => requirement.places.some((place) => place.assignee?.id === employeeId)))
+
+  return <section className="roster-workspace" aria-labelledby="roster-title">
+    <header className="roster-heading"><div><p className="roster-eyebrow">Program lunar</p><h1 id="roster-title">Planificare</h1></div><div className="roster-tools"><button className="staff-button staff-button-secondary" type="button" onClick={(event) => void openDialog('shifts', event.currentTarget)}>Configurează ture</button><button className="staff-button staff-button-secondary" type="button" onClick={(event) => void openDialog('closures', event.currentTarget)}>Perioade de închidere</button></div></header>
+    <div className="roster-monthbar"><button className="staff-button staff-button-quiet" type="button" aria-label="Luna anterioară" onClick={() => setMonth((value) => { const date = new Date(`${value}-01T12:00:00`); date.setMonth(date.getMonth() - 1); return iso(date) })}>‹</button><h2>{monthTitle(month)}</h2><button className="staff-button staff-button-quiet" type="button" aria-label="Luna următoare" onClick={() => setMonth((value) => { const date = new Date(`${value}-01T12:00:00`); date.setMonth(date.getMonth() + 1); return iso(date) })}>›</button></div>
+    {loading ? <div className="roster-state" role="status">Se încarcă graficul…</div> : loadError ? <div className="roster-state roster-error" role="alert"><p>{loadError}</p><button className="staff-button staff-button-primary" type="button" onClick={() => void loadRoster()}>Încearcă din nou</button></div> : employees.length === 0 ? <div className="roster-state">Nu există angajați în director.</div> : <div className="roster-grid-wrap" tabIndex={0} role="region" aria-label={`Graficul lunar, ${monthTitle(month)}`}><table className="roster-grid"><thead><tr><th scope="col">Personal</th>{days.map(({ day, dateMeta }) => <th key={day} scope="col" data-calendar-class={dateMeta?.classification} className={dateMeta?.classification === 'hospital_closure' ? 'roster-closure' : dateMeta?.classification === 'public_holiday' || dateMeta?.classification === 'weekend_holiday' || dateMeta?.classification === 'weekend' ? 'roster-weekend' : ''}><span>{new Date(`${day}T12:00:00`).toLocaleDateString('ro-RO', { weekday: 'short', timeZone: 'Europe/Bucharest' })}</span><strong>{Number(day.slice(-2))}</strong>{dateMeta?.is_public_holiday && <span className="roster-day-note" title={dateMeta.public_holiday_name ?? undefined} aria-label={`Sărbătoare legală: ${dateMeta.public_holiday_name ?? 'sărbătoare legală'}`}>★ {dateMeta.public_holiday_name}</span>}{dateMeta?.classification === 'hospital_closure' && <span className="roster-day-note">Închidere</span>}</th>)}</tr></thead><tbody>{employees.map((employee) => <tr key={employee.id} data-roster-employee={employee.id}><th scope="row"><strong>{employee.name}</strong><span>{employee.professional_role.name}</span></th>{days.map(({ day, dateMeta }) => <td key={day} data-calendar-class={dateMeta?.classification} className={dateMeta?.classification === 'hospital_closure' ? 'roster-closure' : dateMeta?.classification === 'public_holiday' || dateMeta?.classification === 'weekend_holiday' || dateMeta?.classification === 'weekend' ? 'roster-weekend' : ''}>{byCell(employee.id, day).map((occurrence) => <span className={`roster-shift roster-${occurrence.shift_code}`} key={occurrence.id} title={`${shiftLabels[occurrence.shift_code] ?? occurrence.shift_code}, ${occurrence.starts_local}–${occurrence.ends_local}`}><b>{shiftLabels[occurrence.shift_code] ?? occurrence.shift_code}</b>{occurrence.shift_code.startsWith('weekend_') ? <span className="roster-shift-segments" aria-label="Tura de 12 ore, segment de 8 ore și segment de 4 ore"><i>8h</i><i>4h</i></span> : null}<small>{occurrence.starts_local.slice(0, 5)}–{occurrence.ends_local.slice(0, 5)}</small></span>)}</td>)}</tr>)}</tbody></table></div>}
+    {dialog && <div className="staff-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) setDialog(null) }}><div ref={dialogRef} className="staff-dialog roster-dialog" role="dialog" aria-modal="true" aria-label={dialog === 'shifts' ? 'Configurează ture' : 'Perioade de închidere'}><header className="staff-dialog-header"><div><h2>{dialog === 'shifts' ? 'Configurează ture' : 'Perioade de închidere'}</h2><p className="staff-muted">{dialog === 'shifts' ? 'Tipurile și orele turelor sunt fixe.' : 'Datele de început și sfârșit sunt incluse.'}</p></div><button className="staff-close" type="button" aria-label="Închide" onClick={() => setDialog(null)}>×</button></header>
+      {dialogError && <p className="roster-dialog-alert" role="alert">{dialogError}</p>}{status && <p className="roster-dialog-status" role="status">{status}</p>}
+      {dialog === 'shifts' ? <form onSubmit={saveDefinitions}><div className="roster-dialog-body">{definitions.map((definition) => <fieldset className="roster-definition" key={definition.code}><legend>{definition.name || shiftLabels[definition.code] || definition.code} · {definition.starts_local.slice(0, 5)}–{definition.ends_local.slice(0, 5)}</legend>{roles.map((role) => { const requirement = definition.requirements.find((item) => item.role_code === role.code); if (!requirement) return null; return <div className="roster-requirement" key={role.code}><label>{role.name}<input aria-label={`${definition.code}: ${role.name}`} type="number" min="0" max={['asistenta-sefa', 'registrator'].includes(role.code) ? 1 : undefined} value={requirement.required_count} onChange={(event) => setDefinitions((current) => current.map((item) => item.code !== definition.code ? item : { ...item, requirements: item.requirements.map((entry) => entry.role_code === role.code ? { ...entry, required_count: Number(event.target.value) } : entry) }))}/></label>{qualifications.map((qualification) => <label className="roster-qualification" key={qualification.id}><input type="checkbox" checked={requirement.qualifications.some((item) => item.code === qualification.code)} aria-label={`${definition.code}: ${role.name}: ${qualification.name}`} onChange={(event) => setDefinitions((current) => current.map((item) => item.code !== definition.code ? item : { ...item, requirements: item.requirements.map((entry) => entry.role_code !== role.code ? entry : { ...entry, qualifications: event.target.checked ? [...entry.qualifications, qualification] : entry.qualifications.filter((item) => item.code !== qualification.code) }) }))}/>{qualification.name}</label>)}</div> })}</fieldset>)}</div><footer className="staff-dialog-footer"><button className="staff-button staff-button-primary" type="submit" disabled={saving || definitions.length !== 5}>{saving ? 'Se salvează…' : 'Salvează configurația'}</button></footer></form> : <><form className="roster-dialog-body" onSubmit={saveClosure}><label>Data de început<input type="date" required value={closureForm.start_date} onChange={(event) => setClosureForm({ ...closureForm, start_date: event.target.value })}/></label><label>Data de sfârșit<input type="date" required min={closureForm.start_date} value={closureForm.end_date} onChange={(event) => setClosureForm({ ...closureForm, end_date: event.target.value })}/></label><button className="staff-button staff-button-primary" type="submit" disabled={saving}>{editingClosure ? 'Salvează modificările' : 'Adaugă perioada'}</button></form><ul className="roster-closure-list">{closures.map((period) => <li key={period.id}><span>{dateLabel(period.start_date)} – {dateLabel(period.end_date)}</span><button className="staff-button staff-button-quiet" type="button" onClick={() => { setEditingClosure(period.id); setClosureForm({ start_date: period.start_date, end_date: period.end_date }) }}>Editează</button>{confirmingDelete === period.id ? <><span role="alert">Elimini această perioadă?</span><button className="staff-button staff-button-quiet" type="button" onClick={() => setConfirmingDelete(null)}>Păstrează</button><button className="staff-button staff-button-quiet" type="button" disabled={saving} onClick={() => void removeClosure(period.id)}>Confirmă eliminarea</button></> : <button className="staff-button staff-button-quiet" type="button" disabled={saving} onClick={() => setConfirmingDelete(period.id)}>Elimină</button>}</li>)}</ul></>}
+    </div></div>}
+  </section>
+}
+
+export default RosterPlanning
