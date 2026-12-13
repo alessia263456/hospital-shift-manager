@@ -103,3 +103,8 @@ designs:
     source: frontend/src/StaffDirectory.tsx
     mock: docs/design/mocks/DS-007.html
     notes: Shared staff directory with role-specific edit access, Admin-only contract hours, name/email search, profession filter, profile editor and read-only details dialog with automatically derived replacement staff. Admin and Head Nurse can bulk edit the two fixed responsibilities from Personal; changes save atomically. Responsibility labels use “Atribuții suplimentare”; catalogue management remains out of scope. Project owner confirmed the directory on 2026-12-09 and profile, save-confirmation, details and replacement interactions on 2026-12-11. Light/dark compact/wide Chromium evidence is under docs/design/screens/implementation/.
+  - id: DS-008
+    kind: screen
+    status: approved
+    mock: docs/design/mocks/DS-008.html
+    notes: Head Nurse monthly roster planning mock. Configure leave, availability and preferred shifts in the calendar, generate a draft roster, review/edit and validate it, then publish. Configurează ture opens a centered form overlay for required headcounts by staffing category across weekday and weekend shift types. Mock includes input, review, publication confirmation and success states. Approved by the project owner on 2026-12-12.
