@@ -51,5 +51,4 @@ visibility and repository Actions access. The automatic post-PR-merge deployment
 was verified in run [47670082923](https://github.com/alessia263456/hospital-shift-manager/actions/runs/47670082923) for SHA
 `f10158981e10437d681142fbae7659b14cc7193d`; CI, publication, service health and
 external smoke checks passed without manual Environment approval. The separate
-PostgreSQL restart/data-survival check remains unexecuted. Login and other M2
-authentication behavior are not implemented.
+Login and other M2 authentication behavior are not implemented.

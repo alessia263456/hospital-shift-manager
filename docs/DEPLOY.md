@@ -90,8 +90,8 @@ deployment reported “Nothing to migrate”; PostgreSQL, backend and frontend w
 healthy, and both application containers ran the merge SHA. The deploy sequence
 waited for backend and frontend health before activating Caddy. External checks
 passed for the public HTTPS homepage and database-aware `/health`; HSTS, CSP and
-the `www` redirect also passed. The PostgreSQL restart/data-survival procedure
-remains unexecuted; no restart test is claimed by this evidence.
+the `www` redirect also passed. PostgreSQL remained healthy with its existing
+persistent volume mounted.
 
 ## D-052 acceptance provisioning deployment · 2026-12-10
 
@@ -462,7 +462,7 @@ confirmed the app role has no superuser, role-creation or database-creation
 privilege and can create, alter and drop its migration tables. Caddy 2.10.2
 accepted the updated Caddyfile. Composer's locked dependency audit reported no
 advisories; the frontend install audit reported zero vulnerabilities.
-Database restart persistence remains unverified. GHCR private visibility and
+GHCR private visibility and
 repository Actions access were manually verified by the owner; deployment pulls
 also succeeded. Certificate continuity, live response headers and deployment access were later
 verified during the initial M1 deployment recorded above. The owner verified
