@@ -1,6 +1,6 @@
 # Plan — Slice 3A: Shift Configuration Backend
 
-**Approved: 2026-12-13. Implementation deferred at the project owner's instruction.** This part implements the configuration and occurrence backend only. It follows coordinated D-058 and C-011 in [the Slice 3 plan](slice-3-shift-configuration.md); it creates no separate decision or contract proposal.
+**Approved: 2026-12-13. Implementation complete on `feat/slice-3a-shift-configuration`.** This part implements the configuration and occurrence backend only. It follows coordinated D-058 and C-011 in [the Slice 3 plan](slice-3-shift-configuration.md); it creates no separate decision or contract proposal.
 
 ## Size
 
@@ -21,6 +21,8 @@ Counts are nonnegative integers; Head Nurse and Registrar counts are 0 or 1. Zer
 
 Server validation rejects negative/non-integer counts, Head Nurse/Registrar counts outside 0–1, unknown role/qualification IDs, invalid definitions, and duplicate occurrences. Invalid input returns `422`; authentication errors return `401`/`403`. Lock version rows to make latest-version selection deterministic. A save is atomic across all patterns and affected drafts.
 
+**Approved integration boundary (2026-12-13):** 3A defines `CalendarClassificationProvider` for the occurrence endpoints; 3B supplies the holiday/closure implementation. Until that provider is configured, occurrence reads and writes return explicit `503` and never default unknown dates to weekdays. The boundary exposes the underlying day class so manual normal shifts remain valid during closures.
+
 ## Files
 
 | Action after approval | Files | Scope |
@@ -28,7 +30,7 @@ Server validation rejects negative/non-integer counts, Head Nurse/Registrar coun
 | Add/update | `backend/database/migrations/` | Requirement qualifications, dated occurrences/places, zero-count constraint, and repeatable same-month versions. |
 | Add/update | `backend/app/Models/`, `backend/app/Services/`, `backend/app/Http/Controllers/`, `backend/routes/api.php` | Configuration, occurrence and place APIs; version selection; draft reconciliation; staffing rule resolver. |
 | Add/update | `backend/database/seeders/` | Five default patterns and existing role counts. |
-| Add | `backend/tests/Feature/ShiftConfigurationTest.php`, `backend/tests/Feature/ShiftOccurrenceTest.php`, `backend/tests/Unit/BrancardierCoverageFallbackTest.php` | API, versioning, place identity and staffing-rule tests. |
+| Add | `backend/tests/Feature/ShiftConfigurationTest.php`, `backend/tests/Feature/ShiftOccurrenceTest.php`, `backend/tests/Feature/BrancardierCoverageFallbackTest.php` | API, versioning, place identity and staffing-rule tests. |
 | Update | `docs/API.md` | Record the approved part of coordinated C-011. |
 
 ## Named tests
@@ -63,4 +65,4 @@ The fallback tests must assert that the affected Brancardier place is removed an
 
 ## Knowledge and boundaries
 
-Use the shared knowledge calls and proposals in the coordinating plan. D-010/D-048 are historical; D-055 needs D-058 approval. Do not implement generation, assignments, availability/leave UI, absence reporting, publication, exchanges, marketplace, emergency replacements, or DS-010. No implementation or tests have started.
+Use the shared approved knowledge entries in the coordinating plan. D-010/D-048/D-055 are historical under D-058. Do not implement generation, assignments, availability/leave UI, absence reporting, publication, exchanges, marketplace, emergency replacements, or DS-010. Implementation is complete on `feat/slice-3a-shift-configuration`; 3B, 3C and DS-010 have not started.

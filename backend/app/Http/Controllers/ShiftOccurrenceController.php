@@ -1,0 +1,154 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\ShiftDefinition;
+use App\Models\ShiftOccurrence;
+use App\Services\CalendarClassificationProvider;
+use App\Services\ShiftOccurrenceSynchronizer;
+use Illuminate\Database\QueryException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+
+class ShiftOccurrenceController extends Controller
+{
+    public function __construct(private readonly CalendarClassificationProvider $calendar) {}
+
+    public function index(Request $request): JsonResponse
+    {
+        $this->authorizeHeadNurse($request);
+        $data = $request->validate(['month' => ['required', 'date_format:Y-m']]);
+        $start = Carbon::createFromFormat('Y-m-d', $data['month'].'-01')->startOfMonth();
+        $end = $start->copy()->endOfMonth();
+        $calendar = [];
+        for ($date = $start->copy(); $date->lte($end); $date->addDay()) {
+            $calendar[] = ['date' => $date->toDateString()] + $this->calendar->forDate($date->toDateString())['metadata'];
+        }
+
+        $occurrences = ShiftOccurrence::query()->with(['definition', 'version.requirements.professionalRole', 'version.requirements.qualifications', 'places.requirement', 'places.requirement.professionalRole'])
+            ->whereBetween('roster_date', [$start->toDateString(), $end->toDateString()])
+            ->orderBy('roster_date')->orderBy('id')->get();
+
+        return response()->json(['data' => $occurrences->map(fn (ShiftOccurrence $occurrence): array => $this->serialize($occurrence, $this->calendar->forDate($occurrence->roster_date->toDateString())['metadata']))->values()->all(), 'meta' => ['calendar' => $calendar]]);
+    }
+
+    public function store(Request $request, ShiftOccurrenceSynchronizer $synchronizer): JsonResponse
+    {
+        $this->authorizeHeadNurse($request);
+        if (array_diff(array_keys($request->all()), ['date', 'shift_code']) !== []) {
+            throw ValidationException::withMessages(['request' => ['Sunt permise doar data și codul fix al turei.']]);
+        }
+        $data = $request->validate([
+            'date' => ['required', 'date_format:Y-m-d'],
+            'shift_code' => ['required', 'string', Rule::in(['weekday_morning', 'weekday_afternoon', 'weekday_night', 'weekend_morning', 'weekend_night'])],
+        ]);
+        $classified = $this->calendar->forDate($data['date']);
+        $expectedClass = str_starts_with($data['shift_code'], 'weekend_') ? 'weekend_holiday' : 'weekday';
+        if ($classified['day_class'] !== $expectedClass) {
+            throw ValidationException::withMessages(['shift_code' => ['Tipul turei nu corespunde tipului zilei.']]);
+        }
+
+        $definition = ShiftDefinition::query()->where('code', $data['shift_code'])->firstOrFail();
+        $version = $definition->versions()->whereDate('effective_from', '<=', $data['date'])->orderByDesc('effective_from')->orderByDesc('version_number')->firstOrFail();
+        try {
+            $occurrence = DB::transaction(function () use ($data, $definition, $version, $synchronizer): ShiftOccurrence {
+                $occurrence = ShiftOccurrence::query()->create([
+                    'roster_date' => $data['date'],
+                    'shift_definition_id' => $definition->id,
+                    'shift_definition_version_id' => $version->id,
+                    'status' => 'draft',
+                ]);
+                $synchronizer->createPlaces($occurrence->load('version'));
+
+                return $occurrence;
+            });
+        } catch (QueryException $exception) {
+            if ($exception->getCode() === '23505') {
+                return response()->json(['message' => 'Există deja o tură pentru acest tip și această dată.'], 409);
+            }
+            throw $exception;
+        }
+
+        return response()->json(['data' => $this->serialize($occurrence->load(['definition', 'version.requirements.professionalRole', 'version.requirements.qualifications', 'places.requirement', 'places.requirement.professionalRole']), $classified['metadata'])], 201);
+    }
+
+    public function update(Request $request, ShiftOccurrence $shift, ShiftOccurrenceSynchronizer $synchronizer): JsonResponse
+    {
+        $this->authorizeHeadNurse($request);
+        if (array_diff(array_keys($request->all()), ['date', 'shift_code']) !== []) {
+            throw ValidationException::withMessages(['request' => ['Sunt permise doar data și codul fix al turei.']]);
+        }
+        $data = $request->validate([
+            'date' => ['required', 'date_format:Y-m-d'],
+            'shift_code' => ['required', 'string', Rule::in(['weekday_morning', 'weekday_afternoon', 'weekday_night', 'weekend_morning', 'weekend_night'])],
+        ]);
+        if ($shift->status === 'published') {
+            return response()->json(['message' => 'Turele publicate nu pot fi modificate.'], 409);
+        }
+        $classified = $this->calendar->forDate($data['date']);
+        $expectedClass = str_starts_with($data['shift_code'], 'weekend_') ? 'weekend_holiday' : 'weekday';
+        if ($classified['day_class'] !== $expectedClass) {
+            throw ValidationException::withMessages(['shift_code' => ['Tipul turei nu corespunde tipului zilei.']]);
+        }
+        $definition = ShiftDefinition::query()->where('code', $data['shift_code'])->firstOrFail();
+        $version = $definition->versions()->whereDate('effective_from', '<=', $data['date'])->orderByDesc('effective_from')->orderByDesc('version_number')->firstOrFail();
+        try {
+            DB::transaction(function () use ($shift, $data, $definition, $version, $synchronizer): void {
+                $locked = ShiftOccurrence::query()->whereKey($shift->id)->lockForUpdate()->firstOrFail();
+                if ($locked->status === 'published') {
+                    abort(409);
+                }
+                $locked->fill(['roster_date' => $data['date'], 'shift_definition_id' => $definition->id, 'shift_definition_version_id' => $version->id])->save();
+                $locked->places()->delete();
+                $synchronizer->createPlaces($locked->load('version'));
+            });
+        } catch (QueryException $exception) {
+            if ($exception->getCode() === '23505') {
+                return response()->json(['message' => 'Există deja o tură pentru acest tip și această dată.'], 409);
+            }
+            throw $exception;
+        }
+
+        return response()->json(['data' => $this->serialize($shift->fresh()->load(['definition', 'version.requirements.professionalRole', 'version.requirements.qualifications', 'places.requirement', 'places.requirement.professionalRole']), $classified['metadata'])]);
+    }
+
+    private function serialize(ShiftOccurrence $occurrence, array $calendar): array
+    {
+        $date = $occurrence->roster_date->toDateString();
+        $version = $occurrence->version;
+
+        return [
+            'id' => $occurrence->id,
+            'roster_date' => $date,
+            'end_date' => $version->ends_next_day ? Carbon::parse($date)->addDay()->toDateString() : $date,
+            'shift_code' => $occurrence->definition->code,
+            'status' => $occurrence->status,
+            'version_id' => $version->id,
+            'starts_local' => substr((string) $version->starts_local, 0, 8),
+            'ends_local' => substr((string) $version->ends_local, 0, 8),
+            'staffing_requirements' => $version->requirements->map(fn ($requirement): array => [
+                'id' => $requirement->id,
+                'role_code' => $requirement->professionalRole->code,
+                'role_name' => $requirement->professionalRole->name,
+                'required_count' => (int) $requirement->required_count,
+                'qualification_codes' => $requirement->qualifications->pluck('code')->all(),
+                'places' => $occurrence->places->where('shift_staffing_requirement_id', $requirement->id)->map(fn ($place): array => [
+                    'id' => $place->id,
+                    'number' => (int) $place->place_number,
+                    'status' => 'vacant',
+                    'assignee' => null,
+                ])->values()->all(),
+            ])->values()->all(),
+            'calendar' => $calendar,
+        ];
+    }
+
+    private function authorizeHeadNurse(Request $request): void
+    {
+        abort_unless($request->user()?->application_role === 'head_nurse', 403);
+    }
+}
