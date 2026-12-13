@@ -12,6 +12,7 @@
 - PATTERN-004 · Preserve Compose environment in the local Laravel HTTP worker · candidate
 - PATTERN-005 · Keep local visual-review data opt-in and environment-guarded · candidate
 - PATTERN-006 · Apply bulk employee assignment changes transactionally · candidate
+- PATTERN-007 · Map shadcn semantic variables to approved design tokens · candidate
 
 ## Patterns
 
@@ -74,4 +75,14 @@
 - **Example:** `PATCH /api/employee-qualifications` saves the fixed qualification assignments for multiple employees atomically.
 - **Why:** A failed batch must not leave the interface showing only part of the requested responsibility changes.
 - **Evidence:** Owner-approved all-or-nothing bulk edit behavior for DS-007.
+- **Source:** agent · confidence medium
+
+### PATTERN-007 · Map shadcn semantic variables to approved design tokens
+- **Status:** candidate
+- **Date:** 2026-12-13
+- **Rule:** When initializing shadcn/ui in an existing themed app, map its semantic CSS variables to the app's approved design tokens and preserve the app's existing theme selector and global reset behavior.
+- **How:** Keep existing CSS imports and global rules; add semantic aliases that reference the existing token variables. Install individual shadcn components only when a screen needs them.
+- **Example:** P47 maps shadcn foreground, surface, primary, border, input and ring semantics to Powder Blue & Deep Blue tokens while keeping `html[data-theme="dark"]`.
+- **Why:** Component styles should inherit the established product design system without changing existing screen rendering.
+- **Evidence:** Approved D-057 and visual baseline comparisons for DS-002, DS-007 and DS-013.
 - **Source:** agent · confidence medium

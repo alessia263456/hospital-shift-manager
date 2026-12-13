@@ -57,6 +57,7 @@
 - D-053 · Temporary exception for Laravel file-validation advisory metadata
 - D-054 · Admin maintains contracted weekly hours
 - D-055 · Brancardier professional role naming
+- D-057 · shadcn/ui as the frontend component foundation
 
 ## D-001 · Standalone frontend and REST backend
 - **Status:** approved
@@ -506,4 +507,13 @@
 - **Rule:** Use `Brancardier` as the current professional-role name for the role previously called porter. This is a naming update only: keep the weekday shift 1 staffing place, the two-nurse-aide/care-worker fallback when that place is unfilled, and the 40-hour weekly contract. Contract hours remain separate from D-044's 48-hour scheduled-work limit. All other staffing, substitution, scheduling and payroll behavior in D-010, D-048 and D-050 remains unchanged. Current product data and documentation use `Brancardier`; superseded entries remain as historical records.
 - **Why:** The project owner requested consistent current terminology and confirmed the existing role should be renamed without changing staffing or contract behavior.
 - **Evidence:** Project owner's explicit approval of the D-055/C-010 naming change on 2026-12-11; the December roster already uses `Brancardier`.
+- **Source:** user · confidence high
+
+## D-057 · shadcn/ui as the frontend component foundation
+- **Status:** approved
+- **Date:** 2026-12-13
+- **Confirmed:** 2026-12-13
+- **Rule:** Use shadcn/ui as the source for future shared frontend components. Initialize it using the official procedure for the existing React, Vite and Tailwind stack, and map its semantic theme variables to the approved tokens in `docs/design/DESIGN.md`. Add components individually when needed. Preserve existing screens and their behavior, keep the current theme configuration and global CSS reset behavior, and retain custom domain-specific interfaces such as shift scheduling and calendar visualization.
+- **Why:** Establish a reusable component foundation for future UI development while preserving the approved P47 design system and existing screens.
+- **Evidence:** Project owner's explicit approval of the shadcn/ui integration plan and constraints on 2026-12-13.
 - **Source:** user · confidence high
