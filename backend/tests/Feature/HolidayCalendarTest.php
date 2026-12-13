@@ -47,6 +47,18 @@ class HolidayCalendarTest extends TestCase
         }
     }
 
+    public function test_two_public_holidays_on_one_date_keep_both_names(): void
+    {
+        Http::fake(['https://nagerholidays.com/api/v4/Holidays/RO/*' => Http::response([
+            $this->holiday('2026-06-01', "Children's Day", true, ['Public']),
+            $this->holiday('2026-06-01', 'Whit Monday', true, ['Public']),
+        ])]);
+
+        $this->assertSame(0, Artisan::call('calendar:refresh-holidays', ['year' => 2026]), Artisan::output());
+        $this->assertSame(1, DB::table('legal_holidays')->where('holiday_date', '2026-06-01')->count());
+        $this->assertSame('Ziua Copilului / A doua zi de Rusalii', app(CalendarClassificationProvider::class)->forDate('2026-06-01')['metadata']['public_holiday_name']);
+    }
+
     public function test_missing_romanian_translation_uses_provider_name_without_changing_classification(): void
     {
         Http::fake(['https://nagerholidays.com/api/v4/Holidays/RO/*' => Http::response([$this->holiday('2027-01-01', 'New Year’s Day', true, ['Public'])])]);

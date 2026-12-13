@@ -63,12 +63,17 @@ class HolidayCalendarService
 
         $holidays = collect($records)
             ->filter(fn (array $record): bool => $record['countryCode'] === 'RO' && $record['nationalHoliday'] === true && in_array('Public', $record['holidayTypes'], true))
-            ->map(fn (array $record): array => [
-                'holiday_date' => $record['date'],
-                'year' => $year,
-                'name' => self::ROMANIAN_NAMES[$record['name']] ?? $record['name'],
-                'provider_name' => $record['name'],
-            ])->values()->all();
+            ->groupBy('date')
+            ->map(function ($recordsForDate, string $date) use ($year): array {
+                $names = $recordsForDate->pluck('name')->unique()->values();
+
+                return [
+                    'holiday_date' => $date,
+                    'year' => $year,
+                    'name' => $names->map(fn (string $name): string => self::ROMANIAN_NAMES[$name] ?? $name)->implode(' / '),
+                    'provider_name' => $names->implode(' / '),
+                ];
+            })->values()->all();
 
         DB::transaction(function () use ($year, $holidays): void {
             HolidayCalendarYear::query()->updateOrCreate(['year' => $year], ['refreshed_at' => now()]);
