@@ -24,6 +24,9 @@ class DatabaseSchemaTest extends TestCase
             'shift_definitions' => ['id', 'code', 'name', 'created_by_user_id', 'created_at', 'updated_at'],
             'shift_definition_versions' => ['id', 'shift_definition_id', 'version_number', 'effective_from', 'day_class', 'starts_local', 'ends_local', 'ends_next_day', 'shift_period', 'is_night', 'created_by_user_id', 'created_at'],
             'shift_staffing_requirements' => ['id', 'shift_definition_version_id', 'professional_role_id', 'required_count', 'designated_employee_id', 'created_at'],
+            'shift_staffing_requirement_qualifications' => ['shift_staffing_requirement_id', 'qualification_id'],
+            'shift_occurrences' => ['id', 'roster_date', 'shift_definition_id', 'shift_definition_version_id', 'status', 'created_at', 'updated_at'],
+            'shift_occurrence_places' => ['id', 'shift_occurrence_id', 'professional_role_id', 'place_number', 'shift_staffing_requirement_id', 'created_at', 'updated_at'],
         ];
 
         foreach ($expectedColumns as $table => $columns) {
@@ -71,11 +74,11 @@ class DatabaseSchemaTest extends TestCase
               and column_name = 'id'
               and table_name in (
                 'professional_roles', 'employees', 'qualifications', 'employee_contracts',
-                'shift_definitions', 'shift_definition_versions', 'shift_staffing_requirements'
+                'shift_definitions', 'shift_definition_versions', 'shift_staffing_requirements', 'shift_occurrences', 'shift_occurrence_places'
               )
             SQL);
 
-        $this->assertCount(7, $columns);
+        $this->assertCount(9, $columns);
 
         foreach ($columns as $column) {
             $this->assertSame('YES', $column->is_identity, "{$column->table_name}.id must be an identity column");
@@ -137,6 +140,9 @@ class DatabaseSchemaTest extends TestCase
             'shift_definitions' => ['users'],
             'shift_definition_versions' => ['shift_definitions', 'users'],
             'shift_staffing_requirements' => ['shift_definition_versions', 'professional_roles', 'employees'],
+            'shift_staffing_requirement_qualifications' => ['shift_staffing_requirements', 'qualifications'],
+            'shift_occurrences' => ['shift_definitions', 'shift_definition_versions'],
+            'shift_occurrence_places' => ['shift_occurrences', 'professional_roles', 'shift_staffing_requirements'],
         ];
 
         foreach ($expectedForeignKeys as $table => $referencedTables) {
@@ -160,12 +166,16 @@ class DatabaseSchemaTest extends TestCase
         foreach ([
             ['employee_qualifications', ['employee_id', 'qualification_id']],
             ['shift_definition_versions', ['shift_definition_id', 'version_number']],
-            ['shift_definition_versions', ['shift_definition_id', 'effective_from']],
             ['shift_staffing_requirements', ['id', 'shift_definition_version_id']],
+            ['shift_staffing_requirement_qualifications', ['shift_staffing_requirement_id', 'qualification_id']],
+            ['shift_occurrences', ['roster_date', 'shift_definition_id']],
+            ['shift_occurrence_places', ['shift_occurrence_id', 'professional_role_id', 'place_number']],
         ] as [$table, $columns]) {
             $indexes = Schema::getIndexes($table);
             $this->assertTrue(collect($indexes)->contains(fn (array $index): bool => $index['unique'] && $index['columns'] === $columns), "Missing documented unique key on {$table}");
         }
+        $versionIndexes = Schema::getIndexes('shift_definition_versions');
+        $this->assertFalse(collect($versionIndexes)->contains(fn (array $index): bool => $index['unique'] && $index['columns'] === ['shift_definition_id', 'effective_from']));
 
         $checkNames = array_column(DB::select("select conname from pg_constraint where contype = 'c'"), 'conname');
         foreach ([

@@ -17,6 +17,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             ProfessionalRoleSeeder::class,
             QualificationSeeder::class,
+            ShiftDefinitionSeeder::class,
         ]);
     }
 }

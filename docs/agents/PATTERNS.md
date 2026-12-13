@@ -13,6 +13,7 @@
 - PATTERN-005 · Keep local visual-review data opt-in and environment-guarded · candidate
 - PATTERN-006 · Apply bulk employee assignment changes transactionally · candidate
 - PATTERN-007 · Map shadcn semantic variables to approved design tokens · candidate
+- PATTERN-008 · Reconcile dated shift places by role and number · candidate
 
 ## Patterns
 
@@ -85,4 +86,14 @@
 - **Example:** P47 maps shadcn foreground, surface, primary, border, input and ring semantics to Powder Blue & Deep Blue tokens while keeping `html[data-theme="dark"]`.
 - **Why:** Component styles should inherit the established product design system without changing existing screen rendering.
 - **Evidence:** Approved D-057 and visual baseline comparisons for DS-002, DS-007 and DS-013.
+- **Source:** agent · confidence medium
+
+### PATTERN-008 · Reconcile dated shift places by role and number
+- **Status:** candidate
+- **Date:** 2026-12-13
+- **Rule:** When an approved configuration version changes draft shift staffing, reconcile places inside the same transaction by professional role and place number, retaining IDs for matching places.
+- **How:** Lock affected draft occurrences, point them at the new version, update matching place requirement links, add missing numbers and remove excess places. Leave published and out-of-period occurrences untouched.
+- **Example:** `ShiftOccurrenceSynchronizer::synchronizeDrafts()` updates future draft places after a Head Nurse saves all five shift patterns.
+- **Why:** Draft place references remain stable where the configured staffing shape still matches, while the version and place set change atomically.
+- **Evidence:** `ShiftConfigurationTest::test_configuration_save_updates_affected_drafts_and_preserves_matching_place_ids` passes against PostgreSQL.
 - **Source:** agent · confidence medium

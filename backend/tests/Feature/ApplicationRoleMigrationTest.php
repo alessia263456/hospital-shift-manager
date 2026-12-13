@@ -66,6 +66,7 @@ class ApplicationRoleMigrationTest extends TestCase
             'application_role' => 'head_doctor',
         ]);
 
+        $this->configurationExtensionMigration()->down();
         $this->productMigration()->down();
 
         $this->assertFalse(Schema::hasTable('employees'));
@@ -102,9 +103,20 @@ class ApplicationRoleMigrationTest extends TestCase
         return require end($paths);
     }
 
+    private function configurationExtensionMigration(): object
+    {
+        $paths = glob(database_path('migrations/*_extend_shift_configuration_for_d058.php'));
+        $this->assertNotEmpty($paths, 'The D-058 shift schema extension migration must exist.');
+
+        return require end($paths);
+    }
+
     private function removeProductSchemaAndRoleColumn(): void
     {
         foreach ([
+            'shift_occurrence_places',
+            'shift_occurrences',
+            'shift_staffing_requirement_qualifications',
             'shift_staffing_requirements',
             'shift_definition_versions',
             'shift_definitions',

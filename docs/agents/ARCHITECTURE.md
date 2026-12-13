@@ -7,7 +7,7 @@
 
 ## Planned application behavior
 
-- The approved PostgreSQL relational schema, ER diagrams, table lifecycles, dependencies and unresolved boundaries are documented in [the database architecture](../DATABASE.md). Product migrations already provide the employee, qualification, contract and shift-configuration tables. Slice 2 staff profiles use those existing tables and add no schema migration. D-048–D-050, D-055 and C-010 govern the approved staffing, substitution, leave-category, role-naming and contract-hour rules. Any schema change requires a separate approved `/plan`.
+- The approved PostgreSQL relational schema, ER diagrams, table lifecycles, dependencies and unresolved boundaries are documented in [the database architecture](../DATABASE.md). Product migrations provide employee, qualification, contract, versioned shift-configuration, requirement-qualification, dated-occurrence and place tables. D-058 and C-011 govern configurable counts, qualification requirements, versioning, draft reconciliation and occurrence APIs. Slice 3A uses a `CalendarClassificationProvider` boundary; Slice 3B supplies its holiday and closure implementation. Any schema change requires an approved `/plan`.
 - Laravel proposes schedules using PHP rules for qualifications, availability and scheduling limits. Managers review unfilled shifts.
 - The React roster grid shows employees in rows and days in columns.
 - Reverb delivers live in-app updates. Staff see pending replacement requests when they reopen P47. No external notification channels are planned.
@@ -16,7 +16,7 @@
 ## Current foundation
 
 - `frontend/` is the standalone React, strict TypeScript, Vite and Tailwind application.
-- `backend/` is the Laravel REST API. Application routes are registered under `/api`; the operational `GET /health` route is outside browser session middleware and checks PostgreSQL with a minimal query. Current product models/controllers cover authentication and acceptance-account provisioning; Slice 2 adds employee directory/profile, qualification-catalogue and contract-hour API behavior over the existing schema.
+- `backend/` is the Laravel REST API. Application routes are registered under `/api`; the operational `GET /health` route is outside browser session middleware and checks PostgreSQL with a minimal query. Product models/controllers cover authentication, acceptance-account provisioning, employee directory/profile, qualification catalogue, contract hours, shift configuration and dated occurrences. Holiday/closure classification remains the Slice 3B provider dependency.
 - `compose.yaml` runs the frontend, API and PostgreSQL for local development. PostgreSQL data uses a named Docker volume.
 - `.github/workflows/ci.yml` runs PHPUnit against a PostgreSQL service, PHP formatting, frontend type checking/lint/build and ledger validation.
 - Authentication, hospital workflows, Reverb runtime and queue workers are not implemented in Milestone 1.
