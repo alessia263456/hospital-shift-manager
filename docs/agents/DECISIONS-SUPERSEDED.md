@@ -14,6 +14,7 @@
 - D-048 · Configurable versioned multi-role shift staffing and conditional substitution · _superseded-by D-055_
 - D-050 · Porter and registrar contracted weekly hours · _superseded-by D-055_
 - D-031 · Admin maintains the shared qualification list · _superseded-by D-056_
+- D-055 · Brancardier professional role naming · _superseded-by D-058_
 
 ---
 
@@ -67,4 +68,13 @@
 - **Rule:** The `admin` application role may maintain the shared department qualification list used by employee qualification records and shift qualification requirements. This decision does not determine who maintains the qualifications required by individual shifts.
 - **Why:** The project owner selected Admin to maintain the shared qualification list, extending the existing Admin permission to maintain employee qualification records (D-030).
 - **Evidence:** Project owner's answer A to question 99 on 2026-12-08.
+- **Source:** user · confidence high
+
+## D-055 · Brancardier professional role naming
+- **Status:** superseded-by D-058
+- **Date:** 2026-12-11
+- **Confirmed:** 2026-12-11
+- **Rule:** Use `Brancardier` as the current professional-role name for the role previously called porter. This is a naming update only: keep the weekday shift 1 staffing place, the two-nurse-aide/care-worker fallback when that place is unfilled, and the 40-hour weekly contract. Contract hours remain separate from D-044's 48-hour scheduled-work limit. All other staffing, substitution, scheduling and payroll behavior in D-010, D-048 and D-050 remains unchanged. Current product data and documentation use `Brancardier`; superseded entries remain as historical records.
+- **Why:** The project owner requested consistent current terminology and confirmed the existing role should be renamed without changing staffing or contract behavior.
+- **Evidence:** Project owner's explicit approval of the D-055/C-010 naming change on 2026-12-11; the December roster already uses `Brancardier`.
 - **Source:** user · confidence high

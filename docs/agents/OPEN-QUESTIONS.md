@@ -125,6 +125,7 @@
 - **Project-owner answer to question 107 (2026-12-08):** Do not require a new employee to change the Admin-provided initial password at first sign-in (D-039; approved by the project owner on 2026-12-08).
 - **Project-owner answer to question 108 (2026-12-08):** A server administrator sets the first Head Doctor account's initial password and gives it directly to the Head Doctor (D-040; approved by the project owner on 2026-12-08).
 - **Project-owner answer (2026-12-11):** Only Admin may create or change employees’ contracted weekly hours (D-054; approved by the project owner on 2026-12-11).
+- **Project-owner answer (2026-12-13):** The Head Nurse may configure per-shift staffing counts, including zero places for any professional role; Head Nurse and Registrar counts are limited to zero or one (D-058). This answers only shift-staffing configuration authority.
 - **Still open:** Remaining password-reset procedures, excluding confirmed next-sign-in behavior in D-036 and D-039; further employee-management permissions. Do not infer permissions from role titles.
 
 ## Q-012 · What deadline and expiry behavior apply to Head Nurse shift-change approvals?
