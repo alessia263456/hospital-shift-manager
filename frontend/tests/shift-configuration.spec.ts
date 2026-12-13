@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { resolve } from 'node:path'
 
-const employees = [{ id: 1, name: 'Maria Popescu', email: 'maria@test', professional_role: { id: 1, code: 'asistent-medical', name: 'Asistent medical' }, qualifications: [], contracts: [] }]
+const employees = [{ id: 1, name: 'Maria Popescu', email: 'maria@test', professional_role: { id: 1, code: 'asistent-medical', name: 'Asistent medical' }, qualifications: [], contracts: [] }, { id: 2, name: 'Medic Șef Test', email: 'doctor@test', professional_role: { id: 2, code: 'medic-sef', name: 'Medic șef' }, qualifications: [], contracts: [] }]
 
 async function openRoster(page: import('@playwright/test').Page, calendarAvailable = true, withOccurrence = false, requested: string[] = [], shiftHandler?: (route: import('@playwright/test').Route) => Promise<void>) {
   await page.route('**/sanctum/csrf-cookie', (route) => route.fulfill({ status: 204 }))
@@ -24,6 +24,7 @@ test('Head Nurse sees the roster without inferred assignments and can navigate m
   await openRoster(page, true, true, requested)
   await expect(page.getByRole('heading', { name: 'Planificare' })).toBeVisible()
   await expect(page.getByText('Maria Popescu')).toBeVisible()
+  await expect(page.getByText('Medic Șef Test')).toHaveCount(0)
   await expect(page.locator('[data-roster-employee="1"]')).not.toContainText('07:00')
   await expect(page.getByText(/locuri libere|posturi neocupate/i)).toHaveCount(0)
   await page.getByRole('button', { name: 'Luna următoare' }).click()
@@ -69,21 +70,24 @@ test('calendar metadata styles holidays and closures and keeps both labels when 
 
 test('configuration saves fixed patterns and reports the effective date when no shifts exist', async ({ page }) => {
   const role = { id: 1, code: 'asistent-medical', name: 'Asistent medical' }
+  const doctorRole = { id: 2, code: 'medic-sef', name: 'Medic șef' }
   const codes = ['weekday_morning', 'weekday_afternoon', 'weekday_night', 'weekend_morning', 'weekend_night']
-  const definitions = () => codes.map((code) => ({ id: codes.indexOf(code) + 1, code, name: code, version: { effective_from: '2027-01-01' }, starts_local: '07:00:00', ends_local: '15:00:00', ends_next_day: false, shift_period: 'morning', day_class: 'weekday', requirements: [{ id: 1, role_code: role.code, role_name: role.name, required_count: 1, qualifications: [] }] }))
+  const definitions = () => codes.map((code) => ({ id: codes.indexOf(code) + 1, code, name: code, version: { effective_from: '2027-01-01' }, starts_local: '07:00:00', ends_local: '15:00:00', ends_next_day: false, shift_period: 'morning', day_class: 'weekday', requirements: [{ id: 1, role_code: role.code, role_name: role.name, required_count: 1, qualifications: [] }, { id: 2, role_code: doctorRole.code, role_name: doctorRole.name, required_count: 1, qualifications: [] }] }))
   let savedBody: { definitions: { code: string; requirements: { required_count: number; qualification_codes: string[] }[] }[] } | null = null
   await page.route('**/api/shift-definitions', async (route) => {
     if (route.request().method() === 'PUT') savedBody = route.request().postDataJSON()
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: definitions(), meta: { professional_roles: [role] } }) })
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: definitions(), meta: { professional_roles: [role, doctorRole] } }) })
   })
   await page.route('**/api/qualifications', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [{ id: 4, code: 'head_nurse_substitute', name: 'Înlocuitor asistentă șefă' }] }) }))
   await openRoster(page)
   await page.getByRole('button', { name: 'Configurează ture' }).click()
+  await expect(page.getByRole('spinbutton', { name: /Medic șef/ })).toHaveCount(0)
   await page.getByRole('spinbutton', { name: 'weekday_morning: Asistent medical' }).fill('3')
-  await page.getByRole('checkbox', { name: 'weekday_morning: Asistent medical: Înlocuitor asistentă șefă' }).check()
+  await expect(page.getByRole('checkbox', { name: /Înlocuitor/ })).toHaveCount(0)
   await page.getByRole('button', { name: 'Salvează configurația' }).click()
   await expect.poll(() => savedBody?.definitions.length).toBe(5)
-  expect(savedBody?.definitions[0].requirements[0]).toMatchObject({ required_count: 3, qualification_codes: ['head_nurse_substitute'] })
+  expect(savedBody?.definitions[0].requirements[0]).toMatchObject({ required_count: 3, qualification_codes: [] })
+  expect(savedBody?.definitions[0].requirements[1]).toMatchObject({ required_count: 0, qualification_codes: [] })
   await expect(page.locator('.roster-dialog-status')).toContainText('1 ianuarie 2027')
   await expect(page.locator('.roster-dialog-status')).toContainText('Nu s-au creat sau modificat ture')
 })

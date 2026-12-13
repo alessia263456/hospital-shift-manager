@@ -109,11 +109,14 @@ class ShiftDefinitionController extends Controller
                 if (! is_int($requirement['required_count'])) {
                     throw ValidationException::withMessages(['definitions' => ['Numărul de locuri trebuie trimis ca număr întreg.']]);
                 }
+                if ($requirement['role_code'] === 'medic-sef' && $requirement['required_count'] !== 0) {
+                    throw ValidationException::withMessages(['definitions' => ['Medicul șef nu face parte din planificarea turelor.']]);
+                }
                 if (in_array($requirement['role_code'], ['asistenta-sefa', 'registrator'], true) && $requirement['required_count'] > 1) {
                     throw ValidationException::withMessages(['definitions' => ['Numărul pentru Asistentă șefă și Registrator poate fi 0 sau 1.']]);
                 }
-                if (collect($requirement['qualification_codes'])->duplicates()->isNotEmpty()) {
-                    throw ValidationException::withMessages(['definitions' => ['O calificare poate fi selectată o singură dată pentru fiecare rol.']]);
+                if ($requirement['qualification_codes'] !== []) {
+                    throw ValidationException::withMessages(['definitions' => ['Calificările de înlocuitor se atribuie angajaților, nu turelor.']]);
                 }
             }
         }

@@ -390,8 +390,6 @@ a { text-decoration: none; }
 .roster-requirement label, .roster-dialog-body > label { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .roster-requirement input, .roster-dialog-body input { width: 5rem; min-height: var(--target-touch); padding: var(--space-2); border: thin solid var(--color-text-secondary); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-text-primary); }
 .roster-requirement > span { color: var(--color-text-secondary); font-size: var(--type-caption-size); }
-.roster-requirement .roster-qualification { flex: 0 1 auto; justify-content: flex-start; color: var(--color-text-secondary); font-size: var(--type-caption-size); }
-.roster-requirement .roster-qualification input { width: var(--type-component-size); min-height: var(--type-component-size); accent-color: var(--color-accent-primary); }
 .roster-closure-list { display: grid; gap: var(--space-2); margin: 0; padding: 0 var(--space-5) var(--space-4); list-style: none; }
 .roster-closure-list li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2); border-radius: var(--radius-control); background: var(--color-neutral); }
 .roster-closure-list li span { flex: 1; }

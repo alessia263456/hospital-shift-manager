@@ -19,7 +19,8 @@
 - C-008 · Hospital Shift Manager REST API without forced first-sign-in password change · provided · _superseded-by C-009_
 - C-009 · Hospital Shift Manager API with versioned multi-role staffing · provided · _superseded-by C-010_
 - C-010 · Hospital Shift Manager API with Brancardier role naming · provided · _superseded-by C-011_
-- C-011 · Hospital Shift Manager API with shift configuration, closures and calendar classification · provided
+- C-011 · Hospital Shift Manager API with shift configuration, closures and calendar classification · provided · _superseded-by C-013_
+- C-013 · Hospital Shift Manager API with roster staffing exclusions · provided
 - C-012 · Nager.Date v4 Romanian public-holiday source · external
 
 ## Provided
@@ -165,8 +166,7 @@
 - **Source:** user · confidence high
 
 ### C-011 · Hospital Shift Manager API with shift configuration, closures and calendar classification
-- **Status:** approved
-- **Confirmed:** 2026-12-13
+- **Status:** superseded-by C-013
 - **Interface:** Laravel REST API under `/api`, using same-origin Sanctum session authentication.
 - **Consumers:** React frontend in `frontend/` and the Laravel API.
 - **Shape:** `docs/API.md` records endpoint access, payloads, response fields, status codes and validation errors. Maintain handwritten TypeScript types and verify response structures with PHPUnit. Do not use OpenAPI generators, Swagger UI, generated API clients or additional contract tooling dependencies. Preserve C-010's unrelated approved API behavior unless this contract explicitly changes it.
@@ -181,6 +181,16 @@
 - **Public holidays:** C-012 provides Nager.Date v4. The backend filters Romanian national public holidays, stores data locally by year, avoids per-shift external requests, preserves last successful data on temporary provider failure, and never silently treats unknown/unavailable holiday data as an ordinary weekday. If a Romanian translation is unavailable, the original provider name is the display fallback and holiday classification remains valid. Mock external HTTP requests in tests.
 - **Errors and integrity:** Unauthenticated requests return `401`, unauthorized requests `403`, invalid fields/ranges/overlaps `422`, missing resources `404`, duplicate dated occurrences and edits to published occurrences `409`. Validate server-side and enforce non-overlap/uniqueness in PostgreSQL. Atomic configuration saves and closure edits never modify published occurrences.
 - **Evidence:** Project owner's explicit approval of the Slice 3 plans and rules on 2026-12-13.
+- **Source:** user · confidence high
+
+### C-013 · Hospital Shift Manager API with roster staffing exclusions
+- **Status:** approved
+- **Confirmed:** 2026-12-13
+- **Interface:** Laravel REST API under `/api`, using same-origin Sanctum session authentication.
+- **Consumers:** React frontend in `frontend/` and the Laravel API.
+- **Shape:** Preserve C-011 and `docs/API.md` except for the following approved restrictions.
+- **Staffing:** Reject positive `medic-sef` staffing counts; zero-count placeholders in historical versions may remain. New configuration versions use empty per-shift `qualification_codes`. Reject nonempty per-shift substitute qualifications. Employee qualification records and recorded unavailability determine substitute eligibility under D-059. Preserve existing published occurrences and historical versions.
+- **Evidence:** Project owner's explicit amendment approval on 2026-12-13.
 - **Source:** user · confidence high
 
 ## External

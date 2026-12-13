@@ -97,6 +97,17 @@ class ShiftConfigurationTest extends TestCase
         ])->assertUnprocessable();
     }
 
+    public function test_head_doctor_cannot_be_staffed_and_substitute_qualifications_are_employee_only(): void
+    {
+        $this->actingAs($this->user('head_nurse'));
+        $doctor = $this->definitions(['weekday_morning' => ['medic-sef' => 1]]);
+        $this->putJson('/api/shift-definitions', ['definitions' => $doctor])->assertUnprocessable();
+
+        $qualifications = $this->definitions();
+        $qualifications[0]['requirements'][0]['qualification_codes'] = ['head_nurse_substitute'];
+        $this->putJson('/api/shift-definitions', ['definitions' => $qualifications])->assertUnprocessable();
+    }
+
     public function test_invalid_count_role_qualification_or_definition_rolls_back_the_entire_save(): void
     {
         $this->actingAs($this->user('head_nurse'))->getJson('/api/shift-definitions')->assertOk();
