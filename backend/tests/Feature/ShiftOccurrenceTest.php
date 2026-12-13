@@ -4,8 +4,11 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Services\CalendarClassificationProvider;
+use App\Services\UnavailableCalendarClassificationProvider;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class ShiftOccurrenceTest extends TestCase
@@ -16,7 +19,7 @@ class ShiftOccurrenceTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
-        \Illuminate\Support\Carbon::setTestNow('2026-12-13 12:00:00');
+        Carbon::setTestNow('2026-12-13 12:00:00');
         $this->app->bind(CalendarClassificationProvider::class, fn () => new class implements CalendarClassificationProvider
         {
             public function forDate(string $date): array
@@ -58,6 +61,16 @@ class ShiftOccurrenceTest extends TestCase
         $this->postJson('/api/shifts', $payload)->assertStatus(409);
     }
 
+    public function test_month_response_includes_calendar_metadata_from_the_provider(): void
+    {
+        $response = $this->actingAs($this->user('head_nurse'))->getJson('/api/shifts?month=2026-12')->assertOk();
+
+        $response->assertJsonPath('data', [])
+            ->assertJsonPath('meta.calendar.0.date', '2026-12-01')
+            ->assertJsonPath('meta.calendar.0.underlying_day_class', 'weekday')
+            ->assertJsonPath('meta.calendar.0.closure.is_closed', true);
+    }
+
     public function test_patch_shift_cannot_bypass_configuration_with_custom_requirements(): void
     {
         $headNurse = $this->user('head_nurse');
@@ -70,13 +83,29 @@ class ShiftOccurrenceTest extends TestCase
         ])->assertUnprocessable();
     }
 
+    public function test_post_shift_rejects_custom_staffing_requirements(): void
+    {
+        $this->actingAs($this->user('head_nurse'))->postJson('/api/shifts', [
+            'date' => '2026-12-14',
+            'shift_code' => 'weekday_morning',
+            'requirements' => [],
+        ])->assertUnprocessable();
+    }
+
     public function test_published_occurrences_cannot_be_edited(): void
     {
         $headNurse = $this->user('head_nurse');
         $id = $this->actingAs($headNurse)->postJson('/api/shifts', ['date' => '2026-12-14', 'shift_code' => 'weekday_morning'])->assertCreated()->json('data.id');
-        \Illuminate\Support\Facades\DB::table('shift_occurrences')->where('id', $id)->update(['status' => 'published']);
+        DB::table('shift_occurrences')->where('id', $id)->update(['status' => 'published']);
 
         $this->patchJson("/api/shifts/{$id}", ['date' => '2026-12-15', 'shift_code' => 'weekday_morning'])->assertStatus(409);
+    }
+
+    public function test_occurrence_routes_fail_explicitly_when_calendar_classification_is_unavailable(): void
+    {
+        $this->app->bind(CalendarClassificationProvider::class, UnavailableCalendarClassificationProvider::class);
+
+        $this->actingAs($this->user('head_nurse'))->getJson('/api/shifts?month=2026-12')->assertStatus(503);
     }
 
     private function user(string $role): User
