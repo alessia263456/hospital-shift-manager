@@ -1,6 +1,6 @@
 # Coordinating Plan — Slice 3: Shift Configuration
 
-**Approved: 2026-12-13.** This file coordinates the three approved implementation plans. D-058, C-011 and C-012 are approved and recorded; the DS-008 mock amendment remains subject to its separate design approval before frontend execution. Slice 3A is complete on `feat/slice-3a-shift-configuration`; 3B and 3C remain deferred.
+**Approved: 2026-12-13.** This file coordinates the three approved implementation plans. D-058, C-011 and C-012 are approved and recorded; the DS-008 mock amendment remains subject to its separate design approval before frontend execution. Slice 3A is complete on `feat/slice-3a-shift-configuration`. Slice 3B is implemented on `feat/slice-3b-holidays-closures`; Slice 3C remains deferred.
 
 ## Delivery size and sequence
 
@@ -10,7 +10,7 @@
 2. [Slice 3B — Public holidays and hospital closures](slice-3b-holidays-and-closures.md)
 3. [Slice 3C — DS-008 mock and frontend](slice-3c-ds008-frontend.md)
 
-3A and 3B are backend parts with separate implementation plans and tests. 3A defines the calendar-classification provider boundary and 3B supplies its holiday/closure implementation. 3C depends on both backend parts and on a separately approved DS-008 mock amendment. All three plans are approved; Slice 3A implementation is underway, while 3B and 3C have not started.
+3A and 3B are backend parts with separate implementation plans and tests. 3A defines the calendar-classification provider boundary and 3B supplies its holiday/closure implementation. 3C depends on both backend parts and on a separately approved DS-008 mock amendment. All three plans are approved; Slice 3A and 3B implementation is complete. Slice 3C has not started.
 
 ## Shared approved behavior
 
@@ -71,6 +71,6 @@
 
 3A does not implement roster generation, assignments, availability/leave screens, absence reporting, publication, exchanges, marketplace, emergency replacements, or DS-010. 3B does not implement the roster generator or a holiday-management screen. 3C implements only DS-008; it does not change the approved mock until the design gate is passed.
 
-Slice 3A ran the full PHPUnit suite, Pint, ledger lint and whitespace checks; its backend evidence is recorded in `docs/REQUIREMENTS.md`. Slice 3B and 3C still require their planned PHPUnit, frontend, Playwright, ledger lint and repository Definition of Done checks. Update `docs/REQUIREMENTS.md` only with actual code, named test, and browser evidence.
+Slice 3A ran the full PHPUnit suite, Pint, ledger lint and whitespace checks; its backend evidence is recorded in `docs/REQUIREMENTS.md`. Slice 3B ran the full feature PHPUnit suite, its separately configured Unit test file, Pint, ledger lint and whitespace checks; see the Slice 3B plan and `docs/REQUIREMENTS.md`. Slice 3C still requires its frontend, Playwright, screenshot and repository Definition of Done checks. Update `docs/REQUIREMENTS.md` only with actual code, named test, and browser evidence.
 
 External references: [Nager.Date v4 API documentation](https://github.com/nager/Nager.Date/blob/main/doc/examples/rest-api.md), [Nager’s Romanian public-holiday list](https://nagerholidays.com/ro/publicholiday/romania), and [Romanian Labour Code](https://reges.inspectiamuncii.ro/informatii-utile/codul-muncii/).

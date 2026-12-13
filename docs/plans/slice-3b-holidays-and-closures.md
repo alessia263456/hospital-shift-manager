@@ -1,6 +1,6 @@
 # Plan — Slice 3B: Public Holidays and Hospital Closures
 
-**Approved: 2026-12-13. Implementation deferred at the project owner's instruction.** This part implements backend holiday data, closure management, and calendar classification. It follows coordinated D-058, C-011, and C-012 in [the Slice 3 plan](slice-3-shift-configuration.md); it creates no separate decision or contract proposal.
+**Approved: 2026-12-13. Implementation complete on `feat/slice-3b-holidays-closures`.** This part implements backend holiday data, closure management, and calendar classification. It follows coordinated D-058, C-011, and C-012 in [the Slice 3 plan](slice-3-shift-configuration.md); it creates no separate decision or contract proposal.
 
 ## Size
 
@@ -43,6 +43,7 @@ Store multiple closure periods as inclusive start/end dates. Prevent invalid or 
 - `test_invalid_holiday_response_does_not_replace_local_year`
 - `test_holiday_year_is_loaded_once_and_shift_reads_use_local_data`
 - `test_closure_period_uses_inclusive_start_and_end_dates`
+- `test_closure_routes_require_an_authenticated_head_nurse`
 - `test_multiple_non_overlapping_closure_periods_per_year_are_allowed`
 - `test_closure_period_rejects_end_before_start`
 - `test_closure_period_rejects_overlaps_including_shared_boundary_date`
@@ -53,9 +54,17 @@ Store multiple closure periods as inclusive start/end dates. Prevent invalid or 
 - `test_closure_takes_priority_over_holiday_weekend_and_weekday_for_generation`
 - `test_closure_date_disallows_automatic_generation`
 - `test_manual_shift_remains_allowed_during_closure_and_uses_underlying_day_pattern`
+- `test_closure_period_can_be_deleted`
 - `test_weekday_and_weekend_dates_select_the_matching_shift_patterns`
 - `test_public_holiday_on_a_weekday_selects_weekend_holiday_patterns`
 
 ## Knowledge and boundaries
 
-Use the shared knowledge calls and proposals in the coordinating plan. D-055’s prior Brancardier rule requires D-058 approval before implementing the revised behavior. No holiday-management screen, automatic roster generator, or occurrence mutation workflow is included. No implementation or tests have started.
+Use the shared approved knowledge entries in the coordinating plan. D-055’s prior Brancardier rule was superseded by approved D-058 before implementation. No holiday-management screen, automatic roster generator, or occurrence mutation workflow is included.
+
+## Implementation evidence · 2026-12-13
+
+- `HolidayCalendarTest`, `HospitalClosurePeriodTest`, and `CalendarClassificationTest` cover the approved import, cache, failure, date-classification, closure CRUD, overlap, warning and occurrence-preservation behavior.
+- Full feature PHPUnit: 98 tests, 570 assertions passed. Explicit `tests/Unit/CalendarClassificationTest.php`: 2 tests, 5 assertions passed.
+- Pint passed for all 83 backend files; ledger lint and `git diff --check` passed.
+- No frontend, DS-008 mock, automatic generation, or DS-010 work was performed.

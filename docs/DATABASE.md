@@ -411,14 +411,31 @@ Diagram labels: `ASSIGNMENT` = `assignment_history`; `OFFER` = `shift_change_off
 - Lifecycle: Reverb delivers changes in real time; this table stores in-app records. Only notifications with approved recipients/content are emitted. Q-015/Q-016 still restrict unspecified warning/publication notifications.
 - Knowledge: D-003, D-023–D-025; C-010; FUN-08/11/15, TECH-03, Q-015/Q-016. Slices 10–13.
 
-#### `legal_holidays` — dates excluded from workday caps
+#### `holiday_calendar_years` — successful yearly holiday imports
 
-- Columns: `holiday_date date PK`; `name text NOT NULL`.
-- Keys/constraints: primary key by date.
-- Relationships: read by calendar/roster calculations; no employee or shift FK.
-- Indexes: PK supports date lookup.
-- Lifecycle: seed/maintain date records from the applicable legal calendar. The data source and maintainer are not assigned a new application permission by this proposal.
-- Knowledge: D-010, D-044; C-010; TW-06. Slice 7.
+- Columns: `year smallint PK`; `refreshed_at timestamptz NOT NULL`.
+- Keys/constraints: one marker per year, including a valid year with no public holiday rows.
+- Relationships: one imported year has many `legal_holidays`.
+- Lifecycle: refresh explicitly through the backend Artisan command; replace a year and its dates atomically only after the complete provider response validates. Failed refreshes preserve the last successful import.
+- Knowledge: C-011, C-012. Slice 3B.
+
+#### `legal_holidays` — imported Romanian public holidays
+
+- Columns: `holiday_date date PK`; `year smallint NOT NULL`; `name varchar NOT NULL`; `provider_name varchar NOT NULL`.
+- Keys/constraints: holiday date is unique; year references `holiday_calendar_years` with cascade delete.
+- Relationships: read by calendar classification and roster calculations; no employee or shift FK.
+- Indexes: primary key supports date lookup; `year` supports atomic year refresh.
+- Lifecycle: populated from the validated national/public records under C-012. `name` is a Romanian mapping where available; `provider_name` preserves the source label for fallback/display.
+- Knowledge: D-044, D-058; C-011, C-012. Slice 3B.
+
+#### `hospital_closure_periods` — inclusive hospital closure ranges
+
+- Columns: `id bigint PK`; `start_date date NOT NULL`; `end_date date NOT NULL`; `created_by_user_id bigint NOT NULL`; timestamps.
+- Keys/constraints: creator FK restricts deletion; `CHECK (end_date >= start_date)`; GiST exclusion constraint over the inclusive `daterange(start_date, end_date, '[]')` prevents overlap, including concurrent writes and shared boundaries.
+- Relationships: created by one Head Nurse; dates overlay calendar metadata but have no shift FK.
+- Indexes: GiST range index supports overlap exclusion.
+- Lifecycle: creation/edit warns when dated occurrences intersect; closure changes never mutate occurrences. Delete removes only the overlay.
+- Knowledge: D-058; C-011. Slice 3B.
 
 ```mermaid
 erDiagram
@@ -480,12 +497,13 @@ The December 13 checkpoint initially used these eight product tables. Slice 3A h
 4. `qualifications`, then `employee_qualifications` and `employee_contracts`.
 5. `shift_definitions`, `shift_definition_versions`, `shift_staffing_requirements`, requirement-qualification links, then dated `shift_occurrences` and `shift_occurrence_places` (Slice 3A).
 6. `roster_months`, occurrence-specific requirement snapshots and later assignment/place workflows.
-7. `employee_roster_inputs`, `employee_shift_preferences`, `legal_holidays`.
-8. `assignment_history`.
-9. `shift_change_offers`, `shift_change_proposals`, `shift_change_participants`, `shift_change_legs`.
-10. `reported_absences`, `replacement_chains`, `replacement_offers`.
-11. `attendance_records`.
-12. `payroll_reports`, `payroll_report_lines`, `user_notifications`.
+7. `employee_roster_inputs`, `employee_shift_preferences`.
+8. `holiday_calendar_years`, then `legal_holidays`, and `hospital_closure_periods` (Slice 3B).
+9. `assignment_history`.
+10. `shift_change_offers`, `shift_change_proposals`, `shift_change_participants`, `shift_change_legs`.
+11. `reported_absences`, `replacement_chains`, `replacement_offers`.
+12. `attendance_records`.
+13. `payroll_reports`, `payroll_report_lines`, `user_notifications`.
 
 Each implementation slice should add only the migrations it needs, in this dependency order. This list is not authorization to create migrations.
 
