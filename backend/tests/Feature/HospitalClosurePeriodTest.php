@@ -6,6 +6,7 @@ use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class HospitalClosurePeriodTest extends TestCase
@@ -16,7 +17,6 @@ class HospitalClosurePeriodTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
-        \Illuminate\Support\Facades\Http::fake(['nagerholidays.com/*' => \Illuminate\Support\Facades\Http::response([])]);
     }
 
     public function test_closure_period_uses_inclusive_start_and_end_dates(): void
@@ -38,6 +38,12 @@ class HospitalClosurePeriodTest extends TestCase
     public function test_closure_period_rejects_end_before_start(): void
     {
         $this->actingAs($this->user())->postJson('/api/hospital-closure-periods', ['start_date' => '2027-01-03', 'end_date' => '2027-01-02'])->assertUnprocessable();
+    }
+
+    public function test_closure_routes_require_an_authenticated_head_nurse(): void
+    {
+        $this->getJson('/api/hospital-closure-periods?year=2027')->assertUnauthorized();
+        $this->actingAs($this->user('employee'))->postJson('/api/hospital-closure-periods', ['start_date' => '2027-01-01', 'end_date' => '2027-01-02'])->assertForbidden();
     }
 
     public function test_closure_period_rejects_overlaps_including_shared_boundary_date(): void
@@ -80,12 +86,15 @@ class HospitalClosurePeriodTest extends TestCase
 
     public function test_closure_takes_priority_over_holiday_weekend_and_weekday_for_generation(): void
     {
-        \Illuminate\Support\Facades\Http::fake(['nagerholidays.com/*' => \Illuminate\Support\Facades\Http::response([['date' => '2027-01-01', 'name' => 'New Year', 'countryCode' => 'RO', 'nationalHoliday' => true, 'holidayTypes' => ['Public']]])]);
-        $this->getJson('/api/shifts?month=2027-01')->assertOk();
+        $user = User::factory()->make(['email' => fake()->unique()->safeEmail()]);
+        $user->application_role = 'head_nurse';
+        $user->save();
+        Http::fake(['https://nagerholidays.com/api/v4/Holidays/RO/*' => Http::response([['date' => '2027-01-01', 'name' => 'New Year', 'countryCode' => 'RO', 'nationalHoliday' => true, 'holidayTypes' => ['Public']]])]);
+        $this->actingAs($user)->getJson('/api/shifts?month=2027-01')->assertOk();
         $this->postJson('/api/hospital-closure-periods', ['start_date' => '2027-01-01', 'end_date' => '2027-01-01'])->assertCreated();
         $day = collect($this->getJson('/api/shifts?month=2027-01')->assertOk()->json('meta.calendar'))->firstWhere('date', '2027-01-01');
         $this->assertSame('hospital_closure', $day['classification']);
-        $this->assertSame('weekday', $day['underlying_day_class']);
+        $this->assertSame('weekend_holiday', $day['underlying_day_class']);
         $this->assertTrue($day['is_public_holiday']);
         $this->assertFalse($day['automatic_generation_allowed']);
     }
@@ -103,11 +112,20 @@ class HospitalClosurePeriodTest extends TestCase
         $this->postJson('/api/shifts', ['date' => '2027-01-04', 'shift_code' => 'weekday_morning'])->assertCreated()->assertJsonPath('data.shift_code', 'weekday_morning');
     }
 
-    private function user(): User
+    public function test_closure_period_can_be_deleted(): void
+    {
+        $id = $this->actingAs($this->user())->postJson('/api/hospital-closure-periods', ['start_date' => '2027-01-04', 'end_date' => '2027-01-04'])->assertCreated()->json('data.id');
+
+        $this->deleteJson("/api/hospital-closure-periods/{$id}")->assertNoContent();
+        $this->assertDatabaseMissing('hospital_closure_periods', ['id' => $id]);
+    }
+
+    private function user(string $role = 'head_nurse'): User
     {
         $user = User::factory()->make(['email' => fake()->unique()->safeEmail()]);
-        $user->application_role = 'head_nurse';
+        $user->application_role = $role;
         $user->save();
+        Http::fake(['https://nagerholidays.com/api/v4/Holidays/RO/*' => Http::response([])]);
 
         return $user;
     }
