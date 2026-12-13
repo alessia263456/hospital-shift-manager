@@ -23,7 +23,7 @@
       --type-component-size:16px; --type-component-line:24px; --type-body-size:15px; --type-body-line:22px;
       --type-button-size:14px; --type-button-line:20px; --type-data-size:14px; --type-data-line:20px;
       --type-caption-size:12px; --type-caption-line:16px; --employee-column:calc(var(--space-6) * 7);
-      --day-column:var(--target-touch); --tools-expanded:calc(var(--space-6) * 7); --tools-collapsed:calc(var(--space-6) * 2);
+      --day-column:var(--target-touch); --tools-expanded:calc(var(--space-6) * 9); --tools-collapsed:calc(var(--space-6) * 2);
     }
     html[data-theme="dark"] { color-scheme:dark; --color-background:#171925; --color-surface:#202334; --color-surface-elevated:#292D42; --color-text-primary:#F0EFF8; --color-text-secondary:#A8ADC3; --color-border:#363B52; --color-neutral:#292D42; --color-accent-primary:#91BCE5; --color-accent-primary-text:#171925; --color-accent-hover:#AACDEE; --color-accent-active:#7CAAD6; --color-selection:#2D4058; --color-accent-lilac:#34314F; --color-brand-panel:#263D55; --color-brand-decoration:#354F6B; --color-brand-panel-text:#F0EFF8; --color-text-on-roster:#171925; }
     * { box-sizing:border-box; }
@@ -32,11 +32,13 @@
     button,select { color:inherit; font:inherit; }
     button { cursor:pointer; }
     :focus-visible { outline:var(--space-1) solid var(--color-accent-primary); outline-offset:var(--space-1); }
-    .app { display:flex; min-height:100vh; flex-direction:column; padding:var(--space-5); gap:var(--space-5); }
-    .toolbar { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:var(--space-4); }
+    .app { display:flex; min-height:100vh; flex-direction:column; padding:var(--space-5); gap:var(--space-3); }
+    .toolbar { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:var(--space-3); }
     .toolbar-left,.toolbar-right { display:flex; align-items:center; gap:var(--space-2); }
-    .toolbar-right { justify-content:flex-end; }
-    .saved { color:var(--color-text-secondary); font-size:var(--type-caption-size); white-space:nowrap; }
+    .toolbar-right { justify-content:flex-end; flex-wrap:wrap; }
+    .saved { color:var(--color-text-primary); font-size:var(--type-caption-size); white-space:nowrap; }
+    .saved[data-status="unsaved"] { color:var(--color-accent-primary); font-weight:600; }
+    .saved[data-status="saving"] { color:var(--color-text-secondary); }
     .button { min-height:var(--target-touch); display:inline-flex; align-items:center; justify-content:center; gap:var(--space-2); padding:var(--space-2) var(--space-4); border:thin solid var(--color-border); border-radius:var(--radius-control); background:var(--color-surface); font-size:var(--type-button-size); line-height:var(--type-button-line); font-weight:600; transition:background var(--motion-standard) var(--motion-easing),color var(--motion-standard) var(--motion-easing); }
     .toolbar .button { min-height:calc(var(--space-6) + var(--space-5)); border-color:var(--color-accent-primary); color:var(--color-accent-primary); }
     .toolbar-left .button { background:var(--color-selection); }
@@ -47,10 +49,9 @@
     .card { min-width:0; border:thin solid var(--color-border); border-radius:var(--radius-card); background:var(--color-surface); box-shadow:var(--shadow-elevated); }
     .icon-button { width:var(--target-touch); height:var(--target-touch); display:grid; flex:none; place-items:center; border:0; border-radius:var(--radius-control); background:transparent; color:var(--color-text-primary); font-size:var(--type-section-size); }
     .icon-button:hover { background:var(--color-selection); }
-    .workspace { display:grid; min-height:0; flex:1; grid-template-columns:minmax(0,1fr) var(--tools-expanded); align-items:start; gap:var(--space-3); }
-    .workspace[data-tools-collapsed="true"] { grid-template-columns:minmax(0,1fr) var(--tools-collapsed); }
+    .workspace { display:grid; min-height:0; grid-template-columns:minmax(0,1fr) var(--tools-expanded); align-items:start; gap:var(--space-3); }
     .roster-column { min-width:0; display:flex; flex-direction:column; gap:var(--space-2); }
-    .roster-frame { min-width:0; overflow:auto; border:thin solid var(--color-border); border-radius:var(--radius-card); background:var(--color-surface); box-shadow:var(--shadow-elevated); }
+    .roster-frame { min-width:0; max-height:68vh; overflow:auto; border:thin solid var(--color-border); border-radius:var(--radius-card); background:var(--color-surface); box-shadow:var(--shadow-elevated); }
     .roster { width:max-content; min-width:100%; border-collapse:separate; border-spacing:0; table-layout:fixed; }
     .roster col.employee-col { width:var(--employee-column); }
     .roster col.day-col { width:var(--day-column); }
@@ -63,9 +64,29 @@
     .employee-qualification { display:block; overflow:hidden; color:var(--color-text-secondary); font-size:var(--type-caption-size); line-height:var(--type-caption-line); text-overflow:ellipsis; white-space:nowrap; }
     .day-number { display:block; font-variant-numeric:tabular-nums; }
     .day-name { display:block; color:var(--color-text-secondary); font-size:var(--type-caption-size); line-height:var(--type-caption-line); }
-    .roster .weekend { background:var(--color-neutral); }
+    .holiday-marker { color:var(--color-accent-primary); font-size:var(--type-caption-size); }
+    .roster .weekend { background:var(--color-selection); }
     .roster thead .weekend { background:var(--color-selection); }
     .roster .weekend.employee { background:var(--color-surface); }
+    .roster .public-holiday { border-inline-start:var(--space-1) solid var(--color-accent-primary); }
+    .roster .closure { background:var(--color-accent-lilac); }
+    .roster td.closure { border-inline-start:thin solid var(--color-accent-primary); }
+    .roster thead .closure { background:var(--color-accent-lilac); }
+    .roster td.closure .cell-button { background:var(--color-accent-lilac); }
+    .roster td.closure .cell-button:hover { background:var(--color-selection); }
+    .roster tbody tr:hover td.closure { background:var(--color-accent-lilac); }
+    .calendar-legend { display:flex; flex-wrap:wrap; gap:var(--space-3); padding:var(--space-2) var(--space-3); color:var(--color-text-secondary); font-size:var(--type-caption-size); }
+    .legend-item { display:inline-flex; align-items:center; gap:var(--space-1); }
+    .legend-swatch { width:var(--space-4); height:var(--space-4); border:thin solid var(--color-border); border-radius:var(--radius-control); }
+    .legend-swatch.weekend { background:var(--color-selection); }
+    .legend-swatch.holiday { display:grid; place-items:center; border-color:var(--color-accent-primary); background:var(--color-selection); color:var(--color-accent-primary); font-size:var(--type-caption-size); font-weight:700; }
+    .legend-swatch.closure { background:var(--color-accent-lilac); }
+    .shift-legend { display:grid; gap:var(--space-2); padding:var(--space-3); }
+    .shift-legend-group { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2) var(--space-3); }
+    .shift-legend-title { width:100%; color:var(--color-text-secondary); font-size:var(--type-caption-size); font-weight:600; }
+    .shift-legend-item { display:inline-flex; align-items:center; gap:var(--space-1); color:var(--color-text-primary); font-size:var(--type-caption-size); white-space:nowrap; }
+    .shift-legend-note { margin:0; color:var(--color-text-secondary); font-size:var(--type-caption-size); }
+    .closure-icon { color:var(--color-text-primary); font-weight:700; }
     .roster tbody tr:hover td { background:var(--color-selection); }
     .roster tbody tr:hover .employee { background:var(--color-selection); }
     .roster td { padding:0; }
@@ -73,49 +94,139 @@
     .cell-button:hover { background:var(--color-selection); }
     .code { min-width:var(--space-5); min-height:var(--space-5); display:inline-grid; place-items:center; padding:0 var(--space-1); border-radius:var(--radius-control); color:var(--color-text-on-roster); font-size:var(--type-caption-size); line-height:var(--type-caption-line); font-weight:600; }
     .code.c { background:var(--color-roster-green); } .code.l { background:var(--color-neutral); } .code.e,.code.pn { background:var(--color-accent-lilac); } .code.i { background:var(--color-roster-red); } .code.pz,.code.zm { background:var(--color-selection); color:var(--color-accent-primary); } .code.se,.code.no { background:var(--color-accent-lilac); }
-    .active-tool { min-height:var(--target-touch); width:max-content; max-width:100%; display:flex; align-items:center; gap:var(--space-2); padding:var(--space-1) var(--space-3); border:thin solid var(--color-border); border-radius:var(--radius-card); background:var(--color-surface); color:var(--color-text-secondary); font-size:var(--type-caption-size); }
-    .active-tool .code { min-width:var(--target-touch); min-height:var(--target-touch); }
-    .tools { min-width:0; padding:var(--space-3); }
+    .roster-marking { display:inline-flex; flex:none; align-items:center; gap:var(--space-1); vertical-align:middle; white-space:nowrap; }
+    .roster-marking--paired { gap:0; overflow:hidden; border-radius:var(--radius-control); }
+    .roster-marking--paired .roster-marking-segment { border-radius:0; }
+    .roster-marking--paired .roster-marking-segment:first-child { border-inline-end:thin solid var(--color-surface); }
+    .roster-marking-segment { min-width:var(--space-6); min-height:var(--space-6); display:grid; place-items:center; padding-inline:var(--space-1); border-radius:var(--radius-control); color:var(--color-text-on-roster); font-size:var(--type-data-size); line-height:var(--type-data-line); font-weight:700; font-variant-numeric:tabular-nums; }
+    .roster-marking--compact .roster-marking-segment { min-width:var(--space-4); min-height:var(--space-5); padding-inline:0; font-size:var(--type-caption-size); line-height:var(--type-caption-line); }
+    .roster-marking-segment.blue { background:var(--color-roster-blue); }
+    .roster-marking-segment.green { background:var(--color-roster-green); }
+    .roster-marking-segment.red { background:var(--color-roster-red); }
+    .active-tool { min-height:var(--target-touch); width:100%; display:flex; align-items:center; gap:var(--space-2); padding:var(--space-1) var(--space-2); border:thin solid var(--color-accent-primary); border-radius:var(--radius-control); background:var(--color-selection); color:var(--color-text-primary); font-size:var(--type-caption-size); }
+    .active-tool .code { min-width:var(--space-6); min-height:var(--space-6); }
+    .active-tool .active-marking { display:inline-flex; }
+    .active-tool .active-marking .roster-marking-segment { min-width:var(--space-6); min-height:var(--space-6); }
+    .tool-feedback { margin:0; padding:var(--space-1) var(--space-2); border-inline-start:var(--space-1) solid var(--color-accent-primary); border-radius:var(--radius-control); background:var(--color-selection); color:var(--color-text-primary); font-size:var(--type-caption-size); line-height:var(--type-caption-line); }
+    .tool-feedback[hidden] { display:none; }
+    .tools { min-width:0; display:flex; flex-direction:column; gap:var(--space-1); padding:var(--space-2); }
     .tools-head { display:flex; align-items:center; justify-content:space-between; gap:var(--space-2); padding-bottom:var(--space-2); border-bottom:thin solid var(--color-border); }
+    .tools-content { display:grid; gap:var(--space-1); }
     .tools-title { margin:0; font-size:var(--type-component-size); line-height:var(--type-component-line); font-weight:600; white-space:nowrap; }
-    .tools-list { display:grid; gap:var(--space-1); padding-block:var(--space-2); }
-    .tool { min-width:0; min-height:var(--target-touch); display:flex; align-items:center; gap:var(--space-3); padding:var(--space-1) var(--space-2); border:thin solid transparent; border-radius:var(--radius-control); background:transparent; text-align:left; }
+    .tools-list { display:grid; gap:var(--space-1); padding-block:var(--space-1); }
+    .tool-group { padding-block:var(--space-1); border-bottom:thin solid var(--color-border); }
+    .tool-group[hidden] { display:none; }
+    .tool-group:last-of-type { border-bottom:0; }
+    .tool-group:not(.assignment-group) .tools-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .tool-group:not(.assignment-group) .tool { min-height:var(--space-6); }
+    .tool-group h3 { margin:0; padding-inline:var(--space-2); color:var(--color-text-secondary); font-size:var(--type-caption-size); line-height:var(--type-caption-line); font-weight:600; }
+    .tool-category { padding-top:var(--space-1); }
+    .tool-category-label { padding-inline:var(--space-2); color:var(--color-text-secondary); font-size:var(--type-caption-size); font-weight:600; }
+    .tool { min-width:0; min-height:var(--target-touch); display:flex; align-items:center; gap:var(--space-2); padding:var(--space-1) var(--space-2); border:thin solid transparent; border-radius:var(--radius-control); background:transparent; text-align:left; }
     .tool:hover { background:var(--color-neutral); }
     .tool[aria-pressed="true"] { border-color:var(--color-accent-primary); background:var(--color-selection); }
-    .tool-label { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .tools-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-2); padding-top:var(--space-3); border-top:thin solid var(--color-border); }
-    .tools-action { min-height:var(--target-touch); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:var(--space-1); padding:var(--space-1); font-size:var(--type-caption-size); }
-    .workspace[data-tools-collapsed="true"] .tools { padding:var(--space-2); }
-    .workspace[data-tools-collapsed="true"] .tools-title,.workspace[data-tools-collapsed="true"] .tool-label,.workspace[data-tools-collapsed="true"] .tools-action-label { display:none; }
-    .workspace[data-tools-collapsed="true"] .tools-head { justify-content:center; border:0; }
-    .workspace[data-tools-collapsed="true"] .tools-list { justify-items:center; }
-    .workspace[data-tools-collapsed="true"] .tool { justify-content:center; width:var(--target-touch); padding:0; }
-    .workspace[data-tools-collapsed="true"] .tools-actions { grid-template-columns:1fr; justify-items:center; padding-top:var(--space-2); }
-    .workspace[data-tools-collapsed="true"] .tools-action { width:var(--target-touch); }
+    .tool:disabled,.tools-action:disabled { opacity:.5; cursor:not-allowed; }
+    .tool-label { white-space:nowrap; }
+    .tool-group:not(.assignment-group) .tool-label { font-size:var(--type-caption-size); line-height:var(--type-caption-line); }
+    .shift-tool { min-height:calc(var(--space-6) + var(--space-2)); gap:var(--space-2); padding-inline:var(--space-2); }
+    .shift-tool .roster-marking { width:calc(var(--space-6) + var(--space-3)); }
+    .shift-tool-label { min-width:0; display:flex; flex:1; align-items:center; justify-content:space-between; gap:var(--space-1); line-height:var(--type-caption-line); }
+    .shift-tool-name { display:block; white-space:nowrap; }
+    .shift-tool-time { color:var(--color-text-secondary); font-size:var(--type-caption-size); white-space:nowrap; }
+    .tools-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-2); padding-top:var(--space-2); border-top:thin solid var(--color-border); }
+    .tools-action { min-height:var(--space-6); display:flex; align-items:center; justify-content:center; gap:var(--space-1); padding:var(--space-1); font-size:var(--type-caption-size); }
     .findings { display:none; align-items:flex-start; gap:var(--space-2); margin:0 var(--space-3) var(--space-3); padding:var(--space-2) var(--space-3); border-radius:var(--radius-control); background:var(--color-selection); font-size:var(--type-caption-size); }
     .findings.visible { display:flex; }
     .findings strong { white-space:nowrap; }
-    .config-backdrop { display:none; position:fixed; z-index:8; inset:0; align-items:center; justify-content:center; padding:var(--space-5); background:transparent; }
-    .config-backdrop.open { display:flex; }
-    .drawer { width:100%; max-width:calc(var(--space-6) * 12); max-height:calc(100vh - var(--space-5) - var(--space-5)); overflow:auto; padding:var(--space-4); }
+    .config-backdrop,.closure-backdrop { display:none; position:fixed; z-index:8; inset:0; align-items:center; justify-content:center; padding:var(--space-4); background:transparent; }
+    .config-backdrop.open { display:flex; z-index:10; background:rgb(0 0 0 / 30%); backdrop-filter:blur(4px); }
+    .closure-backdrop.open { display:flex; z-index:11; background:rgb(0 0 0 / 30%); backdrop-filter:blur(4px); }
+    .drawer { width:100%; max-width:calc(var(--space-6) * 18); max-height:85vh; display:flex; flex-direction:column; overflow:hidden; padding:var(--space-4); }
     .drawer[hidden] { display:none; }
+    .drawer-scroll { min-height:0; flex:1; overflow:auto; padding-inline:var(--space-1); }
     .drawer-head { display:flex; align-items:center; justify-content:space-between; gap:var(--space-4); margin-bottom:var(--space-2); }
     .drawer h2 { margin:0; font-size:var(--type-section-size); line-height:var(--type-section-line); }
     .drawer-intro { margin:0 0 var(--space-3); color:var(--color-text-secondary); font-size:var(--type-caption-size); line-height:var(--type-caption-line); }
-    .shift-config { margin-top:var(--space-2); border:thin solid var(--color-border); border-radius:var(--radius-control); }
-    .shift-config summary { min-height:var(--target-touch); display:flex; align-items:center; justify-content:space-between; gap:var(--space-2); padding:var(--space-2); cursor:pointer; font-size:var(--type-caption-size); font-weight:600; }
-    .shift-time { color:var(--color-text-secondary); font-weight:400; white-space:nowrap; }
+    .shift-category { margin-top:var(--space-3); }
+    .shift-category-title { margin:0 0 var(--space-2); font-size:var(--type-component-size); line-height:var(--type-component-line); font-weight:600; }
+    .shift-config { border-top:thin solid var(--color-border); }
+    .shift-config:last-child { border-bottom:thin solid var(--color-border); }
+    .shift-config summary { min-height:var(--target-touch); display:grid; grid-template-columns:auto minmax(0,1fr) auto auto; align-items:center; gap:var(--space-3); padding:var(--space-2); cursor:pointer; list-style:none; }
+    .shift-config summary::-webkit-details-marker { display:none; }
+    .shift-config summary:focus-visible { outline:var(--space-1) solid var(--color-accent-primary); outline-offset:calc(-1 * var(--space-1)); border-radius:var(--radius-control); }
+    .shift-config summary svg { width:var(--space-4); height:var(--space-4); flex:none; transition:transform var(--motion-quick) var(--motion-easing); }
+    .shift-config[open] summary svg { transform:rotate(180deg); }
+    .shift-config-name { font-size:var(--type-data-size); line-height:var(--type-data-line); font-weight:600; }
+    .shift-time { color:var(--color-text-secondary); font-size:var(--type-caption-size); line-height:var(--type-caption-line); white-space:nowrap; }
     .requirements { display:grid; gap:var(--space-2); padding:0 var(--space-2) var(--space-3); }
     .requirement { display:grid; grid-template-columns:minmax(0,1fr) calc(var(--space-6) + var(--space-5)); align-items:center; gap:var(--space-2); }
     .requirement label { min-width:0; color:var(--color-text-primary); font-size:var(--type-caption-size); line-height:var(--type-caption-line); }
     .requirement input { width:100%; min-width:0; min-height:var(--target-touch); padding:var(--space-2); border:thin solid var(--color-text-secondary); border-radius:var(--radius-control); background:var(--color-surface); color:var(--color-text-primary); text-align:center; font-variant-numeric:tabular-nums; }
     .count-note { color:var(--color-text-secondary); font-size:var(--type-caption-size); line-height:var(--type-caption-line); }
-    .drawer-actions { position:sticky; bottom:0; display:flex; justify-content:flex-end; gap:var(--space-2); margin:var(--space-4) calc(-1 * var(--space-4)) calc(-1 * var(--space-4)); padding:var(--space-3) var(--space-4); border-top:thin solid var(--color-border); background:var(--color-surface); }
+    .bg-background { background:var(--color-surface); }
+    .text-foreground { color:var(--color-text-primary); }
+    .text-muted-foreground { color:var(--color-text-secondary); }
+    .border-border { border-color:var(--color-border); }
+    .bg-muted { background:var(--color-neutral); }
+    .closure-dialog { display:flex; width:min(100%,32.5rem); max-height:85vh; flex-direction:column; overflow:hidden; border:thin solid var(--color-border); border-radius:var(--radius-dialog); background:var(--color-surface); color:var(--color-text-primary); box-shadow:var(--shadow-elevated); }
+    .closure-dialog[hidden] { display:none; }
+    .closure-dialog-header { display:flex; align-items:flex-start; justify-content:space-between; gap:var(--space-3); padding:var(--space-5) var(--space-5) var(--space-3); }
+    .closure-dialog-title { margin:0; font-size:var(--type-section-size); line-height:var(--type-section-line); }
+    .closure-dialog-description { margin:var(--space-1) 0 0; color:var(--color-text-secondary); font-size:var(--type-body-size); line-height:var(--type-body-line); }
+    .dialog-separator { height:1px; border-top:thin solid var(--color-border); }
+    .closure-dialog-content { min-height:0; overflow:auto; padding:var(--space-3) var(--space-5); }
+    .closure-dialog-footer { display:flex; justify-content:flex-end; gap:var(--space-2); padding:var(--space-3) var(--space-5) var(--space-5); border-top:thin solid var(--color-border); background:var(--color-surface); }
+    .closure-dialog-footer[hidden] { display:none; }
+    .closure-section-title { margin:0 0 var(--space-2); font-size:var(--type-component-size); line-height:var(--type-component-line); }
+    .closure-list { display:grid; margin:0; padding:0; list-style:none; }
+    .closure-item { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:var(--space-3); min-height:calc(var(--target-touch) + var(--space-2)); padding-block:var(--space-2); border-bottom:thin solid var(--color-border); }
+    .closure-item:last-child { border-bottom:0; }
+    .closure-range { display:block; font-size:var(--type-data-size); font-weight:600; }
+    .closure-duration { display:block; margin-top:var(--space-1); color:var(--color-text-secondary); font-size:var(--type-caption-size); }
+    .closure-item-actions { display:flex; gap:var(--space-1); }
+    .closure-icon-button { width:var(--target-touch); height:var(--target-touch); display:grid; place-items:center; border:thin solid transparent; border-radius:var(--radius-control); background:transparent; color:var(--color-text-primary); }
+    .closure-icon-button:hover { border-color:var(--color-border); background:var(--color-neutral); }
+    .closure-icon-button svg,.button svg { width:var(--space-4); height:var(--space-4); flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+    .closure-empty { display:grid; justify-items:start; gap:var(--space-3); padding-block:var(--space-4); color:var(--color-text-secondary); }
+    .closure-empty[hidden],#closure-loading[hidden],#period-cancel[hidden],#period-list-view[hidden],#period-form-view[hidden] { display:none !important; }
+    .closure-form-title { margin:0 0 var(--space-3); font-size:var(--type-component-size); line-height:var(--type-component-line); }
+    .closure-controls { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-3); }
+    .closure-field { display:grid; align-content:start; gap:var(--space-1); }
+    .closure-field label { color:var(--color-text-primary); font-size:var(--type-caption-size); font-weight:600; }
+    .closure-field input { width:100%; min-height:var(--target-touch); padding:var(--space-2) var(--space-3); border:thin solid var(--color-text-secondary); border-radius:var(--radius-control); background:var(--color-surface); color:var(--color-text-primary); font:inherit; }
+    .closure-field input:focus-visible { outline:var(--space-1) solid var(--color-accent-primary); outline-offset:var(--space-1); }
+    .closure-field input[aria-invalid="true"] { border-color:var(--color-accent-primary); }
+    .field-error { min-height:var(--type-caption-line); color:var(--color-text-primary); font-size:var(--type-caption-size); }
+    .field-error:empty { display:none; }
+    .closure-duration-line { margin:var(--space-3) 0 0; color:var(--color-text-secondary); font-size:var(--type-caption-size); }
+    .closure-feedback { margin:var(--space-3) 0 0; color:var(--color-text-primary); font-size:var(--type-caption-size); }
+    .closure-feedback.warning { padding:var(--space-2) var(--space-3); border-inline-start:var(--space-1) solid var(--color-accent-primary); background:var(--color-selection); }
+    .closure-feedback[hidden] { display:none; }
+    .closure-empty-button { min-height:var(--target-touch); }
+    .closure-button.outline { background:var(--color-surface); color:var(--color-text-primary); }
+    .closure-button.outline:hover { background:var(--color-neutral); }
+    .closure-button.primary { background:var(--color-accent-primary); border-color:var(--color-accent-primary); color:var(--color-accent-primary-text); }
+    .closure-button.primary:hover { background:var(--color-accent-hover); }
+    .closure-button.destructive { background:var(--color-roster-red); border-color:var(--color-roster-red); color:var(--color-text-on-roster); }
+    .closure-button:disabled { cursor:not-allowed; opacity:.6; }
+    .closure-skeleton { height:calc(var(--target-touch) + var(--space-2)); margin-block:var(--space-2); border-radius:var(--radius-control); background:var(--color-neutral); }
+    .alert-backdrop { position:fixed; z-index:13; inset:0; display:grid; place-items:center; padding:var(--space-4); background:rgb(0 0 0 / 30%); backdrop-filter:blur(4px); }
+    .alert-backdrop[hidden] { display:none; }
+    .alert-dialog { width:min(100%,32.5rem); padding:var(--space-5); border:thin solid var(--color-border); border-radius:var(--radius-dialog); background:var(--color-surface); color:var(--color-text-primary); box-shadow:var(--shadow-elevated); }
+    .alert-dialog h2 { margin:0 0 var(--space-2); font-size:var(--type-component-size); line-height:var(--type-component-line); }
+    .alert-dialog p { margin:0; color:var(--color-text-secondary); }
+    .alert-actions { display:flex; justify-content:flex-end; gap:var(--space-2); margin-top:var(--space-5); }
+    .toast-region { position:fixed; z-index:15; top:var(--space-4); right:var(--space-4); display:grid; gap:var(--space-2); width:min(calc(100vw - var(--space-5) * 2),var(--tools-expanded)); }
+    .toast { padding:var(--space-3) var(--space-4); border:thin solid var(--color-border); border-radius:var(--radius-card); background:var(--color-surface-elevated); color:var(--color-text-primary); box-shadow:var(--shadow-elevated); }
+    .toast[hidden] { display:none; }
+    .toast.error { border-inline-start:var(--space-1) solid var(--color-accent-primary); }
+    .mock-state-select { min-height:var(--target-touch); width:100%; padding:var(--space-2); border:thin solid var(--color-text-secondary); border-radius:var(--radius-control); background:var(--color-surface); color:var(--color-text-primary); }
+    .drawer-actions { position:relative; flex:none; display:flex; justify-content:flex-end; gap:var(--space-2); margin:var(--space-3) calc(-1 * var(--space-4)) calc(-1 * var(--space-4)); padding:var(--space-3) var(--space-4); border-top:thin solid var(--color-border); background:var(--color-surface); }
     .drawer-actions .primary { color:var(--color-accent-primary-text); background:var(--color-accent-primary); border-color:var(--color-accent-primary); }
-    .bottom-bar { position:sticky; z-index:5; bottom:0; display:flex; flex-direction:column; gap:var(--space-2); padding-top:var(--space-2); background:var(--color-background); }
-    .bottom-status { min-height:var(--target-touch); display:flex; align-items:center; color:var(--color-text-secondary); font-size:var(--type-caption-size); }
-    .action-row { display:flex; gap:var(--space-2); }
-    .primary-action { width:100%; min-height:calc(var(--space-6) + var(--space-5)); color:var(--color-accent-primary-text); background:var(--color-accent-primary); border-color:var(--color-accent-primary); font-size:var(--type-section-size); line-height:var(--type-section-line); }
+    .bottom-bar { position:sticky; z-index:5; bottom:0; display:flex; align-items:center; justify-content:space-between; gap:var(--space-3); margin-top:var(--space-2); padding-block:var(--space-2); border-top:thin solid var(--color-border); background:var(--color-background); }
+    .bottom-status { flex:1; min-height:var(--space-6); display:flex; align-items:center; color:var(--color-text-secondary); font-size:var(--type-caption-size); }
+    .action-row { display:flex; flex:none; gap:var(--space-2); }
+    .primary-action { min-width:calc(var(--space-6) * 7); min-height:calc(var(--space-6) + var(--space-5)); color:var(--color-accent-primary-text); background:var(--color-accent-primary); border-color:var(--color-accent-primary); font-size:var(--type-section-size); line-height:var(--type-section-line); }
     .primary-action:hover { background:var(--color-accent-hover); }
     .primary-action:active { background:var(--color-accent-active); }
     .secondary-action { display:none; }
@@ -126,26 +237,25 @@
     .dialog h2 { margin:0 0 var(--space-3); font-size:var(--type-section-size); line-height:var(--type-section-line); }
     .dialog p { margin:0 0 var(--space-4); color:var(--color-text-secondary); }
     .dialog-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:var(--space-2); }
-    .tool-cursor { position:fixed; z-index:9; display:none; width:var(--space-6); height:var(--space-6); place-items:center; transform:translate(var(--space-2),var(--space-2)); border:thin solid var(--color-surface); border-radius:var(--radius-control); box-shadow:var(--shadow-elevated); pointer-events:none; }
+    .tool-cursor { position:fixed; z-index:9; display:none; width:max-content; min-width:var(--space-6); min-height:var(--space-6); place-items:center; transform:translate(var(--space-2),var(--space-2)); border:thin solid var(--color-surface); border-radius:var(--radius-control); box-shadow:var(--shadow-elevated); pointer-events:none; }
     .tool-cursor.visible { display:grid; }
     .preview { display:none; position:fixed; z-index:12; inset:var(--space-2) var(--space-2) auto auto; width:var(--tools-expanded); padding:var(--space-3); border:thin solid var(--color-border); border-radius:var(--radius-card); background:var(--color-surface-elevated); box-shadow:var(--shadow-elevated); }
     body[data-preview="true"] .preview { display:grid; gap:var(--space-2); }
+    body[data-drawer-open="true"] .preview { display:none; }
     .preview label { font-size:var(--type-caption-size); color:var(--color-text-secondary); }
     .preview select { min-height:var(--target-touch); padding:var(--space-2); border:thin solid var(--color-text-secondary); border-radius:var(--radius-control); background:var(--color-surface); }
+    .preview-buttons { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-1); }
+    .preview .button { min-height:var(--target-touch); padding:var(--space-1); font-size:var(--type-caption-size); }
+    .preview .button[aria-pressed="true"] { border-color:var(--color-accent-primary); background:var(--color-selection); }
+    body[data-preview="true"] .preview { max-height:calc(100vh - var(--space-4)); overflow:auto; }
     @media (max-width:1023px) {
       .toolbar { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
       .toolbar-left { grid-column:1; grid-row:1; }
       .toolbar-right { grid-column:2; grid-row:1; }
       .month { grid-column:1 / -1; grid-row:2; min-width:0; width:100%; }
-      .workspace { grid-template-columns:minmax(0,1fr) var(--tools-collapsed); }
+      .workspace { grid-template-columns:minmax(0,1fr) minmax(17.5rem,var(--tools-expanded)); }
       .tools { padding:var(--space-2); }
-      .tools-title,.tool-label,.tools-action-label { display:none; }
-      .tools-head { justify-content:center; border:0; }
-      .tools-list { justify-items:center; }
-      .tool { justify-content:center; width:var(--target-touch); padding:0; }
-      .tools-actions { grid-template-columns:1fr; justify-items:center; padding-top:var(--space-2); }
-      .tools-action { width:var(--target-touch); }
-      .tools-title { display:none; }
+      .tool-label,.tools-action-label { display:inline; }
     }
     @media (max-width:639px) {
       .app { padding:var(--space-2); gap:var(--space-2); }
@@ -156,15 +266,26 @@
       .month-name { font-size:var(--type-section-size); line-height:var(--type-section-line); }
       .saved { white-space:normal; }
       .button { padding-inline:var(--space-2); }
-      .workspace { grid-template-columns:minmax(0,1fr) var(--tools-collapsed); gap:var(--space-2); }
-      .workspace[data-tools-collapsed="false"] { grid-template-columns:minmax(0,1fr) var(--tools-collapsed); }
-      .workspace[data-tools-collapsed="false"] .tool-label { display:none; }
+      .workspace { grid-template-columns:minmax(0,1fr); gap:var(--space-2); }
       .roster .employee-head,.roster .employee { width:var(--employee-column); }
       .roster th,.roster td { height:var(--row-touch); }
       .roster .cell-button { min-height:var(--row-touch); }
-      .active-tool { font-size:var(--type-caption-size); }
       .bottom-status { min-height:var(--space-5); }
+      .bottom-bar { position:static; align-items:stretch; flex-direction:column; gap:var(--space-1); }
+      .action-row { width:100%; }
+      .primary-action { flex:1; min-width:0; font-size:var(--type-component-size); }
       .primary-action { font-size:var(--type-component-size); line-height:var(--type-component-line); }
+      .closure-controls { grid-template-columns:1fr; }
+      .closure-dialog-header { padding:var(--space-4) var(--space-4) var(--space-3); }
+      .closure-dialog-content { padding-inline:var(--space-4); }
+      .closure-dialog-footer { padding:var(--space-3) var(--space-4) var(--space-4); }
+      .alert-actions { flex-direction:column-reverse; }
+      .alert-actions .button { width:100%; }
+      .drawer { padding:var(--space-3); }
+      .drawer-scroll { padding-inline:0; }
+      .shift-config summary { grid-template-columns:auto minmax(0,1fr) auto; gap:var(--space-2); }
+      .shift-config summary .shift-time { grid-column:2; grid-row:2; }
+      .shift-config summary svg { grid-column:3; grid-row:1 / span 2; }
     }
     @media (prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto !important; transition-duration:0ms !important; animation-duration:0ms !important; } }
   </style>
@@ -172,32 +293,57 @@
 <body>
   <aside class="preview" aria-label="Comenzi de previzualizare">
     <label for="theme">Temă</label><select id="theme"><option value="light">Luminoasă</option><option value="dark">Întunecată</option></select>
+    <div class="preview-buttons" role="group" aria-label="Alege tema"><button class="button" type="button" data-preview-theme="light" aria-pressed="true">Luminoasă</button><button class="button" type="button" data-preview-theme="dark" aria-pressed="false">Întunecată</button></div>
     <label for="state">Stare mock</label><select id="state"><option value="inputs">Completare planificare</option><option value="review">Verificare grafic</option><option value="conflict">Verificare cu lipsuri</option></select>
+    <div class="preview-buttons" role="group" aria-label="Alege starea graficului"><button class="button" type="button" data-preview-mode="inputs" aria-pressed="true">Planificare</button><button class="button" type="button" data-preview-mode="review" aria-pressed="false">Verificare</button><button class="button" type="button" data-preview-mode="conflict" aria-pressed="false">Cu lipsuri</button><button class="button" type="button" id="preview-open-drawer">Ture</button><button class="button" type="button" id="preview-open-closures">Închideri</button></div>
+    <label for="closure-state">Stare dialog și necesar</label><select class="mock-state-select" id="closure-state"><option value="default">Perioade existente</option><option value="add">Adaugă perioadă</option><option value="edit">Editează perioada</option><option value="empty">Fără perioade</option><option value="loading">Se încarcă</option><option value="validation">Interval suprapus</option><option value="invalid-order">Ordine incorectă a datelor</option><option value="warning">Avertisment · ture existente</option><option value="error">Eroare la salvare</option><option value="saving">Se salvează</option><option value="success">Salvare reușită</option><option value="delete">Confirmare ștergere</option><option value="holiday-closure">Închidere și sărbătoare</option><option value="unsaved">Modificări nesalvate</option><option value="zero">Necesar cu valori zero</option></select>
   </aside>
   <main class="app">
     <header class="toolbar">
-      <div class="toolbar-left"><span class="saved" id="save-status" aria-live="polite">✓ Modificări salvate</span><button class="button" id="save" type="button">▣ Salvează datele</button></div>
+      <div class="toolbar-left"><span class="saved" id="save-status" data-status="saved" aria-live="polite">✓ Modificări salvate</span><button class="button" id="save" type="button">▣ Salvează datele</button></div>
       <div class="month" aria-label="Luna graficului"><button class="icon-button" type="button" aria-label="Luna anterioară">‹</button><span class="month-name">Decembrie 2026</span><button class="icon-button" type="button" aria-label="Luna următoare">›</button></div>
-      <div class="toolbar-right"><button class="button" id="config-toggle" type="button" aria-controls="config-backdrop" aria-expanded="false">⚙ Configurează ture</button></div>
+      <div class="toolbar-right"><button class="button" id="config-toggle" type="button" aria-controls="config-backdrop" aria-expanded="false">⚙ Configurează ture</button><button class="button" id="closures-toggle" type="button" aria-controls="closure-backdrop" aria-expanded="false">▣ Perioade de închidere</button></div>
     </header>
-    <section class="workspace" id="workspace" data-tools-collapsed="false" aria-label="Planificare lunară">
+    <section class="workspace" id="workspace" aria-label="Planificare lunară">
       <section class="roster-column" aria-label="Graficul echipei">
         <div class="roster-frame" tabindex="0" aria-label="Grafic lunar, derulează orizontal pentru toate zilele">
           <table class="roster" id="roster"><colgroup><col class="employee-col" /><col class="day-col" span="31" /></colgroup><thead><tr id="calendar-head"><th class="employee-head" scope="col">Angajat / calificare</th></tr></thead><tbody id="calendar-body"></tbody></table>
         </div>
-        <div class="active-tool" aria-live="polite"><span>Instrument activ:</span><span class="code pz" id="active-code">PZ</span><strong id="active-label">Preferință zi</strong></div>
+        <div class="card calendar-legend" aria-label="Legendă calendar"><span class="legend-item"><span class="legend-swatch weekend"></span>Weekend</span><span class="legend-item"><span class="legend-swatch holiday" aria-hidden="true">★</span>Sărbătoare legală</span><span class="legend-item"><span class="legend-swatch closure"></span><span class="closure-icon" aria-hidden="true">▣</span>Perioadă de închidere</span></div>
+        <div class="card shift-legend" id="shift-legend" aria-label="Legendă marcaje de tură">
+          <div class="shift-legend-group"><strong class="shift-legend-title">Zile lucrătoare</strong><span class="shift-legend-item" data-legend-shift="weekdayDay"><span data-roster-marking="weekdayDay"></span>Tură de zi</span><span class="shift-legend-item" data-legend-shift="weekdayAfternoon"><span data-roster-marking="weekdayAfternoon"></span>Tură de după-amiază</span><span class="shift-legend-item" data-legend-shift="weekdayNight"><span data-roster-marking="weekdayNight"></span>Tură de noapte</span></div>
+          <div class="shift-legend-group"><strong class="shift-legend-title">Weekend și sărbători legale</strong><span class="shift-legend-item" data-legend-shift="weekendDay"><span data-roster-marking="weekendDay"></span>Tură de zi</span><span class="shift-legend-item" data-legend-shift="weekendNight"><span data-roster-marking="weekendNight"></span>Tură de noapte</span></div>
+          <p class="shift-legend-note">Marcajele duble reprezintă 12 ore: 8 + 4.</p>
+        </div>
       </section>
       <aside class="card tools" id="tools-panel" aria-label="Instrumente">
-        <div class="tools-head"><h2 class="tools-title">✦ Instrumente</h2><button class="icon-button" id="collapse-tools" type="button" aria-label="Restrânge instrumentele" aria-expanded="true">⌄</button></div>
-        <div class="tools-list" role="group" aria-label="Alege instrumentul de planificare">
+        <div class="tools-head"><h2 class="tools-title">Instrumente</h2></div>
+        <div class="active-tool" aria-live="polite"><span>Activ:</span><span class="code pz" id="active-code">PZ</span><strong id="active-label">Preferință zi</strong></div>
+        <p class="tool-feedback" id="tool-feedback" role="status" aria-live="polite" hidden></p>
+        <div class="tools-content" aria-label="Lista instrumentelor">
+        <section class="tool-group" data-tool-stage="availability" aria-labelledby="availability-tools-title"><h3 id="availability-tools-title">Disponibilitate</h3><div class="tools-list" role="group" aria-label="Marcaje de disponibilitate">
           <button class="tool" type="button" data-tool="C" title="Concediu" aria-label="Concediu" aria-pressed="false"><span class="code c">C</span><span class="tool-label">Concediu</span></button>
           <button class="tool" type="button" data-tool="L" title="Liber" aria-label="Liber" aria-pressed="false"><span class="code l">L</span><span class="tool-label">Liber</span></button>
           <button class="tool" type="button" data-tool="E" title="Eveniment" aria-label="Eveniment" aria-pressed="false"><span class="code e">E</span><span class="tool-label">Eveniment</span></button>
           <button class="tool" type="button" data-tool="I" title="Indisponibil" aria-label="Indisponibil" aria-pressed="false"><span class="code i">I</span><span class="tool-label">Indisponibil</span></button>
+        </div></section>
+        <section class="tool-group" data-tool-stage="preferences" aria-labelledby="preference-tools-title"><h3 id="preference-tools-title">Preferințe de tură</h3><div class="tools-list" role="group" aria-label="Marcaje de preferință">
           <button class="tool" type="button" data-tool="PZ" title="Preferință zi" aria-label="Preferință zi" aria-pressed="true"><span class="code pz">PZ</span><span class="tool-label">Preferință zi</span></button>
           <button class="tool" type="button" data-tool="PN" title="Preferință noapte" aria-label="Preferință noapte" aria-pressed="false"><span class="code pn">PN</span><span class="tool-label">Preferință noapte</span></button>
+        </div></section>
+        <section class="tool-group assignment-group" data-tool-stage="assignments" aria-labelledby="assignment-tools-title" hidden><h3 id="assignment-tools-title">Repartizarea turelor</h3>
+          <div class="tool-category"><div class="tool-category-label">Zile lucrătoare</div><div class="tools-list" role="group" aria-label="Ture din zile lucrătoare">
+            <button class="tool shift-tool" type="button" data-shift-tool="weekdayDay" aria-label="Tură de zi, zile lucrătoare, 07:00–15:00, 8 ore" title="Tură de zi · 07:00–15:00"><span data-roster-marking="weekdayDay"></span><span class="shift-tool-label"><span class="shift-tool-name">Zi</span><span class="shift-tool-time">07–15</span></span></button>
+            <button class="tool shift-tool" type="button" data-shift-tool="weekdayAfternoon" aria-label="Tură de după-amiază, zile lucrătoare, 15:00–23:00, 8 ore" title="Tură de după-amiază · 15:00–23:00"><span data-roster-marking="weekdayAfternoon"></span><span class="shift-tool-label"><span class="shift-tool-name">După-amiază</span><span class="shift-tool-time">15–23</span></span></button>
+            <button class="tool shift-tool" type="button" data-shift-tool="weekdayNight" aria-label="Tură de noapte, zile lucrătoare, 23:00–07:00, 8 ore" title="Tură de noapte · 23:00–07:00"><span data-roster-marking="weekdayNight"></span><span class="shift-tool-label"><span class="shift-tool-name">Noapte</span><span class="shift-tool-time">23–07</span></span></button>
+          </div></div>
+          <div class="tool-category"><div class="tool-category-label">Weekend și sărbători legale</div><div class="tools-list" role="group" aria-label="Ture de weekend și sărbători legale">
+            <button class="tool shift-tool" type="button" data-shift-tool="weekendDay" aria-label="Tură de zi, weekend și sărbători legale, 07:00–19:00, 12 ore" title="Tură de zi · 07:00–19:00"><span data-roster-marking="weekendDay"></span><span class="shift-tool-label"><span class="shift-tool-name">Zi</span><span class="shift-tool-time">07–19</span></span></button>
+            <button class="tool shift-tool" type="button" data-shift-tool="weekendNight" aria-label="Tură de noapte, weekend și sărbători legale, 19:00–07:00, 12 ore" title="Tură de noapte · 19:00–07:00"><span data-roster-marking="weekendNight"></span><span class="shift-tool-label"><span class="shift-tool-name">Noapte</span><span class="shift-tool-time">19–07</span></span></button>
+          </div></div>
+        </section>
         </div>
-        <div class="tools-actions"><button class="button tools-action" id="eraser" type="button" aria-label="Șterge marcajul"><span aria-hidden="true">◇</span><span class="tools-action-label">Șterge</span></button><button class="button tools-action" id="undo" type="button" aria-label="Anulează ultima modificare"><span aria-hidden="true">↶</span><span class="tools-action-label">Anulează</span></button></div>
+        <div class="tools-actions"><button class="button tools-action" id="eraser" type="button" aria-label="Șterge marcajul"><span aria-hidden="true">◇</span><span class="tools-action-label">Șterge</span></button><button class="button tools-action" id="undo" type="button" aria-label="Anulează ultima modificare" disabled><span aria-hidden="true">↶</span><span class="tools-action-label">Anulează</span></button></div>
       </aside>
     </section>
     <footer class="bottom-bar" id="bottom-bar">
@@ -209,78 +355,141 @@
   <div class="config-backdrop" id="config-backdrop">
   <form class="card drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="config-title">
     <header class="drawer-head"><h2 id="config-title">Necesar de personal</h2><button class="icon-button" id="config-close" type="button" aria-label="Închide configurarea">×</button></header>
-    <p class="drawer-intro">Numărul necesar pentru fiecare categorie de personal și tip de tură.</p>
-    <details class="shift-config" open><summary><span>Zi lucrătoare</span><span class="shift-time">07:00–15:00</span></summary><div class="requirements">
-      <div class="requirement"><label for="weekday-day-assistant">Asistent medical</label><input id="weekday-day-assistant" type="number" min="0" step="1" value="3" /></div>
-      <div class="requirement"><label for="weekday-day-head-nurse">Asistentă șefă</label><input id="weekday-day-head-nurse" type="number" min="0" step="1" value="1" /></div>
-      <div class="requirement"><label for="weekday-day-aide">Infirmier / Îngrijitor</label><input id="weekday-day-aide" type="number" min="0" step="1" value="1" /></div>
-      <div class="requirement"><label for="weekday-day-brancardier">Brancardier</label><input id="weekday-day-brancardier" type="number" min="0" step="1" value="1" /></div>
-      <div class="requirement"><label for="weekday-day-registrar">Registrator</label><input id="weekday-day-registrar" type="number" min="0" step="1" value="1" /></div>
-      <p class="count-note">Acoperirea de asistentă-șefă și registrator folosește regulile de calificare aprobate.</p>
-    </div></details>
-    <details class="shift-config"><summary><span>Seară lucrătoare</span><span class="shift-time">15:00–23:00</span></summary><div class="requirements">
-      <div class="requirement"><label for="weekday-evening-assistant">Asistent medical</label><input id="weekday-evening-assistant" type="number" min="0" step="1" value="1" /></div>
-      <div class="requirement"><label for="weekday-evening-aide">Infirmier / Îngrijitor</label><input id="weekday-evening-aide" type="number" min="0" step="1" value="1" /></div>
-    </div></details>
-    <details class="shift-config"><summary><span>Noapte lucrătoare</span><span class="shift-time">23:00–07:00</span></summary><div class="requirements">
-      <div class="requirement"><label for="weekday-night-assistant">Asistent medical</label><input id="weekday-night-assistant" type="number" min="0" step="1" value="1" /></div>
-      <div class="requirement"><label for="weekday-night-aide">Infirmier / Îngrijitor</label><input id="weekday-night-aide" type="number" min="0" step="1" value="1" /></div>
-    </div></details>
-    <details class="shift-config"><summary><span>Zi de weekend / sărbătoare</span><span class="shift-time">07:00–19:00</span></summary><div class="requirements">
-      <div class="requirement"><label for="weekend-day-assistant">Asistent medical</label><input id="weekend-day-assistant" type="number" min="0" step="1" value="1" /></div>
-      <div class="requirement"><label for="weekend-day-aide">Infirmier / Îngrijitor</label><input id="weekend-day-aide" type="number" min="0" step="1" value="1" /></div>
-    </div></details>
-    <details class="shift-config"><summary><span>Noapte de weekend / sărbătoare</span><span class="shift-time">19:00–07:00</span></summary><div class="requirements">
-      <div class="requirement"><label for="weekend-night-assistant">Asistent medical</label><input id="weekend-night-assistant" type="number" min="0" step="1" value="1" /></div>
-      <div class="requirement"><label for="weekend-night-aide">Infirmier / Îngrijitor</label><input id="weekend-night-aide" type="number" min="0" step="1" value="1" /></div>
-    </div></details>
-    <p class="count-note">Dacă nu este programat un brancardier în ziua lucrătoare, se aplică necesarul de două locuri pentru infirmier / îngrijitor.</p>
+    <div class="drawer-scroll">
+      <p class="drawer-intro">Numărul necesar pentru fiecare categorie de personal și tip de tură.</p>
+      <section class="shift-category" aria-labelledby="config-weekday-title"><h3 class="shift-category-title" id="config-weekday-title">Zile lucrătoare</h3>
+        <details class="shift-config" open data-config-shift="weekdayDay"><summary><span data-roster-marking="weekdayDay"></span><span class="shift-config-name">Tură de zi</span><span class="shift-time">07:00–15:00</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="requirements">
+          <div class="requirement"><label for="weekday-day-assistant">Asistent medical</label><input id="weekday-day-assistant" type="number" min="0" step="1" value="3" /></div>
+          <div class="requirement"><label for="weekday-day-head-nurse">Asistentă șefă</label><input id="weekday-day-head-nurse" type="number" min="0" max="1" step="1" value="1" /></div>
+          <div class="requirement"><label for="weekday-day-aide">Infirmier/Îngrijitor</label><input id="weekday-day-aide" type="number" min="0" step="1" value="1" /></div>
+          <div class="requirement"><label for="weekday-day-brancardier">Brancardier</label><input id="weekday-day-brancardier" type="number" min="0" step="1" value="1" /></div>
+          <div class="requirement"><label for="weekday-day-registrar">Registrator</label><input id="weekday-day-registrar" type="number" min="0" max="1" step="1" value="1" /></div>
+          <p class="count-note">Înlocuitorii de asistentă șefă și registrator trebuie să fie indisponibili și să aibă calificarea corespunzătoare. Un loc neocupat nu activează înlocuirea.</p>
+        </div></details>
+        <details class="shift-config" data-config-shift="weekdayAfternoon"><summary><span data-roster-marking="weekdayAfternoon"></span><span class="shift-config-name">Tură de după-amiază</span><span class="shift-time">15:00–23:00</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="requirements">
+          <div class="requirement"><label for="weekday-evening-assistant">Asistent medical</label><input id="weekday-evening-assistant" type="number" min="0" step="1" value="1" /></div>
+          <div class="requirement"><label for="weekday-evening-aide">Infirmier/Îngrijitor</label><input id="weekday-evening-aide" type="number" min="0" step="1" value="1" /></div>
+        </div></details>
+        <details class="shift-config" data-config-shift="weekdayNight"><summary><span data-roster-marking="weekdayNight"></span><span class="shift-config-name">Tură de noapte</span><span class="shift-time">23:00–07:00</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="requirements">
+          <div class="requirement"><label for="weekday-night-assistant">Asistent medical</label><input id="weekday-night-assistant" type="number" min="0" step="1" value="1" /></div>
+          <div class="requirement"><label for="weekday-night-aide">Infirmier/Îngrijitor</label><input id="weekday-night-aide" type="number" min="0" step="1" value="1" /></div>
+        </div></details>
+      </section>
+      <section class="shift-category" aria-labelledby="config-weekend-title"><h3 class="shift-category-title" id="config-weekend-title">Weekend și sărbători legale</h3>
+        <details class="shift-config" data-config-shift="weekendDay"><summary><span data-roster-marking="weekendDay"></span><span class="shift-config-name">Tură de zi</span><span class="shift-time">07:00–19:00</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="requirements">
+          <div class="requirement"><label for="weekend-day-assistant">Asistent medical</label><input id="weekend-day-assistant" type="number" min="0" step="1" value="1" /></div>
+          <div class="requirement"><label for="weekend-day-aide">Infirmier/Îngrijitor</label><input id="weekend-day-aide" type="number" min="0" step="1" value="1" /></div>
+        </div></details>
+        <details class="shift-config" data-config-shift="weekendNight"><summary><span data-roster-marking="weekendNight"></span><span class="shift-config-name">Tură de noapte</span><span class="shift-time">19:00–07:00</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="requirements">
+          <div class="requirement"><label for="weekend-night-assistant">Asistent medical</label><input id="weekend-night-assistant" type="number" min="0" step="1" value="1" /></div>
+          <div class="requirement"><label for="weekend-night-aide">Infirmier/Îngrijitor</label><input id="weekend-night-aide" type="number" min="0" step="1" value="1" /></div>
+        </div></details>
+      </section>
+      <p class="count-note">La concediul brancardierului repartizat, locul de Brancardier afectat se înlocuiește cu un loc suplimentar de Infirmier/Îngrijitor. Locurile neocupate nu declanșează înlocuirea.</p>
+      <p class="count-note">Modificările salvate intră în vigoare de la 1 ale lunii viitoare. Turele nepublicate afectate se actualizează automat; turele publicate rămân neschimbate.</p>
+    </div>
     <footer class="drawer-actions"><button class="button" id="config-cancel" type="button">Anulează</button><button class="button primary" type="submit">Salvează configurația</button></footer>
   </form>
   </div>
+  <div class="closure-backdrop bg-black/30 backdrop-blur-sm" id="closure-backdrop" data-shadcn-component="DialogOverlay" aria-hidden="true">
+    <section class="closure-dialog bg-background text-foreground border-border" id="closure-drawer" role="dialog" aria-modal="true" aria-labelledby="closure-title" aria-describedby="closure-description" data-shadcn-component="DialogContent">
+      <header class="closure-dialog-header" data-shadcn-component="DialogHeader">
+        <div><h2 class="closure-dialog-title" id="closure-title" data-shadcn-component="DialogTitle">Perioade de închidere</h2><p class="closure-dialog-description" id="closure-description" data-shadcn-component="DialogDescription">În aceste perioade nu se generează automat ture. Turele existente rămân neschimbate, iar turele pot fi adăugate manual.</p></div>
+        <button class="icon-button" id="closure-close" type="button" aria-label="Închide perioadele de închidere" title="Închide" data-shadcn-component="Button"><svg data-lucide="x" viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg></button>
+      </header>
+      <div class="dialog-separator border-border" role="separator" data-shadcn-component="Separator"></div>
+      <div class="closure-dialog-content" id="closure-content">
+        <section id="period-list-view" aria-labelledby="period-count-title">
+          <h3 class="closure-section-title" id="period-count-title">Perioade existente (<span id="period-count">2</span>)</h3>
+          <ul class="closure-list" id="closure-list" aria-label="Perioade existente"></ul>
+          <div class="closure-empty" id="closure-empty" hidden><p>Nu există perioade de închidere configurate.</p><button class="button closure-button outline closure-empty-button" id="empty-add" type="button" data-shadcn-component="Button"><svg data-lucide="plus" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Adaugă perioadă</button></div>
+          <div id="closure-loading" aria-live="polite" hidden><span class="text-muted-foreground">Se încarcă perioadele de închidere…</span><div class="closure-skeleton"></div><div class="closure-skeleton"></div></div>
+        </section>
+        <section id="period-form-view" aria-labelledby="closure-title" hidden>
+          <div class="closure-controls">
+            <div class="closure-field"><label for="closure-start" data-shadcn-component="Label">Data de început</label><input id="closure-start" type="date" lang="ro" aria-describedby="closure-start-error" data-shadcn-component="Input" /><p class="field-error" id="closure-start-error" role="alert"></p></div>
+            <div class="closure-field"><label for="closure-end" data-shadcn-component="Label">Data de sfârșit</label><input id="closure-end" type="date" lang="ro" aria-describedby="closure-end-error" data-shadcn-component="Input" /><p class="field-error" id="closure-end-error" role="alert"></p></div>
+          </div>
+          <p class="closure-duration-line" id="closure-duration" aria-live="polite">Durată inclusivă: 8 zile</p>
+          <p class="closure-feedback warning" id="closure-warning" role="status" aria-live="polite" hidden></p>
+          <p class="closure-feedback" id="closure-feedback" role="status" aria-live="polite" hidden></p>
+        </section>
+      </div>
+      <footer class="closure-dialog-footer" id="closure-footer" data-shadcn-component="DialogFooter">
+        <button class="button closure-button outline" id="period-cancel" type="button" hidden data-shadcn-component="Button">Anulează</button>
+        <button class="button closure-button primary" id="period-submit" type="button" data-shadcn-component="Button"><svg data-lucide="plus" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Adaugă perioadă</button>
+      </footer>
+    </section>
+  </div>
+  <div class="alert-backdrop" id="period-alert-backdrop" data-shadcn-component="AlertDialogOverlay" hidden>
+    <section class="alert-dialog bg-background text-foreground" id="period-alert" role="alertdialog" aria-modal="true" aria-labelledby="period-alert-title" aria-describedby="period-alert-description" data-shadcn-component="AlertDialogContent">
+      <h2 id="period-alert-title" data-shadcn-component="AlertDialogTitle">Elimini perioada de închidere?</h2>
+      <p id="period-alert-description" data-shadcn-component="AlertDialogDescription"></p>
+      <div class="alert-actions" data-shadcn-component="AlertDialogFooter"><button class="button closure-button outline" id="alert-cancel" type="button" data-shadcn-component="Button">Anulează</button><button class="button closure-button destructive" id="alert-confirm" type="button" data-shadcn-component="Button">Elimină perioada</button></div>
+    </section>
+  </div>
+  <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"><div class="toast" id="closure-toast" role="status" hidden></div></div>
   <div class="dialog-backdrop" id="dialog" role="presentation"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><h2 id="dialog-title">Publică graficul pentru decembrie?</h2><p id="dialog-copy">Graficul verificat va deveni vizibil personalului secției.</p><div class="dialog-actions"><button class="button" id="cancel" type="button">Înapoi la verificare</button><button class="button" id="confirm" type="button">Publică graficul</button></div></section></div>
   <script>
+    document.body.dataset.preview=new URLSearchParams(location.search).get('preview')==='1'?'true':'false';
     const names=[['Maria Popescu','Asistent medical'],['Andrei Ionescu','Asistent medical'],['Elena Dumitru','Asistent medical'],['Ioana Marinescu','Asistent medical'],['Radu Georgescu','Asistent medical'],['Ana Stan','Asistentă șefă'],['Mihai Pavel','Registrator'],['Alina Vasilescu','Asistent medical'],['Diana Radu','Asistent medical']];
-    const inputRows=[['PZ','PZ','C','C','C','','L','PZ','','PZ','','E','','','','PZ','PZ','','','','','','','','','','','','','',''],['','PN','','E','','','L','','','PZ','PZ','I','I','','','','','','','','','','','','','','','','','',''],['PZ','','L','L','','','PN','','C','C','C','','','','PZ','','','','','','','','','','','','','','','',''],['','PZ','PZ','','I','','','PN','','','L','','','','PN','','','','','','','','','','','','','','','',''],['E','','PN','','','','L','','','PZ','','C','C','','','','','','','','','','','','','','','','','',''],['PZ','L','','PZ','','','E','','PZ','PZ','PZ','I','','','PZ','','','','','','','','','','','','','','','',''],['','','PZ','L','','','PZ','','','I','','PZ','L','','','PN','','','','','','','','','','','','','','',''],['','','C','C','','','PZ','','','L','L','','','PZ','PN','L','C','C','','','','','','','','','','','','',''],['PN','','','E','','','','C','C','L','E','','PZ','L','PZ','','I','','','','','','','','','','','','','','']];
+    const inputRows=[['PZ','PZ','C','C','C','','L','PZ','','PZ','','E','','','','PZ','PZ','','','','','','','ZM','','','','','','',''],['','PN','','E','','','L','','','PZ','PZ','I','I','','','','','','','','','','','','','','','','','',''],['PZ','','L','L','','','PN','','C','C','C','','','','PZ','','','','','','','','','','','','','','','',''],['','PZ','PZ','','I','','','PN','','','L','','','','PN','','','','','','','','','','','','','','','',''],['E','','PN','','','','L','','','PZ','','C','C','','','','','','','','','','','','','','','','','',''],['PZ','L','','PZ','','','E','','PZ','PZ','PZ','I','','','PZ','','','','','','','','','','','','','','','',''],['','','PZ','L','','','PZ','','','I','','PZ','L','','','PN','','','','','','','','','','','','','','',''],['','','C','C','','','PZ','','','L','L','','','PZ','PN','L','C','C','','','','','','','','','','','','',''],['PN','','','E','','','','C','C','L','E','','PZ','L','PZ','','I','','','','','','','','','','','','','','']];
     const generatedRows=[['ZM','ZM','SE','L','L','NO','NO','L','ZM','ZM','SE','L','NO','L','ZM','SE','L','NO','NO','L','ZM','SE','L','NO','L','ZM','SE','L','NO','L','ZM'],['SE','SE','L','NO','NO','L','L','ZM','SE','L','NO','NO','L','ZM','SE','L','NO','L','ZM','SE','L','NO','NO','L','ZM','SE','L','NO','L','ZM','SE'],['NO','L','L','ZM','ZM','SE','SE','L','NO','L','ZM','SE','L','NO','L','ZM','SE','L','NO','L','ZM','SE','L','NO','L','ZM','SE','L','NO','L','ZM'],['ZM','L','SE','SE','L','NO','NO','ZM','L','SE','L','NO','ZM','L','SE','L','NO','ZM','L','SE','L','NO','ZM','L','SE','L','NO','ZM','L','SE','L'],['L','NO','NO','L','SE','SE','L','NO','L','ZM','SE','L','NO','L','ZM','SE','L','NO','L','ZM','SE','L','NO','L','ZM','SE','L','NO','L','ZM','SE'],['ZM','L','ZM','SE','L','NO','L','ZM','SE','L','NO','L','ZM','SE','L','NO','ZM','L','SE','L','NO','L','ZM','SE','L','NO','L','ZM','SE','L','NO'],['SE','L','ZM','L','NO','L','ZM','SE','L','NO','L','ZM','L','SE','L','NO','ZM','L','SE','L','NO','L','ZM','L','SE','NO','L','ZM','L','SE','L'],['L','ZM','SE','L','NO','L','ZM','SE','L','NO','L','ZM','SE','L','NO','L','ZM','SE','L','NO','L','ZM','SE','L','NO','L','ZM','SE','L','NO','L'],['NO','L','ZM','SE','L','NO','L','ZM','SE','L','NO','L','ZM','SE','L','NO','L','ZM','SE','L','NO','L','ZM','SE','L','NO','L','ZM','SE','L','NO']];
     const monthHead=document.querySelector('#calendar-head'); const body=document.querySelector('#calendar-body');
     const week=['Mar','Mie','Joi','Vin','Sâm','Dum','Lun'];
-    for(let d=1;d<=31;d++){const th=document.createElement('th');const day=new Date(2026,11,d).getDay();th.scope='col';th.className=(day===0||day===6)?'weekend':'';th.innerHTML=`<span class="day-number">${String(d).padStart(2,'0')}</span><span class="day-name">${week[(d-1)%7]}</span>`;monthHead.append(th);}
-    let mode='inputs', selected='PZ', collapsed=false, lastEdit=null, published=false;
+    const holidayNames={1:'Ziua Națională a României'};
+    const closedDays=new Set(Array.from({length:8},(_,i)=>24+i));
+    function dayClass(day){const dow=new Date(2026,11,day).getDay(),holiday=holidayNames[day];return closedDays.has(day)?'closure':holiday?`weekend public-holiday`:dow===0||dow===6?'weekend':'';}
+    for(let d=1;d<=31;d++){const th=document.createElement('th');const day=new Date(2026,11,d).getDay();const classification=dayClass(d);th.scope='col';th.className=classification;const holiday=holidayNames[d];th.setAttribute('aria-label',`${d} decembrie 2026${holiday?`, sărbătoare legală: ${holiday}`:''}${closedDays.has(d)?', perioadă de închidere':''}`);th.title=holiday|| (closedDays.has(d)?'Perioadă de închidere':undefined)||'';th.innerHTML=`<span class="day-number">${String(d).padStart(2,'0')}${holiday?' <span class="holiday-marker" aria-hidden="true">★</span>':''}${closedDays.has(d)?' <span class="closure-icon" aria-hidden="true">▣</span>':''}</span><span class="day-name">${week[(d-1)%7]}</span>`;monthHead.append(th);}
+    let mode='inputs', selected='PZ', lastEdit=null, published=false;
     const toolCursor=document.querySelector('#tool-cursor');
+    const SHIFT_PATTERNS={weekdayDay:{name:'Tură de zi',category:'Zile lucrătoare',time:'07:00–15:00',hours:8,segments:[['8','blue']]},weekdayAfternoon:{name:'Tură de după-amiază',category:'Zile lucrătoare',time:'15:00–23:00',hours:8,segments:[['8','green']]},weekdayNight:{name:'Tură de noapte',category:'Zile lucrătoare',time:'23:00–07:00',hours:8,segments:[['8','red']]},weekendDay:{name:'Tură de zi',category:'Weekend și sărbători legale',time:'07:00–19:00',hours:12,segments:[['8','blue'],['4','green']]},weekendNight:{name:'Tură de noapte',category:'Weekend și sărbători legale',time:'19:00–07:00',hours:12,segments:[['8','red'],['4','green']]}};
+    let selectedShiftId=null;
     function codeClass(code){return ({C:'c',L:'l',E:'e',I:'i',PZ:'pz',PN:'pn',ZM:'zm',SE:'se',NO:'no'})[code]||'';}
-    function renderRows(){body.replaceChildren();names.forEach((person,r)=>{const tr=document.createElement('tr');const name=document.createElement('th');name.scope='row';name.className='employee';name.innerHTML=`<span class="employee-name">${person[0]}</span><span class="employee-qualification">${person[1]}</span>`;tr.append(name);for(let d=0;d<31;d++){const td=document.createElement('td');const dow=new Date(2026,11,d+1).getDay();td.className=(dow===0||dow===6)?'weekend':'';const btn=document.createElement('button');btn.type='button';btn.className='cell-button';btn.setAttribute('aria-label',`${person[0]}, ${d+1} decembrie, ${inputRows[r][d]||'necompletat'}`);btn.dataset.row=r;btn.dataset.day=d;btn.innerHTML=inputRows[r][d]?`<span class="code ${codeClass(inputRows[r][d])}">${inputRows[r][d]}</span>`:'';btn.addEventListener('click',()=>editCell(r,d,btn));td.append(btn);tr.append(td);}body.append(tr);});}
-    function editCell(r,d,btn){if(mode!=='inputs')return;lastEdit={r,d,old:inputRows[r][d]};inputRows[r][d]=selected==='ERASER'?'':selected;btn.innerHTML=inputRows[r][d]?`<span class="code ${codeClass(inputRows[r][d])}">${inputRows[r][d]}</span>`:'';btn.setAttribute('aria-label',`${names[r][0]}, ${d+1} decembrie, ${inputRows[r][d]||'necompletat'}`);document.querySelector('#save-status').textContent='Modificări nesalvate';}
-    function setMode(next){mode=next;document.querySelector('#workspace').classList.toggle('review',next!=='inputs');document.querySelector('#workspace').dataset.review=String(next!=='inputs');document.querySelector('#bottom-bar').classList.toggle('review',next!=='inputs');document.querySelector('#state').value=next;const isReview=next!=='inputs';document.querySelectorAll('.tool').forEach(x=>x.disabled=isReview);document.querySelector('#publish').textContent=isReview?'Publică graficul':'✦ Generează grafic　→';document.querySelector('#regenerate').textContent='Generează din nou';document.querySelector('#publish').disabled=published;document.querySelector('#review-status').textContent=next==='conflict'?'1 deficit de personal · 2 preferințe neacoperite. Verifică turele înainte de publicare.':isReview?'Grafic generat · 2 preferințe neacoperite. Nicio încălcare a regulilor de repaus.':'Completează concediile, zilele libere și preferințele, apoi generează graficul.';document.querySelector('#dialog-copy').textContent=next==='conflict'?'Graficul are un deficit de personal. Confirmă dacă dorești să publici cu această lipsă.':'Graficul verificat va deveni vizibil personalului secției.';document.querySelectorAll('.cell-button').forEach((el,i)=>{const r=Math.floor(i/31),d=i%31;if(isReview){const val=generatedRows[r][d];el.innerHTML=val?`<span class="code ${codeClass(val)}">${val}</span>`:'';el.setAttribute('aria-label',`${names[r][0]}, ${d+1} decembrie, ${val||'liber'}`);}else{const val=inputRows[r][d];el.innerHTML=val?`<span class="code ${codeClass(val)}">${val}</span>`:'';}});document.querySelector('#active-label').textContent=isReview?'Grafic generat':toolName(selected);document.querySelector('#active-code').textContent=isReview?'✓':selected;}
-    function toolName(code){return ({C:'Concediu',L:'Liber',E:'Eveniment',I:'Indisponibil',PZ:'Preferință zi',PN:'Preferință noapte'})[code]||code;}
+    function rosterMarkingMarkup(id,compact=true){const shift=SHIFT_PATTERNS[id];if(!shift)return '';const marks=shift.segments.map(([value,color])=>`<span class="roster-marking-segment ${color}" aria-hidden="true">${value}</span>`).join('');const suffix=`${compact?' roster-marking--compact':''}${shift.segments.length>1?' roster-marking--paired':''}`;const label=`${shift.name}, ${shift.category}, ${shift.time}, ${shift.hours} ore`;return `<span class="roster-marking${suffix}" data-marking-id="${id}" role="img" aria-label="${label}">${marks}</span>`;}
+    function paintStaticMarkings(){document.querySelectorAll('[data-roster-marking]').forEach(element=>{element.innerHTML=rosterMarkingMarkup(element.dataset.rosterMarking);});}
+    function isWeekendOrHoliday(day){const dow=new Date(2026,11,day).getDay();return Boolean(holidayNames[day])||dow===0||dow===6;}
+    function shiftIdForValue(value,day){if(value?.startsWith('shift:'))return value.slice(6);if(value==='ZM')return isWeekendOrHoliday(day)?'weekendDay':'weekdayDay';if(value==='SE')return isWeekendOrHoliday(day)?'weekendDay':'weekdayAfternoon';if(value==='NO')return isWeekendOrHoliday(day)?'weekendNight':'weekdayNight';return null;}
+    function rosterValueMarkup(value,day){const shiftId=shiftIdForValue(value,day);if(shiftId)return rosterMarkingMarkup(shiftId);return value?`<span class="code ${codeClass(value)}">${value}</span>`:'';}
+    function cellLabel(person,day,value,isReview=false){const holiday=holidayNames[day],shiftId=shiftIdForValue(value,day),shift=SHIFT_PATTERNS[shiftId];const valueLabel=shift?`${shift.name}, ${shift.time}, ${shift.hours} ore`:toolName(value);return `${person}, ${day} decembrie${holiday?`, sărbătoare legală: ${holiday}`:''}${closedDays.has(day)?', perioadă de închidere':''}${closedDays.has(day)&&shift&&!isReview?', tură normală introdusă manual':''}, ${valueLabel||'necompletat'}`;}
+    function clearToolFeedback(){const feedback=document.querySelector('#tool-feedback');feedback.hidden=true;feedback.textContent='';}
+    function renderRows(){body.replaceChildren();const rows=mode==='inputs'?inputRows:generatedRows;const isReview=mode!=='inputs';names.forEach((person,r)=>{const tr=document.createElement('tr');const name=document.createElement('th');name.scope='row';name.className='employee';name.innerHTML=`<span class="employee-name">${person[0]}</span><span class="employee-qualification">${person[1]}</span>`;tr.append(name);for(let d=0;d<31;d++){const td=document.createElement('td');const day=d+1;td.className=dayClass(day);const btn=document.createElement('button');btn.type='button';btn.className='cell-button';const shift=rows[r][d];btn.dataset.value=shift;btn.setAttribute('aria-label',cellLabel(person[0],day,shift,isReview));btn.dataset.row=r;btn.dataset.day=d;btn.innerHTML=rosterValueMarkup(shift,day);btn.addEventListener('click',()=>editCell(r,d,btn));td.append(btn);tr.append(td);}body.append(tr);});}
+    function editCell(r,d,btn){if(published)return;const feedback=document.querySelector('#tool-feedback');if(selectedShiftId){const shift=SHIFT_PATTERNS[selectedShiftId],dayIsWeekendOrHoliday=isWeekendOrHoliday(d+1),shiftIsWeekendOrHoliday=shift.category==='Weekend și sărbători legale';if(dayIsWeekendOrHoliday!==shiftIsWeekendOrHoliday){feedback.textContent=`${shift.name} se poate aplica doar ${shift.category.toLowerCase()}. Celula nu a fost modificată.`;feedback.hidden=false;return;}}feedback.hidden=true;feedback.textContent='';const rows=mode==='inputs'?inputRows:generatedRows;lastEdit={r,d,old:rows[r][d],source:mode};const value=selected==='ERASER'?'':selectedShiftId?`shift:${selectedShiftId}`:selected;rows[r][d]=value;btn.dataset.value=value;btn.innerHTML=rosterValueMarkup(value,d+1);btn.setAttribute('aria-label',cellLabel(names[r][0],d+1,value,mode!=='inputs'));document.querySelector('#undo').disabled=false;setSavedStatus('unsaved');}
+    function setActiveInstrument(label,shiftId=null,code=''){const activeCode=document.querySelector('#active-code');activeCode.innerHTML=shiftId?rosterMarkingMarkup(shiftId):code;activeCode.className=shiftId?'active-marking':`code ${codeClass(code)}`;document.querySelector('#active-label').textContent=label;}
+    function setMode(next){const wasReview=mode!=='inputs',isReview=next!=='inputs';mode=next;if(wasReview!==isReview){lastEdit=null;document.querySelector('#undo').disabled=true;if(isReview){selectedShiftId='weekdayDay';selected='shift:weekdayDay';}else{selectedShiftId=null;selected='PZ';}}document.querySelector('[data-tool-stage="preferences"]').hidden=isReview;document.querySelector('[data-tool-stage="assignments"]').hidden=!isReview;document.querySelector('#workspace').classList.toggle('review',isReview);document.querySelector('#workspace').dataset.review=String(isReview);document.querySelector('#bottom-bar').classList.toggle('review',isReview);document.querySelector('#state').value=next;document.querySelectorAll('.tool').forEach(x=>{x.disabled=published;x.setAttribute('aria-pressed',String(x.dataset.tool===selected||x.dataset.shiftTool===selectedShiftId));});document.querySelector('#publish').textContent=isReview?'Publică graficul':'✦ Generează grafic　→';document.querySelector('#regenerate').textContent='Generează din nou';document.querySelector('#publish').disabled=published;document.querySelector('#review-status').textContent=next==='conflict'?'1 deficit de personal · 2 preferințe neacoperite. Verifică turele înainte de publicare.':isReview?'Grafic generat · 2 preferințe neacoperite. Nicio încălcare a regulilor de repaus.':'Completează concediile, zilele libere și preferințele, apoi generează graficul.';document.querySelector('#dialog-copy').textContent=next==='conflict'?'Graficul are un deficit de personal. Confirmă dacă dorești să publici cu această lipsă.':'Graficul verificat va deveni vizibil personalului secției.';renderRows();if(isReview){const activeShift=SHIFT_PATTERNS[selectedShiftId];setActiveInstrument(`${activeShift.name} · ${activeShift.time}`,selectedShiftId);}else{setActiveInstrument(toolName(selected),null,selected);}updateCursor();}
+    function toolName(code){return ({C:'Concediu',L:'Liber',E:'Eveniment',I:'Indisponibil',PZ:'Preferință zi',PN:'Preferință noapte',ERASER:'Șterge marcajul'})[code]||code;}
+    paintStaticMarkings();
     renderRows();
-    function updateCursor(){toolCursor.textContent=selected==='ERASER'?'⌫':selected;toolCursor.className='tool-cursor code '+(selected==='ERASER'?'l':codeClass(selected));}
-    document.querySelector('.roster-frame').addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||mode!=='inputs'||!e.target.closest('.cell-button')){toolCursor.classList.remove('visible');return;}toolCursor.style.left=`${e.clientX}px`;toolCursor.style.top=`${e.clientY}px`;toolCursor.classList.add('visible');});
+    function updateCursor(){if(selectedShiftId){toolCursor.innerHTML=rosterMarkingMarkup(selectedShiftId);toolCursor.className='tool-cursor';return;}toolCursor.textContent=selected==='ERASER'?'⌫':selected;toolCursor.className='tool-cursor code '+(selected==='ERASER'?'l':codeClass(selected));}
+    document.querySelector('.roster-frame').addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||published||!e.target.closest('.cell-button')){toolCursor.classList.remove('visible');return;}toolCursor.style.left=`${e.clientX}px`;toolCursor.style.top=`${e.clientY}px`;toolCursor.classList.add('visible');});
     document.querySelector('.roster-frame').addEventListener('pointerleave',()=>toolCursor.classList.remove('visible'));
-    document.querySelectorAll('.tool').forEach(b=>b.addEventListener('click',()=>{selected=b.dataset.tool;document.querySelectorAll('.tool').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));document.querySelector('#active-code').textContent=selected;document.querySelector('#active-code').className='code '+codeClass(selected);document.querySelector('#active-label').textContent=toolName(selected);updateCursor();}));
-    document.querySelector('#collapse-tools').addEventListener('click',e=>{collapsed=!collapsed;document.querySelector('#workspace').dataset.toolsCollapsed=String(collapsed);e.currentTarget.setAttribute('aria-expanded',String(!collapsed));e.currentTarget.setAttribute('aria-label',collapsed?'Extinde instrumentele':'Restrânge instrumentele');e.currentTarget.textContent=collapsed?'›':'⌄';});
-    document.querySelector('#eraser').addEventListener('click',()=>{selected='ERASER';document.querySelector('#active-code').textContent='⌫';document.querySelector('#active-code').className='code l';document.querySelector('#active-label').textContent='Șterge';document.querySelectorAll('.tool').forEach(x=>x.setAttribute('aria-pressed','false'));updateCursor();});
-    document.querySelector('#undo').addEventListener('click',()=>{if(!lastEdit)return;inputRows[lastEdit.r][lastEdit.d]=lastEdit.old;lastEdit=null;renderRows();});
-    document.querySelector('#save').addEventListener('click',()=>document.querySelector('#save-status').textContent='✓ Modificări salvate');
+    document.querySelectorAll('.tool:not(.shift-tool)').forEach(b=>b.addEventListener('click',()=>{clearToolFeedback();selected=b.dataset.tool;selectedShiftId=null;document.querySelectorAll('.tool').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));setActiveInstrument(toolName(selected),null,selected);updateCursor();}));
+    document.querySelectorAll('.shift-tool').forEach(button=>button.addEventListener('click',()=>{clearToolFeedback();selectedShiftId=button.dataset.shiftTool;selected=`shift:${selectedShiftId}`;const shift=SHIFT_PATTERNS[selectedShiftId];document.querySelectorAll('.tool').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));setActiveInstrument(`${shift.name} · ${shift.time}`,selectedShiftId);updateCursor();}));
+    document.querySelector('#eraser').addEventListener('click',()=>{clearToolFeedback();selected='ERASER';selectedShiftId=null;setActiveInstrument('Șterge marcajul',null,'⌫');document.querySelectorAll('.tool').forEach(x=>x.setAttribute('aria-pressed','false'));updateCursor();});
+    document.querySelector('#undo').addEventListener('click',()=>{if(!lastEdit)return;const rows=lastEdit.source==='inputs'?inputRows:generatedRows;rows[lastEdit.r][lastEdit.d]=lastEdit.old;lastEdit=null;document.querySelector('#undo').disabled=true;renderRows();setSavedStatus('unsaved');});
+    document.querySelector('#save').addEventListener('click',()=>{setSavedStatus('saving');setTimeout(()=>setSavedStatus('saved'),420);});
     let configSnapshot=[];
-    let savedStatusBeforeConfig='✓ Modificări salvate';
+    let savedStatusBeforeConfig='saved';
     let previousBodyOverflow='';
     const configBackdrop=document.querySelector('#config-backdrop');
     function closeConfig(save){
-      if(save){document.querySelector('#save-status').textContent='✓ Modificări salvate';}
-      else{document.querySelectorAll('#drawer input').forEach((input,i)=>input.value=configSnapshot[i]);document.querySelector('#save-status').textContent=savedStatusBeforeConfig;}
+      if(save){setSavedStatus('saved');}
+      else{document.querySelectorAll('#drawer input').forEach((input,i)=>input.value=configSnapshot[i]);setSavedStatus(savedStatusBeforeConfig);}
       configBackdrop.classList.remove('open');
+      document.body.dataset.drawerOpen='false';
       document.body.style.overflow=previousBodyOverflow;
       document.querySelector('#config-toggle').setAttribute('aria-expanded','false');
       document.querySelector('#config-toggle').focus();
     }
     document.querySelector('#config-toggle').addEventListener('click',e=>{
       if(configBackdrop.classList.contains('open')){closeConfig(false);return;}
+      if(document.querySelector('#closure-backdrop').classList.contains('open')){requestClose();if(document.querySelector('#closure-backdrop').classList.contains('open'))return;}
       configSnapshot=[...document.querySelectorAll('#drawer input')].map(input=>input.value);
-      savedStatusBeforeConfig=document.querySelector('#save-status').textContent;
+      savedStatusBeforeConfig=document.querySelector('#save-status').dataset.status;
       previousBodyOverflow=document.body.style.overflow;
       document.body.style.overflow='hidden';
       configBackdrop.classList.add('open');
+      document.body.dataset.drawerOpen='true';
       e.currentTarget.setAttribute('aria-expanded','true');
       document.querySelector('#drawer input').focus();
     });
@@ -289,14 +498,114 @@
     document.querySelector('#drawer').addEventListener('submit',e=>{e.preventDefault();closeConfig(true);});
     configBackdrop.addEventListener('click',e=>{if(e.target===configBackdrop)closeConfig(false);});
     configBackdrop.addEventListener('keydown',e=>{if(e.key!=='Tab')return;const focusable=[...document.querySelectorAll('#drawer button:not(:disabled),#drawer input:not(:disabled),#drawer summary')].filter(el=>el.getClientRects().length);const first=focusable[0],last=focusable[focusable.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}});
-    document.querySelectorAll('#drawer input').forEach(input=>input.addEventListener('input',()=>document.querySelector('#save-status').textContent='Modificări nesalvate'));
+    document.querySelectorAll('#drawer input').forEach(input=>input.addEventListener('input',()=>setSavedStatus('unsaved')));
     document.querySelector('#regenerate').addEventListener('click',()=>setMode('review'));
     document.querySelector('#publish').addEventListener('click',()=>{if(mode==='inputs'){setMode('review');return;}document.querySelector('#dialog').classList.add('open');document.querySelector('#cancel').focus();});
     document.querySelector('#cancel').addEventListener('click',()=>document.querySelector('#dialog').classList.remove('open'));
     document.querySelector('#confirm').addEventListener('click',()=>{document.querySelector('#dialog').classList.remove('open');published=true;document.querySelector('#review-status').textContent='Grafic publicat cu succes pentru decembrie 2026.';document.querySelector('#publish').textContent='Grafic publicat';document.querySelector('#publish').disabled=true;});
     document.querySelector('#theme').addEventListener('change',e=>document.documentElement.dataset.theme=e.target.value);
-    document.querySelector('#state').addEventListener('change',e=>setMode(e.target.value));
-    document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(configBackdrop.classList.contains('open'))closeConfig(false);document.querySelector('#dialog').classList.remove('open');}});
+    function syncThemeButtons(value){document.querySelectorAll('[data-preview-theme]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.previewTheme===value)));}
+    document.querySelector('#theme').addEventListener('change',e=>syncThemeButtons(e.target.value));
+    document.querySelectorAll('[data-preview-theme]').forEach(button=>button.addEventListener('click',()=>{document.querySelector('#theme').value=button.dataset.previewTheme;document.querySelector('#theme').dispatchEvent(new Event('change'));}));
+    document.querySelector('#preview-open-drawer').addEventListener('click',()=>document.querySelector('#config-toggle').click());
+    document.querySelector('#preview-open-closures').addEventListener('click',()=>document.querySelector('#closures-toggle').click());
+    const closureStart=document.querySelector('#closure-start'),closureEnd=document.querySelector('#closure-end');
+    const closureBackdrop=document.querySelector('#closure-backdrop');
+    const periodListView=document.querySelector('#period-list-view'),periodFormView=document.querySelector('#period-form-view');
+    const periodList=document.querySelector('#closure-list'),periodCount=document.querySelector('#period-count');
+    const periodEmpty=document.querySelector('#closure-empty'),periodLoading=document.querySelector('#closure-loading');
+    const periodSubmit=document.querySelector('#period-submit'),periodCancel=document.querySelector('#period-cancel');
+    const startError=document.querySelector('#closure-start-error'),endError=document.querySelector('#closure-end-error');
+    const durationLine=document.querySelector('#closure-duration'),feedback=document.querySelector('#closure-feedback'),closureWarning=document.querySelector('#closure-warning');
+    const periodFooter=document.querySelector('#closure-footer');
+    const alertBackdrop=document.querySelector('#period-alert-backdrop');
+    const samplePeriods=[{id:'summer',start:'2026-08-01',end:'2026-08-03'},{id:'winter',start:'2026-12-24',end:'2026-12-31'}];
+    const periods=samplePeriods.map(period=>({...period}));
+    let dialogMode='default',activePeriodId=null,dirty=false,saving=false,pendingAlert='',focusedBeforeDialog=null,focusedBeforeAlert=null,toastTimer=null,previewEmptied=false,closurePreviousOverflow='';
+    function dateObject(value){return value?new Date(`${value}T12:00:00`):null;}
+    function dateLabel(value,options={day:'numeric',month:'long',year:'numeric'}){const date=dateObject(value);return date?new Intl.DateTimeFormat('ro-RO',options).format(date):'';}
+    function durationDays(start,end){if(!start||!end)return 0;return Math.floor((dateObject(end)-dateObject(start))/86400000)+1;}
+    function rangeLabel(start,end){const first=dateObject(start),last=dateObject(end);if(!first||!last)return '';if(first.getFullYear()===last.getFullYear()&&first.getMonth()===last.getMonth()){const month=new Intl.DateTimeFormat('ro-RO',{month:'long'}).format(first);return `${first.getDate()}–${last.getDate()} ${month} ${first.getFullYear()}`;}return `${dateLabel(start)} – ${dateLabel(end)}`;}
+    function renderCalendarClassification(){[...monthHead.children].slice(1).forEach((th,index)=>{const day=index+1,closed=closedDays.has(day),holiday=holidayNames[day];th.className=dayClass(day);th.setAttribute('aria-label',`${day} decembrie 2026${holiday?`, sărbătoare legală: ${holiday}`:''}${closed?', perioadă de închidere':''}`);th.title=closed?'Perioadă de închidere':holiday||'';const number=th.querySelector('.day-number');if(number){number.querySelector('.closure-icon')?.remove();number.querySelector('.holiday-marker')?.remove();if(holiday)number.insertAdjacentHTML('beforeend',' <span class="holiday-marker" aria-hidden="true">★</span>');if(closed)number.insertAdjacentHTML('beforeend',' <span class="closure-icon" aria-hidden="true">▣</span>');}});[...body.rows].forEach((row,rowIndex)=>[...row.cells].slice(1).forEach((cell,index)=>{const day=index+1;cell.className=dayClass(day);const button=cell.querySelector('.cell-button');if(button)button.setAttribute('aria-label',cellLabel(names[rowIndex][0],day,button.dataset.value));}));}
+    function refreshCalendarClosures(){closedDays.clear();periods.forEach(period=>{const cursor=dateObject(period.start),last=dateObject(period.end);while(cursor&&last&&cursor<=last){if(cursor.getFullYear()===2026&&cursor.getMonth()===11)closedDays.add(cursor.getDate());cursor.setDate(cursor.getDate()+1);}});renderCalendarClassification();}
+    function renderPeriodList(){const ordered=[...periods].sort((a,b)=>a.start.localeCompare(b.start));periodCount.textContent=String(ordered.length);periodList.replaceChildren();ordered.forEach(period=>{const item=document.createElement('li');item.className='closure-item';const labels=document.createElement('div');const range=document.createElement('span');range.className='closure-range';range.textContent=rangeLabel(period.start,period.end);const duration=document.createElement('span');duration.className='closure-duration';const days=durationDays(period.start,period.end);duration.textContent=`${days} ${days===1?'zi':'zile'} · inclusiv`;labels.append(range,duration);const actions=document.createElement('div');actions.className='closure-item-actions';const edit=document.createElement('button');edit.className='closure-icon-button';edit.type='button';edit.setAttribute('aria-label',`Editează perioada ${range.textContent}`);edit.title='Editează perioada';edit.innerHTML='<svg data-lucide="pencil" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>';edit.addEventListener('click',()=>openPeriodForm('edit',period.id));const remove=document.createElement('button');remove.className='closure-icon-button';remove.type='button';remove.setAttribute('aria-label',`Elimină perioada ${range.textContent}`);remove.title='Elimină perioada';remove.innerHTML='<svg data-lucide="trash-2" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>';remove.addEventListener('click',()=>confirmDelete(period.id));actions.append(edit,remove);item.append(labels,actions);periodList.append(item);});periodEmpty.hidden=ordered.length>0;}
+    function showToast(message,type='success'){const toast=document.querySelector('#closure-toast');toast.textContent=message;toast.className=`toast${type==='error'?' error':''}`;toast.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{toast.hidden=true;},3200);}
+    function focusableIn(selector){return [...document.querySelectorAll(`${selector} button:not(:disabled),${selector} input:not(:disabled)`) ].filter(element=>element.getClientRects().length);}
+    function openClosureDialog(mode='default'){focusedBeforeDialog=document.activeElement;dialogMode=mode;dirty=false;saving=false;closurePreviousOverflow=document.body.style.overflow;document.body.style.overflow='hidden';document.body.dataset.drawerOpen='true';closureBackdrop.classList.add('open');closureBackdrop.setAttribute('aria-hidden','false');document.querySelector('#closures-toggle').setAttribute('aria-expanded','true');renderDialogMode();}
+    function closeClosureDialog(){closureBackdrop.classList.remove('open');closureBackdrop.setAttribute('aria-hidden','true');document.body.dataset.drawerOpen='false';document.body.style.overflow=closurePreviousOverflow;document.querySelector('#closures-toggle').setAttribute('aria-expanded','false');const returnTarget=focusedBeforeDialog&&focusedBeforeDialog!==document.body&&focusedBeforeDialog.isConnected?focusedBeforeDialog:document.querySelector('#closures-toggle');returnTarget.focus();}
+    function openPeriodForm(mode,id=null){activePeriodId=id;dialogMode=mode;dirty=false;renderDialogMode();}
+    function renderDialogMode(){
+      const title=document.querySelector('#closure-title');
+      title.textContent=dialogMode==='add'?'Perioadă nouă':dialogMode==='edit'?'Editează perioada':'Perioade de închidere';
+      periodListView.hidden=dialogMode==='add'||dialogMode==='edit';
+      periodLoading.hidden=dialogMode!=='loading';
+      periodFormView.hidden=dialogMode!=='add'&&dialogMode!=='edit';
+      periodCancel.hidden=dialogMode!=='add'&&dialogMode!=='edit';
+      periodSubmit.hidden=dialogMode==='loading';
+      periodFooter.hidden=dialogMode==='loading'||dialogMode==='empty';
+      feedback.hidden=true;feedback.textContent='';startError.textContent='';endError.textContent='';
+      closureWarning.hidden=true;closureWarning.textContent='';
+      if(dialogMode==='default'||dialogMode==='empty'||dialogMode==='delete'||dialogMode==='loading')renderPeriodList();
+      periodList.hidden=dialogMode==='empty'||dialogMode==='loading';
+      periodEmpty.hidden=dialogMode!=='empty'&&periods.length>0;
+      if(dialogMode==='loading'){periodLoading.hidden=false;periodEmpty.hidden=true;}
+      if(dialogMode==='add'||dialogMode==='edit'){
+        periodSubmit.innerHTML=dialogMode==='add'?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Adaugă perioadă':'Salvează modificările';
+        if(dialogMode==='add'){activePeriodId=null;closureStart.value='';closureEnd.value='';}
+        else{const selected=periods.find(item=>item.id===activePeriodId)||periods[0];activePeriodId=selected.id;closureStart.value=selected.start;closureEnd.value=selected.end;}
+        touchedStart=false;touchedEnd=false;updateDurationAndValidation();setTimeout(()=>closureStart.focus(),0);
+      }else if(dialogMode==='default'||dialogMode==='empty'||dialogMode==='delete'){
+        periodSubmit.disabled=false;periodSubmit.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Adaugă perioadă';setTimeout(()=>periodSubmit.focus(),0);
+      }
+    }
+    let touchedStart=false,touchedEnd=false;
+    function validatePeriod(showErrors=false){const start=closureStart.value,end=closureEnd.value;let startMessage='',endMessage='';if(!start)startMessage='Selectează data de început.';if(!end)endMessage='Selectează data de sfârșit.';if(start&&end&&end<start)endMessage='Data de sfârșit trebuie să fie în aceeași zi sau după data de început.';if(start&&end&&end>=start){const overlap=periods.find(period=>period.id!==activePeriodId&&start<=period.end&&end>=period.start);if(overlap)startMessage=`Intervalul se suprapune cu ${rangeLabel(overlap.start,overlap.end)}.`;}const reveal=showErrors||touchedStart||touchedEnd;startError.textContent=reveal?startMessage:'';endError.textContent=reveal?endMessage:'';closureStart.setAttribute('aria-invalid',String(reveal&&Boolean(startMessage)));closureEnd.setAttribute('aria-invalid',String(reveal&&Boolean(endMessage)));return !startMessage&&!endMessage;}
+    function updateExistingShiftWarning(){if(!closureStart.value||!closureEnd.value||closureEnd.value<closureStart.value){closureWarning.hidden=true;return;}const occurrenceDates=['2026-12-24','2026-12-27'];const matches=occurrenceDates.filter(date=>date>=closureStart.value&&date<=closureEnd.value);closureWarning.hidden=matches.length===0;if(matches.length){const labels=matches.map(date=>dateLabel(date)).join(' și ');closureWarning.textContent=`Perioada include ture existente (${labels}). Turele existente vor rămâne neschimbate.`;}}
+    function updateDurationAndValidation(){const days=durationDays(closureStart.value,closureEnd.value);durationLine.textContent=days>0?`Durată inclusivă: ${days} ${days===1?'zi':'zile'}`:'Durată inclusivă: —';const valid=validatePeriod();updateExistingShiftWarning();periodSubmit.disabled=saving||((dialogMode==='add'||dialogMode==='edit')&&!valid);}
+    function requestClose(){if(saving)return;if(dirty&&(dialogMode==='add'||dialogMode==='edit')){openActionAlert('discard');return;}closeClosureDialog();}
+    function openActionAlert(action,id=null){pendingAlert=action;focusedBeforeAlert=document.activeElement;activePeriodId=id||activePeriodId;const title=document.querySelector('#period-alert-title'),description=document.querySelector('#period-alert-description'),confirm=document.querySelector('#alert-confirm'),cancel=document.querySelector('#alert-cancel');if(action==='delete'){const period=periods.find(item=>item.id===id);title.textContent='Elimini perioada de închidere?';description.textContent=`${rangeLabel(period.start,period.end)} va fi eliminată. Turele existente vor rămâne neschimbate.`;confirm.textContent='Elimină perioada';confirm.className='button closure-button destructive';cancel.textContent='Anulează';}else{title.textContent='Renunți la modificări?';description.textContent='Datele introduse nu vor fi salvate.';confirm.textContent='Renunță la modificări';confirm.className='button closure-button destructive';cancel.textContent='Continuă editarea';}alertBackdrop.hidden=false;setTimeout(()=>cancel.focus(),0);}
+    function closeActionAlert(){alertBackdrop.hidden=true;pendingAlert='';const returnTarget=focusedBeforeAlert&&focusedBeforeAlert!==document.body&&focusedBeforeAlert.isConnected?focusedBeforeAlert:periodSubmit;returnTarget.focus();}
+    function applyActionAlert(){const action=pendingAlert;if(action==='delete'){const period=periods.find(item=>item.id===activePeriodId);const label=rangeLabel(period.start,period.end);periods.splice(periods.indexOf(period),1);refreshCalendarClosures();alertBackdrop.hidden=true;pendingAlert='';dialogMode='default';renderPeriodList();renderDialogMode();periodSubmit.focus();showToast(`Perioada ${label} a fost eliminată.`);}else if(action==='discard'){alertBackdrop.hidden=true;pendingAlert='';dirty=false;closeClosureDialog();}}
+    function confirmDelete(id){openActionAlert('delete',id);}
+    function setFormValues(start,end){closureStart.value=start;closureEnd.value=end;updateDurationAndValidation();}
+    function ensureSamplePeriods(){if(periods.length===0){periods.push(...samplePeriods.map(period=>({...period})));previewEmptied=false;refreshCalendarClosures();}}
+    function savePeriod(){if(saving||!validatePeriod(true))return;const start=closureStart.value,end=closureEnd.value,isEditing=dialogMode==='edit';if(!start||!end)return;saving=true;periodSubmit.disabled=true;periodSubmit.textContent='Se salvează…';periodCancel.disabled=true;feedback.hidden=false;feedback.textContent='Se salvează perioada…';setTimeout(()=>{const period=periods.find(item=>item.id===activePeriodId);if(isEditing&&period){period.start=start;period.end=end;}else{periods.push({id:`period-${Date.now()}`,start,end});}saving=false;dirty=false;periodCancel.disabled=false;dialogMode='default';renderPeriodList();refreshCalendarClosures();renderDialogMode();showToast(isEditing?'Modificările perioadei au fost salvate.':'Perioada de închidere a fost adăugată.');},420);}
+    function setSavedStatus(status){const label=document.querySelector('#save-status'),saveButton=document.querySelector('#save');const labels={saved:'✓ Modificări salvate',unsaved:'● Modificări nesalvate',saving:'↻ Se salvează…'};label.dataset.status=status;label.textContent=labels[status];label.setAttribute('aria-busy',String(status==='saving'));saveButton.disabled=status==='saving';}
+    closureStart.addEventListener('input',()=>{dirty=true;touchedStart=true;updateDurationAndValidation();});closureEnd.addEventListener('input',()=>{dirty=true;touchedEnd=true;updateDurationAndValidation();});
+    document.querySelector('#closures-toggle').addEventListener('click',()=>closureBackdrop.classList.contains('open')?requestClose():openClosureDialog('default'));
+    document.querySelector('#closure-close').addEventListener('click',requestClose);
+    periodCancel.addEventListener('click',requestClose);
+    periodSubmit.addEventListener('click',()=>{if(dialogMode==='default'||dialogMode==='empty'||dialogMode==='delete')openPeriodForm('add');else savePeriod();});
+    document.querySelector('#empty-add').addEventListener('click',()=>openPeriodForm('add'));
+    closureBackdrop.addEventListener('click',event=>{if(event.target===closureBackdrop)requestClose();});
+    closureBackdrop.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();requestClose();return;}if(event.key!=='Tab')return;const focusable=focusableIn('#closure-drawer');const first=focusable[0],last=focusable[focusable.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}});
+    alertBackdrop.addEventListener('click',event=>{if(event.target===alertBackdrop)closeActionAlert();});
+    alertBackdrop.addEventListener('keydown',event=>{if(event.key==='Tab'){const focusable=focusableIn('#period-alert');const first=focusable[0],last=focusable[focusable.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeActionAlert();}});
+    document.querySelector('#alert-cancel').addEventListener('click',closeActionAlert);
+    document.querySelector('#alert-confirm').addEventListener('click',applyActionAlert);
+    document.querySelector('#closure-state').addEventListener('change',event=>{
+      const state=event.target.value;
+      if(state==='zero'){document.querySelectorAll('#drawer input[type="number"]').forEach(input=>input.value='0');document.querySelector('#config-toggle').click();return;}
+      if(state==='default'){if(previewEmptied){periods.splice(0,periods.length,...samplePeriods.map(period=>({...period})));previewEmptied=false;refreshCalendarClosures();}openClosureDialog('default');return;}
+      if(state==='holiday-closure'){periods.splice(0,periods.length,{id:'holiday',start:'2026-12-01',end:'2026-12-03'});previewEmptied=true;refreshCalendarClosures();openClosureDialog('default');return;}
+      if(state==='empty'){periods.splice(0,periods.length);previewEmptied=true;refreshCalendarClosures();openClosureDialog('empty');return;}
+      if(state==='add'){openPeriodDialogForPreview('add');return;}
+      if(state==='edit'){ensureSamplePeriods();activePeriodId='winter';openClosureDialog('edit');return;}
+      if(state==='validation'){ensureSamplePeriods();openPeriodDialogForPreview('add');touchedStart=true;touchedEnd=true;setFormValues('2026-12-29','2026-12-30');return;}
+      if(state==='invalid-order'){ensureSamplePeriods();openPeriodDialogForPreview('add');touchedStart=true;touchedEnd=true;setFormValues('2026-07-10','2026-07-09');return;}
+      if(state==='warning'){ensureSamplePeriods();activePeriodId='winter';openClosureDialog('edit');setFormValues('2026-12-20','2026-12-30');dirty=true;return;}
+      if(state==='loading'){openClosureDialog('loading');return;}
+      if(state==='saving'){openPeriodDialogForPreview('add');setFormValues('2026-07-04','2026-07-05');dirty=true;saving=true;periodSubmit.disabled=true;periodSubmit.textContent='Se salvează…';periodCancel.disabled=true;feedback.hidden=false;feedback.textContent='Se salvează perioada…';return;}
+      if(state==='error'){openPeriodDialogForPreview('add');setFormValues('2026-07-04','2026-07-05');dirty=true;feedback.hidden=false;feedback.textContent='Perioada nu a putut fi salvată. Datele au fost păstrate; încearcă din nou.';return;}
+      if(state==='success'){openClosureDialog('default');showToast('Perioada de închidere a fost salvată.');return;}
+      if(state==='delete'){ensureSamplePeriods();openClosureDialog('default');confirmDelete('winter');return;}
+      if(state==='unsaved'){openPeriodDialogForPreview('add');setFormValues('2026-07-04','2026-07-05');dirty=true;return;}
+    });
+    function openPeriodDialogForPreview(mode){activePeriodId=null;openClosureDialog(mode);}
+    renderPeriodList();refreshCalendarClosures();openClosureDialog('default');
+    document.querySelector('#state').addEventListener('change',e=>{setMode(e.target.value);document.querySelectorAll('[data-preview-mode]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.previewMode===e.target.value)));});
+    document.querySelectorAll('[data-preview-mode]').forEach(button=>button.addEventListener('click',()=>{document.querySelector('#state').value=button.dataset.previewMode;document.querySelector('#state').dispatchEvent(new Event('change'));}));
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(configBackdrop.classList.contains('open'))closeConfig(false);if(closureBackdrop.classList.contains('open')&&alertBackdrop.hidden)requestClose();document.querySelector('#dialog').classList.remove('open');}});
   </script>
 </body>
 </html>
