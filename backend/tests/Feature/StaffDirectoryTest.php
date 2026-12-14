@@ -33,10 +33,7 @@ class StaffDirectoryTest extends TestCase
         $employeeUser = $this->user('employee', 'Maria Popescu', 'maria@example.test');
         $roleId = $this->professionalRole('assistant', 'Asistent medical');
         $employeeId = $this->employee($employeeUser, $roleId);
-        $qualificationId = DB::table('qualifications')->insertGetId([
-            'code' => 'head_nurse_substitute',
-            'name' => 'Înlocuitor asistentă șefă',
-        ]);
+        $qualificationId = DB::table('qualifications')->where('code', 'head_nurse_substitute')->value('id');
         DB::table('employee_qualifications')->insert([
             'employee_id' => $employeeId,
             'qualification_id' => $qualificationId,

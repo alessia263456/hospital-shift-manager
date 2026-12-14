@@ -72,6 +72,9 @@ class ConcurrentHeadDoctorProvisioningTest extends TestCase
             }
 
             DB::table('users')->delete();
+            DB::table('shift_staffing_requirements')->delete();
+            DB::table('shift_definition_versions')->delete();
+            DB::table('shift_definitions')->delete();
             DB::unprepared('DROP TRIGGER IF EXISTS delay_head_doctor_insert ON users');
             DB::unprepared('DROP FUNCTION IF EXISTS delay_head_doctor_insert()');
         }

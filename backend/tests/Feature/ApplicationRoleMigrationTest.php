@@ -66,6 +66,12 @@ class ApplicationRoleMigrationTest extends TestCase
             'application_role' => 'head_doctor',
         ]);
 
+        // The current reference-data migration creates valid zero-count placeholders;
+        // clear the disposable schema fixture before exercising the older positive-only rollback constraint.
+        DB::table('shift_staffing_requirements')->delete();
+        DB::table('shift_definition_versions')->delete();
+        DB::table('shift_definitions')->delete();
+
         $this->configurationExtensionMigration()->down();
         $this->productMigration()->down();
 

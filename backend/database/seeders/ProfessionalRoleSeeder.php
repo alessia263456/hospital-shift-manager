@@ -11,7 +11,7 @@ class ProfessionalRoleSeeder extends Seeder
     {
         $now = now();
 
-        DB::table('professional_roles')->upsert([
+        DB::table('professional_roles')->insertOrIgnore([
             ['code' => 'medic-sef', 'name' => 'Medic șef', 'created_at' => $now, 'updated_at' => $now],
             ['code' => 'asistenta-sefa', 'name' => 'Asistentă șefă', 'created_at' => $now, 'updated_at' => $now],
             ['code' => 'asistent-medical', 'name' => 'Asistent medical', 'created_at' => $now, 'updated_at' => $now],
@@ -19,6 +19,6 @@ class ProfessionalRoleSeeder extends Seeder
             ['code' => 'brancardier', 'name' => 'Brancardier', 'created_at' => $now, 'updated_at' => $now],
             ['code' => 'registrator', 'name' => 'Registrator', 'created_at' => $now, 'updated_at' => $now],
             ['code' => 'infirmier', 'name' => 'Infirmier', 'created_at' => $now, 'updated_at' => $now],
-        ], ['code'], ['name', 'updated_at']);
+        ]);
     }
 }

@@ -130,6 +130,77 @@ the restricted `p47deploy` key. The provisioning commands prompt for account
 details and read the password without echo. Never put passwords in shell command
 arguments, files in the repository or logs.
 
+## Production shift-configuration initialization incident · 2026-12-14
+
+The project owner reported that opening **Necesar de personal** as Head Nurse
+returned HTTP 503 from `GET /api/shift-definitions`. A read-only production
+diagnostic found that all five fixed shift definitions were absent. The cause is
+that the production workflow runs `php artisan migrate --force`, while the five
+definitions and the professional-role and qualification catalogues had only
+been initialized by `DatabaseSeeder`; production does not run that seeder.
+
+Migration `2026_12_14_000002_initialize_required_reference_data` closes this gap
+for fresh and existing databases. It inserts only missing catalogue entries and
+shift definitions, adds a baseline version only when a definition has no
+versions, and leaves existing names, versions, staffing counts, staff and
+schedules untouched. Existing `DatabaseSeeder` seeders remain safe to run after
+migration: catalogue seeders now insert missing rows only, and the shift seeder
+creates an initial version only when none exists. The migration's `down()` is
+intentionally non-destructive and does not delete initialized data or later
+customizations; rolling back application code therefore leaves reference data
+available for a future migration or release. Its migration-cycle regression
+uses PostgreSQL and the production `artisan migrate` command without running
+seeders. This source fix has not been merged or deployed; the live application
+remains affected until an approved release applies the migration. No production
+database was modified as part of this fix.
+
+Romanian public holidays are dynamic cached data loaded by
+`HolidayCalendarService::ensureYear()` when the calendar requests a year; they
+are not part of this static-reference migration. Hospital closure periods are
+operational user data and are not initialized by default.
+
+### Temporary production acceptance accounts
+
+After an approved deployment, use the four existing interactive
+`acceptance:provision-*` commands above with fictional `.invalid` email
+addresses and unique password-manager-generated passwords. The commands create
+login rows only; they do not create employees or schedule data. Run
+`frontend/tests/production-acceptance.spec.ts` locally from a trusted
+workstation with the temporary values in environment variables. Do not place
+production credentials in GitHub repository/organization secrets or expose them
+to pull-request workflows. The Head Nurse case reads shift definitions, the
+current roster and closure periods, and opens the staffing and closure dialogs;
+it does not submit forms or make state-changing API calls. The roster read may
+populate the normal year-based holiday cache.
+
+For cleanup, use the same `IMAGE_TAG` and Compose command above to open an
+interactive Tinker shell in the backend container. Replace the email list only
+with the exact fictional addresses provisioned for this run. Verify no matching
+employee row exists before deleting; stop if one does. Then remove the
+associated session rows and those exact user rows inside a transaction:
+
+```php
+$emails = [
+    'p47-e2e-employee@example.invalid',
+    'p47-e2e-head-nurse@example.invalid',
+    'p47-e2e-head-doctor@example.invalid',
+    'p47-e2e-admin@example.invalid',
+];
+$users = App\Models\User::whereIn('email', $emails)->get();
+$ids = $users->modelKeys();
+if (App\Models\Employee::whereIn('user_id', $ids)->exists()) {
+    throw new RuntimeException('Acceptance account has employee data; stop cleanup and investigate.');
+}
+DB::transaction(function () use ($ids): void {
+    DB::table('sessions')->whereIn('user_id', $ids)->delete();
+    App\Models\User::whereKey($ids)->delete();
+});
+```
+
+Finally unset the local `E2E_*` variables and remove the temporary passwords
+from the password manager. No production accounts are created by this release
+preparation.
+
 ## AWS Lightsail setup
 
 ### Setup status · 2026-12-06

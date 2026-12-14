@@ -15,10 +15,7 @@ class StaffProfileManagementTest extends TestCase
     {
         $target = $this->employee('employee', 'Maria Popescu', 'maria@example.test');
         $newRoleId = $this->professionalRole('brancardier', 'Brancardier');
-        $qualificationId = DB::table('qualifications')->insertGetId([
-            'code' => 'head_nurse_substitute',
-            'name' => 'Înlocuitor asistentă șefă',
-        ]);
+        $qualificationId = DB::table('qualifications')->where('code', 'head_nurse_substitute')->value('id');
 
         foreach (['head_nurse', 'admin'] as $role) {
             $editor = $this->user($role);
