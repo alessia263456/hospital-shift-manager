@@ -56,7 +56,7 @@
 - D-053 · Temporary exception for Laravel file-validation advisory metadata
 - D-054 · Admin maintains contracted weekly hours
 - D-057 · shadcn/ui as the frontend component foundation
-- D-059 · Exclude Head Doctor from roster staffing and use employee substitute qualifications
+- D-060 · Shared Infirmier/Îngrijitor staffing places
 
 ## D-001 · Standalone frontend and REST backend
 - **Status:** approved
@@ -499,11 +499,11 @@
 - **Evidence:** Project owner's explicit approval of the shadcn/ui integration plan and constraints on 2026-12-13.
 - **Source:** user · confidence high
 
-## D-059 · Exclude Head Doctor from roster staffing and use employee substitute qualifications
+## D-060 · Shared Infirmier/Îngrijitor staffing places
 - **Status:** approved
 - **Date:** 2026-12-13
 - **Confirmed:** 2026-12-13
-- **Rule:** Preserve D-058's shift patterns, staffing versioning, substitution, fallback and closure rules. `medic-sef` is never a roster participant: exclude those employees from roster rows, omit that role from shift configuration controls and reject any positive staffing count for it. Keep zero-count historical placeholders and published occurrence history. The fixed `head_nurse_substitute` and `registrar_substitute` qualifications belong to employee records and determine eligibility only when approved recorded unavailability activates substitution. Do not configure these qualifications as general per-shift requirements; new configuration versions carry empty qualification requirements.
-- **Why:** The project owner clarified that the Head Doctor never participates in shift planning and that substitute qualifications should not be shift-level checkboxes.
-- **Evidence:** Project owner's explicit approval of the amendment proposal on 2026-12-13.
+- **Rule:** Preserve D-059's roster exclusions, employee substitute qualifications, fixed shift patterns and staffing versioning. Each new shift definition uses one `Infirmier/Îngrijitor` staffing count, stored under the existing `ingrijitor` professional role code. An employee whose professional role is `infirmier` or `ingrijitor` is eligible for any place in that requirement. Keep those two employee professional roles distinct in the directory. Read existing positive counts for both roles as one sum in configuration; saving creates a new canonical version and does not rewrite published or historical occurrences. The Brancardier leave fallback adds one place to the shared requirement for new versions, while retaining historical role-specific behavior for old versions.
+- **Why:** The project owner clarified that Infirmier and Îngrijitor are interchangeable for shift planning and must appear as one option in staffing configuration.
+- **Evidence:** Project owner's explicit approval of the shared-count proposal on 2026-12-13.
 - **Source:** user · confidence high

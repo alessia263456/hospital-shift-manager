@@ -50,7 +50,8 @@ class StaffingRuleResolver
         $affected = min($configuredBrancardiers - $unassigned, max(0, (int) ($recordedState['brancardier_concediu_places'] ?? 0)));
         if ($affected > 0) {
             $resolved['brancardier']['required_count'] = $configuredBrancardiers - $affected;
-            $resolved['infirmier']['required_count'] = (int) ($requirements['infirmier']['required_count'] ?? 0) + $affected;
+            $careRole = array_key_exists('ingrijitor', $requirements) && ! array_key_exists('infirmier', $requirements) ? StaffingRole::CARE_ROLE : 'infirmier';
+            $resolved[$careRole]['required_count'] = (int) ($requirements[$careRole]['required_count'] ?? 0) + $affected;
         }
 
         return ['requirements' => $resolved, 'substitutions' => $substitutions, 'shortages' => $shortages];

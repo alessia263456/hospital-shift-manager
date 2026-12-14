@@ -20,7 +20,8 @@
 - C-009 · Hospital Shift Manager API with versioned multi-role staffing · provided · _superseded-by C-010_
 - C-010 · Hospital Shift Manager API with Brancardier role naming · provided · _superseded-by C-011_
 - C-011 · Hospital Shift Manager API with shift configuration, closures and calendar classification · provided · _superseded-by C-013_
-- C-013 · Hospital Shift Manager API with roster staffing exclusions · provided
+- C-013 · Hospital Shift Manager API with roster staffing exclusions · provided · _superseded-by C-014_
+- C-014 · Hospital Shift Manager API with shared care staffing · provided
 - C-012 · Nager.Date v4 Romanian public-holiday source · external
 
 ## Provided
@@ -184,13 +185,21 @@
 - **Source:** user · confidence high
 
 ### C-013 · Hospital Shift Manager API with roster staffing exclusions
-- **Status:** approved
-- **Confirmed:** 2026-12-13
+- **Status:** superseded-by C-014
 - **Interface:** Laravel REST API under `/api`, using same-origin Sanctum session authentication.
 - **Consumers:** React frontend in `frontend/` and the Laravel API.
 - **Shape:** Preserve C-011 and `docs/API.md` except for the following approved restrictions.
 - **Staffing:** Reject positive `medic-sef` staffing counts; zero-count placeholders in historical versions may remain. New configuration versions use empty per-shift `qualification_codes`. Reject nonempty per-shift substitute qualifications. Employee qualification records and recorded unavailability determine substitute eligibility under D-059. Preserve existing published occurrences and historical versions.
 - **Evidence:** Project owner's explicit amendment approval on 2026-12-13.
+- **Source:** user · confidence high
+
+### C-014 · Hospital Shift Manager API with shared care staffing
+- **Status:** approved
+- **Confirmed:** 2026-12-13
+- **Interface:** Laravel REST API under `/api`, using same-origin Sanctum session authentication.
+- **Consumers:** React staffing configuration and roster in `frontend/`; Laravel shift definitions, occurrences and future assignment eligibility.
+- **Shape:** Preserve C-013 except for the shared care requirement. `GET /api/shift-definitions` returns one `ingrijitor` requirement labelled `Infirmier/Îngrijitor`; its `required_count` sums any existing `infirmier` and `ingrijitor` counts. `PUT /api/shift-definitions` accepts one canonical `ingrijitor` count for new versions. An optional legacy `infirmier` requirement must have count zero and is omitted from the new version. Returned requirements and occurrence staffing requirements include `eligible_role_codes`; this is `['infirmier', 'ingrijitor']` for either historical care requirement and `[role_code]` otherwise. Existing occurrence versions and places remain unchanged. The two employee professional roles remain separately listed in the directory.
+- **Evidence:** Project owner's explicit approval of the shared-count proposal on 2026-12-13.
 - **Source:** user · confidence high
 
 ## External

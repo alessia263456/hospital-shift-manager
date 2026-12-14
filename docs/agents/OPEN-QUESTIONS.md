@@ -26,6 +26,7 @@
 - Q-015 · Who must consent to a three-person chain and who receives warnings if an approved exchange later becomes invalid?
 - Q-016 · Who receives roster-publication notices, and what should each notice contain?
 - Q-017 · What real evidence and permission cover interviews, live trials and public release of exact shift patterns?
+- Q-018 · How should one Infirmier/Îngrijitor staffing count map to the existing role-specific API requirements? · _answered_
 
 ## Q-001 · What should proiect2 do and who will use it?
 - **Status:** answered 2026-12-05
@@ -176,6 +177,13 @@
 - **Interview-consent clarification:** The project owner confirms that all four interviewees' consent included using the identifying details in their interview records in the project; this was covered by the existing agreement but omitted from the original metadata (clarified 2026-12-07).
 - **Project-owner confirmation (2026-12-08):** Permission to use the anonymized December roster on the live application is confirmed, and the roster is sufficiently anonymized. No further roster-permission or anonymization clarification is required at this stage.
 - **Project-owner delivery plan (2026-12-08):** Live swap trials with at least five employees or colleagues in role and Head Doctor validation of implemented rules are planned. Keep both pending until the actions are completed and evidence is recorded.
+
+## Q-018 · How should one Infirmier/Îngrijitor staffing count map to the existing role-specific API requirements?
+- **Status:** answered 2026-12-13
+- **Answer:** Use one shared count and let either professional role fill each place. Keep employee roles distinct, store new shared requirements under `ingrijitor`, combine existing counts for editing, and preserve historical occurrences (D-060, C-014).
+- **Project-owner direction (2026-12-13):** Infirmier and Îngrijitor are interchangeable for shift planning; show one `Infirmier/Îngrijitor` control in staffing configuration, rather than two options.
+- **Blocks:** —
+- **Who answers:** Project owner
 
 ## Interview checkpoint
 

@@ -6,6 +6,7 @@ use App\Models\ShiftDefinition;
 use App\Models\ShiftOccurrence;
 use App\Services\CalendarClassificationProvider;
 use App\Services\ShiftOccurrenceSynchronizer;
+use App\Services\StaffingRole;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -133,7 +134,8 @@ class ShiftOccurrenceController extends Controller
             'staffing_requirements' => $version->requirements->map(fn ($requirement): array => [
                 'id' => $requirement->id,
                 'role_code' => $requirement->professionalRole->code,
-                'role_name' => $requirement->professionalRole->name,
+                'role_name' => StaffingRole::label($requirement->professionalRole->code, $requirement->professionalRole->name),
+                'eligible_role_codes' => StaffingRole::eligibleCodes($requirement->professionalRole->code),
                 'required_count' => (int) $requirement->required_count,
                 'qualification_codes' => $requirement->qualifications->pluck('code')->all(),
                 'places' => $occurrence->places->where('shift_staffing_requirement_id', $requirement->id)->map(fn ($place): array => [

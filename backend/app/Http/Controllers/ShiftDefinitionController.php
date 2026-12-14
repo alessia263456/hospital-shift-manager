@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\ShiftDefinition;
 use App\Services\ShiftOccurrenceSynchronizer;
+use App\Services\StaffingRole;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -30,6 +31,9 @@ class ShiftDefinitionController extends Controller
                 ->orderByDesc('effective_from')->orderByDesc('version_number')->first();
             abort_if(! $version, 503);
             $requirements = $version->requirements()->with(['professionalRole', 'qualifications'])->orderBy('professional_role_id')->get();
+            $careCount = $requirements->filter(fn ($requirement): bool => in_array($requirement->professionalRole->code, StaffingRole::CARE_ROLES, true))->sum('required_count');
+            $careRequirement = $requirements->first(fn ($requirement): bool => $requirement->professionalRole->code === StaffingRole::CARE_ROLE)
+                ?? $requirements->first(fn ($requirement): bool => $requirement->professionalRole->code === 'infirmier');
 
             $result[] = [
                 'id' => $definition->id,
@@ -52,15 +56,16 @@ class ShiftDefinitionController extends Controller
                 'shift_period' => $version->shift_period,
                 'is_night' => $version->is_night,
                 'day_class' => $version->day_class,
-                'requirements' => $requirements->map(fn ($requirement): array => [
+                'requirements' => $requirements->filter(fn ($requirement): bool => $requirement->professionalRole->code !== 'infirmier' || $careRequirement?->id === $requirement->id)->map(fn ($requirement): array => [
                     'id' => $requirement->id,
-                    'role_code' => $requirement->professionalRole->code,
-                    'role_name' => $requirement->professionalRole->name,
-                    'required_count' => (int) $requirement->required_count,
+                    'role_code' => in_array($requirement->professionalRole->code, StaffingRole::CARE_ROLES, true) ? StaffingRole::CARE_ROLE : $requirement->professionalRole->code,
+                    'role_name' => StaffingRole::label($requirement->professionalRole->code, $requirement->professionalRole->name),
+                    'eligible_role_codes' => StaffingRole::eligibleCodes($requirement->professionalRole->code),
+                    'required_count' => in_array($requirement->professionalRole->code, StaffingRole::CARE_ROLES, true) ? (int) $careCount : (int) $requirement->required_count,
                     'qualifications' => $requirement->qualifications->map(fn ($qualification): array => ['id' => $qualification->id, 'code' => $qualification->code, 'name' => $qualification->name])->values()->all(),
-                    'places' => (int) $requirement->required_count === 0
+                    'places' => (in_array($requirement->professionalRole->code, StaffingRole::CARE_ROLES, true) ? (int) $careCount : (int) $requirement->required_count) === 0
                         ? []
-                        : collect(range(1, (int) $requirement->required_count))->map(fn (int $number): array => ['number' => $number])->values()->all(),
+                        : collect(range(1, in_array($requirement->professionalRole->code, StaffingRole::CARE_ROLES, true) ? (int) $careCount : (int) $requirement->required_count))->map(fn (int $number): array => ['number' => $number])->values()->all(),
                 ])->values()->all(),
             ];
         }
@@ -112,6 +117,9 @@ class ShiftDefinitionController extends Controller
                 if ($requirement['role_code'] === 'medic-sef' && $requirement['required_count'] !== 0) {
                     throw ValidationException::withMessages(['definitions' => ['Medicul șef nu face parte din planificarea turelor.']]);
                 }
+                if ($requirement['role_code'] === 'infirmier' && $requirement['required_count'] !== 0) {
+                    throw ValidationException::withMessages(['definitions' => ['Folosește numărul comun Infirmier/Îngrijitor.']]);
+                }
                 if (in_array($requirement['role_code'], ['asistenta-sefa', 'registrator'], true) && $requirement['required_count'] > 1) {
                     throw ValidationException::withMessages(['definitions' => ['Numărul pentru Asistentă șefă și Registrator poate fi 0 sau 1.']]);
                 }
@@ -149,6 +157,9 @@ class ShiftDefinitionController extends Controller
                 ]);
 
                 foreach ($item['requirements'] as $requirementInput) {
+                    if ($requirementInput['role_code'] === 'infirmier') {
+                        continue;
+                    }
                     $requirement = $version->requirements()->create([
                         'professional_role_id' => $roleIds[$requirementInput['role_code']],
                         'required_count' => $requirementInput['required_count'],

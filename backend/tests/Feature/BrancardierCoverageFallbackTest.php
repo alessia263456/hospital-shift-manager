@@ -56,6 +56,18 @@ class BrancardierCoverageFallbackTest extends TestCase
         $this->assertSame(2, $result['requirements']['infirmier']['required_count']);
     }
 
+    public function test_new_shared_care_requirement_receives_brancardier_fallback_place(): void
+    {
+        $result = (new StaffingRuleResolver)->resolve([
+            'brancardier' => ['required_count' => 1],
+            'ingrijitor' => ['required_count' => 2],
+        ], ['brancardier_concediu_places' => 1]);
+
+        $this->assertSame(0, $result['requirements']['brancardier']['required_count']);
+        $this->assertSame(3, $result['requirements']['ingrijitor']['required_count']);
+        $this->assertArrayNotHasKey('infirmier', $result['requirements']);
+    }
+
     public function test_brancardier_fallback_applies_to_any_configured_count_and_does_not_activate_when_unassigned(): void
     {
         $resolver = new StaffingRuleResolver;

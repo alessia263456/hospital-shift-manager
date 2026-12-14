@@ -73,6 +73,47 @@ class ShiftConfigurationTest extends TestCase
         $this->assertIsArray($brancardier['qualifications']);
     }
 
+    public function test_infirmier_and_ingrijitor_share_one_editable_requirement_and_either_role_is_eligible(): void
+    {
+        $this->actingAs($this->user('head_nurse'));
+        $initial = $this->getJson('/api/shift-definitions')->assertOk();
+        $morning = collect($initial->json('data'))->firstWhere('code', 'weekday_morning');
+        $shared = collect($morning['requirements'])->firstWhere('role_code', 'ingrijitor');
+        $this->assertSame('Infirmier/Îngrijitor', $shared['role_name']);
+        $this->assertSame(['infirmier', 'ingrijitor'], $shared['eligible_role_codes']);
+        $this->assertCount(1, collect($morning['requirements'])->whereIn('role_code', ['infirmier', 'ingrijitor']));
+
+        $this->putJson('/api/shift-definitions', ['definitions' => $this->definitions(['weekday_morning' => ['ingrijitor' => 3]])])->assertOk();
+        $saved = collect($this->getJson('/api/shift-definitions')->json('data'))->firstWhere('code', 'weekday_morning');
+        $this->assertSame(3, collect($saved['requirements'])->firstWhere('role_code', 'ingrijitor')['required_count']);
+        $this->assertSame(3, DB::table('shift_staffing_requirements')->join('professional_roles', 'professional_roles.id', '=', 'shift_staffing_requirements.professional_role_id')->where('professional_roles.code', 'ingrijitor')->where('shift_staffing_requirements.shift_definition_version_id', $saved['version']['id'])->value('required_count'));
+        $this->assertSame(0, DB::table('shift_staffing_requirements')->join('professional_roles', 'professional_roles.id', '=', 'shift_staffing_requirements.professional_role_id')->where('professional_roles.code', 'infirmier')->where('shift_staffing_requirements.shift_definition_version_id', $saved['version']['id'])->count());
+
+        $occurrence = $this->postJson('/api/shifts', ['date' => '2027-01-05', 'shift_code' => 'weekday_morning'])->assertCreated()->json('data');
+        $place = collect($occurrence['staffing_requirements'])->firstWhere('role_code', 'ingrijitor');
+        $this->assertSame(['infirmier', 'ingrijitor'], $place['eligible_role_codes']);
+        $this->assertCount(3, $place['places']);
+    }
+
+    public function test_existing_infirmier_and_ingrijitor_counts_are_combined_without_rewriting_history(): void
+    {
+        $this->actingAs($this->user('head_nurse'));
+        $definitionId = DB::table('shift_definitions')->where('code', 'weekday_morning')->value('id');
+        $versionId = DB::table('shift_definition_versions')->where('shift_definition_id', $definitionId)->value('id');
+        $infirmierId = DB::table('professional_roles')->where('code', 'infirmier')->value('id');
+        DB::table('shift_staffing_requirements')->where('shift_definition_version_id', $versionId)->where('professional_role_id', $infirmierId)->update(['required_count' => 2]);
+
+        $configuration = collect($this->getJson('/api/shift-definitions')->json('data'))->firstWhere('code', 'weekday_morning');
+        $shared = collect($configuration['requirements'])->firstWhere('role_code', 'ingrijitor');
+        $this->assertSame(3, $shared['required_count']);
+        $this->assertCount(1, collect($configuration['requirements'])->whereIn('role_code', ['infirmier', 'ingrijitor']));
+
+        $historical = $this->postJson('/api/shifts', ['date' => '2026-12-30', 'shift_code' => 'weekday_morning'])->assertCreated()->json('data');
+        $this->putJson('/api/shift-definitions', ['definitions' => $this->definitions()])->assertOk();
+        $stillHistorical = collect($this->getJson('/api/shifts?month=2026-12')->json('data'))->firstWhere('id', $historical['id']);
+        $this->assertCount(2, collect($stillHistorical['staffing_requirements'])->whereIn('role_code', ['infirmier', 'ingrijitor']));
+    }
+
     public function test_zero_count_creates_no_assignable_places_and_invalid_counts_are_rejected(): void
     {
         $headNurse = $this->user('head_nurse');

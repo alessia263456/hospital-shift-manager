@@ -7,7 +7,7 @@
 
 ## Planned application behavior
 
-- The approved PostgreSQL relational schema, ER diagrams, table lifecycles, dependencies and unresolved boundaries are documented in [the database architecture](../DATABASE.md). Product migrations provide employee, qualification, contract, versioned shift-configuration, requirement-qualification, dated-occurrence and place tables. D-058 and C-011 govern configurable counts, qualification requirements, versioning, draft reconciliation and occurrence APIs. Slice 3A uses a `CalendarClassificationProvider` boundary; Slice 3B supplies its holiday and closure implementation. Any schema change requires an approved `/plan`.
+- The approved PostgreSQL relational schema, ER diagrams, table lifecycles, dependencies and unresolved boundaries are documented in [the database architecture](../DATABASE.md). Product migrations provide employee, qualification, contract, versioned shift-configuration, requirement-qualification, dated-occurrence and place tables. D-060 and C-014 govern configurable counts, shared Infirmier/Îngrijitor eligibility, versioning, draft reconciliation and occurrence APIs. Slice 3A uses a `CalendarClassificationProvider` boundary; Slice 3B supplies its holiday and closure implementation. Any schema change requires an approved `/plan`.
 - Laravel proposes schedules using PHP rules for qualifications, availability and scheduling limits. Managers review unfilled shifts.
 - The React roster grid shows employees in rows and days in columns.
 - Reverb delivers live in-app updates. Staff see pending replacement requests when they reopen P47. No external notification channels are planned.
