@@ -82,6 +82,7 @@ Additional remaining owner effort is separate and estimated at **19–35 hours**
 - **Tests / acceptance:** PHPUnit role, hash, rate-limit and next-sign-in policy tests; Playwright Admin creates an employee login and resets a standard account, then the employee signs in successfully without forced password change.
 - **Requirements:** HOSP-02, COM-06/07/08/15/22.
 - **Blocking questions:** Q-011 still blocks unapproved account-management actions; only approved creation/reset responsibilities are included.
+- **Security follow-up (pending):** Four temporary production acceptance accounts remain. After the approved account-management interface is available, the project owner will remove those accounts through that interface and verify access is revoked. Do not mark cleanup complete before the owner reports it; this task does not add account-deletion permissions to D-052.
 - **Effort:** 1–2h.
 
 #### Slice 3 — Shift templates, roles and staffing places · 2–3h

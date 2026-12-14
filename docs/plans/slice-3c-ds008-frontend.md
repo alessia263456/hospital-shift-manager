@@ -1,6 +1,6 @@
 # Plan — Slice 3C: DS-008 Roster Workspace Foundation
 
-**Approved and confirmed: 2026-12-13. Implementation deferred at the project owner's instruction.** This plan narrows the frontend work to the original Slice 3 objective: a usable monthly roster workspace integrated with the approved 3A/3B APIs. The approved DS-008 mock remains the final design target. This revision hides its out-of-scope controls and adds no fake persistence. It relies on D-058, C-011 and C-012 and proposes no new decision or contract.
+**Approved and confirmed: 2026-12-13. Implemented, deployed and accepted: 2026-12-14.** This plan narrows the frontend work to the original Slice 3 objective: a usable monthly roster workspace integrated with the approved 3A/3B APIs. The approved DS-008 mock remains the final design target. This revision hides its out-of-scope controls and adds no fake persistence. It relies on current D-060, C-014 and C-012; the initially approved D-058/C-011 rules were amended through D-059/C-013 and D-060/C-014.
 
 ## Size
 
@@ -101,3 +101,16 @@ One builder and one implementation slice. The shell integration, roster model, d
 - The existing employee directory endpoint remains the source for employee rows; rows use only employee name and professional role in this screen.
 - This slice is read-only for dated shift occurrences. Although C-011 provides create/edit endpoints, the requested Slice 3C scope names existing shift display and explicitly defers generated-roster editing; no occurrence-edit controls will be exposed here.
 - Employee-level assigned-shift cells remain empty unless the API returns an actual assignee. Current backend responses contain no such assignment, and the UI will not invent one.
+
+## Completion evidence · 2026-12-14
+
+The scoped implementation is merged and deployed in PR #18 merge commit
+`2d44b09bd8b12a987f134ccaec03cde816dbda3b`. Main CI run `49341601102`, the
+reference-data migration, production deployment and smoke checks passed. The
+owner reports 3 automated passes, 1 failure and 0 skips: Employee, Head Nurse
+(including expanded Slice 3 checks) and Admin passed; automated Head Doctor
+sign-in failed because the temporary account password was incorrect. The owner
+accepted a separate manual role verification using an authorized account. See
+the coordinating Slice 3 plan for the complete acceptance record. Availability,
+preferences, generation, assignment editing and publication remain later work,
+so DS-008 remains approved rather than fully implemented.

@@ -46,6 +46,20 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 - **AI_LOG:** the owner added the tenth genuine entry. COM-13 now meets its ten-entry threshold.
 - **December 13 checkpoint:** complete. The approved evidence is recorded in [`docs/CHECKPOINT-DEC-13.md`](CHECKPOINT-DEC-13.md). M1-04 persistence/network configuration is complete; production idle-expiry testing was not a separate checkpoint acceptance item. DOD-03 production roster seeding and COM-18 live demo feedback remain later project deliverables.
 
+## Progress update — 2026-12-14
+
+- **Slice 3 deployment:** PR #17 deployed the roster workspace; its missing production shift reference data caused `GET /api/shift-definitions` to return HTTP 503 when opening **Necesar de personal**. PR #18 added the idempotent migration, deployed successfully, and production now opens the modal. Main CI run [49341601102](https://github.com/alessia263456/hospital-shift-manager/actions/runs/49341601102) passed, including backend/frontend tests, security audits, production image builds/publication and deployment. The required migration and production smoke checks passed.
+- **Authenticated production acceptance:** 3 passed, 1 failed, 0 skipped. Employee, Head Nurse (including expanded Slice 3 checks), and Admin passed. Head Doctor automated sign-in failed because the temporary account password was incorrect; the owner verified the role manually with an existing authorized account and accepts that alternative. The automated failure remains failed.
+- **Security follow-up:** four temporary production acceptance accounts remain. The owner plans removal through the account-management interface when implemented. Track this as pending in Slice 2B; cleanup has not been completed.
+- **Verification limitations / maintenance:** direct production application-container log inspection was not performed. Record for later investigation the parallel Playwright timeout issue (28 passed, 4 skipped and 4 timeouts with four workers; serial suite passed 32 with 4 skips in that local run). Main CI also warned that `actions/checkout@v4` and `actions/setup-node@v4` use the deprecated Node.js 20 runtime; schedule workflow maintenance.
+- **Slice status:** the approved Slice 3 scope is functionally accepted and deployed. FUN-05 remains partial because availability, preferences, assisted generation, occurrence editing and publication are later work. The exact acceptance and Head Doctor limitation are in the [Slice 3 plan](plans/slice-3-shift-configuration.md).
+
+## Deferred verification and maintenance
+
+- [ ] Investigate the intermittent Playwright timeouts under four-worker parallel execution; compare against the passing serial run before changing test behavior.
+- [ ] Update or replace the GitHub Actions actions using Node.js 20 after checking compatible versions, then verify CI.
+- [ ] Direct production application-container log inspection remains unverified; record it only if authorized access is available.
+
 ## Daily checklist
 
 ### Day 1 — Slice 1 plan and confirmed design inventory
@@ -120,9 +134,9 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 
 **Slice / requirements:** Slice 3, FUN-05/23, TECH-02, TW-07, HOSP-02, COM-03/07/08/14/22.
 
-- [ ] **Coding agent:** write a small `/plan` and contract for weekday/weekend/holiday shifts, professional roles, qualifications and staffing places.
+- [x] **Coding agent:** write the coordinating Slice 3 plan and contracts for weekday/weekend/holiday shifts, professional roles, qualifications and staffing places.
 - [x] **Owner (2026-12-12):** approved the DS-008 roster-planning workspace and shift-configuration drawer; the mock is active in the design registry.
-- [ ] **Coding agent:** add tests for D-010 shift patterns, minimum staffing, Head Nurse/registrar substitution and the two-aide Brancardier fallback.
+- [x] **Coding agent:** add tests for fixed shift patterns, staffing rules, substitutions and Brancardier fallback; record evidence in the Slice 3 plans and requirements matrix.
 
 **Owner time budget:** 1–3h. **Browser outcome:** none until Day 8.
 
@@ -130,11 +144,11 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 
 **Slice / requirements:** Slice 3, FUN-05/23, TECH-02, TW-07, HOSP-02, COM-03/07/08/14/22.
 
-- [ ] **Coding agent:** build the approved shift configuration interface connected to Laravel; Head Nurse maintains per-shift qualification requirements.
-- [ ] **Coding agent:** run PHPUnit, UI checks and Playwright; review and commit; pass CI before merge.
-- [ ] **Owner:** create a weekday morning shift in the browser and verify all roles, times and staffing places; check a weekend/holiday configuration.
+- [x] **Coding agent:** build the approved Slice 3C roster workspace and API-backed configuration/closure dialogs connected to Laravel.
+- [x] **Coding agent:** run planned tests, UI checks and Playwright; review the change; pass CI before merge and verify the production release.
+- [x] **Owner (2026-12-14):** completed production acceptance for Employee, Head Nurse (including expanded Slice 3 checks), and Admin. Head Doctor automated login failed due to an incorrect temporary password; role was manually verified using an authorized account and that manual verification was accepted. See the Slice 3 coordinating plan.
 
-**Owner time budget:** 1–3h. **Browser acceptance:** configured shift requirements persist and display the correct staffing places.
+**Completed:** PR #18 was deployed; the reference-data migration, production smoke and main CI passed. Slice 3 production acceptance and the Head Doctor test limitation are recorded in the coordinating plan. Removal of the four temporary accounts through the future account-management interface remains pending.
 
 ### Day 9 — Slice 4 availability/leave plan and mock
 
@@ -269,6 +283,7 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 - [ ] **Coding agent:** plan/approval, then implement Admin creation of standard employee accounts and password reset for employee/Head Nurse/Head Doctor. Keep first Head Doctor and Admin recovery server-admin-only; preserve no-forced-password-change rules.
 - [ ] **Owner:** review account provisioning within DS-007 and verify role-specific boundaries.
 - [ ] **Coding agent:** test hashing, authorization, rate limit and first/next sign-in behavior; Playwright Admin creates and resets an account, then the employee signs in. Review, commit and CI.
+- [ ] **Owner — security follow-up:** after the account-management interface is implemented, remove the four existing temporary production acceptance accounts through that interface and verify their access is revoked. Keep this pending until the owner reports completion.
 
 **Owner time budget:** 1–3h. This slice is scheduled after generation/publication so account administration does not delay them.
 
