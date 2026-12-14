@@ -18,6 +18,9 @@
 - D-032 · Head Nurse maintains shift qualification requirements · _superseded-by D-059_
 - D-058 · Configurable shift staffing and hospital closure periods · _superseded-by D-059_
 - D-059 · Exclude Head Doctor from roster staffing and use employee substitute qualifications · _superseded-by D-060_
+- D-018 · Monthly date-specific availability · _superseded-by D-062_
+- D-019 · Unavailable dates block assignments · _superseded-by D-063_
+- D-049 · Mutually exclusive planned leave categories · _superseded-by D-061_
 
 ---
 
@@ -104,4 +107,28 @@
 - **Rule:** Preserve D-058's shift patterns, staffing versioning, substitution, fallback and closure rules. `medic-sef` is never a roster participant: exclude those employees from roster rows, omit that role from shift configuration controls and reject any positive staffing count for it. Keep zero-count historical placeholders and published occurrence history. The fixed `head_nurse_substitute` and `registrar_substitute` qualifications belong to employee records and determine eligibility only when approved recorded unavailability activates substitution. Do not configure these qualifications as general per-shift requirements; new configuration versions carry empty qualification requirements.
 - **Why:** The project owner clarified that the Head Doctor never participates in shift planning and that substitute qualifications should not be shift-level checkboxes.
 - **Evidence:** Project owner's explicit approval of the amendment proposal on 2026-12-13.
+- **Source:** user · confidence high
+
+## D-018 · Monthly date-specific availability
+- **Status:** superseded-by D-062
+- **Date:** 2026-12-07
+- **Rule:** For each roster month, record each employee's available and unavailable dates and any preferred shifts. The Head Nurse enters this information in P47.
+- **Why:** The monthly scheduling process needs date-specific availability and preferences as inputs to assisted generation.
+- **Evidence:** Project owner's answers to Q-008 on 2026-12-07; Head Nurse entry is D-016.
+- **Source:** user · confidence high
+
+## D-019 · Unavailable dates block assignments
+- **Status:** superseded-by D-063
+- **Date:** 2026-12-07
+- **Rule:** Treat a date entered as unavailable as a hard scheduling block. If coverage is short, the Head Nurse may update the availability entry and run generation again; the generator does not override the unavailable status. Keep this rule for the current implementation plan and revisit it if implementation evidence shows a necessary change.
+- **Why:** Availability should remain a constraint distinct from preferred shifts, while the Head Nurse retains control of the source data.
+- **Evidence:** Project owner's answer to Q-008 on 2026-12-07.
+- **Source:** user · confidence high
+
+## D-049 · Mutually exclusive planned leave categories
+- **Status:** superseded-by D-061
+- **Date:** 2026-12-09
+- **Rule:** An employee may have at most one of `Concediu`, `Liber` or `Eveniment` recorded for the same calendar date. Declared unavailability remains a separate input category and is not included in this mutual-exclusion rule. Preserve the categories and their existing payroll and working-hour implications; this decision adds no payroll behavior.
+- **Why:** The project owner clarified the relationship between the three planned leave categories while approving the relational schema.
+- **Evidence:** Project-owner clarification recorded under Q-008 on 2026-12-09 and explicit approval of the schema and D-049 proposal on 2026-12-09.
 - **Source:** user · confidence high

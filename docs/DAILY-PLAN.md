@@ -154,9 +154,9 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 
 **Slice / requirements:** Slice 4, FUN-03/04, HOSP-03/04, TECH-02, COM-07/08/14/22.
 
-- [ ] **Coding agent:** write `/plan` and month-scoped API contract for available/unavailable dates, preferred shifts and approved leave.
-- [ ] **Owner:** approve/adjust and extend the same DS-008 workspace with monthly availability and leave-planning inputs.
-- [ ] **Coding agent:** tests first for unavailable-date hard blocks, duplicate/overlap handling and persistence. Do not add employee leave requests.
+- [x] **Coding agent:** write and receive approval for the focused Slice 4 plan and C-015 month-scoped API contract in [`docs/plans/day-9-10-slice-4-monthly-planning-inputs.md`](plans/day-9-10-slice-4-monthly-planning-inputs.md). The plan includes the load-safety requirement: saving is disabled until all required selected-month data loads and validates successfully.
+- [x] **Owner:** approve D-061–D-063, C-015 and three DS-008 amendments on 2026-12-14. Reuse the approved mock; no regeneration or further design approval. The requirements interview remains paused.
+- [ ] **Coding agent:** tests first for one-mark-per-employee/date integrity, hard restriction inputs and soft preferences, malformed duplicate rejection, atomic rollback, persistence after replacement/erase, month isolation and authorization. Do not add employee leave requests.
 
 **Owner time budget:** 1–3h. **Browser outcome:** none until Day 10.
 
@@ -164,8 +164,8 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 
 **Slice / requirements:** Slice 4, FUN-03/04, HOSP-03/04, COM-07/08/14/22.
 
-- [ ] **Coding agent:** build the approved availability/leave interface against the real API; run backend and Playwright tests; review and commit after owner approval; CI green before merge.
-- [ ] **Owner:** record an unavailable date, preference and approved leave; reload the month and verify the data persists.
+- [ ] **Coding agent:** connect the approved DS-008 marks (`C`, `L`, `E`, `PD`, `PA`, `PN`) to the real API; run backend and Playwright acceptance. Keep saving disabled until the selected month and all required inputs load successfully; failed/incomplete loads must not clear existing data.
+- [ ] **Owner:** record a hard restriction and a preference in separate cells, replace one mark, erase one mark, undo an edit, reload the month and verify each saved result. Confirm Head Doctor, Admin and employees cannot access planning inputs.
 - [ ] **Owner:** write a genuine AI_LOG entry on a work day.
 
 **Owner time budget:** 1–3h. **Browser acceptance:** monthly inputs persist and are visible to the Head Nurse.

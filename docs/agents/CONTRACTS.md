@@ -22,6 +22,7 @@
 - C-011 · Hospital Shift Manager API with shift configuration, closures and calendar classification · provided · _superseded-by C-013_
 - C-013 · Hospital Shift Manager API with roster staffing exclusions · provided · _superseded-by C-014_
 - C-014 · Hospital Shift Manager API with shared care staffing · provided
+- C-015 · Monthly roster planning inputs · provided
 - C-012 · Nager.Date v4 Romanian public-holiday source · external
 
 ## Provided
@@ -201,6 +202,22 @@
 - **Shape:** Preserve C-013 except for the shared care requirement. `GET /api/shift-definitions` returns one `ingrijitor` requirement labelled `Infirmier/Îngrijitor`; its `required_count` sums any existing `infirmier` and `ingrijitor` counts. `PUT /api/shift-definitions` accepts one canonical `ingrijitor` count for new versions. An optional legacy `infirmier` requirement must have count zero and is omitted from the new version. Returned requirements and occurrence staffing requirements include `eligible_role_codes`; this is `['infirmier', 'ingrijitor']` for either historical care requirement and `[role_code]` otherwise. Existing occurrence versions and places remain unchanged. The two employee professional roles remain separately listed in the directory.
 - **Evidence:** Project owner's explicit approval of the shared-count proposal on 2026-12-13.
 - **Source:** user · confidence high
+
+### C-015 · Monthly roster planning inputs
+- **Status:** approved
+- **Confirmed:** 2026-12-14
+- **Interface:** Laravel REST API under `/api`, using same-origin Sanctum session authentication.
+- **Consumers:** Head Nurse roster workspace in `frontend/`; Laravel employee roster-input storage and future Slice 5 validator/generator.
+- **Shape:** Preserve C-014 and all unrelated API behavior. Document endpoints in `docs/API.md`; maintain handwritten TypeScript types and verify success/error response structures with PHPUnit. Do not add generated API tooling.
+- **Authorization:** Only `head_nurse` may read or replace monthly planning inputs. `employee`, `head_doctor` and `admin` receive `403`; unauthenticated callers receive `401`. The Head Doctor's published-roster access does not expose planning inputs.
+- **Month read:** `GET /api/roster-inputs?month=YYYY-MM` returns `{"data":[{"employee_id":42,"date":"2027-01-12","mark":"C"}]}`. Empty months return an empty `data` array. The month is required and must be a valid `YYYY-MM`.
+- **Atomic month replacement:** `PUT /api/roster-inputs?month=YYYY-MM` accepts `{"entries":[{"employee_id":42,"date":"2027-01-12","mark":"C"}]}` and returns the saved entries in the same `data` shape. It replaces the full saved set for that month atomically; omitted entries are erased and an empty entries array clears only that month. Validate all entries before changing data. A failure leaves prior data unchanged.
+- **Entry integrity:** An entry date must be a valid ISO date inside the selected month; employee IDs must exist; mark must be exactly one of `C`, `L`, `E`, `PD`, `PA`, or `PN`. At most one entry per employee/date is allowed. Malformed requests with multiple entries for one employee/date return `422`, and PostgreSQL enforces uniqueness on `(employee_id, date)`. Saving one month never changes another month.
+- **Planning semantics:** Marks follow D-061–D-063. `C`, `L`, and `E` are hard restrictions for Slice 5 generation; `PD`, `PA`, and `PN` are soft preferences with the shift mappings in D-062. Empty cells mean no date-specific restriction or preference. The API does not provide leave requests, approval actions, payroll calculations, or generator behavior.
+- **UI load safety:** The frontend must disable month saving until all required data for the currently selected month has loaded successfully and passed response validation. Failed, incomplete, or stale month loads must not permit an empty replacement request that could delete saved entries. Preserve the existing single-mark replace, erase and one-step undo interactions.
+- **Errors:** Invalid month, entry, mark, unknown employee, or duplicate employee/date entries return `422` with field/request errors. Keep error messages Romanian in staff-facing responses.
+- **Evidence:** Project owner's explicit approval of the Slice 4 plan and C-015 on 2026-12-14.
+- **Source:** project-owner-approved prototype direction; not a hospital-confirmed policy · confidence high
 
 ## External
 

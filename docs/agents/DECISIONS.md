@@ -22,8 +22,6 @@
 - D-015 · Record hospital-approved leave
 - D-016 · Head Nurse records staff availability
 - D-017 · Night-shift assignment limits
-- D-018 · Monthly date-specific availability
-- D-019 · Unavailable dates block assignments
 - D-044 · Rest, consecutive-work and hour limits
 - D-021 · Roster-based payroll planning and attendance comparison
 - D-022 · Simple printable payroll report
@@ -50,13 +48,15 @@
 - D-045 · Confirmed screen inventory and role-responsive experience
 - D-046 · Initialize the anonymized roster with a dedicated production seed script
 - D-047 · Powder Blue & Deep Blue visual identity
-- D-049 · Mutually exclusive planned leave categories
 - D-051 · Application password policy and Argon2id hashing
 - D-052 · Dedicated acceptance account provisioning commands
 - D-053 · Temporary exception for Laravel file-validation advisory metadata
 - D-054 · Admin maintains contracted weekly hours
 - D-057 · shadcn/ui as the frontend component foundation
 - D-060 · Shared Infirmier/Îngrijitor staffing places
+- D-061 · One monthly planning mark per employee and date
+- D-062 · Monthly planning marks and preference semantics
+- D-063 · Hard planning restrictions and partial roster generation
 
 ## D-001 · Standalone frontend and REST backend
 - **Status:** approved
@@ -191,24 +191,6 @@
 - **Why:** The monthly and consecutive night limits must count the department's two overnight shift types consistently.
 - **Evidence:** Head Doctor interview, `INTERVIEW.md:80-86`; the project owner clarified that both types count, that the monthly limit counts assignments, and that overnight shifts count on their start date on 2026-12-07.
 - **Source:** user-confirmed hospital requirements · confidence high
-
-## D-018 · Monthly date-specific availability
-- **Status:** approved
-- **Date:** 2026-12-07
-- **Confirmed:** 2026-12-07
-- **Rule:** For each roster month, record each employee's available and unavailable dates and any preferred shifts. The Head Nurse enters this information in P47.
-- **Why:** The monthly scheduling process needs date-specific availability and preferences as inputs to assisted generation.
-- **Evidence:** Project owner's answers to Q-008 on 2026-12-07; Head Nurse entry is D-016.
-- **Source:** user · confidence high
-
-## D-019 · Unavailable dates block assignments
-- **Status:** approved
-- **Date:** 2026-12-07
-- **Confirmed:** 2026-12-07
-- **Rule:** Treat a date entered as unavailable as a hard scheduling block. If coverage is short, the Head Nurse may update the availability entry and run generation again; the generator does not override the unavailable status. Keep this rule for the current implementation plan and revisit it if implementation evidence shows a necessary change.
-- **Why:** Availability should remain a constraint distinct from preferred shifts, while the Head Nurse retains control of the source data.
-- **Evidence:** Project owner's answer to Q-008 on 2026-12-07.
-- **Source:** user · confidence high
 
 ## D-044 · Rest, consecutive-work and hour limits
 - **Status:** approved
@@ -444,15 +426,6 @@
 - **Evidence:** Project owner's explicit approval of the Powder Blue & Deep Blue palette and plan on 2026-12-09.
 - **Source:** user · confidence high
 
-## D-049 · Mutually exclusive planned leave categories
-- **Status:** approved
-- **Date:** 2026-12-09
-- **Confirmed:** 2026-12-09
-- **Rule:** An employee may have at most one of `Concediu`, `Liber` or `Eveniment` recorded for the same calendar date. Declared unavailability remains a separate input category and is not included in this mutual-exclusion rule. Preserve the categories and their existing payroll and working-hour implications; this decision adds no payroll behavior.
-- **Why:** The project owner clarified the relationship between the three planned leave categories while approving the relational schema.
-- **Evidence:** Project-owner clarification recorded under Q-008 on 2026-12-09 and explicit approval of the schema and D-049 proposal on 2026-12-09.
-- **Source:** user · confidence high
-
 ## D-051 · Application password policy and Argon2id hashing
 - **Status:** approved
 - **Date:** 2026-12-09
@@ -507,3 +480,30 @@
 - **Why:** The project owner clarified that Infirmier and Îngrijitor are interchangeable for shift planning and must appear as one option in staffing configuration.
 - **Evidence:** Project owner's explicit approval of the shared-count proposal on 2026-12-13.
 - **Source:** user · confidence high
+
+## D-061 · One monthly planning mark per employee and date
+- **Status:** approved
+- **Date:** 2026-12-14
+- **Confirmed:** 2026-12-14
+- **Rule:** For each employee and calendar date, store at most one monthly planning mark from `C` (`Concediu`), `L` (`Liber`), `E` (`Eveniment`), `PD` (`Preferință dimineață`), `PA` (`Preferință după-amiază`) and `PN` (`Preferință noapte`). Selecting a new mark replaces the existing mark without confirmation. Erase removes the mark; one-step undo restores the prior cell value. Empty cells have no date-specific restriction or preference. Do not display or store multiple marks for one employee/date. Invalid submissions containing multiple entries for one employee/date are rejected without changing saved data. This supersedes D-049's leave-only exclusivity and separate-unavailability behavior.
+- **Why:** The project owner approved a single-mark prototype interaction consistent with the existing DS-008 cell editing, erase and undo controls.
+- **Evidence:** Project owner's explicit approval of the revised Slice 4 plan on 2026-12-14.
+- **Source:** project-owner-approved prototype direction; not a hospital-confirmed policy · confidence high
+
+## D-062 · Monthly planning marks and preference semantics
+- **Status:** approved
+- **Date:** 2026-12-14
+- **Confirmed:** 2026-12-14
+- **Rule:** The Head Nurse is the only application role that can view or edit monthly planning inputs. Record one mark per employee/date under D-061; an empty cell means no date-specific restriction or preference. `PD` applies to morning shifts and 12-hour daytime shifts starting in the morning; `PA` applies to afternoon shifts; `PN` applies to regular night shifts and 12-hour overnight shifts. Preferences are soft constraints and are not guaranteed assignments. Keep the existing leave categories and do not add employee leave requests or an in-app approval workflow. This supersedes D-018's earlier available/unavailable-date and preference representation.
+- **Why:** The project owner specified the monthly mark vocabulary, preference mapping and role boundary for Slice 4 while retaining the approved external leave workflow.
+- **Evidence:** Project owner's explicit approval of the revised Slice 4 plan on 2026-12-14; preference labels and roster interaction are represented in approved DS-008, with the three expressly approved label changes.
+- **Source:** project-owner-approved prototype direction; not a hospital-confirmed policy · confidence high
+
+## D-063 · Hard planning restrictions and partial roster generation
+- **Status:** approved
+- **Date:** 2026-12-14
+- **Confirmed:** 2026-12-14
+- **Rule:** `C` (`Concediu`), `L` (`Liber`) and `E` (`Eveniment`) are hard scheduling restrictions. `L` replaces the hard-unavailability function previously represented by `I`; `I` is not a planning mark. A generator must never override these restrictions to fill coverage. If it cannot fill all staffing places, it generates as much of the roster as possible, leaves remaining places unfilled and explains the reasons. The Head Nurse may modify planning inputs and regenerate. This supersedes D-019's narrower unavailable-date rule. Implement the generator and shared validator in Slice 5.
+- **Why:** The project owner defined the hard restriction categories and required partial generation with explicit unfilled-place reasons.
+- **Evidence:** Project owner's explicit approval of the revised Slice 4 plan on 2026-12-14.
+- **Source:** project-owner-approved prototype direction; not a hospital-confirmed policy · confidence high
