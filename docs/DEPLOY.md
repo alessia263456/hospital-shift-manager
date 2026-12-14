@@ -132,12 +132,14 @@ arguments, files in the repository or logs.
 
 ## Production shift-configuration initialization incident · 2026-12-14
 
-The project owner reported that opening **Necesar de personal** as Head Nurse
-returned HTTP 503 from `GET /api/shift-definitions`. A read-only production
-diagnostic found that all five fixed shift definitions were absent. The cause is
-that the production workflow runs `php artisan migrate --force`, while the five
-definitions and the professional-role and qualification catalogues had only
-been initialized by `DatabaseSeeder`; production does not run that seeder.
+PR #17 (`56ecb08c34ffed16ba62a5654556f9af1156017d`) delivered the Slice 3C
+roster workspace and was deployed. The owner then reported that opening
+**Necesar de personal** as Head Nurse returned HTTP 503 from
+`GET /api/shift-definitions`. A read-only production diagnostic found all five
+fixed shift definitions and their effective versions absent. Production runs
+`php artisan migrate --force` and does not run `DatabaseSeeder`; the required
+professional-role, qualification and shift reference rows had only been
+initialized by seeders.
 
 Migration `2026_12_14_000002_initialize_required_reference_data` closes this gap
 for fresh and existing databases. It inserts only missing catalogue entries and
@@ -150,9 +152,40 @@ intentionally non-destructive and does not delete initialized data or later
 customizations; rolling back application code therefore leaves reference data
 available for a future migration or release. Its migration-cycle regression
 uses PostgreSQL and the production `artisan migrate` command without running
-seeders. This source fix has not been merged or deployed; the live application
-remains affected until an approved release applies the migration. No production
-database was modified as part of this fix.
+seeders. Production deployment and verification are recorded below.
+
+The initializer supplies all five approved defaults when absent: weekday
+morning 07:00–15:00, weekday afternoon 15:00–23:00, weekday night 23:00–07:00,
+weekend/holiday morning 07:00–19:00, and weekend/holiday night 19:00–07:00.
+
+### Production resolution · 2026-12-14
+
+PR #18 was merged as `2d44b09bd8b12a987f134ccaec03cde816dbda3b`. Main CI run
+[49341601102](https://github.com/alessia263456/hospital-shift-manager/actions/runs/49341601102)
+passed, published the SHA-tagged backend and frontend images, and deployed that
+commit. Deployment ran
+`2026_12_14_000002_initialize_required_reference_data` successfully before
+service activation. Deployment health checks and independent production smoke
+checks passed: homepage, database health (HTTP 200), CSRF bootstrap (204), and
+anonymous protected API access (401). Production was verified at the merge
+commit.
+
+The staffing configuration modal now works in production. Authenticated
+production acceptance reported by the owner: Employee passed; Head Nurse passed
+including expanded Slice 3 endpoint/dialog checks; Admin passed; Head Doctor
+automated sign-in failed because the temporary account password was incorrect.
+The owner separately verified the Head Doctor role using an existing authorized
+account and accepts that manual verification as an alternative. Automated
+result: **3 passed, 1 failed, 0 skipped**. The failed Head Doctor case remains
+failed and has not been counted as passed.
+
+Remaining verification notes: direct inspection of production application
+container logs was not completed. Main CI emitted a Node.js 20 deprecation
+warning for `actions/checkout@v4` and `actions/setup-node@v4`; this is recorded
+as a maintenance item. A local parallel Playwright run with four workers had
+28 passed, 4 skipped and 4 timeout failures; the serial rerun had 32 passed and
+4 production-account skips. Track this as a possible test-reliability issue,
+not as a product failure or proof of a product regression.
 
 Romanian public holidays are dynamic cached data loaded by
 `HolidayCalendarService::ensureYear()` when the calendar requests a year; they
@@ -173,33 +206,13 @@ current roster and closure periods, and opens the staffing and closure dialogs;
 it does not submit forms or make state-changing API calls. The roster read may
 populate the normal year-based holiday cache.
 
-For cleanup, use the same `IMAGE_TAG` and Compose command above to open an
-interactive Tinker shell in the backend container. Replace the email list only
-with the exact fictional addresses provisioned for this run. Verify no matching
-employee row exists before deleting; stop if one does. Then remove the
-associated session rows and those exact user rows inside a transaction:
-
-```php
-$emails = [
-    'p47-e2e-employee@example.invalid',
-    'p47-e2e-head-nurse@example.invalid',
-    'p47-e2e-head-doctor@example.invalid',
-    'p47-e2e-admin@example.invalid',
-];
-$users = App\Models\User::whereIn('email', $emails)->get();
-$ids = $users->modelKeys();
-if (App\Models\Employee::whereIn('user_id', $ids)->exists()) {
-    throw new RuntimeException('Acceptance account has employee data; stop cleanup and investigate.');
-}
-DB::transaction(function () use ($ids): void {
-    DB::table('sessions')->whereIn('user_id', $ids)->delete();
-    App\Models\User::whereKey($ids)->delete();
-});
-```
-
-Finally unset the local `E2E_*` variables and remove the temporary passwords
-from the password manager. No production accounts are created by this release
-preparation.
+The four temporary production acceptance accounts remain present. Their cleanup
+is **not complete**. The owner will remove them through the account-management
+interface once that functionality is implemented; this is tracked as a
+security-related follow-up in the account-management slice (see the roadmap and
+Day 21). Do not provision replacement accounts for this acceptance run. The
+temporary passwords should be removed from the password manager after account
+cleanup; never place them in commands, shell history, files, logs, or Git.
 
 ## AWS Lightsail setup
 

@@ -4,24 +4,25 @@ Hospital Shift Manager is a web application foundation for staff, the Head Nurse
 
 ## Project status
 
-The repository contains the React frontend and Laravel API foundation, local Docker Compose setup, GitHub Actions CI, and the M1 production deployment pipeline. Hospital workflows are documented, but most application features remain unimplemented; the interview questionnaire is paused after answer 111.
+The repository contains the React frontend and Laravel API, local Docker Compose setup, GitHub Actions CI, and automatic production deployment. Slice 1 authentication, Slice 2 staff profiles, and the approved Slice 3 shift-configuration/holiday/closure scope are implemented and deployed. Availability, assisted roster generation, assignment editing and publication remain future work; the interview questionnaire is paused after answer 111.
 
 | Area | Status |
 |---|---|
 | Project scope and selected technical direction | Documented; see [the project brief](docs/brief.md) and [decision ledger](docs/agents/DECISIONS.md) |
 | Hospital interviews and validation of department rules | Four interviews complete; Head Doctor validation of implemented rules remains pending (Q-017) |
-| Application foundation | Backend, frontend tooling, local Compose services and CI initialized; hospital features remain pending |
+| Application foundation | Backend, frontend tooling, local Compose services and CI are implemented; authentication and staff profiles are deployed |
+| Slice 3 shift planning foundation | Shift configuration, effective versions, reference data, holiday/closure classification, and the scoped DS-008 roster workspace are deployed. Production acceptance is recorded in the [Slice 3 plan](docs/plans/slice-3-shift-configuration.md); broader FUN-05 remains partial. |
 | Local installation instructions | See [Installation and development](#installation-and-development); Compose startup verified during Milestone 0 |
 | Production deployment pipeline | M1 deployed from `main`; CI, GHCR publication and production deployment run automatically after passing checks on `main`. The owner retains release control by reviewing and merging PRs. |
-| Production live URL | [https://grafic-smart.me](https://grafic-smart.me) — M1 homepage and database-aware health are live. Session login is implemented on this development branch but has not been merged or deployed. |
+| Production live URL | [https://grafic-smart.me](https://grafic-smart.me) — production application, session login and Slice 3 shift-configuration foundation are live. The latest hotfix deployment and verification are recorded in [DEPLOY.md](docs/DEPLOY.md). |
 | Anonymized December 2026 roster | Transcribed in [ROSTER.md](ROSTER.md); permission and sufficient anonymization for live use are confirmed. Production initialization through the dedicated seed script remains pending (D-046); there is no user-facing roster import. |
-| Database architecture | The approved relational schema is documented in [docs/DATABASE.md](docs/DATABASE.md) (D-048–D-050; C-009). It is approved architecture, not yet implemented; migrations require a separate approved `/plan`. |
+| Database architecture | Account, staff and Slice 3 product schemas are implemented through versioned migrations; see [docs/DATABASE.md](docs/DATABASE.md) and the requirements matrix. Later workflow tables remain planned. |
 
 The [requirements matrix](docs/REQUIREMENTS.md) tracks course, functional, technical and live-delivery criteria. `TODO` and `PARTIAL` there are not claims of completed implementation.
 
 ## Planned capabilities
 
-The approved screen inventory groups the planned user workflows as follows:
+The approved screen inventory groups the full user workflows as follows. Implemented scope is listed above and traced in the requirements matrix; the remaining workflows are planned:
 
 - Four distinct dashboards for Employee, Head Nurse, Admin and Head Doctor, with a shared application shell and role-specific navigation.
 - Staff management shared by Admin and Head Nurse, with role-specific permissions for profiles, accounts, professional roles and qualifications.
@@ -34,7 +35,7 @@ Management interfaces are desktop-first and responsive. The screen inventory is 
 
 The project also covers employee accounts; one professional role per employee; separately maintained qualifications; contracted weekly hours; availability and leave; required roster roles and staffing places; in-app notifications; and short exchange chains of up to three participants, with each change validated and later-invalidated approved exchanges detected. A dedicated seed script initializes the anonymized December roster in production for DOD-03. P47 has no user-facing roster import screen, upload flow or import API.
 
-These are planned requirements, not implemented features. Some workflow details and acceptance criteria remain open in the [question ledger](docs/agents/OPEN-QUESTIONS.md).
+This inventory describes the full target scope, not a claim that every listed workflow is implemented. The [requirements matrix](docs/REQUIREMENTS.md) distinguishes deployed functionality from future work. Some workflow details and acceptance criteria remain open in the [question ledger](docs/agents/OPEN-QUESTIONS.md).
 
 ## Confirmed rules and unresolved requirements
 
@@ -191,7 +192,7 @@ CI runs the same checks with a PostgreSQL service on GitHub Actions.
 
 ## Deployment
 
-The production deployment pipeline and manual setup steps are documented in [docs/DEPLOY.md](docs/DEPLOY.md). M1 is deployed to Lightsail; the live site serves the application and database-aware `/health` over HTTPS. M1 also implements CSP/HSTS headers and a separate non-superuser database runtime account. The login implementation on this development branch is not deployed to production.
+The production deployment pipeline and manual setup steps are documented in [docs/DEPLOY.md](docs/DEPLOY.md). The application and database-aware `/health` are deployed to Lightsail over HTTPS. Production includes session login, the staff directory, and the scoped Slice 3 roster/configuration foundation. The current deployment SHA and verification evidence are in [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Project records
 

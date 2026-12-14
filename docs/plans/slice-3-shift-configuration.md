@@ -1,6 +1,6 @@
 # Coordinating Plan — Slice 3: Shift Configuration
 
-**Approved: 2026-12-13.** This file coordinates the three approved implementation plans. D-058, C-011 and C-012 are approved and recorded; the DS-008 mock amendment remains subject to its separate design approval before frontend execution. Slice 3A is complete on `feat/slice-3a-shift-configuration`. Slice 3B is implemented on `feat/slice-3b-holidays-closures`; Slice 3C remains deferred.
+**Approved: 2026-12-13. Slice 3 complete: 2026-12-14.** This file coordinates the three approved implementation plans. The current Slice 3 rules are D-060, C-014 and C-012; the initial D-058/C-011 rules were amended by D-059/C-013 and D-060/C-014. Slice 3A, 3B and the approved 3C foundation are implemented, merged and deployed. Production acceptance evidence and the Head Doctor automated-test limitation are recorded below. Broader roster generation and assignment workflows remain outside Slice 3 and tracked in later requirements/slices.
 
 ## Delivery size and sequence
 
@@ -10,7 +10,7 @@
 2. [Slice 3B — Public holidays and hospital closures](slice-3b-holidays-and-closures.md)
 3. [Slice 3C — DS-008 mock and frontend](slice-3c-ds008-frontend.md)
 
-3A and 3B are backend parts with separate implementation plans and tests. 3A defines the calendar-classification provider boundary and 3B supplies its holiday/closure implementation. 3C depends on both backend parts and on a separately approved DS-008 mock amendment. All three plans are approved; Slice 3A and 3B implementation is complete. Slice 3C has not started.
+3A and 3B are backend parts with separate implementation plans and tests. 3A defines the calendar-classification provider boundary and 3B supplies its holiday/closure implementation. 3C depended on both backend parts and the separately approved DS-008 mock amendment. All three plans are approved and their scoped implementation is complete.
 
 ## Shared approved behavior
 
@@ -25,7 +25,7 @@
 - A missing Romanian translation does not invalidate a valid holiday import or change its classification. Prefer a backend Romanian label when mapped; otherwise return the original provider name as the display-name fallback.
 - DS-008 remains the UI source. Preserve its roster workspace, shift drawer, five shift sections, fixed times, Romanian labels, weekend/holiday appearance, and approved tokens. Closure styling is distinct. Do not work on DS-010.
 
-## Coordinated proposals — present once for all three plans
+## Approved initial proposals — historical record for all three plans
 
 **PROPOSAL: supersede**
 
@@ -52,25 +52,40 @@
 - **Impact:** `docs/agents/CONTRACTS.md`, `docs/API.md`, holiday client/cache/service and migrations, backend tests, and DS-008 API/types and Playwright coverage.
 - **If approved:** Create C-012 as the provided repository contract’s external-source dependency entry.
 
-**DS-008 mock amendment proposal:** Add closure-period management to the existing shift-configuration drawer and distinct closure styling in the calendar, as detailed in 3C. The mock remains unmodified until the coordinating plan is approved; the revised mock must be approved separately before frontend implementation.
+**DS-008 mock amendment (approved 2026-12-12):** Add closure-period management to the existing shift-configuration drawer and distinct closure styling in the calendar, as detailed in 3C. The owner approved the roster-planning workspace and shift-configuration drawer; the design registry records the approved mock used by the implementation.
 
 ## Knowledge used
 
-- **D-010 and D-048:** historical, superseded decisions for shift patterns and substitution context.
-- **D-055:** outdated on mandatory staffing counts and the Brancardier fallback; D-058 proposes replacing it.
+- **D-010, D-048, D-055 and D-058:** historical, superseded decisions for shift patterns, staffing and substitution context; D-060 is current.
+- **D-059:** historical roster-staffing amendment, superseded by D-060's shared Infirmier/Îngrijitor places.
 - **D-032, D-056, and D-037:** confirmed qualification requirements, fixed qualification catalogue, and employee role/qualification management.
 - **D-044:** existing working-hours rules remain applicable to manual normal shifts.
 - **D-045 and D-047:** confirmed screen inventory/responsive direction and visual identity.
 - **D-057:** approved shadcn/ui frontend foundation; no changes proposed.
-- **C-010:** approved current API contract; C-011 proposes its Slice 3 update.
+- **C-011 and C-013:** historical Slice 3 API contracts, superseded by C-014's shared care staffing contract.
+- **C-014:** current approved Slice 3 API contract.
+- **C-012:** approved Romanian public-holiday source and fallback behavior.
 - **Q-011:** partially answered for Head Nurse staffing configuration; unrelated permission questions remain open.
 - **PATTERN-006:** retain candidate status.
 - **Public-holiday source:** Nager.Date v4 documents the endpoint and national/public fields; its documented response `name` is English. Romanian label fallback follows this plan. The provider’s Romanian 2026/2027 national lists include Orthodox Good Friday, Easter Sunday/Monday, and Pentecost Sunday/Monday, matching Romanian Labour Code Article 139.
 
 ## Scope and verification
 
-3A does not implement roster generation, assignments, availability/leave screens, absence reporting, publication, exchanges, marketplace, emergency replacements, or DS-010. 3B does not implement the roster generator or a holiday-management screen. 3C implements only DS-008; it does not change the approved mock until the design gate is passed.
+3A does not implement roster generation, assignments, availability/leave screens, absence reporting, publication, exchanges, marketplace, emergency replacements, or DS-010. 3B does not implement the roster generator or a holiday-management screen. 3C implements only the separately approved DS-008 amendment; the mock does not authorize work on DS-010.
 
-Slice 3A ran the full PHPUnit suite, Pint, ledger lint and whitespace checks; its backend evidence is recorded in `docs/REQUIREMENTS.md`. Slice 3B ran the full feature PHPUnit suite, its separately configured Unit test file, Pint, ledger lint and whitespace checks; see the Slice 3B plan and `docs/REQUIREMENTS.md`. Slice 3C still requires its frontend, Playwright, screenshot and repository Definition of Done checks. Update `docs/REQUIREMENTS.md` only with actual code, named test, and browser evidence.
+Slice 3A ran the full PHPUnit suite, Pint, ledger lint and whitespace checks; its backend evidence is recorded in `docs/REQUIREMENTS.md`. Slice 3B ran the full feature PHPUnit suite, its separately configured Unit test file, Pint, ledger lint and whitespace checks; see the Slice 3B plan and `docs/REQUIREMENTS.md`. Slice 3C implementation, browser tests, screenshots, review, merge, CI, production migration and smoke checks are complete. PR #18 merged as `2d44b09bd8b12a987f134ccaec03cde816dbda3b`; main CI run `49341601102` passed.
+
+Automated production acceptance result: 3 passed, 1 failed, 0 skipped. The
+accepted manual Head Doctor verification is not counted as an automated pass.
+
+### Production acceptance · 2026-12-14
+
+- Employee acceptance passed.
+- Head Nurse acceptance passed, including the expanded Slice 3 configuration, calendar and endpoint checks.
+- Admin acceptance passed.
+- The temporary Head Doctor account's automated acceptance failed at sign-in because its password was incorrect. The owner verified the Head Doctor role manually using an existing authorized account and explicitly accepts that manual verification. The automated test remains recorded as failed, not passed.
+- The four temporary acceptance accounts remain in production pending guarded cleanup; account cleanup is an operational follow-up and does not change the recorded test results.
+
+The owner accepts the manual Head Doctor verification for Slice 3 completion. This does not convert or erase the failed automated case.
 
 External references: [Nager.Date v4 API documentation](https://github.com/nager/Nager.Date/blob/main/doc/examples/rest-api.md), [Nager’s Romanian public-holiday list](https://nagerholidays.com/ro/publicholiday/romania), and [Romanian Labour Code](https://reges.inspectiamuncii.ro/informatii-utile/codul-muncii/).
