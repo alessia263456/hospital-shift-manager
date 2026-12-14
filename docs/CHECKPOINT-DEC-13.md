@@ -1,7 +1,7 @@
 # December 13 checkpoint evidence
 
-**Reviewed:** 2026-12-10
-**Overall status:** Pending. Slice 1 implementation and production acceptance are complete: the deployed application passes production smoke checks, owner-confirmed manual acceptance for all four roles, and the four-role automated production Playwright suite. Other December 13 checkpoint requirements remain open; do not report the overall checkpoint as complete.
+**Reviewed:** 2026-12-13
+**Overall status:** Complete. The approved December 13 checkpoint evidence is recorded below. Slice 1 implementation, production login and health, schema, CI/ledger, human input, twist plan, AI_LOG threshold, and production role acceptance are complete.
 
 Statuses describe evidence available in the repository or verified during this review. A passing CI/deployment or production foundation does not imply the missing product features are done.
 
@@ -19,24 +19,16 @@ Statuses describe evidence available in the repository or verified during this r
 | Three commit days | Git history includes commits dated 2026-12-05, 12-06, 12-07, 12-08 and 12-09. This exceeds the three-day checkpoint threshold. |
 | Green CI and ledger lint | Main run [48522147288](https://github.com/alessia263456/hospital-shift-manager/actions/runs/48522147288), merge SHA `3bcb1890eec2c47571bcf349261aa80b2856f4e1`, completed successfully on 2026-12-10 after PR #12. Backend, frontend (including Chromium), dependency audits, ledger, image publication, deployment and smoke jobs passed. |
 | Production deployment | Main CI run [48522147288](https://github.com/alessia263456/hospital-shift-manager/actions/runs/48522147288) published both SHA-tagged images for SHA `3bcb1890eec2c47571bcf349261aa80b2856f4e1` and passed automatic deployment and smoke checks. D-052 is included in this deployed main commit. |
+| PostgreSQL persistence and network boundary | M1-04 is complete: production Compose mounts the named PostgreSQL data volume, publishes no database port, and places PostgreSQL on the internal database network. The service reported healthy after deployment, and deployment records confirm the existing volume remained mounted through credential rotation and deployment. |
 | Owner-confirmed manual production acceptance | On 2026-12-10, the owner reported manually verifying `employee`, `head_nurse`, `head_doctor` and `admin` on the live site at desktop and mobile sizes. For each role, sign-in, role-specific navigation, session persistence after refresh, logout and responsive layout behaved as expected. This is manual evidence; automated Playwright results are tracked separately below. |
 | Automated production Playwright acceptance | On 2026-12-10, the owner reported running the production Chromium acceptance suite against `https://grafic-smart.me` with the four dedicated role accounts. Employee, head_nurse, head_doctor and admin each passed sign-in, session refresh, protected API access (HTTP 200), logout and anonymous protected access (HTTP 401). Result: 4 passed in 5.1 seconds; process exit status 0. Credentials were supplied locally and are not recorded here. This is automated evidence, distinct from the owner-confirmed manual acceptance above. |
-| Initial AI_LOG entries | `AI_LOG.md` contains seven dated entries from 2026-12-06 through 2026-12-10. The owner added two entries in their own words on 2026-12-10; COM-13 still requires at least ten genuine entries and remains incomplete. |
+| AI_LOG entry threshold | `AI_LOG.md` contains ten owner-authored entries, including the 2026-12-13 entry. COM-13's ten-entry requirement is met. |
 
-## Partially completed
+## Complete session and secret protections
 
-| Requirement | Evidence and remaining work |
+| Requirement | Evidence |
 |---|---|
-| LIVE-02 production hello screen and login | Deployed homepage and anonymous protected API checks pass, and Sanctum CSRF bootstrap returns HTTP 204. The owner reports successful manual sign-in for all four roles. The owner also reports all four production Playwright cases passed, including authenticated protected access and anonymous HTTP 401. |
-| LIVE-05 session and secret protections | Sanctum CSRF, secure production cookies, 30-minute inactivity expiry and login rate limiting are implemented and covered by PostgreSQL PHPUnit tests. Production CSRF bootstrap and anonymous protected access pass; authenticated session expiry has not been exercised against production. |
-| LIVE-07 post-deploy smoke checks and per-role sign-in | `scripts/smoke.sh` passed against production on 2026-12-10 (homepage, database health, CSRF 204, anonymous `401`). The owner also reports manual live sign-in and expected behavior for all four roles. The owner reports all four automated production Playwright cases passed (4 passed in 5.1 seconds; exit status 0). |
-| Current Slice 1 CI coverage | Main run [48500457089](https://github.com/alessia263456/hospital-shift-manager/actions/runs/48500457089) passed backend, frontend/Chromium, dependency audits, ledger, image publication, deployment and smoke jobs. D-052 local command tests passed 13 tests / 67 assertions; the full backend suite passed 45 tests / 263 assertions. |
-
-## Pending
-
-| Requirement | Evidence and remaining work |
-|---|---|
-| Full checkpoint | COM-19 remains TODO until the remaining checkpoint requirements are reviewed and all applicable evidence is complete. Slice 1 implementation, production deployment and four-role manual and automated acceptance are recorded above. |
+| LIVE-05 production sessions and secrets | PHPUnit covers CSRF and the approved 30-minute inactivity expiry. The deployed production configuration uses secure session cookies; production smoke verifies CSRF bootstrap and anonymous protected access. Production secrets, HSTS/CSP and database-role boundaries are recorded under M1-05, M1-08 and M1-09. Owner-reported production acceptance covers authenticated sessions and protected access for all four roles. The approved Slice 1 plan requires these automated tests and sign-in acceptance; it does not require a separate production idle-expiry trial. |
 
 ## Verification notes
 

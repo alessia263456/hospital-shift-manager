@@ -51,3 +51,9 @@ Unealta: Codex (comanda: /build).
 Ce am cerut (pe scurt): Ajustări de interfață conform mock-urilor aprobate pentru meniul lateral, login și ecranul Personal.
 Ce am primit: Meniu lateral cu pictograme clare și poziție fixă, ilustrație de login extinsă până la ziua 30, eliminarea intrării redundante pentru atribuții suplimentare din meniul Admin, editor în masă cu salvare atomică pentru cele două atribuții fixe și filtru după profesie combinat cu căutarea după nume și e-mail.
 Ce am făcut cu ea: Am inspectat interfața local și am cerut îmbunătățirea indicației pentru selectarea angajatului în editorul de atribuții suplimentare.
+
+## 2026-12-13 · Includerea shadcn/ci în proiect
+Unealta: Codex (prompt liber).
+Ce am cerut (pe scurt): Includerea librăriei shadcn/ci pentru frontend, fără modificări la ecranele existente
+Ce am primit: Un plan de integrare care păstrează designul existent, variabilele CSS și mecanismul de light/dark mode.
+Ce am făcut cu ea: Am aprobat planul, dar am cerut suplimentar realizarea capturilor de ecran înainte și după integrare. Am verificat manual că ecranele existente au rămas neschimbate după integrare.

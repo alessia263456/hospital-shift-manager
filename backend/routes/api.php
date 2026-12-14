@@ -3,9 +3,12 @@
 use App\Http\Controllers\EmployeeContractController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\EmployeeQualificationAssignmentController;
+use App\Http\Controllers\HospitalClosurePeriodController;
 use App\Http\Controllers\ProfessionalRoleController;
 use App\Http\Controllers\QualificationController;
 use App\Http\Controllers\SessionAuthController;
+use App\Http\Controllers\ShiftDefinitionController;
+use App\Http\Controllers\ShiftOccurrenceController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('auth:sanctum')->get('/user', [SessionAuthController::class, 'currentUser']);
@@ -18,4 +21,13 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::patch('/employee-qualifications', [EmployeeQualificationAssignmentController::class, 'update']);
     Route::get('/qualifications', [QualificationController::class, 'index']);
     Route::get('/professional-roles', [ProfessionalRoleController::class, 'index']);
+    Route::get('/shift-definitions', [ShiftDefinitionController::class, 'index']);
+    Route::put('/shift-definitions', [ShiftDefinitionController::class, 'update']);
+    Route::get('/shifts', [ShiftOccurrenceController::class, 'index']);
+    Route::post('/shifts', [ShiftOccurrenceController::class, 'store']);
+    Route::patch('/shifts/{shift}', [ShiftOccurrenceController::class, 'update']);
+    Route::get('/hospital-closure-periods', [HospitalClosurePeriodController::class, 'index']);
+    Route::post('/hospital-closure-periods', [HospitalClosurePeriodController::class, 'store']);
+    Route::patch('/hospital-closure-periods/{hospitalClosurePeriod}', [HospitalClosurePeriodController::class, 'update']);
+    Route::delete('/hospital-closure-periods/{hospitalClosurePeriod}', [HospitalClosurePeriodController::class, 'destroy']);
 });

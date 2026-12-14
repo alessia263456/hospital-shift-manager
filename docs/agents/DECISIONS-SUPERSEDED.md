@@ -14,6 +14,10 @@
 - D-048 · Configurable versioned multi-role shift staffing and conditional substitution · _superseded-by D-055_
 - D-050 · Porter and registrar contracted weekly hours · _superseded-by D-055_
 - D-031 · Admin maintains the shared qualification list · _superseded-by D-056_
+- D-055 · Brancardier professional role naming · _superseded-by D-058_
+- D-032 · Head Nurse maintains shift qualification requirements · _superseded-by D-059_
+- D-058 · Configurable shift staffing and hospital closure periods · _superseded-by D-059_
+- D-059 · Exclude Head Doctor from roster staffing and use employee substitute qualifications · _superseded-by D-060_
 
 ---
 
@@ -67,4 +71,37 @@
 - **Rule:** The `admin` application role may maintain the shared department qualification list used by employee qualification records and shift qualification requirements. This decision does not determine who maintains the qualifications required by individual shifts.
 - **Why:** The project owner selected Admin to maintain the shared qualification list, extending the existing Admin permission to maintain employee qualification records (D-030).
 - **Evidence:** Project owner's answer A to question 99 on 2026-12-08.
+- **Source:** user · confidence high
+
+## D-055 · Brancardier professional role naming
+- **Status:** superseded-by D-058
+- **Date:** 2026-12-11
+- **Confirmed:** 2026-12-11
+- **Rule:** Use `Brancardier` as the current professional-role name for the role previously called porter. This is a naming update only: keep the weekday shift 1 staffing place, the two-nurse-aide/care-worker fallback when that place is unfilled, and the 40-hour weekly contract. Contract hours remain separate from D-044's 48-hour scheduled-work limit. All other staffing, substitution, scheduling and payroll behavior in D-010, D-048 and D-050 remains unchanged. Current product data and documentation use `Brancardier`; superseded entries remain as historical records.
+- **Why:** The project owner requested consistent current terminology and confirmed the existing role should be renamed without changing staffing or contract behavior.
+- **Evidence:** Project owner's explicit approval of the D-055/C-010 naming change on 2026-12-11; the December roster already uses `Brancardier`.
+- **Source:** user · confidence high
+
+## D-032 · Head Nurse maintains shift qualification requirements
+- **Status:** superseded-by D-059
+- **Date:** 2026-12-08
+- **Rule:** The `head_nurse` application role may maintain the qualification requirements for individual shifts using the fixed shared qualification catalogue under D-056.
+- **Why:** The project owner selected the Head Nurse for this permission, which is tied to operational roster management.
+- **Evidence:** Project owner's answer A to question 100 on 2026-12-08.
+- **Source:** user · confidence high
+
+## D-058 · Configurable shift staffing and hospital closure periods
+- **Status:** superseded-by D-059
+- **Date:** 2026-12-13
+- **Rule:** Keep the five D-010 shift patterns, categories and times fixed as defaults. The Head Nurse may configure nonnegative staffing counts for existing professional roles and per-shift qualification requirements, using only existing roles and the fixed qualification catalogue. Head Nurse and Registrar counts are limited to zero or one; zero creates no staffing place. Configuration versions apply from the first day of the next month. Repeated saves for that effective month use the latest version for new and affected draft occurrences, update those drafts atomically, and preserve matching place identities where possible. Published occurrences and occurrences outside the affected configuration period remain unchanged. Preserve the approved Head Nurse and Registrar substitution rule: recorded unavailability is required, the matching substitute qualification is required, an unassigned place alone does not activate substitution, and no eligible substitute means a staffing shortage. A zero configured count creates no place to substitute. For any configured Brancardier place whose assigned employee has recorded `Concediu`, remove that affected Brancardier place and replace it with one additional Infirmier/Îngrijitor place, preserving the original configured Infirmier/Îngrijitor count. Do not retain the affected Brancardier place, trigger fallback for a merely unassigned place, or trigger it when the configured Brancardier count is zero. Do not create a general two-Infirmier minimum, maximum Brancardier count, new role, qualification, assignment type, or assignment workflow. Preserve the Brancardier role name and 40-hour contract. Hospital closure periods use inclusive start/end dates, allow multiple non-overlapping periods per year, and are separate from shift definitions. Closure has priority over public holiday, weekend and weekday classification for automatic generation; future automatic generation must skip closure dates. The Head Nurse may manually create ordinary shifts during closure periods using the underlying date pattern and existing working-hours rules. Cleaning and administrative work are ordinary shifts. When a closure period is created or edited and intersects existing shift occurrences, warn the Head Nurse; do not automatically delete, change, or reclassify those occurrences or their staffing requirements.
+- **Why:** The owner approved the Slice 3 configuration, substitution, fallback, closure, and versioning rules on 2026-12-13.
+- **Evidence:** Project owner's explicit Slice 3 clarifications and approval on 2026-12-13.
+- **Source:** user · confidence high
+
+## D-059 · Exclude Head Doctor from roster staffing and use employee substitute qualifications
+- **Status:** superseded-by D-060
+- **Date:** 2026-12-13
+- **Rule:** Preserve D-058's shift patterns, staffing versioning, substitution, fallback and closure rules. `medic-sef` is never a roster participant: exclude those employees from roster rows, omit that role from shift configuration controls and reject any positive staffing count for it. Keep zero-count historical placeholders and published occurrence history. The fixed `head_nurse_substitute` and `registrar_substitute` qualifications belong to employee records and determine eligibility only when approved recorded unavailability activates substitution. Do not configure these qualifications as general per-shift requirements; new configuration versions carry empty qualification requirements.
+- **Why:** The project owner clarified that the Head Doctor never participates in shift planning and that substitute qualifications should not be shift-level checkboxes.
+- **Evidence:** Project owner's explicit approval of the amendment proposal on 2026-12-13.
 - **Source:** user · confidence high

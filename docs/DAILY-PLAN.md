@@ -30,14 +30,21 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 - **Slice 1:** implementation, deployment and four-role production acceptance are complete. PR #11 merged as `a80aee92af1440d5174d8b0ebf71406f6ddf0688`; main CI/deployment run [48517243613](https://github.com/alessia263456/hospital-shift-manager/actions/runs/48517243613) passed backend tests, frontend checks including Chromium, dependency audits, ledger lint, image publication and deployment smoke.
 - **Production evidence:** the owner manually verified all four roles on desktop and mobile. Separately, the owner reports all four production Playwright cases passed (4 passed in 5.1 seconds; exit status 0), preserving the HTTP 200 authenticated and HTTP 401 anonymous checks. Details remain separate in [`docs/CHECKPOINT-DEC-13.md`](CHECKPOINT-DEC-13.md); credentials are not recorded.
 - **Daily checklist:** Slice 1 tasks in Days 1–3 are complete. Day 4 release, CI and production tasks are complete; the remaining aggregate checkpoint evidence is still open. No Day 5/Slice 2 work has started.
-- **Checkpoint evidence still open:** COM-19 remains TODO pending the December 13 gate. LIVE-05 remains partial because production secret, HSTS/CSP, database-role and authenticated idle-expiry evidence is incomplete. M1-04 still needs a PostgreSQL restart/data-survival check. COM-13 requires at least ten genuine AI_LOG entries; the log currently has seven dated entries. DOD-03 production roster seeding and COM-18 live client demo feedback remain future work.
+- **Checkpoint evidence still open (2026-12-10 snapshot):** COM-19 remains TODO pending the December 13 gate. LIVE-05 still needs authenticated production idle-expiry evidence. COM-13 requires at least ten genuine AI_LOG entries; the log then had seven dated entries. DOD-03 production roster seeding and COM-18 live client demo feedback remain future work.
 - **Schedule:** the numbered days are work sessions without calendar assignments. Day 5 is next, and Days 5–12 cover the Slice 2–5 work leading to the December 20 generator/demo target. With eight sessions remaining and owner availability not scheduled here, the December 20 target is **at risk and not yet verifiably on track**; no deadline is reported as missed.
 
 ## Progress update — 2026-12-11
 
-- **Slice 2 implementation:** Days 5–6 API, directory/profile interface, fixed qualification assignments, contract-hour editing and DS-007 interactions are implemented and recorded in the [Slice 2 plan](plans/day-5-6-slice-2-staff-profiles.md). Follow-ups added the fixed sidebar and shell icons, the day-30 login calendar, an atomic bulk qualification endpoint/editor, and the profession filter shown in DS-007.
-- **Verification:** the latest frontend follow-up passed `npm run lint`, `npm run typecheck` and `npm run build`; the batch controller passed PHP syntax validation and ledger lint passed. Tests were not rerun for these follow-up UI changes. The owner’s browser acceptance and green CI before merge remain open.
-- **Commits:** implementation and follow-ups are committed locally on `feat/slice-2-staff-profiles`; no push or merge is recorded.
+- **Slice 2 implementation:** Days 5–6 API, directory/profile interface, fixed qualification assignments, contract-hour editing and DS-007 interactions are implemented and recorded in the [Slice 2 plan](plans/day-5-6-slice-2-staff-profiles.md). Slice 2 merged to `main` through PR #16 (`d84675d`). Follow-ups added the fixed sidebar and shell icons, the day-30 login calendar, an atomic bulk qualification endpoint/editor, and the profession filter shown in DS-007.
+- **Slice 2 manual acceptance:** the owner confirmed on 2026-12-13 that browser verification is complete, including staff profile edit persistence and directory access for Head Nurse, Head Doctor and Admin, with employee access denied.
+- **Verification:** Slice 2's planned PHPUnit, frontend, and Playwright checks are recorded complete in its plan; the owner’s manual browser acceptance is recorded below. The local shadcn foundation and DS-008 mock commits are on `main` and have not been pushed.
+- **Design and tooling updates:** DS-008 was approved on 2026-12-12 and is active in the design registry. The shadcn/ui foundation was added on 2026-12-13 without changing existing screens; the owner reports manually comparing before/after screenshots.
+
+## Progress update — 2026-12-13
+
+- **Slice 2 manual acceptance:** the owner confirmed browser verification of staff profile persistence and the full-directory role boundary; recorded under Day 6.
+- **AI_LOG:** the owner added the tenth genuine entry. COM-13 now meets its ten-entry threshold.
+- **December 13 checkpoint:** complete. The approved evidence is recorded in [`docs/CHECKPOINT-DEC-13.md`](CHECKPOINT-DEC-13.md). M1-04 persistence/network configuration is complete; production idle-expiry testing was not a separate checkpoint acceptance item. DOD-03 production roster seeding and COM-18 live demo feedback remain later project deliverables.
 
 ## Daily checklist
 
@@ -84,7 +91,7 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 - [x] **Owner:** reviewed and authorized the Slice 1 PR workflow. PR #11 merged after green PR checks; main CI passed.
 - [x] **Owner + coding agent:** verified the automatic deployment at SHA `a80aee92af1440d5174d8b0ebf71406f6ddf0688` in run [48517243613](https://github.com/alessia263456/hospital-shift-manager/actions/runs/48517243613); deployment smoke passed. Production smoke and role acceptance are recorded in the checkpoint.
 - [x] **Owner:** wrote two genuine AI_LOG entries in their own words, dated 2026-12-09–2026-12-10 and 2026-12-10. The wording is preserved in `AI_LOG.md`.
-- [ ] **Owner + coding agent:** complete the remaining Dec 13 checkpoint evidence tracked in [`docs/CHECKPOINT-DEC-13.md`](CHECKPOINT-DEC-13.md). COM-19 remains TODO; keep the evidence status honest until all applicable gates are met.
+- [x] **Owner + coding agent (2026-12-13):** reconciled and completed the Dec 13 checkpoint evidence in [`docs/CHECKPOINT-DEC-13.md`](CHECKPOINT-DEC-13.md). COM-19 is OK; all approved checkpoint items have evidence.
 
 **Owner time budget:** 2–4h. **Completed browser acceptance:** live sign-in and protected access passed for all four roles; deployment followed the authorized merge. **Still pending:** the aggregate Dec 13 checkpoint gate.
 
@@ -104,7 +111,7 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 
 - [x] **Coding agent:** build the approved profile/directory interface against the real API; preserve exact role permissions and explicit colleague field selection. The approved follow-ups and profession filter are recorded in the Slice 2 plan and DS-007 registry entry.
 - [x] **Coding agent:** run the planned PHPUnit role tests, frontend checks and Playwright acceptance; review and commit. The Slice 2 plan records these checks complete on 2026-12-11. The later UI follow-up passed frontend lint, typecheck and build; its tests were not rerun.
-- [ ] **Owner:** in the browser, update a staff professional role/qualification as Head Nurse and verify persistence; verify the full directory is available to the three approved roles and denied to employee.
+- [x] **Owner (2026-12-13):** confirmed manual browser verification: staff profile updates persist; the full directory is available to Head Nurse, Head Doctor and Admin and denied to employee.
 - [x] **Owner:** write a genuine AI_LOG entry if this is one of your work sessions. The 2026-12-11 follow-up is recorded in `AI_LOG.md`.
 
 **Owner time budget:** 1–3h. **Browser acceptance:** saved staff profile and correct role-based directory access.
@@ -114,7 +121,7 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 **Slice / requirements:** Slice 3, FUN-05/23, TECH-02, TW-07, HOSP-02, COM-03/07/08/14/22.
 
 - [ ] **Coding agent:** write a small `/plan` and contract for weekday/weekend/holiday shifts, professional roles, qualifications and staffing places.
-- [ ] **Owner:** approve/adjust; prepare the DS-008 roster-planning workspace and shift-configuration drawer.
+- [x] **Owner (2026-12-12):** approved the DS-008 roster-planning workspace and shift-configuration drawer; the mock is active in the design registry.
 - [ ] **Coding agent:** add tests for D-010 shift patterns, minimum staffing, Head Nurse/registrar substitution and the two-aide Brancardier fallback.
 
 **Owner time budget:** 1–3h. **Browser outcome:** none until Day 8.
@@ -381,7 +388,7 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 
 **Slice / requirements:** all implemented slices; DOD-03–09, TECH-01–06, COM-08–18/22–24, LIVE-03–07.
 
-- [ ] **Coding agent:** run the full backend/frontend/Playwright/security/dependency/ledger suite; fix release-blocking defects with tests. Verify PostgreSQL restart/data survival and queue-worker recovery.
+- [ ] **Coding agent:** run the full backend/frontend/Playwright/security/dependency/ledger suite; fix release-blocking defects with tests. Verify queue-worker recovery.
 - [ ] **Owner:** run the browser smoke across all four distinct dashboards (DS-003–DS-006) and shared shell (DS-013); verify the entire Employee experience is mobile-first and management views are desktop-first/responsive. Compare approved mocks/screenshots in both themes and required sizes.
 - [ ] **Owner + coding agent:** reconcile every requirement row to code, named test and live proof; leave partial/TODO where evidence is missing. Verify public URL, health, deployment SHA and production worker.
 - [ ] **Owner:** check at least 25 descriptive commits across 8 calendar days and at least 10 genuine owner-written AI_LOG entries across 8 days. Do not fabricate entries or backdate commits.

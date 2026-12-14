@@ -35,7 +35,6 @@
 - D-029 · Head Nurse records reported absences
 - D-030 · Admin maintains employee qualification records
 - D-056 · Fixed department qualification catalogue
-- D-032 · Head Nurse maintains shift qualification requirements
 - D-033 · Head Nurse, Head Doctor and Admin view employee directory
 - D-034 · Admin resets Head Nurse and Head Doctor passwords
 - D-035 · Server administrator resets Admin passwords
@@ -56,7 +55,8 @@
 - D-052 · Dedicated acceptance account provisioning commands
 - D-053 · Temporary exception for Laravel file-validation advisory metadata
 - D-054 · Admin maintains contracted weekly hours
-- D-055 · Brancardier professional role naming
+- D-057 · shadcn/ui as the frontend component foundation
+- D-060 · Shared Infirmier/Îngrijitor staffing places
 
 ## D-001 · Standalone frontend and REST backend
 - **Status:** approved
@@ -309,15 +309,6 @@
 - **Evidence:** Project owner's explicit approval of the fixed two-item catalogue replacing D-031 on 2026-12-11.
 - **Source:** user · confidence high
 
-## D-032 · Head Nurse maintains shift qualification requirements
-- **Status:** approved
-- **Date:** 2026-12-08
-- **Confirmed:** 2026-12-11
-- **Rule:** The `head_nurse` application role may maintain the qualification requirements for individual shifts using the fixed shared qualification catalogue under D-056.
-- **Why:** The project owner selected the Head Nurse for this permission, which is tied to operational roster management.
-- **Evidence:** Project owner's answer A to question 100 on 2026-12-08.
-- **Source:** user · confidence high
-
 ## D-033 · Head Nurse, Head Doctor and Admin view employee directory
 - **Status:** approved
 - **Date:** 2026-12-08
@@ -499,11 +490,20 @@
 - **Evidence:** Project owner's explicit approval of the combined Day 5/Day 6 Slice 2 plan on 2026-12-11.
 - **Source:** user · confidence high
 
-## D-055 · Brancardier professional role naming
+## D-057 · shadcn/ui as the frontend component foundation
 - **Status:** approved
-- **Date:** 2026-12-11
-- **Confirmed:** 2026-12-11
-- **Rule:** Use `Brancardier` as the current professional-role name for the role previously called porter. This is a naming update only: keep the weekday shift 1 staffing place, the two-nurse-aide/care-worker fallback when that place is unfilled, and the 40-hour weekly contract. Contract hours remain separate from D-044's 48-hour scheduled-work limit. All other staffing, substitution, scheduling and payroll behavior in D-010, D-048 and D-050 remains unchanged. Current product data and documentation use `Brancardier`; superseded entries remain as historical records.
-- **Why:** The project owner requested consistent current terminology and confirmed the existing role should be renamed without changing staffing or contract behavior.
-- **Evidence:** Project owner's explicit approval of the D-055/C-010 naming change on 2026-12-11; the December roster already uses `Brancardier`.
+- **Date:** 2026-12-13
+- **Confirmed:** 2026-12-13
+- **Rule:** Use shadcn/ui as the source for future shared frontend components. Initialize it using the official procedure for the existing React, Vite and Tailwind stack, and map its semantic theme variables to the approved tokens in `docs/design/DESIGN.md`. Add components individually when needed. Preserve existing screens and their behavior, keep the current theme configuration and global CSS reset behavior, and retain custom domain-specific interfaces such as shift scheduling and calendar visualization.
+- **Why:** Establish a reusable component foundation for future UI development while preserving the approved P47 design system and existing screens.
+- **Evidence:** Project owner's explicit approval of the shadcn/ui integration plan and constraints on 2026-12-13.
+- **Source:** user · confidence high
+
+## D-060 · Shared Infirmier/Îngrijitor staffing places
+- **Status:** approved
+- **Date:** 2026-12-13
+- **Confirmed:** 2026-12-13
+- **Rule:** Preserve D-059's roster exclusions, employee substitute qualifications, fixed shift patterns and staffing versioning. Each new shift definition uses one `Infirmier/Îngrijitor` staffing count, stored under the existing `ingrijitor` professional role code. An employee whose professional role is `infirmier` or `ingrijitor` is eligible for any place in that requirement. Keep those two employee professional roles distinct in the directory. Read existing positive counts for both roles as one sum in configuration; saving creates a new canonical version and does not rewrite published or historical occurrences. The Brancardier leave fallback adds one place to the shared requirement for new versions, while retaining historical role-specific behavior for old versions.
+- **Why:** The project owner clarified that Infirmier and Îngrijitor are interchangeable for shift planning and must appear as one option in staffing configuration.
+- **Evidence:** Project owner's explicit approval of the shared-count proposal on 2026-12-13.
 - **Source:** user · confidence high

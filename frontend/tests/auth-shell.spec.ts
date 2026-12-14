@@ -115,6 +115,8 @@ test('exposes loading and keyboard focus states on sign-in', async ({ page }) =>
     ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: { id: 1, name: 'Test', email: 'test@spital.ro', application_role: 'employee' } }) })
     : route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ message: 'Unauthenticated.' }) }))
   await page.goto('/')
+  await page.evaluate(() => { document.body.tabIndex = -1; document.body.focus() })
+  await expect.poll(() => page.evaluate(() => document.activeElement === document.body)).toBe(true)
   await page.keyboard.press('Tab')
   await expect(page.getByRole('button', { name: 'Schimbă tema' })).toBeFocused()
   await page.getByLabel('Adresă de e-mail').fill('test@spital.ro')

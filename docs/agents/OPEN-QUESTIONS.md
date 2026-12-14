@@ -26,6 +26,7 @@
 - Q-015 · Who must consent to a three-person chain and who receives warnings if an approved exchange later becomes invalid?
 - Q-016 · Who receives roster-publication notices, and what should each notice contain?
 - Q-017 · What real evidence and permission cover interviews, live trials and public release of exact shift patterns?
+- Q-018 · How should one Infirmier/Îngrijitor staffing count map to the existing role-specific API requirements? · _answered_
 
 ## Q-001 · What should proiect2 do and who will use it?
 - **Status:** answered 2026-12-05
@@ -125,6 +126,7 @@
 - **Project-owner answer to question 107 (2026-12-08):** Do not require a new employee to change the Admin-provided initial password at first sign-in (D-039; approved by the project owner on 2026-12-08).
 - **Project-owner answer to question 108 (2026-12-08):** A server administrator sets the first Head Doctor account's initial password and gives it directly to the Head Doctor (D-040; approved by the project owner on 2026-12-08).
 - **Project-owner answer (2026-12-11):** Only Admin may create or change employees’ contracted weekly hours (D-054; approved by the project owner on 2026-12-11).
+- **Project-owner answer (2026-12-13):** The Head Nurse may configure per-shift staffing counts, including zero places for any professional role; Head Nurse and Registrar counts are limited to zero or one (D-058). This answers only shift-staffing configuration authority.
 - **Still open:** Remaining password-reset procedures, excluding confirmed next-sign-in behavior in D-036 and D-039; further employee-management permissions. Do not infer permissions from role titles.
 
 ## Q-012 · What deadline and expiry behavior apply to Head Nurse shift-change approvals?
@@ -175,6 +177,13 @@
 - **Interview-consent clarification:** The project owner confirms that all four interviewees' consent included using the identifying details in their interview records in the project; this was covered by the existing agreement but omitted from the original metadata (clarified 2026-12-07).
 - **Project-owner confirmation (2026-12-08):** Permission to use the anonymized December roster on the live application is confirmed, and the roster is sufficiently anonymized. No further roster-permission or anonymization clarification is required at this stage.
 - **Project-owner delivery plan (2026-12-08):** Live swap trials with at least five employees or colleagues in role and Head Doctor validation of implemented rules are planned. Keep both pending until the actions are completed and evidence is recorded.
+
+## Q-018 · How should one Infirmier/Îngrijitor staffing count map to the existing role-specific API requirements?
+- **Status:** answered 2026-12-13
+- **Answer:** Use one shared count and let either professional role fill each place. Keep employee roles distinct, store new shared requirements under `ingrijitor`, combine existing counts for editing, and preserve historical occurrences (D-060, C-014).
+- **Project-owner direction (2026-12-13):** Infirmier and Îngrijitor are interchangeable for shift planning; show one `Infirmier/Îngrijitor` control in staffing configuration, rather than two options.
+- **Blocks:** —
+- **Who answers:** Project owner
 
 ## Interview checkpoint
 

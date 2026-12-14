@@ -25,7 +25,7 @@
 
 **Employee (`employee`)** — The standard hospital staff application role; corresponds to P47's Employee role.
 
-**Head Nurse (`head_nurse`)** — Corresponds to P47's Shift Lead and also fulfills P47's operational manager responsibilities: generate, edit and publish the roster; assign and change employee professional roles and qualifications; maintain qualification requirements for individual shifts; view the full employee directory; approve shift changes; manage emergency replacement chains; and export payroll (D-032, D-033, D-037).
+**Head Nurse (`head_nurse`)** — Corresponds to P47's Shift Lead and also fulfills P47's operational manager responsibilities: generate, edit and publish the roster; assign and change employee professional roles and qualifications; view the full employee directory; approve shift changes; manage emergency replacement chains; and export payroll (D-033, D-037, D-059).
 
 **Head Doctor (`head_doctor`)** — Corresponds to P47's Manager for department oversight, roster and full employee-directory viewing, and payroll review and approval. The Head Doctor does not receive shift-approval permissions solely to match P47's generic Manager title; those operational approvals belong to the Head Nurse.
 

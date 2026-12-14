@@ -1,8 +1,76 @@
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:where(html[data-theme="dark"], html[data-theme="dark"] *));
+
+@theme inline {
+  --font-sans: var(--font-family);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --radius-sm: var(--radius-control);
+  --radius-md: var(--radius-control);
+  --radius-lg: var(--radius-card);
+  --radius-xl: var(--radius-dialog);
+  --radius-2xl: var(--radius-control);
+  --radius-3xl: var(--radius-card);
+  --radius-4xl: var(--radius-dialog);
+}
 
 :root {
   color-scheme: light;
+  --background: var(--color-background);
+  --foreground: var(--color-text-primary);
+  --card: var(--color-surface);
+  --card-foreground: var(--color-text-primary);
+  --popover: var(--color-surface-elevated);
+  --popover-foreground: var(--color-text-primary);
+  --primary: var(--color-accent-primary);
+  --primary-foreground: var(--color-accent-primary-text);
+  --secondary: var(--color-neutral);
+  --secondary-foreground: var(--color-text-primary);
+  --muted: var(--color-neutral);
+  --muted-foreground: var(--color-text-secondary);
+  --accent: var(--color-selection);
+  --accent-foreground: var(--color-text-primary);
+  --destructive: var(--color-roster-red);
+  --border: var(--color-border);
+  --input: var(--color-text-secondary);
+  --ring: var(--color-accent-primary);
+  --sidebar: var(--color-surface);
+  --sidebar-foreground: var(--color-text-primary);
+  --sidebar-primary: var(--color-accent-primary);
+  --sidebar-primary-foreground: var(--color-accent-primary-text);
+  --sidebar-accent: var(--color-selection);
+  --sidebar-accent-foreground: var(--color-text-primary);
+  --sidebar-border: var(--color-border);
+  --sidebar-ring: var(--color-accent-primary);
+  --radius: var(--radius-control);
   --color-background: #F5F8FC;
   --color-surface: #FFFFFF;
   --color-surface-elevated: #FFFFFF;
@@ -115,6 +183,7 @@ a { text-decoration: none; }
 .header-actions { display: flex; flex: 0 0 auto; align-items: center; gap: var(--space-2); }
 .account-avatar { border-radius: 50%; background: var(--color-neutral); font-weight: 600; }
 .account-menu { position: relative; }
+.account-menu[open] { z-index: 5; }
 .account-menu > summary { list-style: none; cursor: pointer; }
 .account-menu > summary::-webkit-details-marker { display: none; }
 .account-menu[open] > summary { background: var(--color-selection); color: var(--color-accent-primary); }
@@ -280,3 +349,95 @@ a { text-decoration: none; }
   .staff-dialog-footer .staff-button { flex: 1; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
+
+.roster-workspace { display: grid; min-width: 0; align-content: start; gap: var(--space-3); color: var(--color-text-primary); }
+.roster-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4); }
+.roster-heading h1 { margin: 0; font-size: var(--type-page-size); line-height: var(--type-page-line); font-weight: 700; }
+.roster-eyebrow { margin: 0 0 var(--space-1); color: var(--color-text-secondary); font-size: var(--type-caption-size); }
+.roster-calendar-shell { min-width: 0; overflow: hidden; border: thin solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); box-shadow: var(--shadow-elevated); }
+.roster-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3); border-bottom: thin solid var(--color-border); }
+.roster-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.roster-tools .staff-button { display: inline-flex; min-height: var(--target-touch); align-items: center; gap: var(--space-2); padding-inline: var(--space-3); white-space: nowrap; }
+.roster-tools .staff-button svg { width: var(--type-component-size); height: var(--type-component-size); flex-basis: var(--type-component-size); margin-inline-end: 0; }
+.roster-monthbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+.roster-monthbar h2 { min-width: 12ch; margin: 0 var(--space-2); font-size: var(--type-component-size); line-height: var(--type-component-line); font-weight: 600; text-align: center; text-transform: capitalize; }
+.roster-nav-button { display: grid; width: var(--target-touch); height: var(--target-touch); place-items: center; border: thin solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-text-primary); cursor: pointer; }
+.roster-nav-button:hover { background: var(--color-selection); }
+.roster-nav-button:focus-visible { outline: 2px solid var(--color-accent-primary); outline-offset: 2px; }
+.roster-today { margin-inline-start: var(--space-2); }
+.roster-state { display: grid; min-height: calc(var(--target-touch) * 3); place-content: center; justify-items: center; gap: var(--space-3); padding: var(--space-5); border: thin solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); text-align: center; }
+.roster-error { color: var(--color-text-primary); }
+.roster-calendar { min-width: 0; }
+.roster-grid-wrap { max-width: 100%; max-height: 68vh; overflow: auto; background: var(--color-surface); }
+.roster-grid { border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: var(--type-data-size); line-height: var(--type-data-line); }
+.roster-grid .roster-employee-col { width: 220px; }
+.roster-grid .roster-day-col { width: 46px; }
+.roster-grid th, .roster-grid td { box-sizing: border-box; height: 48px; padding: var(--space-1); border-inline-end: thin solid color-mix(in srgb, var(--color-text-secondary) 18%, var(--color-surface)); border-bottom: thin solid color-mix(in srgb, var(--color-text-secondary) 18%, var(--color-surface)); text-align: center; vertical-align: middle; }
+.roster-grid thead th { position: sticky; z-index: 2; top: 0; height: 64px; background: var(--color-surface); font-weight: 600; }
+.roster-grid thead th:first-child { z-index: 4; left: 0; padding-inline: var(--space-3); background: var(--color-selection); text-align: left; }
+.roster-grid thead th strong { display: block; font-size: var(--type-data-size); font-weight: 700; font-variant-numeric: tabular-nums; }
+.roster-grid .roster-weekday { display: block; color: var(--color-text-secondary); font-size: var(--type-caption-size); line-height: var(--type-caption-line); text-transform: capitalize; }
+.roster-day-markers { display: flex; justify-content: center; gap: 2px; height: var(--space-3); line-height: var(--space-3); }
+.roster-holiday-marker { color: var(--color-accent-primary); font-size: var(--type-caption-size); cursor: help; }
+.roster-closure-marker { display: inline-grid; width: 14px; height: 14px; place-items: center; border-radius: var(--radius-control); background: var(--color-accent-lilac); color: color-mix(in srgb, var(--color-text-primary) 65%, var(--color-accent-lilac)); cursor: help; }
+.roster-closure-marker svg { display: block; width: 14px; height: 14px; stroke: currentColor; stroke-width: 2; }
+.roster-holiday-marker:focus-visible, .roster-closure-marker:focus-visible { outline: 2px solid var(--color-accent-primary); outline-offset: 2px; }
+.roster-grid tbody th { position: sticky; z-index: 1; left: 0; padding-inline: var(--space-3); background: var(--color-surface); text-align: left; }
+.roster-grid tbody th strong, .roster-grid tbody th span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.roster-grid tbody th strong { font-weight: 600; }
+.roster-grid tbody th span { color: var(--color-text-secondary); font-size: var(--type-caption-size); font-weight: 400; }
+.roster-grid tbody td { background: var(--color-surface); }
+.roster-grid thead .roster-weekend, .roster-grid thead .roster-holiday { background: var(--color-selection); }
+.roster-grid tbody .roster-weekend, .roster-grid tbody .roster-holiday { background: color-mix(in srgb, var(--color-selection) 45%, var(--color-surface)); }
+.roster-grid thead .roster-closure { background: var(--color-accent-lilac); }
+.roster-grid tbody .roster-closure { background: color-mix(in srgb, var(--color-accent-lilac) 45%, var(--color-surface)); }
+.roster-grid tbody tr:hover th, .roster-grid tbody tr:hover td:not(.roster-weekend, .roster-holiday, .roster-closure) { background: color-mix(in srgb, var(--color-selection) 30%, var(--color-surface)); }
+.roster-shift { display: grid; gap: 2px; margin: 1px; padding: var(--space-1); border-radius: var(--radius-control); background: var(--color-roster-blue); color: var(--color-text-on-roster); }
+.roster-weekday_afternoon, .roster-weekend_morning { background: var(--color-roster-green); }
+.roster-weekday_night, .roster-weekend_night { background: var(--color-roster-red); }
+.roster-shift small { font-size: var(--type-caption-size); }
+.roster-shift-segments { display: flex; gap: 0; overflow: hidden; border-radius: var(--radius-control); }
+.roster-shift-segments i { flex: 2; padding: 0 var(--space-1); background: var(--color-roster-blue); font-size: var(--type-caption-size); font-style: normal; }
+.roster-shift-segments i + i { flex: 1; background: var(--color-roster-green); }
+.roster-dialog { display: flex; max-width: 54rem; flex-direction: column; overflow: hidden; }
+.roster-dialog > .staff-dialog-header, .roster-dialog-alert, .roster-dialog-status { flex: 0 0 auto; }
+.roster-dialog form:has(.roster-definition) { display: flex; min-height: 0; flex: 1 1 auto; flex-direction: column; overflow: hidden; }
+.roster-dialog form:has(.roster-definition) > .roster-dialog-body { min-height: 0; flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; }
+.roster-dialog form:has(.roster-definition) > .staff-dialog-footer { flex: 0 0 auto; background: var(--color-surface-elevated); }
+.roster-dialog-alert, .roster-dialog-status { margin: var(--space-4) var(--space-5) 0; padding: var(--space-3); border-radius: var(--radius-control); background: var(--color-selection); }
+.roster-dialog-alert { border: thin solid var(--color-text-secondary); }
+.roster-dialog-status { background: var(--color-accent-lilac); }
+.roster-dialog-body { display: grid; gap: var(--space-4); padding: var(--space-4) var(--space-5); }
+.roster-definition { display: grid; gap: var(--space-2); min-width: 0; padding: var(--space-3); border: thin solid var(--color-border); border-radius: var(--radius-control); }
+.roster-definition legend { padding-inline: var(--space-2); font-weight: 600; }
+.roster-requirement { display: grid; width: min(100%, 24rem); grid-template-columns: minmax(0, 1fr) 5rem; align-items: center; column-gap: var(--space-2); }
+.roster-requirement label { display: contents; }
+.roster-dialog-body > label { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.roster-dialog-body:has(input[placeholder="dd/mm/yyyy"]) { justify-items: start; }
+.roster-dialog-body:has(input[placeholder="dd/mm/yyyy"]) > label { display: grid; width: min(100%, 26rem); grid-template-columns: minmax(0, 1fr) 12rem; align-items: center; column-gap: var(--space-3); }
+.roster-requirement input { width: 5rem; min-height: var(--target-touch); padding: var(--space-2); border: thin solid var(--color-text-secondary); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-text-primary); }
+.roster-dialog-body input { width: 10rem; min-height: calc(var(--target-touch) + var(--space-1)); padding: var(--space-2); border: thin solid var(--color-text-secondary); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-text-primary); font-size: var(--type-body-size); font-weight: 600; }
+.roster-date-field { position: relative; display: flex; width: 12rem; align-items: center; }
+.roster-date-field > input[type="text"] { width: 100%; padding-inline-end: calc(var(--target-touch) + var(--space-2)); }
+.roster-date-picker-button { position: absolute; inset-inline-end: var(--space-1); display: grid; width: var(--target-touch); height: var(--target-touch); place-items: center; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--color-text-secondary); cursor: pointer; }
+.roster-date-picker-button:hover { background: var(--color-selection); color: var(--color-text-primary); }
+.roster-native-date-picker { position: fixed; z-index: -1; width: 1px !important; height: 1px !important; padding: 0 !important; border: 0 !important; opacity: 0; pointer-events: none; }
+.roster-requirement > span { color: var(--color-text-secondary); font-size: var(--type-caption-size); }
+.roster-closure-list { display: grid; gap: var(--space-2); margin: 0; padding: 0 var(--space-5) var(--space-4); list-style: none; }
+.roster-closure-list li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2); border-radius: var(--radius-control); background: var(--color-neutral); }
+.roster-closure-list li span { flex: 1; }
+@media (max-width: 639px) {
+  .roster-workspace { gap: var(--space-3); }
+  .roster-heading { align-items: flex-start; }
+  .roster-tools { width: 100%; }
+  .roster-tools .staff-button { flex: 1; }
+  .roster-grid { min-width: 880px; }
+  .roster-grid tbody td { height: var(--target-touch); }
+  .roster-grid thead th:first-child, .roster-grid tbody th { min-width: 148px; width: 148px; }
+  .roster-dialog-body { padding-inline: var(--space-3); }
+}
+
+[data-slot="button"] {
+  min-height: var(--target-touch);
+  border-radius: var(--radius-control);
+}

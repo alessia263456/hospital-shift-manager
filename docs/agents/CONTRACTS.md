@@ -18,7 +18,11 @@
 - C-007 · Hospital Shift Manager REST API with Admin-provided initial employee passwords · provided · _superseded-by C-008_
 - C-008 · Hospital Shift Manager REST API without forced first-sign-in password change · provided · _superseded-by C-009_
 - C-009 · Hospital Shift Manager API with versioned multi-role staffing · provided · _superseded-by C-010_
-- C-010 · Hospital Shift Manager API with Brancardier role naming · provided
+- C-010 · Hospital Shift Manager API with Brancardier role naming · provided · _superseded-by C-011_
+- C-011 · Hospital Shift Manager API with shift configuration, closures and calendar classification · provided · _superseded-by C-013_
+- C-013 · Hospital Shift Manager API with roster staffing exclusions · provided · _superseded-by C-014_
+- C-014 · Hospital Shift Manager API with shared care staffing · provided
+- C-012 · Nager.Date v4 Romanian public-holiday source · external
 
 ## Provided
 
@@ -143,7 +147,7 @@
 - **Source:** user · confidence high
 
 ### C-010 · Hospital Shift Manager API with Brancardier role naming
-- **Status:** approved
+- **Status:** superseded-by C-011
 - **Confirmed:** 2026-12-11
 - **Interface:** Laravel REST API under `/api`, using same-origin Sanctum session authentication.
 - **Consumers:** Standalone React frontend in `frontend/` and the Laravel API.
@@ -160,4 +164,57 @@
 - **Attendance and payroll:** Preserve numeric-code entry by signed-in employees (D-042–D-043), planned-versus-actual reporting and the printable report (D-021–D-022). Do not implement unresolved missed-clock-out behavior, attendance-code management, overtime or 12-hour payroll treatment beyond approved rules (Q-006, Q-013, Q-014).
 - **Status and errors:** Authentication and authorization follow the existing contract; unauthenticated requests return 401, forbidden actions 403, invalid fields 422 and scheduling conflicts 409. API responses expose only colleague fields approved for the requesting workflow.
 - **Evidence:** Project owner's approval of the C-009 update and Brancardier naming clarification on 2026-12-11; see D-055. The owner confirmed the all-or-nothing bulk employee-qualification endpoint on 2026-12-11.
+- **Source:** user · confidence high
+
+### C-011 · Hospital Shift Manager API with shift configuration, closures and calendar classification
+- **Status:** superseded-by C-013
+- **Interface:** Laravel REST API under `/api`, using same-origin Sanctum session authentication.
+- **Consumers:** React frontend in `frontend/` and the Laravel API.
+- **Shape:** `docs/API.md` records endpoint access, payloads, response fields, status codes and validation errors. Maintain handwritten TypeScript types and verify response structures with PHPUnit. Do not use OpenAPI generators, Swagger UI, generated API clients or additional contract tooling dependencies. Preserve C-010's unrelated approved API behavior unless this contract explicitly changes it.
+- **Authentication and authorization:** Only the `head_nurse` application role may read and update shift configuration, manage closure periods, and create or edit draft occurrences. Preserve exactly the four fixed application roles and their unrelated permissions under D-024 and Q-011.
+- **Shift definitions:** Keep the five weekday/weekend-holiday patterns, categories and times fixed. D-010 supplies initial counts, not hardcoded staffing logic. The Head Nurse may set nonnegative integer counts for existing professional roles and maintain per-shift qualification requirements using the fixed catalogue. Head Nurse and Registrar counts are limited to zero or one; zero creates no staffing place. Unknown roles or qualifications and invalid values return `422`.
+- **Versioning and occurrences:** A configuration save creates versions effective on the first day of the next month. Repeated saves for that effective month select the latest version. In one transaction, update affected draft occurrences, preserving matching place identities where possible. Published occurrences and occurrences outside the affected configuration period retain their version and staffing requirements. Prevent duplicate dated occurrences. Interpret overnight end dates in Europe/Bucharest.
+- **Occurrence endpoints:** `GET /api/shift-definitions` and `PUT /api/shift-definitions` read and atomically save all five definitions. `GET /api/shifts?month=YYYY-MM` returns occurrences, pinned versions, staffing requirements, numbered places and calendar metadata. `POST /api/shifts` is for manual normal shift creation and is allowed during closure periods; the server validates the selected fixed shift against the underlying weekday/weekend/public-holiday pattern. `PATCH /api/shifts/{id}` may change only the date and fixed shift code; the server selects requirements from saved configuration and rejects custom role/count/qualification/version/place data. Published occurrences cannot be edited.
+- **Substitution:** Preserve the approved Head Nurse and Registrar substitution conditions. Recorded unavailability, not an unassigned place, permits substitution; the substitute needs the corresponding existing qualification; missing eligible cover is a staffing shortage. Zero configured count means no designated place to substitute.
+- **Brancardier fallback:** For any configured Brancardier place whose assigned employee has recorded `Concediu`, remove that affected place and replace it with exactly one additional Infirmier/Îngrijitor place while preserving the original configured Infirmier/Îngrijitor count. Do not retain the affected Brancardier place. A merely unassigned place reports a shortage and does not trigger fallback; zero Brancardier places do not trigger fallback. Do not add a generic two-Infirmier minimum, maximum Brancardier count, new role, qualification, assignment type or assignment workflow.
+- **Closure periods:** `GET /api/hospital-closure-periods?year=YYYY`, `POST /api/hospital-closure-periods`, `PATCH /api/hospital-closure-periods/{id}`, and `DELETE /api/hospital-closure-periods/{id}` manage inclusive start/end dates. Multiple non-overlapping periods per year are allowed. Reject invalid or overlapping date ranges. If create/edit intersects existing occurrences, return warning details to the Head Nurse; do not automatically delete, change, or reclassify those occurrences or their staffing requirements.
+- **Calendar and generation eligibility:** Use Europe/Bucharest and classification priority closure → public holiday → weekend → weekday. Closure is calendar metadata, not a shift pattern. Calendar data includes underlying day class, closure details, public-holiday information and automatic-generation eligibility. Future automatic generation must skip closure dates. Manual normal shifts remain permitted during closure and use the underlying calendar pattern and existing working-hours rules. Cleaning and administrative work are normal shifts; add no special role, shift or assignment type.
+- **Public holidays:** C-012 provides Nager.Date v4. The backend filters Romanian national public holidays, stores data locally by year, avoids per-shift external requests, preserves last successful data on temporary provider failure, and never silently treats unknown/unavailable holiday data as an ordinary weekday. If a Romanian translation is unavailable, the original provider name is the display fallback and holiday classification remains valid. Mock external HTTP requests in tests.
+- **Errors and integrity:** Unauthenticated requests return `401`, unauthorized requests `403`, invalid fields/ranges/overlaps `422`, missing resources `404`, duplicate dated occurrences and edits to published occurrences `409`. Validate server-side and enforce non-overlap/uniqueness in PostgreSQL. Atomic configuration saves and closure edits never modify published occurrences.
+- **Evidence:** Project owner's explicit approval of the Slice 3 plans and rules on 2026-12-13.
+- **Source:** user · confidence high
+
+### C-013 · Hospital Shift Manager API with roster staffing exclusions
+- **Status:** superseded-by C-014
+- **Interface:** Laravel REST API under `/api`, using same-origin Sanctum session authentication.
+- **Consumers:** React frontend in `frontend/` and the Laravel API.
+- **Shape:** Preserve C-011 and `docs/API.md` except for the following approved restrictions.
+- **Staffing:** Reject positive `medic-sef` staffing counts; zero-count placeholders in historical versions may remain. New configuration versions use empty per-shift `qualification_codes`. Reject nonempty per-shift substitute qualifications. Employee qualification records and recorded unavailability determine substitute eligibility under D-059. Preserve existing published occurrences and historical versions.
+- **Evidence:** Project owner's explicit amendment approval on 2026-12-13.
+- **Source:** user · confidence high
+
+### C-014 · Hospital Shift Manager API with shared care staffing
+- **Status:** approved
+- **Confirmed:** 2026-12-13
+- **Interface:** Laravel REST API under `/api`, using same-origin Sanctum session authentication.
+- **Consumers:** React staffing configuration and roster in `frontend/`; Laravel shift definitions, occurrences and future assignment eligibility.
+- **Shape:** Preserve C-013 except for the shared care requirement. `GET /api/shift-definitions` returns one `ingrijitor` requirement labelled `Infirmier/Îngrijitor`; its `required_count` sums any existing `infirmier` and `ingrijitor` counts. `PUT /api/shift-definitions` accepts one canonical `ingrijitor` count for new versions. An optional legacy `infirmier` requirement must have count zero and is omitted from the new version. Returned requirements and occurrence staffing requirements include `eligible_role_codes`; this is `['infirmier', 'ingrijitor']` for either historical care requirement and `[role_code]` otherwise. Existing occurrence versions and places remain unchanged. The two employee professional roles remain separately listed in the directory.
+- **Evidence:** Project owner's explicit approval of the shared-count proposal on 2026-12-13.
+- **Source:** user · confidence high
+
+## External
+
+### C-012 · Nager.Date v4 Romanian public-holiday source
+- **Status:** approved
+- **Confirmed:** 2026-12-13
+- **Interface:** External HTTPS GET request to the documented Nager.Date v4 endpoint.
+- **Provider:** Nager.Date Community REST API v4.
+- **Endpoint:** `GET https://nagerholidays.com/api/v4/Holidays/RO/{year}`.
+- **Consumer:** Laravel backend calendar-classification and holiday-cache services.
+- **Fields used:** `date`, `name`, `countryCode`, `nationalHoliday`, and `holidayTypes`.
+- **Filter:** Import only records with `countryCode = RO`, `nationalHoliday = true`, and `Public` included in `holidayTypes`. Ignore regional, bank-only, school-only, authorities-only, optional, and observance-only entries.
+- **Storage and calls:** Store validated holiday data locally by year. Do not make a provider request for every shift. Replace a year atomically only after validating the complete response. On temporary provider failure, preserve and use the last successful stored year. If no valid year exists, return an explicit unavailable result and do not classify an unknown date as an ordinary weekday.
+- **Display names:** The documented v4 field `name` is English. Use a mapped Romanian label when available; otherwise preserve classification and use the original provider name as display fallback. Missing Romanian translation does not invalidate an otherwise valid import.
+- **Testing:** Mock external HTTP requests in automated tests. Verify national filtering and Romanian statutory and Orthodox movable holiday dates.
+- **Evidence:** Project owner's explicit selection and confirmation of this source behavior on 2026-12-13; see [Nager.Date v4 REST API documentation](https://github.com/nager/Nager.Date/blob/main/doc/examples/rest-api.md).
 - **Source:** user · confidence high
