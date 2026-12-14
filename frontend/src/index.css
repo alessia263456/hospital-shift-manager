@@ -378,7 +378,8 @@ a { text-decoration: none; }
 .roster-grid .roster-weekday { display: block; color: var(--color-text-secondary); font-size: var(--type-caption-size); line-height: var(--type-caption-line); text-transform: capitalize; }
 .roster-day-markers { display: flex; justify-content: center; gap: 2px; height: var(--space-3); line-height: var(--space-3); }
 .roster-holiday-marker { color: var(--color-accent-primary); font-size: var(--type-caption-size); cursor: help; }
-.roster-closure-marker { display: inline-grid; width: var(--space-3); height: var(--space-3); place-items: center; border: thin solid var(--color-text-secondary); border-radius: var(--radius-control); background: var(--color-accent-lilac); color: var(--color-text-primary); font-size: var(--type-caption-size); cursor: help; }
+.roster-closure-marker { display: inline-grid; width: 14px; height: 14px; place-items: center; border-radius: var(--radius-control); background: var(--color-accent-lilac); color: color-mix(in srgb, var(--color-text-primary) 65%, var(--color-accent-lilac)); cursor: help; }
+.roster-closure-marker svg { display: block; width: 14px; height: 14px; stroke: currentColor; stroke-width: 2; }
 .roster-holiday-marker:focus-visible, .roster-closure-marker:focus-visible { outline: 2px solid var(--color-accent-primary); outline-offset: 2px; }
 .roster-grid tbody th { position: sticky; z-index: 1; left: 0; padding-inline: var(--space-3); background: var(--color-surface); text-align: left; }
 .roster-grid tbody th strong, .roster-grid tbody th span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -404,9 +405,18 @@ a { text-decoration: none; }
 .roster-dialog-body { display: grid; gap: var(--space-4); padding: var(--space-4) var(--space-5); }
 .roster-definition { display: grid; gap: var(--space-2); min-width: 0; padding: var(--space-3); border: thin solid var(--color-border); border-radius: var(--radius-control); }
 .roster-definition legend { padding-inline: var(--space-2); font-weight: 600; }
-.roster-requirement { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
-.roster-requirement label, .roster-dialog-body > label { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: var(--space-3); }
-.roster-requirement input, .roster-dialog-body input { width: 5rem; min-height: var(--target-touch); padding: var(--space-2); border: thin solid var(--color-text-secondary); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-text-primary); }
+.roster-requirement { display: grid; width: min(100%, 24rem); grid-template-columns: minmax(0, 1fr) 5rem; align-items: center; column-gap: var(--space-2); }
+.roster-requirement label { display: contents; }
+.roster-dialog-body > label { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.roster-dialog-body:has(input[placeholder="dd/mm/yyyy"]) { justify-items: start; }
+.roster-dialog-body:has(input[placeholder="dd/mm/yyyy"]) > label { display: grid; width: min(100%, 26rem); grid-template-columns: minmax(0, 1fr) 12rem; align-items: center; column-gap: var(--space-3); }
+.roster-requirement input { width: 5rem; min-height: var(--target-touch); padding: var(--space-2); border: thin solid var(--color-text-secondary); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-text-primary); }
+.roster-dialog-body input { width: 10rem; min-height: calc(var(--target-touch) + var(--space-1)); padding: var(--space-2); border: thin solid var(--color-text-secondary); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-text-primary); font-size: var(--type-body-size); font-weight: 600; }
+.roster-date-field { position: relative; display: flex; width: 12rem; align-items: center; }
+.roster-date-field > input[type="text"] { width: 100%; padding-inline-end: calc(var(--target-touch) + var(--space-2)); }
+.roster-date-picker-button { position: absolute; inset-inline-end: var(--space-1); display: grid; width: var(--target-touch); height: var(--target-touch); place-items: center; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--color-text-secondary); cursor: pointer; }
+.roster-date-picker-button:hover { background: var(--color-selection); color: var(--color-text-primary); }
+.roster-native-date-picker { position: fixed; z-index: -1; width: 1px !important; height: 1px !important; padding: 0 !important; border: 0 !important; opacity: 0; pointer-events: none; }
 .roster-requirement > span { color: var(--color-text-secondary); font-size: var(--type-caption-size); }
 .roster-closure-list { display: grid; gap: var(--space-2); margin: 0; padding: 0 var(--space-5) var(--space-4); list-style: none; }
 .roster-closure-list li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2); border-radius: var(--radius-control); background: var(--color-neutral); }
