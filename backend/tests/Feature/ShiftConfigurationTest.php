@@ -35,6 +35,7 @@ class ShiftConfigurationTest extends TestCase
         $response = $this->actingAs($headNurse)->getJson('/api/shift-definitions')->assertOk();
 
         $this->assertSame(['weekday_morning', 'weekday_afternoon', 'weekday_night', 'weekend_morning', 'weekend_night'], collect($response->json('data'))->pluck('code')->all());
+        $this->assertSame('După-amiază lucrătoare', collect($response->json('data'))->firstWhere('code', 'weekday_afternoon')['name']);
         $this->assertSame([
             ['starts_local' => '07:00:00', 'ends_local' => '15:00:00', 'ends_next_day' => false, 'shift_period' => 'morning', 'is_night' => false, 'day_class' => 'weekday'],
             ['starts_local' => '15:00:00', 'ends_local' => '23:00:00', 'ends_next_day' => false, 'shift_period' => 'afternoon', 'is_night' => false, 'day_class' => 'weekday'],

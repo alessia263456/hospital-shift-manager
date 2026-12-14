@@ -183,6 +183,7 @@ a { text-decoration: none; }
 .header-actions { display: flex; flex: 0 0 auto; align-items: center; gap: var(--space-2); }
 .account-avatar { border-radius: 50%; background: var(--color-neutral); font-weight: 600; }
 .account-menu { position: relative; }
+.account-menu[open] { z-index: 5; }
 .account-menu > summary { list-style: none; cursor: pointer; }
 .account-menu > summary::-webkit-details-marker { display: none; }
 .account-menu[open] > summary { background: var(--color-selection); color: var(--color-accent-primary); }
@@ -398,7 +399,11 @@ a { text-decoration: none; }
 .roster-shift-segments { display: flex; gap: 0; overflow: hidden; border-radius: var(--radius-control); }
 .roster-shift-segments i { flex: 2; padding: 0 var(--space-1); background: var(--color-roster-blue); font-size: var(--type-caption-size); font-style: normal; }
 .roster-shift-segments i + i { flex: 1; background: var(--color-roster-green); }
-.roster-dialog { max-width: 54rem; }
+.roster-dialog { display: flex; max-width: 54rem; flex-direction: column; overflow: hidden; }
+.roster-dialog > .staff-dialog-header, .roster-dialog-alert, .roster-dialog-status { flex: 0 0 auto; }
+.roster-dialog form:has(.roster-definition) { display: flex; min-height: 0; flex: 1 1 auto; flex-direction: column; overflow: hidden; }
+.roster-dialog form:has(.roster-definition) > .roster-dialog-body { min-height: 0; flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; }
+.roster-dialog form:has(.roster-definition) > .staff-dialog-footer { flex: 0 0 auto; background: var(--color-surface-elevated); }
 .roster-dialog-alert, .roster-dialog-status { margin: var(--space-4) var(--space-5) 0; padding: var(--space-3); border-radius: var(--radius-control); background: var(--color-selection); }
 .roster-dialog-alert { border: thin solid var(--color-text-secondary); }
 .roster-dialog-status { background: var(--color-accent-lilac); }

@@ -11,7 +11,7 @@ class ShiftDefinitionSeeder extends Seeder
 {
     private const DEFINITIONS = [
         ['code' => 'weekday_morning', 'name' => 'Zi lucrătoare', 'day_class' => 'weekday', 'starts_local' => '07:00', 'ends_local' => '15:00', 'ends_next_day' => false, 'shift_period' => 'morning', 'is_night' => false],
-        ['code' => 'weekday_afternoon', 'name' => 'Seară lucrătoare', 'day_class' => 'weekday', 'starts_local' => '15:00', 'ends_local' => '23:00', 'ends_next_day' => false, 'shift_period' => 'afternoon', 'is_night' => false],
+        ['code' => 'weekday_afternoon', 'name' => 'După-amiază lucrătoare', 'day_class' => 'weekday', 'starts_local' => '15:00', 'ends_local' => '23:00', 'ends_next_day' => false, 'shift_period' => 'afternoon', 'is_night' => false],
         ['code' => 'weekday_night', 'name' => 'Noapte lucrătoare', 'day_class' => 'weekday', 'starts_local' => '23:00', 'ends_local' => '07:00', 'ends_next_day' => true, 'shift_period' => 'night', 'is_night' => true],
         ['code' => 'weekend_morning', 'name' => 'Zi de weekend / sărbătoare', 'day_class' => 'weekend_holiday', 'starts_local' => '07:00', 'ends_local' => '19:00', 'ends_next_day' => false, 'shift_period' => 'morning', 'is_night' => false],
         ['code' => 'weekend_night', 'name' => 'Noapte de weekend / sărbătoare', 'day_class' => 'weekend_holiday', 'starts_local' => '19:00', 'ends_local' => '07:00', 'ends_next_day' => true, 'shift_period' => 'night', 'is_night' => true],

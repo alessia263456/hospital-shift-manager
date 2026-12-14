@@ -2,6 +2,13 @@ import { expect, test } from '@playwright/test'
 import { resolve } from 'node:path'
 
 const employees = [{ id: 1, name: 'Maria Popescu', email: 'maria@test', professional_role: { id: 1, code: 'asistent-medical', name: 'Asistent medical' }, qualifications: [], contracts: [] }, { id: 2, name: 'Medic Șef Test', email: 'doctor@test', professional_role: { id: 2, code: 'medic-sef', name: 'Medic șef' }, qualifications: [], contracts: [] }]
+const fixedPatterns = [
+  { code: 'weekday_morning', name: 'Zi lucrătoare', starts_local: '07:00:00', ends_local: '15:00:00', ends_next_day: false, shift_period: 'morning', day_class: 'weekday' },
+  { code: 'weekday_afternoon', name: 'După-amiază lucrătoare', starts_local: '15:00:00', ends_local: '23:00:00', ends_next_day: false, shift_period: 'afternoon', day_class: 'weekday' },
+  { code: 'weekday_night', name: 'Noapte lucrătoare', starts_local: '23:00:00', ends_local: '07:00:00', ends_next_day: true, shift_period: 'night', day_class: 'weekday' },
+  { code: 'weekend_morning', name: 'Zi de weekend / sărbătoare', starts_local: '07:00:00', ends_local: '19:00:00', ends_next_day: false, shift_period: 'morning', day_class: 'weekend_holiday' },
+  { code: 'weekend_night', name: 'Noapte de weekend / sărbătoare', starts_local: '19:00:00', ends_local: '07:00:00', ends_next_day: true, shift_period: 'night', day_class: 'weekend_holiday' },
+] as const
 
 async function openRoster(page: import('@playwright/test').Page, calendarAvailable = true, withOccurrence = false, requested: string[] = [], shiftHandler?: (route: import('@playwright/test').Route) => Promise<void>) {
   await page.route('**/sanctum/csrf-cookie', (route) => route.fulfill({ status: 204 }))
@@ -110,8 +117,7 @@ test('closure dates remain fully visible and align when populated in dd/mm/yyyy'
 test('configuration saves fixed patterns and reports the effective date when no shifts exist', async ({ page }) => {
   const role = { id: 1, code: 'asistent-medical', name: 'Asistent medical' }
   const doctorRole = { id: 2, code: 'medic-sef', name: 'Medic șef' }
-  const codes = ['weekday_morning', 'weekday_afternoon', 'weekday_night', 'weekend_morning', 'weekend_night']
-  const definitions = () => codes.map((code) => ({ id: codes.indexOf(code) + 1, code, name: code, version: { effective_from: '2027-01-01' }, starts_local: '07:00:00', ends_local: '15:00:00', ends_next_day: false, shift_period: 'morning', day_class: 'weekday', requirements: [{ id: 1, role_code: role.code, role_name: role.name, required_count: 1, qualifications: [] }, { id: 2, role_code: doctorRole.code, role_name: doctorRole.name, required_count: 1, qualifications: [] }] }))
+  const definitions = () => fixedPatterns.map((pattern, index) => ({ id: index + 1, ...pattern, version: { effective_from: '2027-01-01' }, requirements: [{ id: 1, role_code: role.code, role_name: role.name, required_count: 1, qualifications: [] }, { id: 2, role_code: doctorRole.code, role_name: doctorRole.name, required_count: 1, qualifications: [] }] }))
   let savedBody: { definitions: { code: string; requirements: { required_count: number; qualification_codes: string[] }[] }[] } | null = null
   await page.route('**/api/shift-definitions', async (route) => {
     if (route.request().method() === 'PUT') savedBody = route.request().postDataJSON()
@@ -132,9 +138,9 @@ test('configuration saves fixed patterns and reports the effective date when no 
 })
 
 test('staffing form edits one Infirmier/Îngrijitor count', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
   const roles = [{ id: 3, code: 'infirmier', name: 'Infirmier' }, { id: 4, code: 'ingrijitor', name: 'Îngrijitor' }]
-  const codes = ['weekday_morning', 'weekday_afternoon', 'weekday_night', 'weekend_morning', 'weekend_night']
-  const definitions = codes.map((code) => ({ id: codes.indexOf(code) + 1, code, name: code, starts_local: '07:00:00', ends_local: '15:00:00', requirements: [{ id: 7, role_code: 'ingrijitor', role_name: 'Infirmier/Îngrijitor', required_count: 2, qualifications: [], eligible_role_codes: ['infirmier', 'ingrijitor'] }] }))
+  const definitions = fixedPatterns.map((pattern, index) => ({ id: index + 1, ...pattern, requirements: [{ id: 7, role_code: 'ingrijitor', role_name: 'Infirmier/Îngrijitor', required_count: 2, qualifications: [], eligible_role_codes: ['infirmier', 'ingrijitor'] }] }))
   let saved: { definitions: { requirements: { role_code: string; required_count: number }[] }[] } | null = null
   await page.route('**/api/shift-definitions', async (route) => {
     if (route.request().method() === 'PUT') saved = route.request().postDataJSON()
@@ -145,12 +151,54 @@ test('staffing form edits one Infirmier/Îngrijitor count', async ({ page }) => 
   const dialog = page.getByRole('dialog', { name: 'Necesar de personal' })
   await expect(dialog.getByRole('spinbutton')).toHaveCount(5)
   await expect(dialog.getByRole('spinbutton', { name: 'weekday_morning: Infirmier/Îngrijitor' })).toHaveValue('2')
+  for (const pattern of fixedPatterns) {
+    await expect(dialog.locator('legend', { hasText: pattern.name })).toContainText(`${pattern.starts_local.slice(0, 5)}–${pattern.ends_local.slice(0, 5)}`)
+  }
+  const content = dialog.locator('.roster-dialog-body')
+  await expect(content).toHaveCSS('overflow-y', 'auto')
+  expect(await content.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true)
+  await content.evaluate((element) => { element.scrollTop = element.scrollHeight })
+  await expect(dialog.locator('.staff-dialog-header')).toBeInViewport()
+  await expect(dialog.getByRole('button', { name: 'Salvează configurația' })).toBeInViewport()
+  await content.evaluate((element) => { element.scrollTop = 0 })
   await page.screenshot({ path: resolve(process.cwd(), '../docs/design/screens/implementation/DS-008-dialog-staffing.png') })
   const numericBoxes = await dialog.getByRole('spinbutton').evaluateAll((inputs) => inputs.map((input) => Math.round(input.getBoundingClientRect().x)))
   expect(new Set(numericBoxes).size).toBe(1)
   await dialog.getByRole('spinbutton', { name: 'weekday_morning: Infirmier/Îngrijitor' }).fill('3')
   await dialog.getByRole('button', { name: 'Salvează configurația' }).click()
   await expect.poll(() => saved?.definitions[0].requirements).toEqual([{ role_code: 'ingrijitor', required_count: 3, qualification_codes: [] }])
+})
+
+test('account profile popover remains above the sticky roster header', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await openRoster(page)
+  await page.locator('.account-menu > summary').click()
+  const popover = page.locator('.account-popover')
+  await expect(popover).toContainText('Elena')
+  const overlapsHeader = await popover.evaluate((element) => {
+    const popoverRect = element.getBoundingClientRect()
+    const tableHeader = document.querySelector('.roster-grid thead')?.getBoundingClientRect()
+    if (!tableHeader) return false
+    const left = Math.max(popoverRect.left, tableHeader.left)
+    const right = Math.min(popoverRect.right, tableHeader.right)
+    const top = Math.max(popoverRect.top, tableHeader.top)
+    const bottom = Math.min(popoverRect.bottom, tableHeader.bottom)
+    if (left >= right || top >= bottom) return false
+    const visibleElement = document.elementFromPoint((left + right) / 2, (top + bottom) / 2)
+    return visibleElement !== null && element.contains(visibleElement)
+  })
+  expect(overlapsHeader).toBe(true)
+  for (const [theme, size, viewport] of [
+    ['light', 'small', { width: 390, height: 844 }],
+    ['light', 'large', { width: 1440, height: 960 }],
+    ['dark', 'small', { width: 390, height: 844 }],
+    ['dark', 'large', { width: 1440, height: 960 }],
+  ] as const) {
+    await page.setViewportSize(viewport)
+    await page.evaluate((value) => { document.documentElement.dataset.theme = value }, theme)
+    await expect(popover).toBeVisible()
+    await page.screenshot({ path: resolve(process.cwd(), `../docs/design/screens/implementation/DS-008-account-popover.${theme}.${size}.png`) })
+  }
 })
 
 test('closure periods create, edit and delete with occurrence warnings and validation', async ({ page }) => {
