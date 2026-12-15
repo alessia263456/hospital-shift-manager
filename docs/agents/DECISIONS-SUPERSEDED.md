@@ -8,6 +8,7 @@
 <!-- graffino-agentic:end -->
 
 ## Index
+- D-005 · Rule-based scheduling and roster presentation · _superseded-by D-066_
 - D-011 · Human approval for swaps and emergency cover · _superseded-by D-025_
 - D-020 · Rest and consecutive-work limits · _superseded-by D-044_
 - D-010 · Department shift patterns and staffing baseline · _superseded-by D-055_
@@ -23,6 +24,14 @@
 - D-049 · Mutually exclusive planned leave categories · _superseded-by D-061_
 
 ---
+
+## D-005 · Rule-based scheduling and roster presentation
+- **Status:** superseded-by D-066
+- **Date:** 2026-12-05
+- **Rule:** Generate proposed assignments using PHP rules. Build a custom React grid with employees in rows and days in columns.
+- **Why:** Managers review generated schedules and unfilled places. The owner later replaced PHP generation with approved OR-Tools CP-SAT month-wide optimization while retaining the React grid.
+- **Evidence:** Project owner's stack interview, recorded in ARCHITECTURE.md; D-066 approved on 2026-12-15.
+- **Source:** user · confidence high
 
 ## D-011 · Human approval for swaps and emergency cover
 - **Status:** superseded-by D-025

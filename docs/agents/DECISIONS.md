@@ -11,7 +11,9 @@
 - D-002 · Same-origin session authentication
 - D-003 · PostgreSQL, database queues and Reverb
 - D-004 · Handwritten API types and minimal testing infrastructure
-- D-005 · Rule-based scheduling and roster presentation
+- D-066 · OR-Tools CP-SAT month-wide scheduling sidecar
+- D-067 · Monthly roster ownership, cutoff and safe assignment lifecycle
+- D-068 · Deterministic preference tie-breaks and honest solver optimality
 - D-006 · Single-instance deployment and manual backups
 - D-007 · Automated release from main
 - D-008 · Key-only public SSH deployment access
@@ -63,7 +65,7 @@
 ## D-001 · Standalone frontend and REST backend
 - **Status:** approved
 - **Date:** 2026-12-05
-- **Confirmed:** 2026-12-05
+- **Confirmed:** 2026-12-15
 - **Rule:** Use React, TypeScript, Vite and Tailwind in frontend/ and a Laravel REST API in backend/. Keep both in one repository with shared Docker Compose configuration.
 - **Why:** The frontend communicates with Laravel through REST.
 - **Evidence:** Project owner’s stack interview, recorded in AGENTS.md.
@@ -72,7 +74,7 @@
 ## D-002 · Same-origin session authentication
 - **Status:** approved
 - **Date:** 2026-12-05
-- **Confirmed:** 2026-12-05
+- **Confirmed:** 2026-12-15
 - **Rule:** Use Laravel Sanctum session cookies. Caddy serves the frontend and routes API, authentication and Reverb traffic on one HTTPS origin.
 - **Why:** The browser uses one hostname for the standalone frontend and API.
 - **Evidence:** Project owner’s stack interview, recorded in ARCHITECTURE.md.
@@ -81,7 +83,7 @@
 ## D-003 · PostgreSQL, database queues and Reverb
 - **Status:** approved
 - **Date:** 2026-12-05
-- **Confirmed:** 2026-12-05
+- **Confirmed:** 2026-12-15
 - **Rule:** Use PostgreSQL for application data and Laravel queued jobs. Use Reverb for in-app notifications.
 - **Why:** The department chose in-app delivery and one database service.
 - **Evidence:** Project owner’s stack interview, recorded in AGENTS.md.
@@ -90,19 +92,38 @@
 ## D-004 · Handwritten API types and minimal testing infrastructure
 - **Status:** approved
 - **Date:** 2026-12-05
-- **Confirmed:** 2026-12-05
+- **Confirmed:** 2026-12-15
 - **Rule:** Document endpoints in docs/API.md, maintain handwritten TypeScript types and verify response structures with PHPUnit. Use Playwright with Chromium locally and on GitHub-hosted Ubuntu.
 - **Why:** Keep testing and contract tooling minimal.
 - **Evidence:** Project owner’s stack interview, recorded in CONTRACTS.md.
 - **Source:** user · confidence high
 
-## D-005 · Rule-based scheduling and roster presentation
+## D-066 · OR-Tools CP-SAT month-wide scheduling sidecar
 - **Status:** approved
-- **Date:** 2026-12-05
-- **Rule:** Generate proposed assignments using PHP rules. Build a custom React grid with employees in rows and days in columns.
-- **Why:** Managers review generated schedules and unfilled places.
-- **Evidence:** Project owner’s stack interview, recorded in ARCHITECTURE.md.
-- **Source:** user · confidence high
+- **Date:** 2026-12-15
+- **Confirmed:** 2026-12-15
+- **Rule:** Laravel remains P47's main backend and owns authentication, authorization, business data, persistence, lifecycle and independent whole-roster validation. A private, containerized OR-Tools CP-SAT sidecar performs complete month-wide scheduling optimization and is accessible only by Laravel over a private network. Pin the solver runtime and dependencies and include the service in Compose, CI and production deployment. Model the target month together with all available relevant historical assignments. Enforce every approved scheduling constraint as hard; maximize filled staffing places without relaxing a hard constraint. Return a valid partial roster with Romanian vacancy explanations when coverage cannot be completed. Do not persist a solver result that fails Laravel validation.
+- **Why:** The project owner approved CP-SAT after reconsidering the earlier custom PHP search proposal; this replaces D-005's PHP generation implementation while retaining its React roster presentation.
+- **Evidence:** Project owner's explicit approval of the revised Slice 5 plan and D-005 → D-066 architecture change on 2026-12-15.
+- **Source:** project-owner-approved architecture · confidence high
+
+## D-067 · Monthly roster ownership, cutoff and safe assignment lifecycle
+- **Status:** approved
+- **Date:** 2026-12-15
+- **Confirmed:** 2026-12-15
+- **Rule:** A shift belongs to the roster month containing its start date, including an overnight shift that ends in the next month. Its month is editable until 00:00 on the first day of the following month in Europe/Bucharest, after which that month's roster is permanently read-only. The Head Nurse may correct assignment-to-place relationships in a current-month roster, including a published roster, before cutoff; manual corrections do not alter shift definitions or staffing places. Historical locked assignments remain readable as scheduling context. Scheduling constraints use actual start and end timestamps and continue across month boundaries. A cross-month shift's scheduled hours are split at local month midnight for monthly cap accounting; this ownership decision does not determine payroll accounting. Automatic regeneration preserves assignments for shifts already started and assignment changes marked as manual corrections. If current-month changes invalidate a subsequent draft's context, mark that draft stale and prevent publication until regeneration. Never silently change a published subsequent month: show proposed assignment-only corrections, validate both months together, and commit explicitly and atomically; when no valid resolution exists, leave both rosters unchanged and report the conflict. If prior-month assignments are absent, solve using stored history and disclose that cross-month rules could not be fully checked.
+- **Why:** The project owner resolved Q-003 roster ownership and specified cutoff, correction, historical context and downstream conflict behavior for safe month-to-month scheduling.
+- **Evidence:** Project-owner answers and explicit approvals recorded in the Slice 5 planning conversation on 2026-12-15.
+- **Source:** project-owner-approved prototype decision; not a hospital-confirmed payroll policy · confidence high
+
+## D-068 · Deterministic preference tie-breaks and honest solver optimality
+- **Status:** approved
+- **Date:** 2026-12-15
+- **Confirmed:** 2026-12-15
+- **Rule:** Apply all approved hard constraints before preferences. PD, PA and PN may be used only as deterministic tie-breakers among otherwise equally eligible and equally ranked candidates, after any approved workload-balancing rules. Do not add numeric preference weights, guarantees or new workload-balancing formulas. Generation must be deterministic for identical inputs and pinned solver configuration. Distinguish a proven maximum-coverage result from the best valid result found when search terminates without proof. The 10-second p95 generation target is a performance goal, not permission to weaken correctness or constraints.
+- **Why:** The owner approved this tie-break semantics and target while requiring truthful optimization reporting and correctness priority.
+- **Evidence:** Project-owner answers and explicit approval of the final Slice 5 plan on 2026-12-15.
+- **Source:** project-owner-approved prototype decision · confidence high
 
 ## D-006 · Single-instance deployment and manual backups
 - **Status:** approved
@@ -116,7 +137,7 @@
 ## D-007 · Automated release from main
 - **Status:** approved
 - **Date:** 2026-12-05
-- **Confirmed:** 2026-12-05
+- **Confirmed:** 2026-12-15
 - **Rule:** GitHub Actions builds images, tags them with the commit SHA and publishes them to GHCR. Automatically deploy passing main commits by pulling their images on Lightsail.
 - **Why:** Deploy the image associated with the tested commit.
 - **Evidence:** Project owner’s stack interview, recorded in AGENTS.md.
@@ -125,7 +146,7 @@
 ## D-008 · Key-only public SSH deployment access
 - **Status:** approved
 - **Date:** 2026-12-05
-- **Confirmed:** 2026-12-05
+- **Confirmed:** 2026-12-15
 - **Rule:** Standard GitHub-hosted runners may connect to Lightsail through public TCP port 22 for automatic deployment after successful CI on `main`. Require SSH public-key authentication; disable password authentication, keyboard-interactive authentication and direct root login. Use a dedicated ED25519 deployment key and account restricted to a root-owned, SHA-validating deployment command. Enforce strict host key checking, serialize deployments, and preserve existing administrative SSH and Lightsail browser SSH access.
 - **Why:** Standard GitHub-hosted runner egress addresses change. The project owner selected standard runners, approved public port 22 subject to the listed safeguards, and excluded larger/self-hosted runners, AWS IAM/OIDC and dynamic firewall management.
 - **Evidence:** Project owner’s explicit approval of the Milestone 1 plan and D-008 proposal on 2026-12-05.
@@ -152,7 +173,7 @@
 ## D-013 · Department roster and timesheet responsibilities
 - **Status:** approved
 - **Date:** 2026-12-07
-- **Confirmed:** 2026-12-07
+- **Confirmed:** 2026-12-15
 - **Rule:** Only the Head Nurse may edit the department roster. The Head Nurse approves shift swaps. The Head Doctor approves the monthly timesheet. These hospital responsibilities do not, by themselves, determine the corresponding P47 application roles.
 - **Why:** Roster editing, swap approval and payroll sign-off belong to distinct department responsibilities.
 - **Evidence:** Head Doctor interview, `INTERVIEW.md:120-122,225-227,253-255`; approved by the project owner on 2026-12-07.
@@ -161,7 +182,7 @@
 ## D-014 · Reconfirm changed publication shortages
 - **Status:** approved
 - **Date:** 2026-12-07
-- **Confirmed:** 2026-12-07
+- **Confirmed:** 2026-12-15
 - **Rule:** If roster shortages change while publication confirmation is open, invalidate the old confirmation, show the current shortage list, and require a new explicit confirmation before publication.
 - **Why:** The Head Nurse must confirm the shortages in the roster version that will actually be published.
 - **Evidence:** Project owner's answer to Q-007 on 2026-12-07.
@@ -179,7 +200,7 @@
 ## D-016 · Head Nurse records staff availability
 - **Status:** approved
 - **Date:** 2026-12-07
-- **Confirmed:** 2026-12-07
+- **Confirmed:** 2026-12-15
 - **Rule:** The Head Nurse enters staff availability in P47 based on the department's existing discussions. Employees do not enter availability directly in P47.
 - **Why:** The project owner selected the Head Nurse-entered workflow.
 - **Evidence:** Project owner's answer to Q-008 on 2026-12-07.
@@ -188,7 +209,7 @@
 ## D-017 · Night-shift assignment limits
 - **Status:** approved
 - **Date:** 2026-12-07
-- **Confirmed:** 2026-12-07
+- **Confirmed:** 2026-12-15
 - **Rule:** Treat weekday 23:00–07:00 shifts and weekend/holiday 19:00–07:00 shifts as night shifts. An employee may work at most three consecutive night-shift assignments and five night-shift assignments per month. Count each overnight assignment once on the roster date it starts.
 - **Why:** The monthly and consecutive night limits must count the department's two overnight shift types consistently.
 - **Evidence:** Head Doctor interview, `INTERVIEW.md:80-86`; the project owner clarified that both types count, that the monthly limit counts assignments, and that overnight shifts count on their start date on 2026-12-07.
@@ -198,7 +219,7 @@
 - **Status:** approved
 - **Date:** 2026-12-08
 - **Confirmed:** 2026-12-15
-- **Rule:** After an 8-hour shift, at least 24 hours must pass between consecutive shift start times. After any 12-hour shift, including a night shift, require at least 24 hours of rest from the shift's end. An employee may work at most one shift per roster day and at most five consecutive working days; after the fifth day, require at least 48 hours of rest from the end of the last shift. Apply the consecutive-days rule across calendar-week and calendar-month boundaries. Limit scheduled work to 48 hours per calendar week, Monday through Sunday in Europe/Bucharest. Limit scheduled work in a calendar month to eight hours multiplied by the number of workdays in that month, excluding Saturdays, Sundays and legal holidays; for 20 workdays the limit is 160 hours. Apply these constraints to assisted generation, manual editing, swaps, transfers, emergency replacements and every link in a proposed chain. Payroll treatment of 12-hour shifts and compensatory time remains open under Q-014.
+- **Rule:** After an 8-hour shift, at least 24 hours must pass between consecutive shift start times. After any 12-hour shift, including a night shift, require at least 24 hours of rest from the shift's end. An employee may work at most one shift per roster day and at most five consecutive working days; after the fifth day, require at least 48 hours of rest from the end of the last shift. Apply the consecutive-days rule across calendar-week and calendar-month boundaries. Limit scheduled work to 48 hours per calendar week, Monday through Sunday in Europe/Bucharest. Limit scheduled work in a calendar month to eight hours multiplied by the number of workdays in that month, excluding Saturdays, Sundays and legal holidays; for 20 workdays the limit is 160 hours. For a shift crossing local month midnight, count in each month only the scheduled hours falling within that month. Evaluate rest and other cross-month scheduling restrictions from actual start/end timestamps without resetting at month boundaries. Apply these constraints to assisted generation, manual editing, swaps, transfers, emergency replacements and every link in a proposed chain. Payroll treatment of 12-hour shifts and compensatory time remains open under Q-014.
 - **Why:** The project owner supplied the 48-hour weekly maximum and reaffirmed the monthly workdays-times-eight formula while retaining the previously confirmed rest and consecutive-work rules.
 - **Evidence:** Head Doctor interview, `INTERVIEW.md:75-90`; project-owner answers on 2026-12-07, 2026-12-08 and 2026-12-15. The supplied roster includes weeks exceeding 40 worked hours (`ROSTER.md:18-62`).
 - **Source:** user-confirmed project requirements · confidence high
@@ -224,7 +245,7 @@
 ## D-023 · Shared marketplace for swaps and illness transfers
 - **Status:** approved
 - **Date:** 2026-12-07
-- **Confirmed:** 2026-12-08
+- **Confirmed:** 2026-12-15
 - **Rule:** Employees may submit a named-colleague swap or publish an open swap offer. An open transfer without a reciprocal shift is permitted only for illness. Eligible colleagues may view open offers and submit proposals in real time. Automatically validate every proposal against current scheduling rules and require one approval from the Head Nurse. Use one marketplace for swaps and transfers. Preserve approval deadlines, assignment history, concurrency protection and chain-swap functionality; unresolved deadline and chain details remain under Q-012 and Q-015.
 - **Why:** The shared marketplace supports P47's open-offer requirements while retaining the hospital's named-swap practice and illness-only transfer exception.
 - **Evidence:** Project owner's answer to Q-010 on 2026-12-07 and role-mapping clarification on 2026-12-08.
@@ -233,7 +254,7 @@
 ## D-024 · Hospital-specific application roles mapped to P47
 - **Status:** approved
 - **Date:** 2026-12-07
-- **Confirmed:** 2026-12-08
+- **Confirmed:** 2026-12-15
 - **Rule:** Use exactly four fixed application role identifiers: `employee`, `head_nurse`, `head_doctor` and `admin`. Map them to P47's required role functions as follows: `employee` fulfills Employee; `head_nurse` corresponds to Shift Lead and also carries the operational manager responsibilities P47 requires for roster generation, editing, publication, shift approvals, emergency replacement chains and payroll export; `head_doctor` corresponds to Manager for department oversight, roster viewing and payroll approval; `admin` fulfills Admin and may create employee accounts and reset standard employee passwords (D-026, D-027). The Head Nurse's operational approval duties are a deliberate difference from P47's generic Manager title; do not grant the Head Doctor shift-approval permissions solely to imitate that title. Keep permissions fixed, without automatic inheritance or a configurable permission system. Do not introduce additional application roles or permissions solely to reproduce generic job titles. Unconfirmed permissions remain under Q-011.
 - **Why:** The application's role names and authority should follow the hospital hierarchy while documenting how those roles fulfill P47's four role requirements.
 - **Evidence:** Project owner's role-mapping instructions on 2026-12-08, refining the answers to Q-011 and questions 93–95.
@@ -242,7 +263,7 @@
 ## D-026 · Admin provisions employee accounts
 - **Status:** approved
 - **Date:** 2026-12-07
-- **Confirmed:** 2026-12-07
+- **Confirmed:** 2026-12-15
 - **Rule:** The `admin` application role may create employee accounts. Other Admin permissions remain unresolved under Q-011; employee password reset is separately confirmed in D-027.
 - **Why:** The project owner selected Admin as the application role responsible for employee account creation.
 - **Evidence:** Project owner's answer to question 93 on 2026-12-07.
@@ -251,7 +272,7 @@
 ## D-027 · Admin resets employee passwords
 - **Status:** approved
 - **Date:** 2026-12-07
-- **Confirmed:** 2026-12-07
+- **Confirmed:** 2026-12-15
 - **Rule:** The P47 Admin role may reset standard employee account passwords. This does not establish password-reset permissions for Head Nurse, Head Doctor or Admin accounts, or the reset procedure; those details remain unresolved under Q-011.
 - **Why:** The project owner selected Admin to handle employee password recovery.
 - **Evidence:** Project owner's answer to question 94 on 2026-12-07.
@@ -260,7 +281,7 @@
 ## D-028 · Head Nurse corrects attendance records
 - **Status:** approved
 - **Date:** 2026-12-08
-- **Confirmed:** 2026-12-08
+- **Confirmed:** 2026-12-15
 - **Rule:** The `head_nurse` application role may correct attendance records, including estimated clock-outs. This establishes the application's role permission only. The exact missed-clock-out estimate, audit details, reason requirement, approval workflow and payroll-export behavior remain pending hospital confirmation under Q-006.
 - **Why:** The project owner selected the Head Nurse as the role responsible for attendance corrections, consistent with the hospital-specific operational role mapping.
 - **Evidence:** Project owner's answer A to question 96 on 2026-12-08.
@@ -269,7 +290,7 @@
 ## D-029 · Head Nurse records reported absences
 - **Status:** approved
 - **Date:** 2026-12-08
-- **Confirmed:** 2026-12-08
+- **Confirmed:** 2026-12-15
 - **Rule:** The `head_nurse` application role records an employee's reported absence against the employee's shift assignment for attendance and payroll reporting. Recording the absence does not automatically start an emergency replacement chain; the Head Nurse starts that chain separately after learning of the absence (D-025).
 - **Why:** The project owner assigned absence recording to the Head Nurse, whose role manages the operational roster and replacement process.
 - **Evidence:** Project owner's answer A to question 97 on 2026-12-08.
@@ -278,7 +299,7 @@
 ## D-030 · Admin maintains employee qualification records
 - **Status:** approved
 - **Date:** 2026-12-08
-- **Confirmed:** 2026-12-08
+- **Confirmed:** 2026-12-15
 - **Rule:** The `admin` application role may maintain employee qualification records in P47. This permission does not establish who maintains the shared department qualification list or the qualifications required by shifts; those responsibilities remain unresolved under Q-011.
 - **Why:** The project owner selected Admin to maintain employee qualification records.
 - **Evidence:** Project owner's answer C to question 98 on 2026-12-08.
@@ -287,7 +308,7 @@
 ## D-056 · Fixed department qualification catalogue
 - **Status:** approved
 - **Date:** 2026-12-11
-- **Confirmed:** 2026-12-11
+- **Confirmed:** 2026-12-15
 - **Rule:** Keep the shared department qualification catalogue fixed to exactly two seeded entries: `head_nurse_substitute` named `Înlocuitor asistentă șefă` and `registrar_substitute` named `Înlocuitor registrator`. Do not provide catalogue creation, rename or retirement management. Admin and Head Nurse may still assign or change these qualifications on employee records under D-037; the Head Nurse may maintain shift qualification requirements under D-032.
 - **Why:** The project owner limited Slice 2 to the two current replacement responsibilities and excluded dynamic catalogue management.
 - **Evidence:** Project owner's explicit approval of the fixed two-item catalogue replacing D-031 on 2026-12-11.
@@ -296,7 +317,7 @@
 ## D-033 · Head Nurse, Head Doctor and Admin view employee directory
 - **Status:** approved
 - **Date:** 2026-12-08
-- **Confirmed:** 2026-12-08
+- **Confirmed:** 2026-12-15
 - **Rule:** The `head_nurse`, `head_doctor` and `admin` application roles may view the full employee directory, including employee professional roles and qualification records. This is read access only and does not grant additional editing or employee-management permissions. Employee-facing roster and marketplace responses remain limited to the fields specified for those workflows.
 - **Why:** The project owner selected all three hospital roles for full directory visibility, reflecting their operational, oversight and administrative responsibilities.
 - **Evidence:** Project owner's answer D to question 101 on 2026-12-08.
@@ -305,7 +326,7 @@
 ## D-034 · Admin resets Head Nurse and Head Doctor passwords
 - **Status:** approved
 - **Date:** 2026-12-08
-- **Confirmed:** 2026-12-08
+- **Confirmed:** 2026-12-15
 - **Rule:** The `admin` application role may reset passwords for `head_nurse` and `head_doctor` accounts. This does not establish who may reset Admin account passwords or the reset procedure.
 - **Why:** The project owner selected Admin to handle password resets for the two operational and oversight roles.
 - **Evidence:** Project owner's answer A to question 102 on 2026-12-08.
@@ -314,7 +335,7 @@
 ## D-035 · Server administrator resets Admin passwords
 - **Status:** approved
 - **Date:** 2026-12-08
-- **Confirmed:** 2026-12-08
+- **Confirmed:** 2026-12-15
 - **Rule:** Only a server administrator may reset the password for an `admin` application account. This does not decide the recovery procedure.
 - **Why:** The project owner selected the server administrator, keeping Admin-account recovery outside the application roles.
 - **Evidence:** Project owner's answer A to question 103 on 2026-12-08.
@@ -323,7 +344,7 @@
 ## D-036 · Do not force password changes after Admin reset
 - **Status:** approved
 - **Date:** 2026-12-08
-- **Confirmed:** 2026-12-08
+- **Confirmed:** 2026-12-15
 - **Rule:** After Admin resets a standard employee, Head Nurse or Head Doctor password, do not require a password change at the account's next sign-in. This does not determine the rest of the reset procedure or the procedure for server-administrator resets of Admin accounts.
 - **Why:** The project owner selected the simpler behavior for this school project.
 - **Evidence:** Project owner's answer B to question 104 on 2026-12-08, with the clarification to keep the policy simple for now.
@@ -332,7 +353,7 @@
 ## D-037 · Admin and Head Nurse maintain employee professional roles and qualifications
 - **Status:** approved
 - **Date:** 2026-12-08
-- **Confirmed:** 2026-12-11
+- **Confirmed:** 2026-12-15
 - **Rule:** Both the `admin` and `head_nurse` application roles may assign or change an employee's professional role and qualification records. Assignments use the fixed shared catalogue under D-056; the Head Nurse may maintain qualification requirements for individual shifts under D-032.
 - **Why:** The project owner selected both roles to maintain these employee records.
 - **Evidence:** Project owner's answer to question 105 and clarification on 2026-12-08.
@@ -368,7 +389,7 @@
 ## D-041 · Expire unapproved shift changes when the shift starts
 - **Status:** approved
 - **Date:** 2026-12-08
-- **Confirmed:** 2026-12-08
+- **Confirmed:** 2026-12-15
 - **Rule:** A shift-change request that has not been approved expires automatically when the affected shift starts. The existing requirement to submit requests at least 24 hours before the shift remains in force (D-025).
 - **Why:** The project owner selected automatic expiry at the shift-start boundary to prevent stale requests from remaining actionable.
 - **Evidence:** Project owner's answer A to question 109 on 2026-12-08.
@@ -377,7 +398,7 @@
 ## D-042 · Record attendance using a numeric code
 - **Status:** approved
 - **Date:** 2026-12-08
-- **Confirmed:** 2026-12-08
+- **Confirmed:** 2026-12-15
 - **Rule:** Staff record attendance by entering a numeric code. This decision does not specify how the code is issued, presented, changed or validated.
 - **Why:** The project owner selected numeric-code attendance for the school project.
 - **Evidence:** Project owner's answer C to question 110 on 2026-12-08.
@@ -386,7 +407,7 @@
 ## D-043 · Use a shared attendance code for signed-in employees
 - **Status:** approved
 - **Date:** 2026-12-08
-- **Confirmed:** 2026-12-08
+- **Confirmed:** 2026-12-15
 - **Rule:** Use one numeric attendance code shared by the department. Employees must be signed in to record attendance with it. Code generation, presentation, rotation and validation remain unspecified.
 - **Why:** The project owner selected the shared-code option for the school project.
 - **Evidence:** Project owner's answer A to question 111 on 2026-12-08.
@@ -395,7 +416,7 @@
 ## D-025 · Head Nurse approval for shift changes and replacement chains
 - **Status:** approved
 - **Date:** 2026-12-07
-- **Confirmed:** 2026-12-08
+- **Confirmed:** 2026-12-15
 - **Rule:** A shift change must be requested at least 24 hours before the shift, pass automatic scheduling-rule validation and receive one approval from the Head Nurse, who fulfills P47's operational manager approval function. The Head Doctor does not receive shift-approval permission solely to match P47's generic Manager title. Do not approve automatically. Every participant must consent to a multi-person chain. The Head Nurse manages emergency replacement chains, including starting and ordering offers and approving the accepted replacement. Keep each emergency replacement offer open for 10 minutes. If no candidate accepts, the Head Nurse covers the shift.
 - **Why:** The Head Nurse is responsible for daily roster operations and emergency coverage in the hospital hierarchy.
 - **Evidence:** Project owner's answers to questions 95 and the hospital-specific role-mapping instructions on 2026-12-08; retains the 24-hour notice, consent, timing and fallback constraints previously confirmed in D-011.
@@ -468,7 +489,7 @@
 ## D-057 · shadcn/ui as the frontend component foundation
 - **Status:** approved
 - **Date:** 2026-12-13
-- **Confirmed:** 2026-12-13
+- **Confirmed:** 2026-12-15
 - **Rule:** Use shadcn/ui as the source for future shared frontend components. Initialize it using the official procedure for the existing React, Vite and Tailwind stack, and map its semantic theme variables to the approved tokens in `docs/design/DESIGN.md`. Add components individually when needed. Preserve existing screens and their behavior, keep the current theme configuration and global CSS reset behavior, and retain custom domain-specific interfaces such as shift scheduling and calendar visualization.
 - **Why:** Establish a reusable component foundation for future UI development while preserving the approved P47 design system and existing screens.
 - **Evidence:** Project owner's explicit approval of the shadcn/ui integration plan and constraints on 2026-12-13.
@@ -477,7 +498,7 @@
 ## D-060 · Shared Infirmier/Îngrijitor staffing places
 - **Status:** approved
 - **Date:** 2026-12-13
-- **Confirmed:** 2026-12-13
+- **Confirmed:** 2026-12-15
 - **Rule:** Preserve D-059's roster exclusions, employee substitute qualifications, fixed shift patterns and staffing versioning. Each new shift definition uses one `Infirmier/Îngrijitor` staffing count, stored under the existing `ingrijitor` professional role code. An employee whose professional role is `infirmier` or `ingrijitor` is eligible for any place in that requirement. Keep those two employee professional roles distinct in the directory. Read existing positive counts for both roles as one sum in configuration; saving creates a new canonical version and does not rewrite published or historical occurrences. The Brancardier leave fallback adds one place to the shared requirement for new versions, while retaining historical role-specific behavior for old versions.
 - **Why:** The project owner clarified that Infirmier and Îngrijitor are interchangeable for shift planning and must appear as one option in staffing configuration.
 - **Evidence:** Project owner's explicit approval of the shared-count proposal on 2026-12-13.
@@ -486,7 +507,7 @@
 ## D-061 · One monthly planning mark per employee and date
 - **Status:** approved
 - **Date:** 2026-12-14
-- **Confirmed:** 2026-12-14
+- **Confirmed:** 2026-12-15
 - **Rule:** For each employee and calendar date, store at most one monthly planning mark from `C` (`Concediu`), `L` (`Liber`), `E` (`Eveniment`), `PD` (`Preferință dimineață`), `PA` (`Preferință după-amiază`) and `PN` (`Preferință noapte`). Selecting a new mark replaces the existing mark without confirmation. Erase removes the mark; one-step undo restores the prior cell value. Empty cells have no date-specific restriction or preference. Do not display or store multiple marks for one employee/date. Invalid submissions containing multiple entries for one employee/date are rejected without changing saved data. This supersedes D-049's leave-only exclusivity and separate-unavailability behavior.
 - **Why:** The project owner approved a single-mark prototype interaction consistent with the existing DS-008 cell editing, erase and undo controls.
 - **Evidence:** Project owner's explicit approval of the revised Slice 4 plan on 2026-12-14.
@@ -495,7 +516,7 @@
 ## D-062 · Monthly planning marks and preference semantics
 - **Status:** approved
 - **Date:** 2026-12-14
-- **Confirmed:** 2026-12-14
+- **Confirmed:** 2026-12-15
 - **Rule:** The Head Nurse is the only application role that can view or edit monthly planning inputs. Record one mark per employee/date under D-061; an empty cell means no date-specific restriction or preference. `PD` applies to morning shifts and 12-hour daytime shifts starting in the morning; `PA` applies to afternoon shifts; `PN` applies to regular night shifts and 12-hour overnight shifts. Preferences are soft constraints and are not guaranteed assignments. Keep the existing leave categories and do not add employee leave requests or an in-app approval workflow. This supersedes D-018's earlier available/unavailable-date and preference representation.
 - **Why:** The project owner specified the monthly mark vocabulary, preference mapping and role boundary for Slice 4 while retaining the approved external leave workflow.
 - **Evidence:** Project owner's explicit approval of the revised Slice 4 plan on 2026-12-14; preference labels and roster interaction are represented in approved DS-008, with the three expressly approved label changes.
@@ -504,7 +525,7 @@
 ## D-063 · Hard planning restrictions and partial roster generation
 - **Status:** approved
 - **Date:** 2026-12-14
-- **Confirmed:** 2026-12-14
+- **Confirmed:** 2026-12-15
 - **Rule:** `C` (`Concediu`), `L` (`Liber`) and `E` (`Eveniment`) are hard scheduling restrictions. `L` replaces the hard-unavailability function previously represented by `I`; `I` is not a planning mark. A generator must never override these restrictions to fill coverage. If it cannot fill all staffing places, it generates as much of the roster as possible, leaves remaining places unfilled and explains the reasons. The Head Nurse may modify planning inputs and regenerate. This supersedes D-019's narrower unavailable-date rule. Implement the generator and shared validator in Slice 5.
 - **Why:** The project owner defined the hard restriction categories and required partial generation with explicit unfilled-place reasons.
 - **Evidence:** Project owner's explicit approval of the revised Slice 4 plan on 2026-12-14.
@@ -513,7 +534,7 @@
 ## D-064 · Isolate and verify automated test databases
 - **Status:** approved
 - **Date:** 2026-12-14
-- **Confirmed:** 2026-12-14
+- **Confirmed:** 2026-12-15
 - **Rule:** Automated backend tests use dedicated isolated PostgreSQL infrastructure and separate test database credentials without development database access. Before RefreshDatabase or any destructive database test operation, verify the resolved Laravel connection and actual PostgreSQL database and user identities. If identity cannot be verified or differs from the approved test target, fail closed before mutation.
 - **Why:** An inherited Compose development database environment caused PHPUnit to reset the local development database.
 - **Evidence:** Project owner's explicit approval of the database safety plan and these four requirements on 2026-12-14.

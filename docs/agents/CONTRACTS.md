@@ -23,6 +23,8 @@
 - C-013 · Hospital Shift Manager API with roster staffing exclusions · provided · _superseded-by C-014_
 - C-014 · Hospital Shift Manager API with shared care staffing · provided
 - C-015 · Monthly roster planning inputs · provided
+- C-016 · OR-Tools solver service boundary · provided
+- C-017 · Monthly roster generation and lifecycle API · provided
 - C-012 · Nager.Date v4 Romanian public-holiday source · external
 
 ## Provided
@@ -141,7 +143,7 @@
 - **Qualification and substitution behavior:** Qualification records are data, not application or professional roles. Employees receive qualifications through the employee-qualification relationship. Unless a recorded `Concediu`, `Liber`, `Eveniment` or declared-unavailability input makes the designated Head Nurse or registrar unavailable for that day shift, that designated employee occupies their respective place. Only on that recorded unavailability may a substitute with the matching `head_nurse_substitute` or `registrar_substitute` qualification fill the place; the substitute must also be available and satisfy all other approved scheduling constraints. Being unassigned does not activate substitution. If no eligible substitute exists, report a staffing shortage. Preserve the input category and its payroll/working-hour treatment. Do not add a separate absence mechanism. The porter fallback remains separate: an unfilled weekday morning porter place requires two nurse aide/care worker places. Shared qualification-list editing, employee qualification editing and per-shift qualification editing follow D-031, D-032 and D-037. Do not infer other configuration permissions under Q-011.
 - **Roster and staffing authorization:** Preserve existing directory, published-roster, draft-roster, Head Nurse approval and employee-facing field-selection rules in D-013, D-024–D-025 and D-033. Only approved roles may perform their approved actions; do not introduce configurable application roles or a permission system.
 - **Scheduling and change requests:** Apply the same whole-roster constraints to generation, manual edits, swaps, transfers, chains and replacement offers/approval. Every staffing place has one current holder at most. Preserve assignment history. Revalidate each proposal at submission and final approval; scheduling conflicts return HTTP 409, invalid request fields return HTTP 422. Preserve the 24-hour submission cutoff and expiry at shift start (D-041). Multi-person chains require participant consent and remain bounded to three participants per the approved project scope; unresolved post-approval warning recipients and renewed-consent behavior remain under Q-015.
-- **Publication:** Preserve atomic monthly publication, shortage confirmation and confirmation invalidation when the shortage list changes (D-014). Responses report shortages per staffing place/requirement. Q-003 remains open for which roster month owns a shift spanning two months.
+- **Publication:** Preserve atomic monthly publication, shortage confirmation and confirmation invalidation when the shortage list changes (D-014). Responses report shortages per staffing place/requirement. Q-003 is answered for roster ownership by D-067; this does not settle payroll accounting.
 - **Attendance and payroll:** Preserve numeric-code entry by signed-in employees (D-042–D-043), planned-versus-actual reporting and the printable report (D-021–D-022). Do not implement unresolved missed-clock-out behavior, attendance-code management, overtime or 12-hour payroll treatment beyond approved rules (Q-006, Q-013, Q-014).
 - **Status and errors:** Authentication and authorization follow the existing contract; unauthenticated requests return 401, forbidden actions 403, invalid fields 422 and scheduling conflicts 409. API responses expose only colleague fields approved for the requesting workflow.
 - **Evidence:** Project owner's approval of the C-008 update and multi-role/conditional-substitution clarifications on 2026-12-09; see D-048 and Q-008.
@@ -161,7 +163,7 @@
 - **Contract hours:** The Brancardier and registrar have 40-hour weekly contracts, separate from D-044's 48-hour weekly scheduled-work limit (D-050, D-055). Contract hours do not establish another scheduling cap or payroll, overtime, 12-hour-shift, or reconciliation behavior (Q-014).
 - **Roster and staffing authorization:** Preserve existing directory, published-roster, draft-roster, Head Nurse approval and employee-facing field-selection rules in D-013, D-024–D-025 and D-033. Only approved roles may perform their approved actions; do not introduce configurable application roles or a permission system.
 - **Scheduling and change requests:** Apply the same whole-roster constraints to generation, manual edits, swaps, transfers, chains and replacement offers/approval. Every staffing place has one current holder at most. Preserve assignment history. Revalidate each proposal at submission and final approval; scheduling conflicts return HTTP 409, invalid request fields return HTTP 422. Preserve the 24-hour submission cutoff and expiry at shift start (D-041). Multi-person chains require participant consent and remain bounded to three participants per the approved project scope; unresolved post-approval warning recipients and renewed-consent behavior remain under Q-015.
-- **Publication:** Preserve atomic monthly publication, shortage confirmation and confirmation invalidation when the shortage list changes (D-014). Responses report shortages per staffing place/requirement. Q-003 remains open for which roster month owns a shift spanning two months.
+- **Publication:** Preserve atomic monthly publication, shortage confirmation and confirmation invalidation when the shortage list changes (D-014). Responses report shortages per staffing place/requirement. Q-003 is answered for roster ownership by D-067; this does not settle payroll accounting.
 - **Attendance and payroll:** Preserve numeric-code entry by signed-in employees (D-042–D-043), planned-versus-actual reporting and the printable report (D-021–D-022). Do not implement unresolved missed-clock-out behavior, attendance-code management, overtime or 12-hour payroll treatment beyond approved rules (Q-006, Q-013, Q-014).
 - **Status and errors:** Authentication and authorization follow the existing contract; unauthenticated requests return 401, forbidden actions 403, invalid fields 422 and scheduling conflicts 409. API responses expose only colleague fields approved for the requesting workflow.
 - **Evidence:** Project owner's approval of the C-009 update and Brancardier naming clarification on 2026-12-11; see D-055. The owner confirmed the all-or-nothing bulk employee-qualification endpoint on 2026-12-11.
@@ -196,7 +198,7 @@
 
 ### C-014 · Hospital Shift Manager API with shared care staffing
 - **Status:** approved
-- **Confirmed:** 2026-12-13
+- **Confirmed:** 2026-12-15
 - **Interface:** Laravel REST API under `/api`, using same-origin Sanctum session authentication.
 - **Consumers:** React staffing configuration and roster in `frontend/`; Laravel shift definitions, occurrences and future assignment eligibility.
 - **Shape:** Preserve C-013 except for the shared care requirement. `GET /api/shift-definitions` returns one `ingrijitor` requirement labelled `Infirmier/Îngrijitor`; its `required_count` sums any existing `infirmier` and `ingrijitor` counts. `PUT /api/shift-definitions` accepts one canonical `ingrijitor` count for new versions. An optional legacy `infirmier` requirement must have count zero and is omitted from the new version. Returned requirements and occurrence staffing requirements include `eligible_role_codes`; this is `['infirmier', 'ingrijitor']` for either historical care requirement and `[role_code]` otherwise. Existing occurrence versions and places remain unchanged. The two employee professional roles remain separately listed in the directory.
@@ -205,7 +207,7 @@
 
 ### C-015 · Monthly roster planning inputs
 - **Status:** approved
-- **Confirmed:** 2026-12-14
+- **Confirmed:** 2026-12-15
 - **Interface:** Laravel REST API under `/api`, using same-origin Sanctum session authentication.
 - **Consumers:** Head Nurse roster workspace in `frontend/`; Laravel employee roster-input storage and future Slice 5 validator/generator.
 - **Shape:** Preserve C-014 and all unrelated API behavior. Document endpoints in `docs/API.md`; maintain handwritten TypeScript types and verify success/error response structures with PHPUnit. Do not add generated API tooling.
@@ -218,6 +220,30 @@
 - **Errors:** Invalid month, entry, mark, unknown employee, or duplicate employee/date entries return `422` with field/request errors. Keep error messages Romanian in staff-facing responses.
 - **Evidence:** Project owner's explicit approval of the Slice 4 plan and C-015 on 2026-12-14.
 - **Source:** project-owner-approved prototype direction; not a hospital-confirmed policy · confidence high
+
+### C-016 · OR-Tools solver service boundary
+- **Status:** approved
+- **Confirmed:** 2026-12-15
+- **Interface:** Versioned private backend-to-solver request/response over the Compose private network. The solver has no public port and accepts calls only from Laravel.
+- **Consumers:** Laravel solver client and independent whole-roster validator; private OR-Tools service; Compose, CI and production deployment.
+- **Request:** Stable, versioned data includes target roster month and timezone, shift occurrences and staffing places, employee professional roles and qualifications, availability and planning marks, approved rule configuration, relevant persisted boundary assignments, preserved/manual assignment locks for safe regeneration, deterministic run configuration and input fingerprint. Identifiers and collections are canonically ordered. Do not send credentials or unrelated personal data.
+- **Response:** Versioned assignments and unfilled places with stable rule/finding codes and Romanian vacancy explanations, solver status, proof/optimality status, input fingerprint, pinned solver identity and elapsed time. Status distinguishes proven maximum (`OPTIMAL`) from a valid best result without proof (`FEASIBLE`/time-limited); no response may claim proven maximum without solver proof. An unavailable prior-month context is disclosed and is not represented as fully checked.
+- **Rules:** Solver maximizes filled places subject to hard constraints; it never relaxes them. Preferences only break ties among otherwise equally eligible/equally ranked candidates and carry no numeric weights or guarantees. Laravel independently validates the complete result and persists nothing that fails validation. Identical canonical input and pinned deterministic configuration must produce stable output. The 10-second p95 is a target; correctness takes priority.
+- **Versioning and failures:** Contract changes are explicit and versioned. Malformed input, incompatible contract version, solver failure or timeout cannot result in invalid persistence. Logs exclude credentials and unnecessary personal data.
+- **Evidence:** Project owner's approval of D-066 and the Slice 5 master plan on 2026-12-15.
+- **Source:** project-owner-approved architecture · confidence high
+
+### C-017 · Monthly roster generation and lifecycle API
+- **Status:** approved
+- **Confirmed:** 2026-12-15
+- **Interface:** Laravel REST API under `/api`, using existing same-origin Sanctum session authentication; handwritten TypeScript types and PHPUnit response contract tests remain required.
+- **Consumers:** Head Nurse DS-008 workspace, Laravel generation/validator/lifecycle services, persisted monthly roster and downstream month invalidation.
+- **Authorization:** Only `head_nurse` may read planning inputs, generate/regenerate, manually correct assignments, publish, or resolve the specified published-next-month conflict. Preserve existing role access for other roster endpoints.
+- **Generation result:** Stable month request/response exposes suggested assignments, vacancies and Romanian explanations, shared validator findings, solver proof status, provenance, and whether boundary context was complete. A result without proof is not described as maximum coverage or fully checked when context was missing.
+- **Mutation and lifecycle:** The roster month is determined by the shift roster start date. All roster mutations honor the cutoff at 00:00 on the first day of the following month in Europe/Bucharest; reads, including locked historical context, remain available. Manual correction changes assignment-to-place only. Regeneration preserves started shifts and manual corrections. A dependent downstream draft becomes stale and cannot publish until regeneration. A published downstream month is never silently modified: corrections are previewed, jointly validated across both months and committed atomically only on explicit approval; an unresolved conflict leaves both months unchanged.
+- **Concurrency and errors:** Generation rechecks the input/version fingerprint before commit and serializes conflicting updates. Validation or stale-state conflicts return `409`; malformed requests return `422`; unauthenticated/forbidden requests return `401`/`403`. Staff-facing messages are Romanian.
+- **Evidence:** Project owner's approval of the lifecycle and Slice 5 plan on 2026-12-15.
+- **Source:** project-owner-approved prototype contract · confidence high
 
 ## External
 

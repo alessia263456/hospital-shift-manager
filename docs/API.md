@@ -74,7 +74,7 @@ Apply the same whole-roster constraints during assisted generation, manual draft
 ### Monthly publication
 
 Display shifts in the Europe/Bucharest time zone. Determine calendar-month boundaries using local midnight in Europe/Bucharest and the applicable daylight-saving offset.
-Which month publishes a shift that spans two months awaits hospital confirmation (Q-003).
+For roster ownership, a shift belongs to the month containing its roster start date (D-067); its end timestamp remains relevant to cross-month scheduling constraints. This does not settle payroll/accounting treatment (Q-014).
 
 The Head Nurse (Shift Lead) publishes the department roster for one entire calendar month in a single action. Publication applies atomically to the month’s draft shifts. If it fails, those shifts remain drafts. Shifts in other months retain their publication state.
 

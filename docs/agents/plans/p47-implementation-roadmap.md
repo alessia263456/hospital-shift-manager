@@ -42,7 +42,7 @@ The design interview and inventory confirmation are complete. Each slice below r
 
 ## Major milestones and independently deliverable slices
 
-Effort estimates are individual coding-agent implementation hours, excluding owner activities and external waiting time. Adding the low and high ends of all listed tasks—including parallel Slice 2B and the parallel short-chain algorithm—gives **48–67 implementation hours**. Parallel work may shorten calendar time but does not reduce this summed effort. This is above the catalog’s indicative ~36-hour P47 estimate due to the staged UI, Playwright, security, concurrency and deployment evidence required by this roadmap.
+Effort estimates are individual coding-agent implementation hours, excluding owner activities and external waiting time. The prior **48–67-hour** estimate predates the expanded Slice 5 solver scope and is obsolete; re-estimate 5A–5D separately. Parallel work may shorten calendar time but does not reduce summed effort. This is above the catalog’s indicative ~36-hour P47 estimate due to staged UI, Playwright, security, concurrency and deployment evidence required by this roadmap.
 
 Additional remaining owner effort is separate and estimated at **19–35 hours**: design interview (completed; 1–2h from the previous estimate); functional mock creation/review/approval (8–14h); Head Doctor feedback and other hospital validation (2–4h); arranging/completing live trials with five participants and capturing evidence (2–4h); payroll reconciliation with an approved benchmark (1–3h); daily AI_LOG/commit and review activities (3–5h); final submission, video and presentation preparation (3–5h). These estimates are planning allowances, not confirmed availability. External participant response time is additional. The combined workload is substantial for one student; use the availability answers and daily checklist to determine which parallel activities are feasible. Do not drop mandatory rules or evidence silently if the dates do not fit.
 
@@ -109,40 +109,28 @@ Additional remaining owner effort is separate and estimated at **19–35 hours**
 - **Blocking questions:** none for Slice 4. Q-008 is answered and the post-publication substitution rule is approved in D-065.
 - **Effort:** 2–3h.
 
-#### Slice 5 — First assisted roster generation (initial MVP) · 4–5h
+#### Slice 5 — Complete assisted roster scheduling · 5A–5D · separate plan/approval/build cycles
 
-- **Outcome / dependencies:** Head Nurse generates a usable draft with suggested assignments, rationale and unfilled places from real staff/shift/planning-mark data. Slices 1–4. This is the first major product milestone after authentication.
-- **Database/backend:** persist generated draft assignments and generation provenance; implement the shared pure whole-roster validator as the source for generator eligibility. Apply approved role, qualification, coverage and date-specific constraints. `C`, `L`, and `E` are hard restrictions that generation cannot override. `PD` maps to morning and 12-hour daytime shifts starting in the morning, `PA` to afternoon shifts, and `PN` to regular and 12-hour overnight shifts; these preferences are soft and not guaranteed. If not all staffing places can be filled, generate as much as possible, leave the rest unfilled and explain the reasons. The Head Nurse may update inputs and regenerate. Do not label a result fully compliant where an unresolved limit remains.
-- **API contract:** month generation request and response with assignment suggestions, vacancy counts and rule findings; deterministic error formats.
-- **Design / parallel mock:** owner extends DS-008 with generation and result states while backend algorithm/API/unit tests proceed. Frontend grid and controls start only after the mock is approved. Backend owns generator service/routes/tests; owner owns mock and screenshot assets; integrate with a handwritten API type review.
-- **Tests / acceptance:** hand-built PHPUnit cases for each implemented rule plus whole-schedule regression; Playwright creates a small data set with hard restrictions and soft preferences, generates, sees eligible suggestions and unfilled-place reasons, edits a planning mark and reruns. Do not invent preference weights or promise that preferences will be met.
-- **Requirements:** FUN-06, TECH-01/02, TW-02/07, DOD-05, HOSP-04, COM-07/08/14/22.
-- **Blocking questions:** Post-publication substitution is governed by D-065 and does not block the initial generator. Apply the 48-hour limit per Monday–Sunday calendar week in Europe/Bucharest; generate draft suggestions under approved, implemented rules and expose any other unresolved status honestly.
-- **Effort:** 4–5h.
+- **Master plan:** [`docs/plans/slice-5-master-plan.md`](../../plans/slice-5-master-plan.md). The master plan establishes scope and requirements; it does not authorize implementation. Each of 5A, 5B, 5C and 5D requires its own `/plan`, owner approval and `/build` in a fresh conversation.
+- **5A — Complete scheduling rules and PHP validator:** implement every approved hard scheduling rule in one shared whole-roster validator and stable findings model. Rules include role/qualification and approved substitute eligibility, C/L/E restrictions, availability, one shift per roster date, actual-time rest, five consecutive workdays and following 48-hour rest, night limits, Monday–Sunday Europe/Bucharest weekly cap, workday-based monthly cap and cross-month history. Add hand-built PHPUnit cases, including the Dec 31 19:00–Jan 1 07:00 12-hour shift and starts before, exactly at, and after Jan 2 07:00.
+- **5B — OR-Tools integration and complete scheduling optimization:** private, pinned, containerized CP-SAT sidecar; full month-wide model with all available relevant historical assignments; maximize filled places without relaxing hard constraints; deterministic preference tie-breaks only; distinguish proven maximum from best valid result without proof. Test full and partial coverage, solver outcomes, determinism and a realistic ~20-employee full-month case against the 10-second p95 target. Correctness takes priority.
+- **5C — Persistence, API and roster lifecycle:** persist assignments, vacancy findings, run provenance, solver identity/version, input fingerprint and optimality status. Laravel independently validates results. Enforce the Europe/Bucharest monthly cutoff on every relevant write, preserve started shifts and manual assignment corrections during regeneration, prevent conflicting concurrent commits, stale dependent drafts and require regeneration before publication. Published-next-month corrections require explicit preview, both-month validation and atomic confirmation; a failed resolution leaves both unchanged.
+- **5D — Frontend integration and end-to-end testing:** begin only after the owner extends and approves DS-008 generation/result/lifecycle states. Integrate the real Laravel API; keep Romanian staff-facing text; run Playwright Chromium against the real API and review light/dark compact/wide evidence.
+- **Deployment / CI:** Laravel is the only solver client. Keep solver private and containerized with no host/public port. Pin runtime and solver dependencies, test/build it in CI, include it in SHA-tagged production deployment, and add service health/dependency checks.
+- **Rules / policy boundary:** no unapproved weights, preference guarantees, workload formulas, or extra business rules. D-065 unexpected post-publication replacement chains remain outside this generator; their approved substitute eligibility in the existing workflow is unchanged. Q-014 payroll treatment remains open.
+- **Requirements:** FUN-06/07/14, TECH-01/02/04, TW-02/03/05/06/07, DOD-05, HOSP-04, COM-07/08/14/15/22/23.
+- **Blocking questions:** none for the approved generator scope; Q-014 remains open but does not block scheduling. DS-008 additions require owner approval before 5D.
+- **Effort:** re-estimate in each independently approved slice plan; previous 4–5h MVP estimate and later Slice 6/7 rule estimates are obsolete.
 
 ### Milestone 3 — Complete scheduling validation and publish a usable roster (Dec 20–28)
 
-#### Slice 6 — Rest, consecutive days and night-shift rules · 3–4h
+#### Slice 6 — Rest, consecutive-day, night and cross-month rules · retired into Slice 5A/5B
 
-- **Outcome / dependencies:** generator and draft validation explain and exclude assignments breaking approved rest, consecutive-work and night limits. Slice 5 validator.
-- **Database/backend:** time-aware whole-roster checks in Europe/Bucharest; count overnight assignments on start date; enforce 8-hour/12-hour rest rules, maximum five consecutive days and 48-hour break, three consecutive nights and five nights/month; apply over week/month boundaries.
-- **API contract:** same generation/validation response extended with stable rule IDs and Romanian user-facing explanations (message text served in UI language).
-- **Design / parallel mock:** owner extends DS-008 with validation findings and conflict states while backend tests proceed. Frontend adds these states after mock approval; freeze the API response shape before integration.
-- **Tests / acceptance:** named PHPUnit cases for midnight, overnight, week/month edges, five-day sequence, 48-hour rest and night limits; Playwright runs a draft case and sees a prohibited suggestion excluded with explanation.
-- **Requirements:** FUN-06/07, TECH-01/02, TW-02/03/07, DOD-05, COM-07/08/22.
-- **Blocking questions:** only interpretations not already settled by D-017/D-044; apply D-065 for post-publication substitute eligibility.
-- **Effort:** 3–4h.
+- This former slice is not a later implementation phase. Its complete responsibilities, validator cases and solver rules now belong to Slice 5A and 5B. No approved scheduling rule is deferred here.
 
-#### Slice 7 — Weekly/monthly caps and scheduling-rule completeness · 2–3h
+#### Slice 7 — Weekly/monthly caps and scheduling-rule completeness · retired into Slice 5A/5B
 
-- **Outcome / dependencies:** roster validator applies approved 48-hour weekly and eight-hours-per-month-workday caps and can identify unresolved policy without falsely certifying a roster. Slices 5–6.
-- **Database/backend:** account for weekends and legal holidays for monthly workday count; support 20 workdays = 160 hours; use the approved rules and update the generator/manual edit validation path.
-- **API contract:** document cap findings, boundary data, and validation status; version contract if public payload changes, following the ledger proposal gate.
-- **Design / parallel mock:** owner adds cap explanations to DS-008 while backend adds unit cases. Frontend starts after mock/contract approval; keep cap UI edits separate from shifts/profile forms.
-- **Tests / acceptance:** hand-built weekly/monthly cap and holiday boundary cases in PHPUnit; Playwright generates a case at a cap and sees a conflict or honest unresolved-policy notice, never a false “valid” claim.
-- **Requirements:** FUN-06/07, TECH-01/02, TW-02/05/06, DOD-05, COM-07/08/22.
-- **Blocking questions:** The weekly boundary is settled as Monday–Sunday in Europe/Bucharest. Q-014 payroll treatment of 12-hour shifts is payroll-specific; do not infer it from scheduled-hours validation.
-- **Effort:** 2–3h.
+- This former slice is not a later implementation phase. Weekly/monthly limits, local month-midnight hour splitting and all boundary tests now belong to Slice 5A and 5B. Payroll accounting under Q-014 remains separate and open.
 
 #### Parallel algorithm task — Short-chain search (start after Slice 5 validator; integrate in Slice 12)
 
@@ -154,7 +142,7 @@ Additional remaining owner effort is separate and estimated at **19–35 hours**
 
 #### Slice 8 — Manual draft edits reuse the validator · 2–3h
 
-- **Outcome / dependencies:** Head Nurse can assign/unassign a staffing place manually and sees whole-roster validation before save. Slices 5–7.
+- **Outcome / dependencies:** Head Nurse can assign/unassign a staffing place manually and sees whole-roster validation before save. Slice 5A validator and Slice 5C lifecycle/API.
 - **Database/backend:** atomic assignment update, optimistic version or row lock as needed; call the exact validator used by generation. Record assignment history/reason for every change.
 - **API contract:** assignment edit endpoint with current-version check and 409 validation-conflict response.
 - **Design / parallel mock:** owner extends DS-008 with editing, confirmation and conflict states; backend endpoint/tests proceed while the mock is reviewed. Frontend work begins after approval; grid and API files have distinct ownership until integration.
@@ -268,13 +256,13 @@ Additional remaining owner effort is separate and estimated at **19–35 hours**
 
 ## Realistic deadline schedule
 
-This is a tight schedule for one student. The implementation estimate is 48–67 hours, in addition to the separately estimated 19–35 remaining owner hours above. The generation MVP target assumes the owner can create and approve the necessary functional mocks promptly, and that coding capacity is available Dec 14–19. Course deadlines take precedence; if any external validation is unavailable, record it as pending rather than claiming completion.
+This is a tight schedule for one student. The earlier 48–67-hour implementation estimate and generation MVP target predate the expanded Slice 5 solver scope and are no longer reliable. Re-estimate implementation and owner effort within the separate 5A–5D plans. Course deadlines take precedence; if any external validation is unavailable, record it as pending rather than claiming completion.
 
 | Date window | Planned delivery | Deadline evidence |
 |---|---|---|
 | **Dec 8–13** | Slice 1; complete live auth, protected 401, first Playwright CI flow and six-related-table schema. Backend may establish staff/shift API contracts while the owner prepares the first approved screen mocks; the design interview and inventory are complete. | Dec 13 checkpoint: live HTTPS login and health, CI/ledger green, database schema, human input, decisions/twist plan/task list/commit and AI_LOG evidence. |
-| **Dec 14–19** | Slices 2–5: staff profiles, shift configuration, availability and initial generator. Create and approve the needed mocks from the confirmed inventory; backend logic/contracts progress in parallel. Finish Slice 5 MVP by Dec 19 if owner mock turnaround and roughly 11–16 implementation hours are available in this window. | Dec 20 Head Doctor demonstration of a real UI connected to generation API; gather initial rule feedback. MVP target is ambitious but plausible, not guaranteed. |
-| **Dec 20–27** | Slices 6–10: progressive rule enforcement, manual editing, production roster seed, DS-008 regression/refinement, publication/calendar/current shift. Start bounded short-chain algorithm/tests after Slice 5 validator; account-provisioning Slice 2B can run in parallel before swap trials. | Head Doctor validates implemented rules; capture dedicated production-seed and publication evidence. |
+| **Dec 14–19** | Slices 2–4 and the four separately approved Slice 5 work plans. Slice 5 is now complete constraint modeling, solver, lifecycle and frontend work; the previous initial-generator duration is obsolete. Prepare and approve DS-008 additions before 5D. | Demonstrate only completed, validated behavior; do not claim a target date for the expanded solver scope without slice estimates. |
+| **Dec 20–27** | Later roster, publication and exchange slices depend on the complete Slice 5 validator and lifecycle contracts. The former Slice 6/7 rule work is already in 5A/5B. | Head Doctor validates implemented rules; record performance and proof status honestly. |
 | **Dec 28–Jan 3** | Slices 11–12: live marketplace with concurrency and short-chain integration/later invalidation. Begin five-person live trials as soon as the flow is stable. | Live two-session acceptance and first participant trials; fix issues before emergency/payroll work. |
 | **Jan 3–5** | Slice 13 emergency replacement; backend work can overlap with attendance contracts/tests only where ownership is disjoint. | Worker restart/timeout browser scenario; continue live swap trials. |
 | **Jan 5–6** | Slice 14 attendance capture and correction. | Attendance browser scenario and test role checks. |

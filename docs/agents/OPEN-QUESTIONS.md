@@ -11,7 +11,7 @@
 ## Index
 - Q-001 · What should proiect2 do and who will use it? · _answered_
 - Q-002 · How will the project capture light and dark screenshots? · _answered_
-- Q-003 · Which month publishes an overnight shift that crosses a month boundary? · _deferred_
+- Q-003 · Which month publishes an overnight shift that crosses a month boundary? · _answered_
 - Q-004 · How long does each emergency replacement offer remain open? · _answered_
 - Q-005 · Which fields and layout does payroll require on the printed PDF? · _answered_
 - Q-006 · How should P47 handle a missing clock-out? · _investigating_
@@ -41,8 +41,10 @@
 - **Who answers:** Project owner
 
 ## Q-003 · Which month publishes an overnight shift that crosses a month boundary?
-- **Status:** deferred
-- **Blocks:** Publication behavior for shifts spanning two calendar months
+- **Status:** answered 2026-12-15
+- **Answer:** The shift belongs to the roster month containing its roster start date, even if it ends in the following month. That month's roster cutoff governs edits. Actual start and end timestamps still govern cross-month scheduling constraints. This resolves roster ownership only; payroll and working-hour accounting remain governed by their own approved rules and open questions.
+- **Evidence:** Project owner's explicit resolution on 2026-12-15; see D-067.
+- **Blocks:** —
 - **Who answers:** Hospital staff
 
 ## Q-004 · How long does each emergency replacement offer remain open?

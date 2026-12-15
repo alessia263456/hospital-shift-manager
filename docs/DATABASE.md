@@ -23,6 +23,7 @@ flowchart LR
 ### Supported by approved decisions
 
 - PostgreSQL stores application records and Laravel queues (D-003). Application users authenticate through same-origin Sanctum sessions (D-002).
+- Laravel remains the authoritative scheduling backend and independently validates proposed rosters; private, containerized OR-Tools CP-SAT performs month-wide optimization and is accessible only by Laravel (D-066). Solver run/provenance persistence and API details are assigned to Slice 5C and require that slice's plan.
 - An employee has one professional role; that role, qualifications and application role are separate (D-024, D-037; `CONTEXT.md`).
 - One dated shift may contain multiple professional-role staffing requirements. Each count expands to independent staffing places. The D-010 schedule and counts are initial configuration records, not hardcoded count logic (D-010, D-048).
 - A reusable shift definition is versioned. An occurrence holds the exact definition version it was created from. A Head Nurse configuration save creates a version effective next month and atomically updates affected drafts, retaining matching place IDs; published and earlier occurrences remain unchanged (D-058).
@@ -42,7 +43,7 @@ Table names, normalization, row versioning, constraints and the historical-recor
 
 | Question | Schema boundary |
 |---|---|
-| Q-003 | A shift occurrence records its exact interval and roster reference, but no rule assigns a cross-month overnight shift to one month or the other. |
+| Q-003 | Answered for roster ownership by D-067: an occurrence belongs to the roster month containing its start date. This does not resolve payroll/accounting treatment. |
 | Q-006 | Missed clock-out estimation and correction audit details are not defined here. Basic clock-in/out records are modeled; estimated-punch behavior remains blocked. |
 | Q-008 | Answered 2026-12-15: the 48-hour cap uses Monday–Sunday calendar weeks in Europe/Bucharest (D-044); hospital staff confirmed the Head Doctor approves leave requests through the existing process, and the Head Nurse records approved leave in P47 (D-015); qualified substitutes may fill unexpected post-publication Head Nurse or registrar vacancies through the existing emergency replacement chain (D-065). Leave-category exclusivity is recorded in D-049. |
 | Q-011 | Permissions to edit shift definitions, required roles, headcounts and substitute configuration remain unresolved. The tables are configurable; no application role is granted those permissions here. Existing approved qualification permissions remain as stated above. |
@@ -211,7 +212,7 @@ Diagram labels: `SHIFT_DEF` = `shift_definitions`; `SHIFT_VERSION` = `shift_defi
 - Keys/constraints: `UNIQUE (month_start)`; `CHECK (month_start = date_trunc('month', month_start)::date)`; `CHECK (status IN ('draft','published'))`; `CHECK (revision > 0)`; publisher FK restricts deletion.
 - Relationships: one roster month may have zero or more dated shifts and employee planning inputs.
 - Indexes: unique month lookup; `(status, month_start)` for management lists.
-- Lifecycle: publish the month atomically; increment `revision` when draft content changes so stale shortage confirmation can be rejected. Published roster state is retained. Q-003 leaves cross-month overnight ownership unresolved.
+- Lifecycle: publish the month atomically; increment `revision` when roster content changes so stale shortage confirmation or generation input can be rejected. A month remains editable through 00:00 on the first following month in Europe/Bucharest, then is permanently read-only. Historical rows remain available as scheduling context. Roster ownership follows the occurrence start date (D-067); Q-003 does not settle payroll accounting.
 - Knowledge: D-013, D-014, D-048; C-010; FUN-08, FUN-20–22. Slice 10.
 
 #### `shift_occurrences` — dated shift interval
@@ -220,7 +221,7 @@ Diagram labels: `SHIFT_DEF` = `shift_definitions`; `SHIFT_VERSION` = `shift_defi
 - Keys/constraints: FKs restrict deletion; `CHECK (ends_at > starts_at)`; `UNIQUE (id, shift_definition_version_id)` supports the staffing-place version-consistency FKs; proposed `UNIQUE (roster_month_id, starts_at, shift_definition_version_id)`.
 - Relationships: one occurrence belongs to one roster and one immutable definition version; it may have zero or more materialized staffing places.
 - Indexes: `(roster_month_id, starts_at)`; `(starts_at, ends_at)` for time-window queries.
-- Lifecycle: interval is stored as timezone-aware instants; local display and calendar calculations use Europe/Bucharest. It keeps its original definition version. Do not impose a month-boundary assignment rule until Q-003 is answered.
+- Lifecycle: interval is stored as timezone-aware instants; local display and calendar calculations use Europe/Bucharest. It keeps its original definition version. `roster_month_id` refers to the month containing `starts_at`'s local roster date; `ends_at` remains the actual instant used for rest and cross-month constraints. A shift crossing local month midnight contributes scheduled hours to each month only for the time portion within it (D-044, D-067).
 - Knowledge: D-010, D-017, D-044, D-048; C-010; FUN-05, FUN-22, TW-03–06. Slice 3 / Slice 10.
 
 #### `shift_occurrence_staffing_requirements` — occurrence-specific required-count snapshot
@@ -516,7 +517,7 @@ Each implementation slice should add only the migrations it needs, in this depen
 - Employee professional-role and qualification edits change current eligibility but do not rewrite historical assignments. The proposed immutable `eligibility_snapshot` on each assignment records role and qualification codes at that moment without adding temporal profile/qualification-history tables. It is not used for current validation.
 - Never cascade-delete account, employee, qualification, shift-version, staffing-place or assignment-history rows referenced by published schedules, swaps, attendance or payroll. Restrict deletion and retain business history.
 - Validate all client-provided IDs and fields server-side. Do not serialize contract hours, leave categories, password hashes, or other employment data into employee-facing roster/marketplace payloads.
-- `Q-003` affects roster-period ownership for a cross-month overnight occurrence. `Q-006` affects attendance correction history. `Q-013` affects attendance-code handling. `Q-014` affects payroll/overtime semantics. Keep these out of migrations until their behavior is approved.
+- `Q-003` is answered for roster ownership by D-067; it does not resolve payroll accounting. `Q-006` affects attendance correction history. `Q-013` affects attendance-code handling. `Q-014` affects payroll/overtime semantics. Keep unresolved behavior out of migrations.
 
 ## Future acceptance tests
 
@@ -592,7 +593,7 @@ For both roles also verify:
 | D-041–D-044 | Expiry, attendance-code prototype and whole-roster rest/hour constraints. |
 | D-045–D-048 | Confirmed screen inventory, production roster seed, design identity and versioned multi-role staffing/substitution. |
 | C-010 | Current API contract for roles, staffing, substitution, staff profiles, qualifications and contract-hour statuses. |
-| Q-003, Q-006, Q-011, Q-013–Q-017 | Remaining month, attendance, permission, payroll, chain-notice and evidence boundaries. Q-008 is answered and D-065 governs post-publication substitution. |
+| Q-006, Q-011, Q-013–Q-017 | Remaining attendance, permission, payroll, chain-notice and evidence boundaries. Q-003 is answered for roster ownership only; Q-008 is answered and D-065 governs post-publication substitution. |
 | `INTERVIEW.md:18-58,72-103,118-127,160-198,252-268` | Interviewed shift patterns, staffing, substitutes, Brancardier fallback, time rules, swaps, emergency cover and payroll input. |
 | `docs/API.md`, `docs/agents/BUSINESS-RULES.md` | Endpoint visibility, error behavior, assignment history, approval and whole-roster constraints. |
 | `backend/database/migrations/` | The deployed users migration, Laravel framework tables, and the implemented Slice 1, Subplan 1 role and eight-table migrations. |

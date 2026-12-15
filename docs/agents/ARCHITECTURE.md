@@ -8,7 +8,8 @@
 ## Planned application behavior
 
 - The approved PostgreSQL relational schema, ER diagrams, table lifecycles, dependencies and unresolved boundaries are documented in [the database architecture](../DATABASE.md). Product migrations provide employee, qualification, contract, versioned shift-configuration, requirement-qualification, dated-occurrence and place tables. D-060 and C-014 govern configurable counts, shared Infirmier/Îngrijitor eligibility, versioning, draft reconciliation and occurrence APIs. Slice 3A uses a `CalendarClassificationProvider` boundary; Slice 3B supplies its holiday and closure implementation. Any schema change requires an approved `/plan`.
-- Laravel proposes schedules using PHP rules for qualifications, availability and scheduling limits. Managers review unfilled shifts.
+- Laravel owns scheduling inputs, authorization, persistence, lifecycle and the independent whole-roster validator. A private, pinned, containerized OR-Tools CP-SAT sidecar solves the complete month-wide scheduling optimization; only Laravel can access it. Laravel validates every result before persistence. Hard constraints are never relaxed to fill a place; partial results include Romanian vacancy explanations and honest optimality status.
+- The scheduling model includes relevant prior-month assignments and evaluates cross-month restrictions using actual shift timestamps. See D-044 and D-066–D-068 for approved scheduling and lifecycle rules.
 - The React roster grid shows employees in rows and days in columns.
 - Reverb delivers live in-app updates. Staff see pending replacement requests when they reopen P47. No external notification channels are planned.
 - Payroll receives a printed report. P47 generates the PDF. Payroll staff will confirm the fields and layout.
@@ -17,7 +18,7 @@
 
 - `frontend/` is the standalone React, strict TypeScript, Vite and Tailwind application.
 - `backend/` is the Laravel REST API. Application routes are registered under `/api`; the operational `GET /health` route is outside browser session middleware and checks PostgreSQL with a minimal query. Product models/controllers cover authentication, acceptance-account provisioning, employee directory/profile, qualification catalogue, contract hours, shift configuration and dated occurrences. Holiday/closure classification remains the Slice 3B provider dependency.
-- `compose.yaml` runs the frontend, API and PostgreSQL for local development. PostgreSQL data uses a named Docker volume.
+- `compose.yaml` runs the frontend, API and PostgreSQL for local development. PostgreSQL data uses a named Docker volume. Slice 5 adds a private solver service without a public port; Laravel is its only application caller.
 - `.github/workflows/ci.yml` runs PHPUnit against a PostgreSQL service, PHP formatting, frontend type checking/lint/build and ledger validation.
 - Authentication, hospital workflows, Reverb runtime and queue workers are not implemented in Milestone 1.
 
@@ -31,7 +32,7 @@ Use one HTTPS origin in production. Serve the standalone React frontend at `/` a
 
 Use the existing Caddy service as the public reverse proxy. Preserve its `/data` and `/config` certificate volumes, HTTPS automation and `www` to apex redirect. Route `/` to the Nginx frontend image and `/api` plus `/health` to the Apache Laravel image. Add HSTS and a restrictive CSP for same-origin assets and API requests, including same-origin WSS for future Reverb. Reverb runtime remains out of scope.
 
-GitHub Actions runs CI for pushes and pull requests. After all backend, frontend and ledger jobs pass on `main`, it publishes SHA-tagged GHCR images, then serially deploys that SHA over strict-host-key SSH using the restricted D-008 deployment account. The server runs migrations before updating services and the workflow runs public homepage and database health smoke checks after deployment. Production secrets remain in the root-only server environment file. The owner manually verified the GHCR packages are private and repository Actions access is granted.
+GitHub Actions runs CI for pushes and pull requests. After all backend, solver, frontend and ledger jobs pass on `main`, it publishes SHA-tagged GHCR images, then serially deploys that SHA over strict-host-key SSH using the restricted D-008 deployment account. The solver image is pinned, included in the production Compose deployment, and remains on a private network accessible only to Laravel. The server runs migrations before updating services and the workflow runs public homepage and database health smoke checks after deployment. Production secrets remain in the root-only server environment file. The owner manually verified the GHCR packages are private and repository Actions access is granted.
 
 ## Verified production state · 2026-12-06
 

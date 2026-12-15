@@ -14,6 +14,7 @@
 - PATTERN-006 · Apply bulk employee assignment changes transactionally · candidate
 - PATTERN-007 · Map shadcn semantic variables to approved design tokens · candidate
 - PATTERN-008 · Reconcile dated shift places by role and number · candidate
+- PATTERN-009 · Independently validate every optimization result · candidate
 
 ## Patterns
 
@@ -96,4 +97,14 @@
 - **Example:** `ShiftOccurrenceSynchronizer::synchronizeDrafts()` updates future draft places after a Head Nurse saves all five shift patterns.
 - **Why:** Draft place references remain stable where the configured staffing shape still matches, while the version and place set change atomically.
 - **Evidence:** `ShiftConfigurationTest::test_configuration_save_updates_affected_drafts_and_preserves_matching_place_ids` passes against PostgreSQL.
+- **Source:** agent · confidence medium
+
+### PATTERN-009 · Independently validate every optimization result
+- **Status:** candidate
+- **Date:** 2026-12-15
+- **Rule:** Treat an external optimization service as a proposal source only. Validate its complete result through the application's shared business-rule validator before persistence.
+- **How:** Validate returned assignments and vacancies against canonical roster inputs and all hard rules; reject the whole result on mismatch and retain the prior persisted roster.
+- **Example:** Laravel validates an OR-Tools CP-SAT roster before its generation run can commit.
+- **Why:** Solver correctness, service availability and contract compatibility must not become an alternate authority for business rules.
+- **Evidence:** Approved D-066 and Slice 5 plan.
 - **Source:** agent · confidence medium
