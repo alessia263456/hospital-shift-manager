@@ -108,6 +108,24 @@ Selected stack for implementation:
 python3 docs/agents/tools/ledger-lint.py
 ```
 
+Automated backend tests run only through the isolated `backend-test` Compose service,
+which shares an internal network solely with `postgres-test`. The canonical commands are:
+
+```bash
+docker compose -p p47-local run --build --rm backend-test composer run test
+docker compose -p p47-local run --rm -e MIGRATION_CYCLE_DISPOSABLE=1 backend-test sh tests/migration-cycle.sh
+E2E_HEAD_NURSE_PASSWORD="$(openssl rand -base64 32)" docker compose -p p47-local run --build --rm frontend-e2e
+```
+
+Never run PHPUnit or migration-cycle commands in the development `backend` service.
+The `frontend-e2e` browser and `backend-e2e` API service share only the internal test
+network with `postgres-test`; the e2e API clears configuration, runs the database
+identity preflight, and then rebuilds only the disposable test schema.
+The Laravel test base and migration-cycle preflight verify the effective database
+connection and PostgreSQL identity before database-reset operations.
+Database-dependent suites using this shared isolated test database must run
+sequentially unless separate databases are configured for parallel execution.
+
 ## 3. Layout
 The planned monorepo contains the React application in `frontend/`, the Laravel API in `backend/`, and shared Docker Compose configuration at the root.
 - `.claude/` holds local skills and agents.

@@ -57,6 +57,7 @@
 - D-061 · One monthly planning mark per employee and date
 - D-062 · Monthly planning marks and preference semantics
 - D-063 · Hard planning restrictions and partial roster generation
+- D-064 · Isolate and verify automated test databases
 
 ## D-001 · Standalone frontend and REST backend
 - **Status:** approved
@@ -507,3 +508,12 @@
 - **Why:** The project owner defined the hard restriction categories and required partial generation with explicit unfilled-place reasons.
 - **Evidence:** Project owner's explicit approval of the revised Slice 4 plan on 2026-12-14.
 - **Source:** project-owner-approved prototype direction; not a hospital-confirmed policy · confidence high
+
+## D-064 · Isolate and verify automated test databases
+- **Status:** approved
+- **Date:** 2026-12-14
+- **Confirmed:** 2026-12-14
+- **Rule:** Automated backend tests use dedicated isolated PostgreSQL infrastructure and separate test database credentials without development database access. Before RefreshDatabase or any destructive database test operation, verify the resolved Laravel connection and actual PostgreSQL database and user identities. If identity cannot be verified or differs from the approved test target, fail closed before mutation.
+- **Why:** An inherited Compose development database environment caused PHPUnit to reset the local development database.
+- **Evidence:** Project owner's explicit approval of the database safety plan and these four requirements on 2026-12-14.
+- **Source:** user · confidence high

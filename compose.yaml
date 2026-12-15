@@ -59,6 +59,101 @@ services:
     ports:
       - "5173:5173"
 
+  postgres-test:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: shift_manager_test
+      POSTGRES_USER: shift_manager_test
+      POSTGRES_PASSWORD: local-isolated-test-only
+    volumes:
+      - postgres_test_data:/var/lib/postgresql
+    networks:
+      - test_only
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shift_manager_test -d shift_manager_test"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend-test:
+    build:
+      context: ./backend
+    working_dir: /var/www/html
+    volumes:
+      - ./backend:/var/www/html
+    environment:
+      APP_ENV: testing
+      APP_KEY: ${APP_KEY:-}
+      HASH_DRIVER: argon2id
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres-test
+      DB_PORT: 5432
+      DB_DATABASE: shift_manager_test
+      DB_USERNAME: shift_manager_test
+      DB_PASSWORD: local-isolated-test-only
+      DB_URL: ""
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      SANCTUM_STATEFUL_DOMAINS: localhost:5173,127.0.0.1:5173,localhost:8000,127.0.0.1:8000
+    networks:
+      - test_only
+    depends_on:
+      postgres-test:
+        condition: service_healthy
+
+  backend-e2e:
+    build:
+      context: ./backend
+    working_dir: /var/www/html
+    command: sh -c 'php artisan config:clear --ansi && php tests/assert-test-database-safe.php && php artisan migrate:fresh --seed --force && php artisan db:seed --class=RosterInputE2eSeeder --force && cd public && exec php -S 0.0.0.0:8000 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php'
+    volumes:
+      - ./backend:/var/www/html
+    environment:
+      APP_ENV: testing
+      APP_KEY: ${APP_KEY:-}
+      APP_DEBUG: "false"
+      APP_URL: http://127.0.0.1:18080
+      HASH_DRIVER: argon2id
+      SANCTUM_STATEFUL_DOMAINS: 127.0.0.1:4173,localhost:4173
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres-test
+      DB_PORT: 5432
+      DB_DATABASE: shift_manager_test
+      DB_USERNAME: shift_manager_test
+      DB_PASSWORD: local-isolated-test-only
+      DB_URL: ""
+      CACHE_STORE: array
+      SESSION_DRIVER: file
+      QUEUE_CONNECTION: sync
+      E2E_HEAD_NURSE_PASSWORD: ${E2E_HEAD_NURSE_PASSWORD:-}
+    networks:
+      - test_only
+    depends_on:
+      postgres-test:
+        condition: service_healthy
+
+  frontend-e2e:
+    image: mcr.microsoft.com/playwright:v1.65.2-noble
+    working_dir: /app
+    command: sh -c 'VITE_BACKEND_URL=http://backend-e2e:8000 npm run test:e2e'
+    volumes:
+      - ./frontend:/app
+      - ./frontend/node_modules:/app/node_modules
+      - ./docs:/docs
+    environment:
+      E2E_HEAD_NURSE_PASSWORD: ${E2E_HEAD_NURSE_PASSWORD:-}
+    networks:
+      - test_only
+    depends_on:
+      backend-e2e:
+        condition: service_started
+
 volumes:
   postgres_data:
+  postgres_test_data:
   frontend_node_modules:
+
+networks:
+  test_only:
+    internal: true

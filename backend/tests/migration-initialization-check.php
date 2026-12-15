@@ -8,6 +8,10 @@ require __DIR__.'/../vendor/autoload.php';
 
 $app = require __DIR__.'/../bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
+set_exception_handler(static function (Throwable $exception): never {
+    fwrite(STDERR, "Migration initialization check failed: {$exception->getMessage()}\n");
+    exit(1);
+});
 
 if (app()->environment() !== 'testing'
     || config('database.default') !== 'pgsql'

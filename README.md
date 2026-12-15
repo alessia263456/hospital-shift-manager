@@ -4,7 +4,7 @@ Hospital Shift Manager is a web application foundation for staff, the Head Nurse
 
 ## Project status
 
-The repository contains the React frontend and Laravel API, local Docker Compose setup, GitHub Actions CI, and automatic production deployment. Slice 1 authentication, Slice 2 staff profiles, and the approved Slice 3 shift-configuration/holiday/closure scope are implemented and deployed. Availability, assisted roster generation, assignment editing and publication remain future work; the interview questionnaire is paused after answer 111.
+The repository contains the React frontend and Laravel API, local Docker Compose setup, GitHub Actions CI, and automatic production deployment. Slice 1 authentication, Slice 2 staff profiles, and the approved Slice 3 shift-configuration/holiday/closure scope are implemented and deployed. Slice 4 monthly planning inputs are implemented and owner-accepted locally; they have not been deployed. Assisted generation, schedule editing and publication remain future work; the interview questionnaire is paused after answer 111.
 
 | Area | Status |
 |---|---|
@@ -12,11 +12,12 @@ The repository contains the React frontend and Laravel API, local Docker Compose
 | Hospital interviews and validation of department rules | Four interviews complete; Head Doctor validation of implemented rules remains pending (Q-017) |
 | Application foundation | Backend, frontend tooling, local Compose services and CI are implemented; authentication and staff profiles are deployed |
 | Slice 3 shift planning foundation | Shift configuration, effective versions, reference data, holiday/closure classification, and the scoped DS-008 roster workspace are deployed. Production acceptance is recorded in the [Slice 3 plan](docs/plans/slice-3-shift-configuration.md); broader FUN-05 remains partial. |
+| Slice 4 monthly planning inputs | Head Nurse-only month-scoped marks are implemented, persistence and failed-load safeguards are verified, and the owner accepted the interface on 2026-12-15. Local implementation only; generation remains Slice 5 and HOSP-04 remains partial. See the [Slice 4 plan](docs/plans/day-9-10-slice-4-monthly-planning-inputs.md). |
 | Local installation instructions | See [Installation and development](#installation-and-development); Compose startup verified during Milestone 0 |
 | Production deployment pipeline | M1 deployed from `main`; CI, GHCR publication and production deployment run automatically after passing checks on `main`. The owner retains release control by reviewing and merging PRs. |
 | Production live URL | [https://grafic-smart.me](https://grafic-smart.me) — production application, session login and Slice 3 shift-configuration foundation are live. The latest hotfix deployment and verification are recorded in [DEPLOY.md](docs/DEPLOY.md). |
 | Anonymized December 2026 roster | Transcribed in [ROSTER.md](ROSTER.md); permission and sufficient anonymization for live use are confirmed. Production initialization through the dedicated seed script remains pending (D-046); there is no user-facing roster import. |
-| Database architecture | Account, staff and Slice 3 product schemas are implemented through versioned migrations; see [docs/DATABASE.md](docs/DATABASE.md) and the requirements matrix. Later workflow tables remain planned. |
+| Database architecture | Account, staff, Slice 3 product schemas and Slice 4 monthly planning inputs are implemented through versioned migrations; see [docs/DATABASE.md](docs/DATABASE.md) and the requirements matrix. Later workflow tables remain planned. |
 
 The [requirements matrix](docs/REQUIREMENTS.md) tracks course, functional, technical and live-delivery criteria. `TODO` and `PARTIAL` there are not claims of completed implementation.
 
@@ -161,18 +162,27 @@ To remove stopped containers and their network while keeping the database volume
 
 ### Checks
 
-Run backend tests against a separate local test database so they cannot reset the development database or local accounts. Create it once:
+Run backend tests only in the isolated `backend-test` service. Its PostgreSQL
+service has separate test credentials, a separate volume and an internal network
+that does not contain the development database. The test guard checks the resolved
+Laravel connection and actual PostgreSQL identity before database resets:
 
 ```bash
-docker compose -p p47-local exec -T postgres sh -c 'createdb -U "$POSTGRES_USER" shift_manager_test'
+docker compose -p p47-local run --build --rm backend-test composer run test
+docker compose -p p47-local run --rm -e MIGRATION_CYCLE_DISPOSABLE=1 backend-test sh tests/migration-cycle.sh
+E2E_HEAD_NURSE_PASSWORD="$(openssl rand -base64 32)" docker compose -p p47-local run --build --rm frontend-e2e
 ```
 
-Run PHPUnit and the migration rollback/reapplication check against that database:
-
-```bash
-docker compose -p p47-local exec -e APP_ENV=testing -e DB_DATABASE=shift_manager_test backend composer run test
-docker compose -p p47-local exec -e APP_ENV=testing -e DB_DATABASE=shift_manager_test -e MIGRATION_CYCLE_DISPOSABLE=1 backend sh tests/migration-cycle.sh
-```
+The browser runner and `backend-e2e` API service use only the internal test network
+and `postgres-test`; `backend-e2e` verifies its resolved database identity before
+rebuilding the disposable test schema. Do not proxy browser tests to the development
+`backend` service. Do not invoke PHPUnit from the development `backend` service.
+Database-dependent suites sharing `postgres-test` must run sequentially unless
+separate databases are configured for parallel execution. To restore an empty local
+development schema, first verify the target is `shift_manager` on the local
+`postgres` service, then clear Laravel's configuration cache and run ordinary
+migrations followed by the approved reference seeder. The seeder creates no user
+accounts; provision local accounts separately.
 
 Run backend formatting, frontend checks/build, and ledger validation:
 

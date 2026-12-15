@@ -12,24 +12,29 @@ if [ "${MIGRATION_CYCLE_DISPOSABLE:-}" != "1" ]; then
 fi
 
 case "${DB_DATABASE:-}" in
-    *_test) ;;
+    shift_manager_test) ;;
     *)
         echo "Migration cycle requires a disposable database name ending in _test." >&2
         exit 2
         ;;
 esac
 
+if ! php tests/assert-test-database-safe.php; then
+    echo "Migration cycle stopped: test database preflight failed." >&2
+    exit 1
+fi
+
 php tests/migration-initialization-check.php clear-before-reset
 php artisan migrate:reset --force
 php artisan migrate --force
 php tests/migration-initialization-check.php fresh
-php artisan migrate:rollback --step=1 --force
+php artisan migrate:rollback --step=2 --force
 php tests/migration-initialization-check.php prepare-upgrade
 php artisan migrate --force
 php tests/migration-initialization-check.php upgraded
 php artisan migrate --force
 php tests/migration-initialization-check.php upgraded
 php tests/migration-initialization-check.php clear-before-reset
-php artisan migrate:rollback --step=1 --force
+php artisan migrate:rollback --step=2 --force
 php artisan migrate --force
 php tests/migration-initialization-check.php fresh
