@@ -14,6 +14,8 @@
 - D-066 · OR-Tools CP-SAT month-wide scheduling sidecar
 - D-067 · Monthly roster ownership, cutoff and safe assignment lifecycle
 - D-068 · Deterministic preference tie-breaks and honest solver optimality
+- D-069 · Configured scheduled-hour accounting across daylight-saving changes
+- D-070 · Closure-date occurrence creation and shared validation boundary
 - D-006 · Single-instance deployment and manual backups
 - D-007 · Automated release from main
 - D-008 · Key-only public SSH deployment access
@@ -124,6 +126,24 @@
 - **Why:** The owner approved this tie-break semantics and target while requiring truthful optimization reporting and correctness priority.
 - **Evidence:** Project-owner answers and explicit approval of the final Slice 5 plan on 2026-12-15.
 - **Source:** project-owner-approved prototype decision · confidence high
+
+## D-069 · Configured scheduled-hour accounting across daylight-saving changes
+- **Status:** approved
+- **Date:** 2026-12-15
+- **Confirmed:** 2026-12-15
+- **Rule:** Scheduled-hour limits use each shift's configured duration and are unaffected by daylight-saving time changes. An 8-hour shift counts as 8 scheduled hours and a 12-hour shift counts as 12, even when the elapsed interval is respectively 7 or 9 hours, or 11 or 13 hours. For weekly and monthly caps, split the configured scheduled hours at local calendar boundaries in Europe/Bucharest according to the local scheduled interval; the split portions must sum exactly to the configured duration without adding or losing hours. Use actual timestamps and elapsed time for mandatory rest and overlap detection. This clarifies D-044's scheduled-hour accounting and preserves its local month-splitting rule.
+- **Why:** Hospital staff confirmed that daylight-saving changes do not affect scheduled-hour accounting; actual elapsed time continues to govern rest and overlap.
+- **Evidence:** Project owner's confirmation after consulting hospital staff on 2026-12-15.
+- **Source:** hospital-confirmed scheduling requirement · confidence high
+
+## D-070 · Closure-date occurrence creation and shared validation boundary
+- **Status:** approved
+- **Date:** 2026-12-15
+- **Confirmed:** 2026-12-15
+- **Rule:** Automatic occurrence creation skips hospital closure dates. Manually created occurrences during closures remain allowed. The Slice 5A shared validator validates assignments on every supplied occurrence normally, including manually created closure-date occurrences; it does not filter or reject supplied occurrences based on closure status. Automatic occurrence creation and its closure-date exclusion belong to Slice 5B.
+- **Why:** The project owner approved keeping occurrence creation separate from the shared assignment validator while preserving the existing manual-closure exception in D-058.
+- **Evidence:** Project owner's explicit approval of the Slice 5A plan clarification on 2026-12-15.
+- **Source:** project-owner-approved implementation boundary · confidence high
 
 ## D-006 · Single-instance deployment and manual backups
 - **Status:** approved

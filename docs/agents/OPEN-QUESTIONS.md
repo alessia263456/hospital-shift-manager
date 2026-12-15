@@ -161,7 +161,8 @@
 - **Project-owner answer to question 88 (2026-12-07):** Leave the payroll treatment of a 12-hour shift unresolved pending confirmation from the Head Doctor or payroll staff.
 - **Project-owner answer (2026-12-08):** The project owner has a private calculation for the real roster month, but it records hours worked only and does not provide the required planned-versus-actual, overtime or premium reconciliation. The project owner will check again with the hospital. Treat the manual payroll benchmark and its interpretation as unanswered; do not copy private payroll data into this repository.
 - **Project-owner clarification (2026-12-09; recorded in D-050):** The Brancardier and registrar have 40-hour weekly contracts. Store these as employee contract hours, separately from D-044's maximum of 48 scheduled hours per week. This does not resolve other employees' contract hours, overtime, 12-hour shift treatment or payroll reconciliation.
-- **Still open:** The hospital's exact treatment of discrepancies and 12-hour shifts, compensatory-time and overtime rules, and a sufficient manual payroll benchmark for the real-month reconciliation.
+- **Project-owner confirmation with hospital staff (2026-12-15; D-069):** Daylight-saving changes do not affect scheduling-hour caps. Configured 8-hour and 12-hour shifts count as 8 and 12 scheduled hours even when actual elapsed time differs. This resolves scheduling-cap duration only; actual elapsed time still governs rest and overlap.
+- **Still open:** Payroll treatment of 12-hour shifts, discrepancy treatment, compensatory-time and overtime rules, and a sufficient manual payroll benchmark for the real-month reconciliation. D-069 does not settle payroll accounting.
 
 ## Q-015 · Who must consent to a three-person chain and who receives warnings if an approved exchange later becomes invalid?
 - **Status:** open
