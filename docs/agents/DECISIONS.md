@@ -58,6 +58,7 @@
 - D-062 · Monthly planning marks and preference semantics
 - D-063 · Hard planning restrictions and partial roster generation
 - D-064 · Isolate and verify automated test databases
+- D-065 · Use qualified substitutes for unexpected post-publication Head Nurse and Registrar vacancies
 
 ## D-001 · Standalone frontend and REST backend
 - **Status:** approved
@@ -169,10 +170,10 @@
 ## D-015 · Record hospital-approved leave
 - **Status:** approved
 - **Date:** 2026-12-07
-- **Confirmed:** 2026-12-07
+- **Confirmed:** 2026-12-15
 - **Rule:** Leave is approved through the hospital's existing process. The Head Nurse records approved leave in P47. P47 does not provide an employee leave-request or leave-approval workflow.
 - **Why:** The project owner selected the minimal leave workflow and the interview did not establish an in-app request process.
-- **Evidence:** Project owner's answer to Q-008, option A, on 2026-12-07. Hospital confirmation of the existing approval process remains pending.
+- **Evidence:** Project owner's answer to Q-008, option A, on 2026-12-07; hospital staff confirmed on 2026-12-15 that the Head Doctor approves leave requests through the hospital's existing process.
 - **Source:** user · confidence high
 
 ## D-016 · Head Nurse records staff availability
@@ -196,10 +197,10 @@
 ## D-044 · Rest, consecutive-work and hour limits
 - **Status:** approved
 - **Date:** 2026-12-08
-- **Confirmed:** 2026-12-08
-- **Rule:** After an 8-hour shift, at least 24 hours must pass between consecutive shift start times. After any 12-hour shift, including a night shift, require at least 24 hours of rest from the shift's end. An employee may work at most one shift per roster day and at most five consecutive working days; after the fifth day, require at least 48 hours of rest from the end of the last shift. Apply the consecutive-days rule across calendar-week and calendar-month boundaries. Limit scheduled work to 48 hours per week. Limit scheduled work in a calendar month to eight hours multiplied by the number of workdays in that month, excluding Saturdays, Sundays and legal holidays; for 20 workdays the limit is 160 hours. Apply these constraints to assisted generation, manual editing, swaps, transfers, emergency replacements and every link in a proposed chain. The precise weekly boundary and payroll treatment of 12-hour shifts and compensatory time remain open under Q-008 and Q-014.
+- **Confirmed:** 2026-12-15
+- **Rule:** After an 8-hour shift, at least 24 hours must pass between consecutive shift start times. After any 12-hour shift, including a night shift, require at least 24 hours of rest from the shift's end. An employee may work at most one shift per roster day and at most five consecutive working days; after the fifth day, require at least 48 hours of rest from the end of the last shift. Apply the consecutive-days rule across calendar-week and calendar-month boundaries. Limit scheduled work to 48 hours per calendar week, Monday through Sunday in Europe/Bucharest. Limit scheduled work in a calendar month to eight hours multiplied by the number of workdays in that month, excluding Saturdays, Sundays and legal holidays; for 20 workdays the limit is 160 hours. Apply these constraints to assisted generation, manual editing, swaps, transfers, emergency replacements and every link in a proposed chain. Payroll treatment of 12-hour shifts and compensatory time remains open under Q-014.
 - **Why:** The project owner supplied the 48-hour weekly maximum and reaffirmed the monthly workdays-times-eight formula while retaining the previously confirmed rest and consecutive-work rules.
-- **Evidence:** Head Doctor interview, `INTERVIEW.md:75-90`; project-owner answers on 2026-12-07 and 2026-12-08. The supplied roster includes weeks exceeding 40 worked hours (`ROSTER.md:18-62`).
+- **Evidence:** Head Doctor interview, `INTERVIEW.md:75-90`; project-owner answers on 2026-12-07, 2026-12-08 and 2026-12-15. The supplied roster includes weeks exceeding 40 worked hours (`ROSTER.md:18-62`).
 - **Source:** user-confirmed project requirements · confidence high
 
 ## D-021 · Roster-based payroll planning and attendance comparison
@@ -517,3 +518,12 @@
 - **Why:** An inherited Compose development database environment caused PHPUnit to reset the local development database.
 - **Evidence:** Project owner's explicit approval of the database safety plan and these four requirements on 2026-12-14.
 - **Source:** user · confidence high
+
+## D-065 · Use qualified substitutes for unexpected post-publication Head Nurse and Registrar vacancies
+- **Status:** approved
+- **Date:** 2026-12-15
+- **Confirmed:** 2026-12-15
+- **Rule:** When the designated Head Nurse or Registrar has an unexpected absence from an assignment on the published roster, the Head Nurse may start the existing emergency replacement chain. An employee with the matching fixed substitute qualification (`head_nurse_substitute` or `registrar_substitute`) may fill that place through the chain. Preserve D-025's offer order, eligibility validation, assignment history and final Head Nurse approval. Revalidate all approved scheduling constraints before approval. This rule applies only to unexpected post-publication absences; it does not change the pre-generation substitution trigger, which still requires recorded unavailability, and being unassigned is not an activation condition.
+- **Why:** The project owner resolved the post-publication substitute-eligibility case under Q-008.
+- **Evidence:** Project owner's answer to Q-008 and explicit approval of the D-065 proposal on 2026-12-15.
+- **Source:** project-owner-approved prototype decision; not a hospital-confirmed policy · confidence high

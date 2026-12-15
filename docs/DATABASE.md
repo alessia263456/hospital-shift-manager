@@ -44,7 +44,7 @@ Table names, normalization, row versioning, constraints and the historical-recor
 |---|---|
 | Q-003 | A shift occurrence records its exact interval and roster reference, but no rule assigns a cross-month overnight shift to one month or the other. |
 | Q-006 | Missed clock-out estimation and correction audit details are not defined here. Basic clock-in/out records are modeled; estimated-punch behavior remains blocked. |
-| Q-008 | The approved pre-generation substitution activation inputs are resolved by D-048. The weekly boundary and hospital confirmation of its existing leave process remain open. Unexpected Head Nurse or registrar absences after publication are unresolved; do not infer that a reported absence activates qualification-based substitution. Leave-category exclusivity is recorded in D-049; unrelated parts of Q-008 remain open. |
+| Q-008 | Answered 2026-12-15: the 48-hour cap uses Monday–Sunday calendar weeks in Europe/Bucharest (D-044); hospital staff confirmed the Head Doctor approves leave requests through the existing process, and the Head Nurse records approved leave in P47 (D-015); qualified substitutes may fill unexpected post-publication Head Nurse or registrar vacancies through the existing emergency replacement chain (D-065). Leave-category exclusivity is recorded in D-049. |
 | Q-011 | Permissions to edit shift definitions, required roles, headcounts and substitute configuration remain unresolved. The tables are configurable; no application role is granted those permissions here. Existing approved qualification permissions remain as stated above. |
 | Q-013 | The shared numeric code is selected, but code issuance, storage, presentation, rotation and validation are unsettled. No code-storage table is proposed yet. |
 | Q-014 | Brancardier and registrar 40-hour weekly contracts are resolved in D-050, separately from D-044's 48 scheduled-hour limit. Other employees' contract hours, overtime, 12-hour payroll treatment, payment adjustments and the real-month benchmark remain open. |
@@ -464,7 +464,7 @@ The approved substitution behavior remains independent of configuration: recorde
 
 If no eligible substitute exists, the place remains a shortage. When an assigned Brancardier has recorded `Concediu`, the Slice 3A staffing resolver removes that affected Brancardier place and adds exactly one Infirmier place, preserving the configured Infirmier count. Unassigned Brancardier places remain shortages and do not activate fallback; a zero configured count has no place to replace. This is not a two-Infirmier minimum.
 
-An unexpected Head Nurse or registrar absence reported after publication is not a new activation input under D-048. The existing reported-absence/replacement-chain workflow remains applicable, but whether a substitute qualification can be used in that post-publication case is unresolved under Q-008. This proposal assigns no new trigger or fallback behavior.
+An unexpected Head Nurse or registrar absence reported after publication is not a new pre-generation activation input under D-048. An employee with the matching fixed substitute qualification may fill the place through the existing emergency replacement chain (D-065). This does not change pre-generation activation conditions or add any other trigger or fallback behavior.
 
 ### Assignments, exchanges and the twist
 
@@ -558,7 +558,7 @@ For both roles also verify:
 - Store multiple distinct availability/leave input kinds on the same employee/date without collapsing their categories; duplicate same-kind rows are rejected.
 - Reject every pair among `concediu`, `liber` and `eveniment` for one employee/calendar date at both the database-index and application-validation levels, including dates referenced through different roster months. Keep `declared_unavailability` separately representable and outside this leave-category exclusion; do not add payroll behavior.
 - Confirm `declared_unavailability` remains a separate input, is not included in the three-category exclusivity check, and independently activates substitution.
-- An unexpected post-publication Head Nurse or registrar absence does not gain an inferred qualification-substitution trigger; test behavior only after Q-008's remaining case is resolved.
+- Permit post-publication qualification substitution for an unexpected Head Nurse or registrar absence only through the existing emergency replacement chain, subject to D-025 and D-065.
 
 ### Brancardier fallback — Slice 3 / Slice 5
 
@@ -592,7 +592,7 @@ For both roles also verify:
 | D-041–D-044 | Expiry, attendance-code prototype and whole-roster rest/hour constraints. |
 | D-045–D-048 | Confirmed screen inventory, production roster seed, design identity and versioned multi-role staffing/substitution. |
 | C-010 | Current API contract for roles, staffing, substitution, staff profiles, qualifications and contract-hour statuses. |
-| Q-003, Q-006, Q-008, Q-011, Q-013–Q-017 | Remaining month, attendance, permission, payroll, chain-notice and evidence boundaries. Q-008's substitution clarification is recorded; unrelated parts remain open. |
+| Q-003, Q-006, Q-011, Q-013–Q-017 | Remaining month, attendance, permission, payroll, chain-notice and evidence boundaries. Q-008 is answered and D-065 governs post-publication substitution. |
 | `INTERVIEW.md:18-58,72-103,118-127,160-198,252-268` | Interviewed shift patterns, staffing, substitutes, Brancardier fallback, time rules, swaps, emergency cover and payroll input. |
 | `docs/API.md`, `docs/agents/BUSINESS-RULES.md` | Endpoint visibility, error behavior, assignment history, approval and whole-roster constraints. |
 | `backend/database/migrations/` | The deployed users migration, Laravel framework tables, and the implemented Slice 1, Subplan 1 role and eight-table migrations. |

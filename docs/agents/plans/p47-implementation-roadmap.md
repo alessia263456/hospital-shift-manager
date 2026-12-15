@@ -104,9 +104,9 @@ Additional remaining owner effort is separate and estimated at **19–35 hours**
 - **API contract:** approved C-015 provides Head-Nurse-only month-scoped read and atomic full-month replacement routes. Invalid entries (including repeated employee/date entries) return `422`, and a failed submission preserves the prior month. A save cannot affect another month.
 - **Design:** reuse the approved DS-008 unchanged except for its explicitly approved minor amendments: remove `I`, rename `PZ` to `PD`, and add `PA`. No regeneration, board republication, new mock, layout change or further design approval.
 - **Tests / acceptance:** PHPUnit covers schema uniqueness/allowed marks, role boundaries, validation, atomic rollback, mark replacement/erase persistence, month isolation and the malformed duplicate-entry request. Playwright verifies Head Nurse mark/save/reload, replacement, erase, one-step undo and forbidden access for other roles. UI must keep save disabled after failed or incomplete month loading. Generator/shared-validator behavior is Slice 5.
-- **Approved prototype decisions:** D-061 supersedes D-049; D-062 supersedes D-018; D-063 supersedes D-019. These owner-approved directions are not hospital-confirmed policy. Q-008 remains open for the weekly boundary and hospital confirmation of its existing leave-approval process; the requirements interview remains paused.
+- **Approved prototype decisions:** D-061 supersedes D-049; D-062 supersedes D-018; D-063 supersedes D-019. These owner-approved directions are not hospital-confirmed policy. The Head Doctor's approval of leave requests through the hospital's existing process is confirmed; the Head Nurse records approved leave in P47. D-065 allows qualified substitution through the emergency replacement chain for unexpected post-publication Head Nurse/Registrar vacancies. The requirements interview remains paused.
 - **Requirements:** FUN-03/04, HOSP-03/04, TECH-02, COM-07/08/14/22.
-- **Blocking questions:** none for Slice 4. Do not mark the unresolved Q-008 hospital process or weekly boundary answered.
+- **Blocking questions:** none for Slice 4. Q-008 is answered and the post-publication substitution rule is approved in D-065.
 - **Effort:** 2–3h.
 
 #### Slice 5 — First assisted roster generation (initial MVP) · 4–5h
@@ -117,7 +117,7 @@ Additional remaining owner effort is separate and estimated at **19–35 hours**
 - **Design / parallel mock:** owner extends DS-008 with generation and result states while backend algorithm/API/unit tests proceed. Frontend grid and controls start only after the mock is approved. Backend owns generator service/routes/tests; owner owns mock and screenshot assets; integrate with a handwritten API type review.
 - **Tests / acceptance:** hand-built PHPUnit cases for each implemented rule plus whole-schedule regression; Playwright creates a small data set with hard restrictions and soft preferences, generates, sees eligible suggestions and unfilled-place reasons, edits a planning mark and reruns. Do not invent preference weights or promise that preferences will be met.
 - **Requirements:** FUN-06, TECH-01/02, TW-02/07, DOD-05, HOSP-04, COM-07/08/14/22.
-- **Blocking questions:** Q-008 weekly boundary blocks a complete weekly-cap certification; generate draft suggestions under only confirmed, implemented rules and expose unresolved status honestly. Do not make this a reason to delay the initial generator UI.
+- **Blocking questions:** Post-publication substitution is governed by D-065 and does not block the initial generator. Apply the 48-hour limit per Monday–Sunday calendar week in Europe/Bucharest; generate draft suggestions under approved, implemented rules and expose any other unresolved status honestly.
 - **Effort:** 4–5h.
 
 ### Milestone 3 — Complete scheduling validation and publish a usable roster (Dec 20–28)
@@ -130,7 +130,7 @@ Additional remaining owner effort is separate and estimated at **19–35 hours**
 - **Design / parallel mock:** owner extends DS-008 with validation findings and conflict states while backend tests proceed. Frontend adds these states after mock approval; freeze the API response shape before integration.
 - **Tests / acceptance:** named PHPUnit cases for midnight, overnight, week/month edges, five-day sequence, 48-hour rest and night limits; Playwright runs a draft case and sees a prohibited suggestion excluded with explanation.
 - **Requirements:** FUN-06/07, TECH-01/02, TW-02/03/07, DOD-05, COM-07/08/22.
-- **Blocking questions:** only interpretations not already settled by D-017/D-044; preserve Q-008 for weekly boundary.
+- **Blocking questions:** only interpretations not already settled by D-017/D-044; apply D-065 for post-publication substitute eligibility.
 - **Effort:** 3–4h.
 
 #### Slice 7 — Weekly/monthly caps and scheduling-rule completeness · 2–3h
@@ -141,7 +141,7 @@ Additional remaining owner effort is separate and estimated at **19–35 hours**
 - **Design / parallel mock:** owner adds cap explanations to DS-008 while backend adds unit cases. Frontend starts after mock/contract approval; keep cap UI edits separate from shifts/profile forms.
 - **Tests / acceptance:** hand-built weekly/monthly cap and holiday boundary cases in PHPUnit; Playwright generates a case at a cap and sees a conflict or honest unresolved-policy notice, never a false “valid” claim.
 - **Requirements:** FUN-06/07, TECH-01/02, TW-02/05/06, DOD-05, COM-07/08/22.
-- **Blocking questions:** Q-008 weekly period boundary; Q-014 payroll treatment of 12-hour shifts is payroll-specific. Do not invent either. Close Q-008 when the weekly-limit implementation reaches that behavior.
+- **Blocking questions:** The weekly boundary is settled as Monday–Sunday in Europe/Bucharest. Q-014 payroll treatment of 12-hour shifts is payroll-specific; do not infer it from scheduled-hours validation.
 - **Effort:** 2–3h.
 
 #### Parallel algorithm task — Short-chain search (start after Slice 5 validator; integrate in Slice 12)
@@ -160,7 +160,7 @@ Additional remaining owner effort is separate and estimated at **19–35 hours**
 - **Design / parallel mock:** owner extends DS-008 with editing, confirmation and conflict states; backend endpoint/tests proceed while the mock is reviewed. Frontend work begins after approval; grid and API files have distinct ownership until integration.
 - **Tests / acceptance:** PHPUnit stale-version and rule-conflict cases; Playwright saves a valid edit and sees an invalid edit rejected with assignments unchanged.
 - **Requirements:** FUN-07/14, TECH-01/02/04, DOD-05, COM-07/08/22.
-- **Blocking questions:** Q-008 affects full weekly validation only.
+- **Blocking questions:** D-065 governs post-publication substitution separately from this scheduling validation work.
 - **Effort:** 2–3h.
 
 #### Slice 9 — Production roster seed and DS-008 refinement · 2–3h
@@ -206,7 +206,7 @@ Additional remaining owner effort is separate and estimated at **19–35 hours**
 - **Design / parallel mock:** owner extends the Head Nurse layout in DS-010 with chain-review and later-invalidated warning states while backend algorithm integration and tests proceed. Frontend after mock approval; chain-review and marketplace screens stay separate components/files.
 - **Tests / acceptance:** constructed A→B→C acceptance; reject a chain with one invalid link; verify max-three and all-consent behavior; approve an exchange, add conflicting approved leave, and confirm the API/UI flags the now-invalid exchange to the authorized reviewer while retaining history. Browser demo of chain approval and subsequent invalidation.
 - **Requirements:** FUN-12/13/14, TECH-01/02/04, TW-01/02/03/04/05/06/07/08/09, DOD-05/06/07, COM-08/15/22.
-- **Blocking questions:** Q-015 blocks warning recipients and post-approval replacement consent/approval workflow. Detection and in-product flag are required; external notification details remain open. Q-008 and TW-08 evidence remain as above.
+- **Blocking questions:** Q-015 blocks warning recipients and post-approval replacement consent/approval workflow. Detection and in-product flag are required; external notification details remain open. D-065 governs post-publication substitution; TW-08 incompatibilities require employer evidence.
 - **Effort:** 3–4h.
 
 ### Milestone 5 — Emergency coverage, attendance and payroll (Jan 3–8)
@@ -292,7 +292,7 @@ This sequence is a target, not a basis for reducing scope silently. If capacity 
 - **Attendance/payroll:** FUN-16–19, TECH-06, HOSP-01/05, DOD-05/08/09.
 - **Course common requirements, responsive design, security, docs and submission:** COM-01–24, DOD-01–09.
 
-Unresolved policy/evidence can prevent a particular requirement from reaching “complete,” but does not stop unrelated slices. In particular: Q-008 (weekly boundary); Q-006/Q-013/Q-014 (attendance and payroll); Q-011 (unapproved account permissions); Q-015 (later-invalidated warning recipients/replacement consent); Q-016 (publication notice recipients/content); Q-017 (human validation/live swap evidence); and TW-08 incompatibilities (require employer evidence). Q-012 is answered: the existing 24-hour submission cutoff remains, and pending requests expire at shift start (D-025/D-041).
+Unresolved policy/evidence can prevent a particular requirement from reaching “complete,” but does not stop unrelated slices. In particular: Q-006/Q-013/Q-014 (attendance and payroll); Q-011 (unapproved account permissions); Q-015 (later-invalidated warning recipients/replacement consent); Q-016 (publication notice recipients/content); Q-017 (human validation/live swap evidence); and TW-08 incompatibilities (require employer evidence). Q-012 is answered: the existing 24-hour submission cutoff remains, and pending requests expire at shift start (D-025/D-041).
 
 ## Knowledge relied on; approval state
 

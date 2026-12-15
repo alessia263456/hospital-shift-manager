@@ -16,7 +16,7 @@
 - Q-005 · Which fields and layout does payroll require on the printed PDF? · _answered_
 - Q-006 · How should P47 handle a missing clock-out? · _investigating_
 - Q-007 · What happens if shortages change while publication confirmation is open? · _answered_
-- Q-008 · Which availability, leave and scheduling constraints does the department use?
+- Q-008 · Which availability, leave and scheduling constraints does the department use? · _answered_
 - Q-009 · Which additional deliverables and acceptance criteria do the project brief and laboratory instructions require? · _answered_
 - Q-010 · How should open marketplace offers and colleague proposals coexist with named-recipient swaps and transfers? · _answered_
 - Q-011 · Which additional permissions remain for the hospital-specific application roles?
@@ -72,25 +72,28 @@
 - **Who answers:** Project owner with the forthcoming materials
 
 ## Q-008 · Which availability, leave and scheduling constraints does the department use?
-- **Status:** open
-- **Blocks:** Workflow details and scheduling rules beyond those confirmed
+- **Status:** answered 2026-12-15
+- **Answer:** Apply the 48-hour scheduled-hours limit per Monday–Sunday calendar week in Europe/Bucharest (D-044). Hospital staff confirmed that the Head Doctor approves leave requests through the hospital's existing process; the Head Nurse records approved leave in P47, which does not provide an employee leave-request or approval workflow (D-015). For an unexpected post-publication Head Nurse or Registrar vacancy, a qualified substitute may fill the place through the existing emergency replacement chain (D-065).
+- **Blocks:** —
 - **Who answers:** Project owner with the forthcoming materials
 - **Interview evidence:** The manager specified weekday shifts 07:00–15:00, 15:00–23:00 and 23:00–07:00; weekend/holiday shifts 07:00–19:00 and 19:00–07:00; staffing minima and weekday-morning substitutes; monthly hours as workdays × 8; rest after 8-hour and 12-hour shifts; up to three consecutive night shifts and five night-shift days per month; and 48 hours off after five worked days. The manager said the listed rules are mandatory (`INTERVIEW.md:17-19,45-57,71-102`). The project owner clarified the weekend/holiday 19:00 shift ends at 07:00 on 2026-12-07.
 - **Project-owner clarification (2026-12-07):** There is no separate numeric daily-hour cap; an employee may work at most one shift per roster day. The rest and consecutive-work limits in D-044 apply across calendar-week and calendar-month boundaries (D-044 supersedes D-020).
 - **Project-owner clarification (2026-12-07):** Do not assume a 40-hour weekly cap or a five-shift calendar-week limit. The supplied roster includes weeks exceeding 40 worked hours.
 - **Project-owner clarification (2026-12-07):** Both weekday 23:00–07:00 and weekend/holiday 19:00–07:00 shifts count as night shifts toward the monthly limit, consistent with the manager's terminology.
 - **Project-owner clarification (2026-12-07):** Count the five-per-month limit as night-shift assignments, with each overnight assignment attributed once to its roster start date. The limit covers both night-shift types (D-017).
-- **Project-owner answer (2026-12-07):** Use the hospital's existing leave-approval process; the Head Nurse enters approved leave in P47, with no employee leave-request workflow (D-015). Hospital confirmation remains pending.
+- **Project-owner answer (2026-12-07):** Use the hospital's existing leave-approval process; the Head Nurse enters approved leave in P47, with no employee leave-request workflow (D-015).
 - **Project-owner answer (2026-12-07):** The Head Nurse enters staff availability in P47 based on existing discussions; employees do not enter it directly (D-016).
 - **Project-owner answer (2026-12-07):** Record available and unavailable dates and preferred shifts for each roster month (D-018).
 - **Project-owner answer (2026-12-07):** Unavailable dates are hard blocks. If coverage is short, the Head Nurse updates the entry and reruns generation; the generator does not override it (D-019). Revisit if implementation evidence shows a necessary change.
 - **Project-owner answer (2026-12-07):** After an 8-hour shift, require 24 hours between start times; after any 12-hour shift, require 24 hours from its end; allow at most five consecutive workdays followed by 48 hours from the last shift's end. Apply this across week and month boundaries (D-044, superseding D-020).
 - **Project-owner answer (2026-12-08):** Limit scheduled work to 48 hours per week. In a calendar month, the maximum is eight hours multiplied by the number of workdays, excluding Saturdays, Sundays and legal holidays; 20 workdays therefore gives a 160-hour maximum. Recorded in D-044, which supersedes D-020.
+- **Project-owner clarification (2026-12-15):** Count the 48-hour weekly limit by calendar week, Monday through Sunday in Europe/Bucharest. The Head Doctor approves leave requests through the hospital's existing process; the Head Nurse records approved leave in P47. P47 does not add an employee leave-request or approval workflow (D-015, D-044).
+- **Project-owner answer (2026-12-15):** A qualified substitute may fill an unexpected Head Nurse or Registrar vacancy after publication through the existing emergency replacement chain (D-065).
 - **Project-owner clarification (2026-12-09; resolved for substitution activation, recorded in D-048):** Before monthly roster generation, the Head Nurse records `Concediu`, `Liber`, `Eveniment` and declared unavailability for a day. For the designated Head Nurse and designated registrar day-shift places, any one of these recorded inputs makes that employee unavailable for that shift and permits only a substitute with the corresponding qualification (`head_nurse_substitute` or `registrar_substitute`). Without one of those recorded unavailability inputs, the designated employee must occupy the place. An unassigned employee is not thereby absent. The substitute must also be available and satisfy all other approved scheduling constraints. If no eligible substitute exists, report a staffing shortage. These input categories remain distinct for payroll and working-hour treatment. Do not add a separate absence mechanism for qualification substitution.
 - **Project-owner clarification (2026-12-09; recorded in D-049):** `Concediu`, `Liber` and `Eveniment` are mutually exclusive for one employee on one calendar date. Declared unavailability remains a separate input category and is not included in that leave-category exclusivity rule. All four recorded conditions continue to activate Head Nurse and registrar substitution as described above.
 - **Superseded prototype clarification (2026-12-09):** The preceding D-049 direction is retained as historical evidence and is no longer the current P47 prototype rule; see D-061–D-063, approved on 2026-12-14.
 - **Project-owner prototype direction (2026-12-14; D-061–D-063):** Keep one mark maximum per employee/date: `C`, `L`, `E`, `PD`, `PA`, or `PN`; selecting replaces the current mark, erase removes it, and an empty cell has no date-specific restriction or preference. `C`, `L`, and `E` are hard restrictions; `L` replaces the former `I` availability mark. `PD` maps to morning and 12-hour daytime shifts starting in the morning, `PA` to afternoon shifts, and `PN` to regular and 12-hour overnight shifts; preferences are soft. Only the Head Nurse can read or edit monthly planning inputs. Generation and shared validation remain Slice 5; generation must preserve hard restrictions, return partial coverage with reasons, and allow the Head Nurse to update inputs and regenerate. These are owner-approved prototype directions, not hospital-confirmed policy.
-- **Still open:** The exact weekly boundary and confirmation of the hospital's existing leave-approval process. Payroll treatment of 12-hour shifts and compensatory time remains open under Q-014. These details remain open for the relevant implementation work.
+- **Still open:** No unanswered Q-008 items. Payroll treatment of 12-hour shifts and compensatory time remains open under Q-014.
 
 ## Q-009 · Which additional deliverables and acceptance criteria do the project brief and laboratory instructions require?
 - **Status:** answered 2026-12-05

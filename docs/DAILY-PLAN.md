@@ -191,7 +191,7 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 - [ ] **Owner:** test in the browser: enter a small staff/shift set, make an employee unavailable, generate, inspect suggestions/vacancies, update availability and rerun.
 - [ ] **Owner:** write the actual result and any limitation in AI_LOG/requirements evidence.
 
-**Owner time budget:** 2–4h. **Target:** complete the MVP before Dec 20 so it can be demonstrated to the Head Doctor. Q-008 weekly-boundary behavior is not guessed or presented as fully validated.
+**Owner time budget:** 2–4h. **Target:** complete the MVP before Dec 20 so it can be demonstrated to the Head Doctor. Apply the confirmed 48-hour cap per Monday–Sunday calendar week in Europe/Bucharest (D-044).
 
 ### Day 13 — Head Doctor demo and Slice 6 rule plan
 
@@ -229,7 +229,7 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 **Slice / requirements:** Slice 7, FUN-06/07, TECH-01/02, TW-02/05/06, DOD-05, COM-07/08/22.
 
 - [ ] **Coding agent:** write a focused `/plan` for weekly 48-hour and monthly eight-hours-per-workday caps, legal holidays and 20 workdays = 160 hours; owner approves.
-- [ ] **Owner:** answer only the specific Q-008 weekly-boundary question needed now. Do not reopen the interview.
+- [x] **Owner:** set the Q-008 weekly boundary to Monday–Sunday in Europe/Bucharest on 2026-12-15. The requirements interview remains paused.
 - [ ] **Coding agent:** implement the confirmed boundary and tests; if no answer is available, keep that part explicitly unresolved and continue unrelated rules.
 - [ ] **Owner:** approve the DS-008 cap-explanation state.
 
@@ -439,5 +439,5 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 - After each numbered day, move unfinished checkboxes to the next available day and note the blocker; do not relabel work complete.
 - If a mock is not approved, backend/API/tests may continue only within the approved plan; frontend implementation waits.
 - If user availability or hospital participants shift, preserve the fixed course gates and the Jan 8–10 buffer by reducing polish, not by removing mandatory functionality or evidence. Revisit estimates openly if that is no longer feasible.
-- Ask open business questions only when their slice starts: Q-008 at weekly-cap implementation; Q-011 at any unapproved account permission; Q-015 at warning/replacement behavior; Q-016 at publication notices; Q-006/Q-013 at attendance; Q-014 at overtime/12-hour payroll and reconciliation. TW-08 requires employer evidence. Do not resume the requirements interview.
+- Ask open business questions only when their slice starts: Q-011 at any unapproved account permission; Q-015 at warning/replacement behavior; Q-016 at publication notices; Q-006/Q-013 at attendance; Q-014 at overtime/12-hour payroll and reconciliation. Apply D-065 to post-publication substitution. TW-08 requires employer evidence. Do not resume the requirements interview.
 - Keep commits, CI, tests, API docs, decision/Q entries, candidate patterns and requirements evidence current throughout; deployment is automatic only after approved main merges.
