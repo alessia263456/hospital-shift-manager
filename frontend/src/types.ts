@@ -13,13 +13,17 @@ export type EmployeeProfile = {
 }
 
 export type RosterEmployee = Pick<EmployeeProfile, 'id' | 'name' | 'professional_role'>
+export type RosterInputMark = 'C' | 'L' | 'E' | 'PD' | 'PA' | 'PN'
+export type RosterInput = { employee_id: number; date: string; mark: RosterInputMark }
+export type RosterInputResponse = { data: RosterInput[] }
+export type RosterInputReplacement = { entries: RosterInput[] }
 export type CalendarDate = {
   date: string
   classification: 'weekday' | 'weekend' | 'public_holiday' | 'closure' | 'hospital_closure' | 'weekend_holiday'
   underlying_day_class?: 'weekday' | 'weekend' | 'public_holiday' | 'weekend_holiday'
   is_public_holiday: boolean
   public_holiday_name: string | null
-  closure: { id: number; start_date: string; end_date: string } | null
+  closure: { is_closed: false } | { is_closed: true; id: number; start_date: string; end_date: string }
   automatic_generation_allowed: boolean
 }
 export type ShiftPlace = { id: number; number: number; status: string; assignee: { id: number; name: string } | null }

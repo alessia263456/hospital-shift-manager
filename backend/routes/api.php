@@ -6,6 +6,7 @@ use App\Http\Controllers\EmployeeQualificationAssignmentController;
 use App\Http\Controllers\HospitalClosurePeriodController;
 use App\Http\Controllers\ProfessionalRoleController;
 use App\Http\Controllers\QualificationController;
+use App\Http\Controllers\RosterInputController;
 use App\Http\Controllers\SessionAuthController;
 use App\Http\Controllers\ShiftDefinitionController;
 use App\Http\Controllers\ShiftOccurrenceController;
@@ -24,6 +25,8 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('/shift-definitions', [ShiftDefinitionController::class, 'index']);
     Route::put('/shift-definitions', [ShiftDefinitionController::class, 'update']);
     Route::get('/shifts', [ShiftOccurrenceController::class, 'index']);
+    Route::get('/roster-inputs', [RosterInputController::class, 'index']);
+    Route::put('/roster-inputs', [RosterInputController::class, 'replace']);
     Route::post('/shifts', [ShiftOccurrenceController::class, 'store']);
     Route::patch('/shifts/{shift}', [ShiftOccurrenceController::class, 'update']);
     Route::get('/hospital-closure-periods', [HospitalClosurePeriodController::class, 'index']);

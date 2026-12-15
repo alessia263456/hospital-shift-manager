@@ -1,6 +1,6 @@
 # Approved plan — Day 9–10 / Slice 4: Monthly planning inputs
 
-**Status:** Approved by the project owner on 2026-12-14. Planning handoff only; application implementation has not started.
+**Plan approval:** Approved by the project owner on 2026-12-14. **Implementation and owner review:** Complete on 2026-12-15; see the closeout record below.
 
 ## Size
 
@@ -193,6 +193,20 @@ The project owner confirmed all unchanged Knowledge used entries on 2026-12-14; 
 
 Roster generation/shared validator; manual assignment editing; publication; employee leave requests/approvals; hospital policy confirmation; leave payroll calculations; preference scoring weights; notifications; concurrent-editing mechanism; new screen/mock/board publication; unrelated role permissions.
 
-## Handoff state
+## Implementation and acceptance record — 2026-12-15
 
-Final plan, decisions D-061–D-063 and contract C-015 are approved. No application code is implemented. The next conversation may begin `/build` from this file. Keep the requirements interview paused; do not push or deploy without separate authorization.
+**Slice 4 status:** Implementation and owner review are complete on the local feature branch. The owner previously accepted the functionality and reviewed the final frontend, then requested this closeout. No commit, push, merge, production access, deployment or Slice 5 implementation was performed as part of this closeout.
+
+**Verified implementation:** C-015 month reads and atomic full-month replacement; D-061 single-mark behavior; Head-Nurse-only access; server validation and database constraints; save, replace, erase, undo and reload; month isolation; failed/incomplete/stale-load protection. DS-008 remains approved. The mock contains the three approved mark amendments; subsequent approved frontend refinements and employee ordering are recorded in the design registry. The mock was not modified during those later changes.
+
+**Recorded automated evidence:**
+
+- Isolated backend test suite: `composer test` — 111 passed, 664 assertions, exit 0. `RosterInputTest` — 6 passed, 53 assertions. All database-dependent tests cited here used the D-064 isolated test infrastructure. The owner previously acknowledged the D-064 safety checkpoint; this closeout did not rerun a migration cycle.
+- Frontend: `npm run lint`, `npm run typecheck`, and `npm run build` — each exit 0.
+- Isolated Chromium Playwright: `tests/shift-configuration.spec.ts` — 20 passed, exit 0; `tests/roster-inputs-real-api.spec.ts` — 2 passed, exit 0. Database-dependent E2E suites ran sequentially against the isolated E2E backend and test PostgreSQL database.
+- `git diff --check` — exit 0.
+- Final implementation screenshots (390×844 compact and 1440×1000 wide; light and dark) are stored at `docs/design/screens/implementation/DS-008.monthly-inputs.<theme>.<size>.png` and were inspected. The grouping screenshots use an isolated E2E employee fixture; real-API persistence is covered by the separate authenticated suite.
+
+**Owner review:** The owner reports the final frontend looks good and requested Slice 4 closeout on 2026-12-15. This records local implementation acceptance only. Production verification/deployment remains pending and is not claimed.
+
+**Still deferred or open:** Slice 5 generator/shared-validator behavior, hard-constraint enforcement during generation, preference scoring, partial coverage and regeneration; hospital confirmation and weekly-boundary questions under Q-008; Slice 5 generator coverage. The owner confirms an AI_LOG entry was written; it remains owner-authored and was not edited by the coding agent. No generator coverage is counted toward Slice 4.

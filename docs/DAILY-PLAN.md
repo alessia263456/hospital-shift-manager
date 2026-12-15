@@ -156,7 +156,7 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 
 - [x] **Coding agent:** write and receive approval for the focused Slice 4 plan and C-015 month-scoped API contract in [`docs/plans/day-9-10-slice-4-monthly-planning-inputs.md`](plans/day-9-10-slice-4-monthly-planning-inputs.md). The plan includes the load-safety requirement: saving is disabled until all required selected-month data loads and validates successfully.
 - [x] **Owner:** approve D-061–D-063, C-015 and three DS-008 amendments on 2026-12-14. Reuse the approved mock; no regeneration or further design approval. The requirements interview remains paused.
-- [ ] **Coding agent:** tests first for one-mark-per-employee/date integrity, hard restriction inputs and soft preferences, malformed duplicate rejection, atomic rollback, persistence after replacement/erase, month isolation and authorization. Do not add employee leave requests.
+- [x] **Coding agent:** tests first for one-mark-per-employee/date integrity, hard restriction inputs and soft preferences, malformed duplicate rejection, atomic rollback, persistence after replacement/erase, month isolation and authorization. Do not add employee leave requests. Backend evidence is recorded in the approved Slice 4 plan and requirements matrix.
 
 **Owner time budget:** 1–3h. **Browser outcome:** none until Day 10.
 
@@ -164,11 +164,13 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 
 **Slice / requirements:** Slice 4, FUN-03/04, HOSP-03/04, COM-07/08/14/22.
 
-- [ ] **Coding agent:** connect the approved DS-008 marks (`C`, `L`, `E`, `PD`, `PA`, `PN`) to the real API; run backend and Playwright acceptance. Keep saving disabled until the selected month and all required inputs load successfully; failed/incomplete loads must not clear existing data.
-- [ ] **Owner:** record a hard restriction and a preference in separate cells, replace one mark, erase one mark, undo an edit, reload the month and verify each saved result. Confirm Head Doctor, Admin and employees cannot access planning inputs.
-- [ ] **Owner:** write a genuine AI_LOG entry on a work day.
+- [x] **Coding agent:** connect the approved DS-008 marks (`C`, `L`, `E`, `PD`, `PA`, `PN`) to the real API; run backend and Playwright acceptance. Keep saving disabled until the selected month and all required inputs load successfully; failed/incomplete loads must not clear existing data. The final isolated roster suite passed 20 tests and the real-API suite passed 2 tests.
+- [x] **Owner (2026-12-15):** confirmed functional behavior and visually reviewed the final frontend; requested Slice 4 closeout. Role access, mark replacement, erase, undo and reload are covered by the accepted implementation and browser tests.
+- [x] **Owner (2026-12-15):** wrote a genuine AI_LOG entry; the coding agent did not author or edit it.
 
-**Owner time budget:** 1–3h. **Browser acceptance:** monthly inputs persist and are visible to the Head Nurse.
+**Completed:** Slice 4 implementation and owner review are complete. The owner reports the AI_LOG entry is written; the coding agent did not author or edit it. Slice 5 generation, enforcement and regeneration remain deferred.
+
+**Owner time budget:** 1–3h. **Browser acceptance:** monthly inputs persist and are visible to the Head Nurse; owner accepted the final frontend on 2026-12-15.
 
 ### Day 11 — Slice 5 generator plan, test cases and mock
 

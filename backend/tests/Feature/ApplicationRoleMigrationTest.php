@@ -73,6 +73,7 @@ class ApplicationRoleMigrationTest extends TestCase
         DB::table('shift_definitions')->delete();
 
         $this->configurationExtensionMigration()->down();
+        $this->rosterInputsMigration()->down();
         $this->productMigration()->down();
 
         $this->assertFalse(Schema::hasTable('employees'));
@@ -117,9 +118,18 @@ class ApplicationRoleMigrationTest extends TestCase
         return require end($paths);
     }
 
+    private function rosterInputsMigration(): object
+    {
+        $paths = glob(database_path('migrations/*_create_roster_inputs_table.php'));
+        $this->assertNotEmpty($paths, 'The monthly roster-input migration must exist.');
+
+        return require end($paths);
+    }
+
     private function removeProductSchemaAndRoleColumn(): void
     {
         foreach ([
+            'roster_inputs',
             'shift_occurrence_places',
             'shift_occurrences',
             'shift_staffing_requirement_qualifications',

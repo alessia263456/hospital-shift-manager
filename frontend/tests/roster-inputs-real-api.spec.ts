@@ -1,0 +1,91 @@
+import { expect, test } from '@playwright/test'
+import { resolve } from 'node:path'
+
+const month = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Bucharest', year: 'numeric', month: '2-digit' }).format(new Date()).slice(0, 7)
+const e2ePassword = process.env.E2E_HEAD_NURSE_PASSWORD ?? ''
+
+test('Head Nurse saves, replaces, undoes, erases and reloads monthly inputs through the isolated API @real', async ({ page }) => {
+  test.setTimeout(60_000)
+  expect(e2ePassword, 'Set an ephemeral E2E_HEAD_NURSE_PASSWORD for the isolated browser test.').not.toBe('')
+  await page.goto('/')
+  await page.getByLabel('Adresă de e-mail').fill('head-nurse-e2e@example.test')
+  await page.getByLabel('Parolă').fill(e2ePassword)
+  await page.getByRole('button', { name: 'Autentificare' }).click()
+  await page.getByRole('link', { name: 'Planificare' }).click()
+  await expect(page.getByRole('heading', { name: 'Planificare' })).toBeVisible()
+  await expect(page.locator(`[data-roster-employee]`).first()).toBeVisible()
+  const firstEmployee = page.locator('[data-roster-employee]').first()
+  const firstCell = firstEmployee.locator('td').first()
+  const markButton = () => firstCell.locator('button.roster-input-cell')
+  const save = page.getByRole('button', { name: 'Salvează marcajele' })
+  await page.getByRole('button', { name: 'C · Concediu' }).click()
+  await markButton().click()
+  await save.click()
+  await expect(markButton()).toHaveAttribute('aria-label', /: C$/)
+  await expect(page.getByRole('status')).toContainText('Marcajele lunii au fost salvate')
+
+  for (const [width, height, size] of [[390, 844, 'compact'], [1440, 1000, 'wide']] as const) {
+    await page.setViewportSize({ width, height })
+    if (size === 'compact') {
+      await page.evaluate(() => {
+        const panel = document.querySelector('.roster-input-toolbar')
+        const navigation = document.querySelector('.mobile-bottom-nav')
+        if (!panel || !navigation) return
+        const panelBottom = panel.getBoundingClientRect().bottom
+        const navigationTop = navigation.getBoundingClientRect().top
+        window.scrollBy(0, Math.max(0, panelBottom - navigationTop + 8))
+      })
+      const panelAboveNavigation = await page.locator('.roster-input-toolbar').evaluate((panel) => {
+        const panelRect = panel.getBoundingClientRect()
+        const navigationTop = document.querySelector('.mobile-bottom-nav')?.getBoundingClientRect().top ?? window.innerHeight
+        return panelRect.top >= 0 && panelRect.bottom <= navigationTop
+      })
+      expect(panelAboveNavigation).toBe(true)
+    } else await page.evaluate(() => window.scrollTo(0, 0))
+    for (const theme of ['light', 'dark'] as const) {
+      await page.evaluate((value) => {
+        localStorage.setItem('theme', value)
+        document.documentElement.dataset.theme = value
+      }, theme)
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+      await page.screenshot({ path: resolve(process.cwd(), `../docs/design/screens/implementation/DS-008.monthly-inputs.${theme}.${size}.png`), fullPage: false })
+    }
+  }
+
+  await page.getByRole('button', { name: 'C · Concediu' }).click()
+  await markButton().click()
+  await save.click()
+  await expect(markButton()).toHaveAttribute('aria-label', /: C$/)
+  await page.reload()
+  await page.getByRole('navigation', { name: 'Navigare principală' }).getByRole('link', { name: 'Planificare' }).click()
+  await expect(page.getByRole('heading', { name: 'Planificare' })).toBeVisible()
+  await expect(markButton()).toHaveAttribute('aria-label', /: C$/)
+
+  await page.getByRole('button', { name: 'PA · Preferință după-amiază' }).click()
+  await markButton().click()
+  await expect(markButton()).toHaveAttribute('aria-label', /: PA$/)
+  await page.getByRole('button', { name: 'Anulează' }).click()
+  await expect(markButton()).toHaveAttribute('aria-label', /: C$/)
+  await save.click()
+
+  await page.getByRole('button', { name: 'Șterge', exact: true }).click()
+  await markButton().click()
+  await save.click()
+  await page.reload()
+  await page.getByRole('navigation', { name: 'Navigare principală' }).getByRole('link', { name: 'Planificare' }).click()
+  await expect(page.getByRole('heading', { name: 'Planificare' })).toBeVisible()
+  await expect(markButton()).toHaveAttribute('aria-label', /fără marcaj$/)
+
+  const response = await page.evaluate(async (url) => {
+    const result = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+    return { status: result.status, body: await result.json() }
+  }, `/api/roster-inputs?month=${month}`)
+  expect(response.status).toBe(200)
+  expect(response.body).toEqual({ data: [] })
+})
+
+test('unauthenticated browser session cannot read monthly inputs @real', async ({ page }) => {
+  await page.goto('/')
+  const response = await page.request.get(`/api/roster-inputs?month=${month}`, { headers: { Accept: 'application/json' } })
+  expect(response.status()).toBe(401)
+})

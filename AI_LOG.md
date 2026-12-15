@@ -57,3 +57,9 @@ Unealta: Codex (prompt liber).
 Ce am cerut (pe scurt): Includerea librăriei shadcn/ci pentru frontend, fără modificări la ecranele existente
 Ce am primit: Un plan de integrare care păstrează designul existent, variabilele CSS și mecanismul de light/dark mode.
 Ce am făcut cu ea: Am aprobat planul, dar am cerut suplimentar realizarea capturilor de ecran înainte și după integrare. Am verificat manual că ecranele existente au rămas neschimbate după integrare.
+
+## 2026-12-15 · Implementare versiune inițială planificare
+Unealta: Codex (comanda: /plan, apoi /build).
+Ce am cerut (pe scurt): Implementarea ecranului pentru planificare, după mock-ul aprobat anterior.
+Ce am primit: Un ecran funcțional, unde asistentul șef poate marca preferințe de tură, concedii, evenimente pentru angajați.
+Ce am făcut cu ea: Am verificat local implementarea, am testat manual funcționalitățile implementate și am cerut unele îmbunătățiri la interfață, legate de culori.

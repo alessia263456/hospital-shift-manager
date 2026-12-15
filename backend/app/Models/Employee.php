@@ -31,4 +31,9 @@ class Employee extends Model
     {
         return $this->hasMany(EmployeeContract::class)->orderByDesc('effective_from');
     }
+
+    public function rosterInputs(): HasMany
+    {
+        return $this->hasMany(RosterInput::class);
+    }
 }

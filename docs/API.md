@@ -2,6 +2,18 @@
 
 The standalone React client calls Laravel on the same HTTPS origin. Application API endpoints use the `/api` prefix. Authentication routes use Sanctum's CSRF bootstrap plus Laravel's session middleware.
 
+## Monthly planning inputs (C-015)
+
+The Head Nurse can read and replace the saved planning marks for one calendar month. Both routes require a Sanctum session and return `401` when unauthenticated or `403` for `employee`, `head_doctor`, and `admin`.
+
+`GET /api/roster-inputs?month=YYYY-MM` returns `{"data":[{"employee_id":42,"date":"2027-01-12","mark":"C"}]}`. Empty months return `{"data":[]}`. `month` is required and must be a valid `YYYY-MM` value.
+
+`PUT /api/roster-inputs?month=YYYY-MM` atomically replaces the complete set of marks for that month. The body is `{"entries":[{"employee_id":42,"date":"2027-01-12","mark":"C"}]}`; the response returns the committed entries in the same `data` shape as GET. An empty entries array clears only the selected month. A failure leaves its existing data unchanged.
+
+Each entry requires an existing `employee_id`, a real ISO `date` within the selected month, and exactly one mark from `C`, `L`, `E`, `PD`, `PA`, or `PN`. Duplicate employee/date pairs, unknown employees, malformed entries, invalid dates/months, and unsupported marks return `422` with validation errors. PostgreSQL also enforces the allowed-mark set and one mark per employee/date. Saving one month never changes another month. Marks and their scheduling meaning follow D-061–D-063; this API does not provide leave requests, approvals, payroll behavior, or roster generation.
+
+The Head Nurse client must wait until the employee directory, selected month's calendar, and that month's input response have all loaded and passed validation before enabling month replacement. Failed or stale loading must not send an empty replacement request.
+
 ## Operational health
 
 `GET /health` is a public operational check outside the `/api` application namespace. It returns `200` with `{"status":"ok"}` when PostgreSQL accepts a query, and `503` with `{"status":"unavailable"}` when it does not. The response never includes database error details.
