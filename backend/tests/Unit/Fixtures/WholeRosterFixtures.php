@@ -75,18 +75,19 @@ final class WholeRosterFixtures
     public static function brancardierOccurrence(bool $assigned = true, bool $fallback = true): array
     {
         $requirements = [
-            ['requirement_id' => 'porter-req', 'required_count' => 1, 'eligible_role_codes' => ['brancardier'], 'required_qualification_codes' => [], 'designated_employee_id' => 2, 'substitute_qualification_code' => null],
+            ['requirement_id' => 'porter-req', 'required_count' => 1, 'eligible_role_codes' => ['brancardier'], 'required_qualification_codes' => [], 'designated_employee_id' => 3, 'substitute_qualification_code' => null],
             ['requirement_id' => 'care-req', 'required_count' => 2, 'eligible_role_codes' => ['infirmier', 'ingrijitor'], 'required_qualification_codes' => [], 'designated_employee_id' => null, 'substitute_qualification_code' => null],
         ];
         $places = [
-            ['place_id' => 'porter-place', 'requirement_id' => 'porter-req', 'eligible_role_codes' => ['brancardier'], 'required_qualification_codes' => [], 'designated_employee_id' => 2, 'substitute_qualification_code' => null, 'assigned_employee_id' => $assigned ? 2 : null, 'replaced_by_place_id' => $fallback ? 'care-fallback-1' : null, 'fallback_kind' => null, 'fallback_source_requirement_id' => null, 'fallback_source_place_id' => null],
+            ['place_id' => 'porter-place', 'requirement_id' => 'porter-req', 'eligible_role_codes' => ['brancardier'], 'required_qualification_codes' => [], 'designated_employee_id' => 3, 'substitute_qualification_code' => null, 'assigned_employee_id' => $assigned ? 3 : null, 'replaced_by_place_id' => $fallback ? 'care-fallback-1' : null, 'fallback_kind' => null, 'fallback_source_requirement_id' => null, 'fallback_source_place_id' => null],
         ];
         for ($i = 1; $i <= 2; $i++) {
             $places[] = ['place_id' => 'care-place-'.$i, 'requirement_id' => 'care-req', 'eligible_role_codes' => ['infirmier', 'ingrijitor'], 'required_qualification_codes' => [], 'designated_employee_id' => null, 'substitute_qualification_code' => null, 'assigned_employee_id' => $i, 'replaced_by_place_id' => null, 'fallback_kind' => null, 'fallback_source_requirement_id' => null, 'fallback_source_place_id' => null];
         }
         if ($fallback) {
-            $places[] = ['place_id' => 'care-fallback-1', 'requirement_id' => 'care-req', 'eligible_role_codes' => ['infirmier', 'ingrijitor'], 'required_qualification_codes' => [], 'designated_employee_id' => null, 'substitute_qualification_code' => null, 'assigned_employee_id' => 3, 'replaced_by_place_id' => null, 'fallback_kind' => 'brancardier_concediu', 'fallback_source_requirement_id' => 'porter-req', 'fallback_source_place_id' => 'porter-place'];
+            $places[] = ['place_id' => 'care-fallback-1', 'requirement_id' => 'care-req', 'eligible_role_codes' => ['infirmier', 'ingrijitor'], 'required_qualification_codes' => [], 'designated_employee_id' => null, 'substitute_qualification_code' => null, 'assigned_employee_id' => 4, 'replaced_by_place_id' => null, 'fallback_kind' => 'brancardier_concediu', 'fallback_source_requirement_id' => 'porter-req', 'fallback_source_place_id' => 'porter-place'];
         }
+
         return self::occurrence(['staffing_requirements' => $requirements, 'staffing_places' => $places]);
     }
 }
