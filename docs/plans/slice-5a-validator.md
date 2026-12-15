@@ -1,7 +1,7 @@
 # Slice 5A plan — Complete scheduling rules and PHP validator
 
-**Status: Approved · awaiting implementation**
-**Approval:** Project owner, 2026-12-15. Implementation is planned for a fresh conversation using `/build`; this document does not record implementation or test results.
+**Status: Approved · implemented**
+**Approval:** Project owner, 2026-12-15. The fallback-place representation amendment was approved on 2026-12-15. Implementation followed `/build` on `feat/slice-5a-validator`.
 
 ## Size
 
@@ -40,6 +40,13 @@ RosterSnapshot
     day_class: weekday|weekend_holiday
     shift_period: morning|afternoon|night
     is_night
+    staffing_requirements[]:
+        requirement_id
+        required_count
+        eligible_role_codes[]
+        required_qualification_codes[]
+        designated_employee_id|null
+        substitute_qualification_code|null
     staffing_places[]:
         place_id
         requirement_id
@@ -48,6 +55,10 @@ RosterSnapshot
         designated_employee_id|null
         substitute_qualification_code|null
         assigned_employee_id|null
+        replaced_by_place_id|null
+        fallback_kind|null                 # brancardier_concediu for a fallback place
+        fallback_source_requirement_id|null
+        fallback_source_place_id|null
 - calendar[]:
     local_date
     is_weekend
@@ -59,6 +70,8 @@ RosterSnapshot
 ```
 
 `complete` with an empty assignment list means that the relevant boundary was checked and no assignments exist. `unavailable` means the context could not be obtained; it must not be interpreted as confirmed empty history. Supplied before/after assignments participate in applicable rest, streak, night and hour checks. The caller supplies canonical occurrence classifications and current planning marks.
+
+Each occurrence includes its versioned `staffing_requirements` with the configured count and its stable configured place records. A replaced source place remains in `staffing_places` with its assignment evidence and `replaced_by_place_id`; it is not an active coverage place. An added fallback place has its own stable `place_id`, uses the shared-care requirement, and carries `fallback_kind: brancardier_concediu`, `fallback_source_requirement_id` naming the original Brancardier requirement, and `fallback_source_place_id` naming the replaced place. The validator never creates or repairs places. It verifies that a designated assigned Brancardier with a `C` mark has exactly one correctly linked active fallback place, that no fallback is activated without that trigger, that source places are replaced correctly, and that fallback IDs and source references are unique. A merely unassigned Brancardier place does not activate fallback. This occurrence-level representation is reused by the solver request in 5B and roster persistence in 5C.
 
 For cap accounting, split each configured local scheduled interval at local Monday or month-start boundaries and allocate the corresponding scheduled hours to each bucket. The allocations across all buckets must sum to the configured duration. For example, a configured 12-hour overnight occurrence split at local midnight allocates 5 hours before midnight and 7 after midnight, even if an intervening DST change makes the elapsed interval 11 or 13 hours. DST changes do not change the cap total.
 
@@ -84,7 +97,7 @@ Centralize stable codes, for example `assignment.role_mismatch`, `planning.hard_
 | Assistant, Registrar, Infirmier, Îngrijitor and Brancardier rows | D-010 baseline; D-055 naming; D-059/D-060 role rules | Match assignments against versioned staffing-place eligible role codes; reject `medic-sef` roster participation | Role match/mismatch, shared Infirmier/Îngrijitor eligibility, Head Doctor exclusion | Separate historical care-role rows are compatible with distinct employee roles and historical versions. |
 | Staffing places implied by each shift and role | D-010 baseline, D-058 configurable counts, D-060 shared care, C-014 | Validate supplied places; report every unassigned required place as a shortage | Empty, partial, fully covered roster; per-place shortages | Defaults are not hardcoded as universal requirements. |
 | Head Nurse / Registrar substitutes | D-056, D-059/D-060; D-065 post-publication qualification eligibility | Require the designated employee unless an approved recorded trigger applies; then require matching qualification and all other eligibility rules | Trigger/no trigger, wrong/missing qualification, otherwise-ineligible substitute | Emergency-chain lifecycle is outside 5A; assignment eligibility is covered. |
-| Brancardier place and fallback | D-058/D-060 and business rules | Recorded `Concediu` on the designated assigned Brancardier activates replacement of that place with one additional shared-care place. An unassigned place alone does not. | Fallback, unassigned, zero-place and shared-care cases | Database documentation’s prior unassigned-trigger wording is corrected to current approved behavior. |
+| Brancardier place and fallback | D-058/D-060 and business rules | Verify configured counts, the retained replaced source place, and the explicit stable fallback place metadata. Recorded `Concediu` on the designated assigned Brancardier requires exactly one linked shared-care place; an unassigned place alone does not. | Correct activation, missing place, incorrect activation, duplicate place, shared-care eligibility, zero-place case | The validator checks supplied places and reports defects; it does not synthesize staffing places. |
 | C/L/E marks | D-061/D-063 | Reject assignment on the employee’s marked roster date | Each hard mark; overnight start-date handling; interactions with eligibility | Consistent with current prototype semantics. |
 | PD/PA/PN marks | D-062/D-068 | Report preference outcome separately; do not reject assignments or add scores | Preference match/mismatch; assert validity does not change | Approved semantics even though ROSTER.md does not list these marks. |
 | Roster labels and dates | D-067, Q-003 | Use local roster start date for ownership; actual instants for rest and cross-month restrictions | Dec 31 19:00–Jan 1 07:00 with next starts before/at/after Jan 2 07:00 | No contradiction. |
@@ -95,7 +108,7 @@ Centralize stable codes, for example `assignment.role_mismatch`, `planning.hard_
 - **Shift patterns and staffing:** Use the five approved weekday/weekend-holiday patterns as configured defaults. Each occurrence’s versioned staffing requirements expand into independently assignable places. Validate actual supplied places rather than imposing D-010’s default counts on every roster.
 - **Professional roles:** Require a matching eligible professional role. Infirmier and Îngrijitor remain distinct employee roles but either may fill a shared care place. `medic-sef` is excluded from staffing.
 - **Qualifications and substitution:** Require configured qualifications. A designated Head Nurse or Registrar remains assigned unless an approved recorded unavailability trigger permits the corresponding fixed substitute qualification. Being unassigned alone is not a trigger. The substitute must satisfy all other approved rules. D-065’s chain workflow remains out of scope.
-- **Brancardier fallback:** Recorded `Concediu` for the designated assigned Brancardier replaces the affected place with exactly one additional Infirmier/Îngrijitor place and preserves the configured shared-care count. Unassigned and zero-count cases do not trigger fallback.
+- **Brancardier fallback:** Recorded `Concediu` for the designated assigned Brancardier replaces the affected place with exactly one additional Infirmier/Îngrijitor place and preserves the configured shared-care count. The normalized snapshot retains the replaced source place and links the separately supplied stable fallback place to both the source place and original Brancardier requirement. Validate missing, incorrect, duplicate, or ineligible fallback places without creating them. Unassigned and zero-count cases do not trigger fallback.
 - **Planning marks:** C/L/E are hard restrictions. PD/PA/PN are soft observations with the approved shift mappings. Empty cells mean no date-specific restriction or preference. D-062 supersedes the older separate availability representation; no independent current availability mark is invented.
 - **Coverage:** Report vacancies per required place. A partial roster with shortages can remain valid. No vacancy may be silently treated as a filled place.
 - **Assignment integrity:** Enforce one assignment per place, no overlapping actual intervals, and at most one shift per roster date.
@@ -128,7 +141,7 @@ No migrations, routes, APIs, solver service, frontend, or lifecycle implementati
 | 1 | Each default shift pattern matches configured period, class, local interval and night status | Unit cases for all five patterns and date classes |
 | 2 | Role match, shared care eligibility, Head Doctor exclusion and required qualifications | Matching, mismatch, shared-place and excluded-role cases |
 | 3 | Designated employee and Head Nurse/Registrar substitution with trigger, matching qualification and all other eligibility | Trigger absent/present, wrong/missing qualification, hard mark/rest failure, and qualified eligible substitute |
-| 4 | Brancardier `Concediu` fallback, no fallback on unassigned/zero-place cases, shared count preserved | Hand-built occurrence requirement/place cases |
+| 4 | Brancardier `Concediu` fallback, no fallback on unassigned/zero-place cases, shared count preserved | Correct activation; missing fallback; fallback without trigger; duplicate fallback; shared-care role eligibility; hand-built requirement/place cases |
 | 5 | C/L/E independently block; empty marks do not; PD/PA/PN remain informational | Individual marks, preference match/mismatch and unchanged validity |
 | 6 | Full, partial and empty coverage produce place-level shortages without hard violations | No vacancies, one vacancy and multiple vacancies |
 | 7 | One shift per roster date, place exclusivity and actual-interval overlap | Same-day, duplicate-place and overlapping instant cases |
@@ -143,11 +156,11 @@ No migrations, routes, APIs, solver service, frontend, or lifecycle implementati
 | 16 | Manual closure-date occurrence is validated normally; 5A does not filter by closure status | Valid/invalid assignments on supplied closure occurrence; creation skip tested in 5B only |
 | 17 | Soft preference mismatch, shortage, hard violation and incomplete context remain distinct | Result-category combinations and validity assertions |
 
-Implementation will use the isolated backend PHPUnit command: `docker compose -p p47-local run --build --rm backend-test composer run test`. Database-dependent test suites remain sequential under D-064. Tests have not been run as part of this planning/documentation work.
+Verification used the isolated backend test service. The focused validator suite passed 51 tests and 101 assertions; the canonical backend suite passed 111 tests and 664 assertions. Assertions changed: 0. Repository-wide Pint reports three pre-existing style issues outside this slice; all six new PHP files pass Pint.
 
 ## Sequencing
 
-One builder in a fresh conversation: create hand-built PHPUnit cases first, implement the validator/result types, then run isolated backend tests. Automatic closure-date occurrence skipping remains in 5B.
+Hand-built PHPUnit cases were created before the validator, run red because the validator class was absent, and then passed after implementation. Automatic closure-date occurrence skipping remains in 5B.
 
 ## Risks
 
@@ -179,8 +192,8 @@ One builder in a fresh conversation: create hand-built PHPUnit cases first, impl
 | D-044 | Rest, streak, weekly/monthly limits and local splitting. | Confirm unchanged; D-069 clarifies configured-hour accounting across DST. |
 | D-056 / D-059 / D-065 | Fixed qualifications, substitution and post-publication eligibility. D-059 is superseded; use current rules. | Confirm current rules; chain workflow outside 5A. |
 | D-061–D-063 / D-016 | Single-mark planning semantics; C/L/E hard, preferences soft. D-061–D-063 supersede earlier availability representation. | Confirm unchanged. |
-| C-012 / C-014 / C-015 | Holiday source, shared-care API semantics and planning-input contract. | Confirm unchanged. |
-| C-016 / C-017 | Solver findings and lifecycle validator consumers. | Confirm unchanged. |
+| C-012 / C-014 / C-015 | Holiday source, shared-care API semantics, stable configured place identity and planning-input contract. | C-014 amended with owner approval on 2026-12-15; other behavior unchanged. |
+| C-016 / C-017 | Solver findings and lifecycle validator consumers, using the same requirement/place/fallback representation. | Amended with owner approval on 2026-12-15; 5B/5C implementation remains out of scope. |
 | D-066–D-068 | Laravel validation authority, cross-month behavior and preference semantics. | Confirm unchanged. |
 | D-069 | Configured scheduled-hour accounting unaffected by DST; actual time for rest/overlap. | Approved and confirmed 2026-12-15. |
 | D-070 | Closure creation belongs to 5B; 5A validates all supplied occurrences. | Approved and confirmed 2026-12-15. |
@@ -191,4 +204,4 @@ All unchanged approved entries listed above are confirmed by the project owner. 
 
 ## Approval and implementation boundary
 
-The project owner approved this 5A plan on 2026-12-15. It is **awaiting implementation**. Start implementation only in the fresh conversation the owner specified, using the repository `/build` workflow. No push is authorized by this plan.
+The project owner approved this 5A plan and its fallback-place amendment on 2026-12-15. Implementation and required checks are complete. No push is authorized by this plan.
