@@ -101,6 +101,22 @@ jobs:
       - name: Test solver contract and optimization
         run: docker run --rm p47-solver-check python -m unittest discover -s tests -v
 
+  solver-integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_pgsql
+          coverage: none
+      - name: Prepare Laravel test environment and dependencies
+        run: |
+          cp backend/.env.example backend/.env
+          composer install --working-dir=backend --prefer-dist --no-interaction --no-progress
+      - name: Exercise Laravel-to-solver integration over the private test network
+        run: docker compose -p p47-solver-integration run --build --rm solver-integration-test
+
   ledger:
     runs-on: ubuntu-latest
     steps:
@@ -110,7 +126,7 @@ jobs:
 
   publish:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [backend, frontend, solver, ledger]
+    needs: [backend, frontend, solver, solver-integration, ledger]
     runs-on: ubuntu-latest
     permissions:
       contents: read

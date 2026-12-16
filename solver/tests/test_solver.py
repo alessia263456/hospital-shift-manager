@@ -3,7 +3,7 @@ from datetime import date, timedelta
 from time import perf_counter
 from math import ceil
 
-from app.solver import _configured_hour_parts, solve
+from app.solver import _configured_hour_parts, _timestamp, solve
 
 
 def occurrence(occurrence_id, day, place_id, start="07:00:00", end="15:00:00", duration=8, period="morning", night=False, overnight=False):
@@ -53,6 +53,14 @@ class SolverTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             solve({"schema_version": 2})
 
+    def test_contract_required_fields_are_validated(self):
+        for field in ("employees", "occurrences", "calendar", "boundary_context", "configuration", "rules", "preserved_assignments", "input_fingerprint"):
+            with self.subTest(field=field):
+                payload = request([occurrence("a", "2027-01-04", "p1")])
+                del payload[field]
+                with self.assertRaises(ValueError):
+                    solve(payload)
+
     def test_maximizes_coverage_without_double_booking_employee(self):
         result = solve(request([occurrence("a", "2027-01-04", "p1"), occurrence("b", "2027-01-04", "p2")] ))
         self.assertEqual("OPTIMAL", result["status"])
@@ -72,7 +80,26 @@ class SolverTests(unittest.TestCase):
         first = solve(data)
         second = solve(data)
         self.assertEqual(first["assignments"], second["assignments"])
+        self.assertEqual(first["unfilled_places"], second["unfilled_places"])
+        self.assertEqual(first["status"], second["status"])
+        self.assertEqual(first["optimality_proven"], second["optimality_proven"])
         self.assertEqual("fixture-sha256", first["input_fingerprint"])
+
+    def test_pd_pa_and_pn_preferences_break_equal_eligibility_ties(self):
+        periods = {
+            "PD": ("morning", "07:00:00", "15:00:00", False),
+            "PA": ("afternoon", "15:00:00", "23:00:00", False),
+            "PN": ("night", "23:00:00", "07:00:00", True),
+        }
+        for mark, (period, start, end, night) in periods.items():
+            with self.subTest(mark=mark):
+                shift = occurrence("a", "2027-01-04", "p1", start=start, end=end, period=period, night=night, overnight=night)
+                employees = [
+                    {"employee_id": 1, "professional_role_code": "asistent-medical", "qualification_codes": [], "planning_marks": []},
+                    {"employee_id": 2, "professional_role_code": "asistent-medical", "qualification_codes": [], "planning_marks": [{"date": "2027-01-04", "mark": mark}]},
+                ]
+                result = solve(request([shift], employees))
+                self.assertEqual([{"place_id": "p1", "employee_id": 2}], result["assignments"])
 
     def test_qualification_and_designated_substitution_are_hard_eligibility_rules(self):
         designated = {"employee_id": 8, "professional_role_code": "asistent-medical", "qualification_codes": [], "planning_marks": [{"date": "2027-01-04", "mark": "L"}]}
@@ -89,6 +116,15 @@ class SolverTests(unittest.TestCase):
         result = solve(request([first, second]))
         self.assertEqual(1, len(result["assignments"]))
         self.assertEqual(1, len(result["unfilled_places"]))
+
+    def test_eight_hour_shifts_are_allowed_at_exactly_twenty_four_hours_between_starts(self):
+        shifts = [
+            occurrence("a", "2027-01-04", "p1"),
+            occurrence("b", "2027-01-05", "p2"),
+        ]
+        result = solve(request(shifts))
+        self.assertEqual(2, len(result["assignments"]))
+        self.assertEqual([], result["unfilled_places"])
 
     def test_consecutive_night_limit_caps_four_consecutive_nights_at_three(self):
         shifts = [occurrence(str(day), f"2027-01-0{day}", f"p{day}", start="23:00:00", end="07:00:00", period="night", night=True, overnight=True) for day in range(4, 8)]
@@ -129,24 +165,109 @@ class SolverTests(unittest.TestCase):
         parts = _configured_hour_parts(overnight)
         self.assertEqual([("2026-12-31", 5), ("2027-01-01", 7)], [(day, hours) for day, hours, _, _ in parts])
 
+    def test_dst_elapsed_time_does_not_change_configured_scheduled_hours(self):
+        spring_shift = occurrence("spring", "2027-03-27", "spring-place", start="23:00:00", end="07:00:00", duration=8, period="night", night=True, overnight=True)
+        spring_shift.update({
+            "scheduled_end_local": "2027-03-28T07:00:00",
+            "starts_at": "2027-03-27T23:00:00+02:00",
+            "ends_at": "2027-03-28T07:00:00+03:00",
+        })
+        elapsed = (_timestamp(spring_shift["ends_at"]) - _timestamp(spring_shift["starts_at"])).total_seconds() / 3600
+        parts = _configured_hour_parts(spring_shift)
+        self.assertEqual(7, elapsed)
+        self.assertEqual(8, sum(hours for _, hours, _, _ in parts))
+        self.assertEqual([("2027-03-27", 1), ("2027-03-28", 7)], [(day, hours) for day, hours, _, _ in parts])
+
+    def test_twelve_hour_shift_is_allowed_at_exactly_twenty_four_hours_after_its_end(self):
+        first = occurrence("night", "2027-01-01", "p1", start="19:00:00", end="07:00:00", duration=12, period="night", night=True, overnight=True)
+        first["day_class"] = "weekend_holiday"
+        second = occurrence("morning", "2027-01-03", "p2", start="07:00:00", end="19:00:00", duration=12)
+        second["day_class"] = "weekend_holiday"
+        result = solve(request([first, second]))
+        self.assertEqual(2, len(result["assignments"]))
+        self.assertEqual([], result["unfilled_places"])
+
     def test_realistic_twenty_employee_month_benchmark_reports_p95(self):
-        employees = [{"employee_id": employee_id, "professional_role_code": "asistent-medical", "qualification_codes": [], "planning_marks": []} for employee_id in range(1, 21)]
+        role_counts = {
+            "asistent-medical": 11,
+            "ingrijitor": 5,
+            "brancardier": 2,
+            "asistenta-sefa": 1,
+            "registrator": 1,
+        }
+        employees = []
+        employee_id = 1
+        for role, count in role_counts.items():
+            for _ in range(count):
+                employees.append({"employee_id": employee_id, "professional_role_code": role, "qualification_codes": [], "planning_marks": []})
+                employee_id += 1
+
+        patterns = {
+            "weekday_morning": ("07:00:00", "15:00:00", 8, "morning", False,
+                                {"asistent-medical": 3, "asistenta-sefa": 1, "ingrijitor": 1, "brancardier": 1, "registrator": 1}),
+            "weekday_afternoon": ("15:00:00", "23:00:00", 8, "afternoon", False,
+                                  {"asistent-medical": 1, "ingrijitor": 1}),
+            "weekday_night": ("23:00:00", "07:00:00", 8, "night", True,
+                              {"asistent-medical": 1, "ingrijitor": 1}),
+            "weekend_morning": ("07:00:00", "19:00:00", 12, "morning", False,
+                                {"asistent-medical": 1, "ingrijitor": 1}),
+            "weekend_night": ("19:00:00", "07:00:00", 12, "night", True,
+                              {"asistent-medical": 1, "ingrijitor": 1}),
+        }
         shifts = []
+        total_places = 0
         for day in range(1, 32):
             roster_date = f"2027-01-{day:02d}"
             weekend = date.fromisoformat(roster_date).weekday() >= 5 or day == 1
-            shifts.append(occurrence(str(day), roster_date, f"p{day}", end="19:00:00" if weekend else "15:00:00", duration=12 if weekend else 8))
-            shifts[-1]["day_class"] = "weekend_holiday" if weekend else "weekday"
+            day_class = "weekend_holiday" if weekend else "weekday"
+            pattern_codes = ("weekend_morning", "weekend_night") if weekend else ("weekday_morning", "weekday_afternoon", "weekday_night")
+            for pattern_code in pattern_codes:
+                start, end, duration, period, night, counts = patterns[pattern_code]
+                overnight = end == "07:00:00"
+                next_date = (date.fromisoformat(roster_date) + timedelta(days=1)).isoformat() if overnight else roster_date
+                requirements = []
+                places = []
+                for role, count in counts.items():
+                    requirement_id = f"r-{day}-{pattern_code}-{role}"
+                    eligible_roles = ["infirmier", "ingrijitor"] if role == "ingrijitor" else [role]
+                    requirements.append({"requirement_id": requirement_id, "required_count": count,
+                                         "eligible_role_codes": eligible_roles, "required_qualification_codes": []})
+                    for index in range(1, count + 1):
+                        places.append({"place_id": f"p-{day}-{pattern_code}-{role}-{index}",
+                                       "requirement_id": requirement_id, "eligible_role_codes": eligible_roles,
+                                       "required_qualification_codes": [], "assigned_employee_id": None})
+                        total_places += 1
+                shifts.append({
+                    "occurrence_id": f"o-{day}-{pattern_code}",
+                    "roster_date": roster_date,
+                    "starts_at": f"{roster_date}T{start}+02:00",
+                    "ends_at": f"{next_date}T{end}+02:00",
+                    "scheduled_start_local": f"{roster_date}T{start}",
+                    "scheduled_end_local": f"{next_date}T{end}",
+                    "configured_duration_hours": duration,
+                    "day_class": day_class,
+                    "shift_period": period,
+                    "is_night": night,
+                    "staffing_requirements": requirements,
+                    "staffing_places": places,
+                })
         payload = request(shifts, employees)
-        payload["configuration"]["max_time_seconds"] = 2
+        payload["configuration"]["max_time_seconds"] = 10
         elapsed = []
+        solver_elapsed = []
+        best_counts = None
+        last_result = None
         for _ in range(5):
             start = perf_counter()
             result = solve(payload)
             elapsed.append((perf_counter() - start) * 1000)
-            self.assertEqual(31, len(result["assignments"]))
+            solver_elapsed.append(result["elapsed_ms"])
+            self.assertEqual(total_places, len(result["assignments"]) + len(result["unfilled_places"]))
+            best_counts = (len(result["assignments"]), len(result["unfilled_places"]))
+            last_result = result
         p95 = sorted(elapsed)[ceil(0.95 * len(elapsed)) - 1]
-        print(f"20-employee January 2027 solver p95: {p95:.1f} ms (target: 10000 ms)")
+        solver_p95 = sorted(solver_elapsed)[ceil(0.95 * len(solver_elapsed)) - 1]
+        print(f"20-employee January 2027 p95: {p95:.1f} ms end-to-end / {solver_p95} ms CP-SAT (target: 10000 ms; {len(shifts)} occurrences, {total_places} places, {best_counts[0]} filled, {best_counts[1]} vacant; final status {last_result['status']}, optimality proven {last_result['optimality_proven']})")
 
     def test_twelve_hour_shift_requires_twenty_four_hours_after_its_end_across_months(self):
         candidate = occurrence("jan", "2027-01-01", "p1", start="19:00:00", end="07:00:00", duration=12, period="night", night=True, overnight=True)
@@ -161,11 +282,49 @@ class SolverTests(unittest.TestCase):
         self.assertEqual([], result["assignments"])
         self.assertTrue(result["context_complete"])
 
+    def test_incomplete_boundary_context_is_reported(self):
+        payload = request([occurrence("a", "2027-01-04", "p1")])
+        payload["boundary_context"]["before"]["state"] = "unavailable"
+        result = solve(payload)
+        self.assertFalse(result["context_complete"])
+
+    def test_after_boundary_assignment_participates_in_rest(self):
+        payload = request([occurrence("jan", "2027-01-04", "p1")])
+        payload["boundary_context"]["after"]["assignments"] = [{
+            "employee_id": 7, "occurrence_id": "feb", "roster_date": "2027-01-05",
+            "starts_at": "2027-01-05T06:59:00+02:00", "ends_at": "2027-01-05T14:59:00+02:00",
+            "scheduled_start_local": "2027-01-05T06:59:00", "scheduled_end_local": "2027-01-05T14:59:00",
+            "configured_duration_hours": 8, "is_night": False,
+        }]
+        result = solve(payload)
+        self.assertEqual([], result["assignments"])
+        self.assertTrue(result["context_complete"])
+
+    def test_conflicting_preserved_assignments_fail_as_infeasible(self):
+        shifts = [occurrence("a", "2027-01-04", "p1"), occurrence("b", "2027-01-04", "p2")]
+        payload = request(shifts)
+        payload["preserved_assignments"] = [
+            {"place_id": "p1", "employee_id": 7},
+            {"place_id": "p2", "employee_id": 7},
+        ]
+        with self.assertRaisesRegex(RuntimeError, "no feasible"):
+            solve(payload)
+
     def test_six_consecutive_workdays_leave_one_place_unfilled(self):
         shifts = [occurrence(str(day), f"2027-01-0{day}", f"p{day}") for day in range(4, 10)]
         result = solve(request(shifts))
         self.assertEqual(5, len(result["assignments"]))
         self.assertEqual(1, len(result["unfilled_places"]))
+
+    def test_five_consecutive_workdays_require_48_hours_before_returning(self):
+        shifts = [occurrence(str(day), f"2027-01-0{day}", f"p{day}") for day in range(4, 9)]
+        return_shift = occurrence("return", "2027-01-10", "p-return", start="14:59:00", end="22:59:00")
+        shifts.append(return_shift)
+        payload = request(shifts)
+        payload["preserved_assignments"] = [{"place_id": f"p{day}", "employee_id": 7} for day in range(4, 9)]
+        result = solve(payload)
+        self.assertEqual(5, len(result["assignments"]))
+        self.assertEqual(["p-return"], [item["place_id"] for item in result["unfilled_places"]])
 
 
 if __name__ == "__main__":

@@ -56,6 +56,52 @@ services:
       context: ./solver
     networks:
       - solver_private
+      - solver_integration
+
+  solver-integration-postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: shift_manager_test
+      POSTGRES_USER: shift_manager_test
+      POSTGRES_PASSWORD: local-isolated-test-only
+    networks:
+      solver_integration:
+        aliases:
+          - postgres-test
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shift_manager_test -d shift_manager_test"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  solver-integration-test:
+    build:
+      context: ./backend
+    working_dir: /var/www/html
+    command: php artisan test tests/Integration/RosterSolverIntegrationTest.php
+    volumes:
+      - ./backend:/var/www/html
+    environment:
+      APP_ENV: testing
+      APP_KEY: ${APP_KEY:-}
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres-test
+      DB_PORT: 5432
+      DB_DATABASE: shift_manager_test
+      DB_USERNAME: shift_manager_test
+      DB_PASSWORD: local-isolated-test-only
+      DB_URL: ""
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      ROSTER_SOLVER_URL: http://solver:8000
+    networks:
+      - solver_integration
+    depends_on:
+      solver-integration-postgres:
+        condition: service_healthy
+      solver:
+        condition: service_healthy
 
   frontend:
     image: node:22-alpine
@@ -168,4 +214,6 @@ networks:
   test_only:
     internal: true
   solver_private:
+    internal: true
+  solver_integration:
     internal: true

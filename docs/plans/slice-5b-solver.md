@@ -2,7 +2,7 @@
 
 ## Status
 
-**Approved by the project owner on 2026-12-16.** This plan authorizes Slice 5B implementation only after a separate `/build` instruction. It does not authorize implementation now.
+**Approved by the project owner on 2026-12-16.** Slice 5B implementation and verification were completed under separate `/build` instructions. Verification evidence is recorded below. No Slice 5C work is included.
 
 ## Size
 
@@ -100,3 +100,38 @@ One builder: solver contract and focused model tests; implement the solver; add 
 ### Assumptions (no entry behind them)
 
 - None.
+
+## Verification record — 2026-12-16
+
+| Acceptance criterion | Result and evidence |
+|---|---|
+| 1. Versioned contract, required fields, stable IDs and canonical ordering | **Pass.** Solver rejects missing required fields and unsupported version. `RosterOptimizationServiceTest` proves collection-order-independent fingerprinting and stable employee, occurrence and calendar ordering. |
+| 2. Hard eligibility, unique assignments, employee conflicts, rest, streaks, night and scheduled-hour caps | **Pass.** Solver and validator tests cover hard marks, role/qualification/designation, one shift per date, rest thresholds, consecutive workdays/nights, weekly/monthly caps and year/month boundaries. Exact 8-hour and 12-hour rest thresholds and the spring DST configured-hours split were also exercised. |
+| 3. Shared care staffing, designated staff, substitutes and Brancardier fallback | **Pass.** Solver fallback/substitute tests and the snapshot/validator feature test pass. |
+| 4. Maximum coverage subject to hard rules; valid partial roster | **Pass.** Solver returns valid partial coverage in constrained fixtures; the complete result is independently checked by Laravel in the live integration test. |
+| 5. PD/PA/PN tie-breaks without numeric scores or guarantees | **Pass.** Equal-eligibility tests verify each preference maps to its matching period. Repeated inputs preserve assignments, vacancies, status and proof flag. |
+| 6. Deterministic output under pinned configuration | **Pass.** Repeated solver invocation and canonical request fingerprint tests pass. |
+| 7. Actual timestamps for rest; configured local hours across week/month/DST boundaries | **Pass.** Exact rest-boundary tests, the Dec 31 19:00–Jan 1 07:00 split regression, and DST elapsed-versus-configured-hours test pass. |
+| 8. Historical assignment context and disclosure when unavailable | **Pass.** Solver tests cover before- and after-boundary assignments, cross-month constraints and incomplete-context reporting. |
+| 9. Honest OPTIMAL/FEASIBLE, infeasible and timeout/failure handling | **Pass.** A simple fixture proves OPTIMAL; the realistic benchmark returned FEASIBLE with `optimality_proven=false`; conflicting preserved locks fail closed as infeasible. Laravel accepts FEASIBLE without claiming an optimum and maps a client timeout to unavailable. |
+| 10. Laravel rejects malformed or rule-violating results before persistence | **Pass.** Fake-response tests reject malformed payloads and a hard-mark violation. A live HTTP integration test also sends a canonical snapshot to the solver and validates the response through `WholeRosterValidator`. No persistence is part of 5B. |
+| 11. Automatic creation skips closure dates and manual closure creation remains allowed | **Pass.** `ShiftOccurrenceTest` verifies both behavior paths and preserves manually created closure occurrences. |
+| 12. Representative 20-employee month performance; p95 against 10 seconds | **Target missed.** Five repeated solves of January 2027, using all five configured patterns, 82 occurrences and 264 places, produced a latest end-to-end p95 of **12,506 ms** and CP-SAT p95 of **10,319 ms**. The final result was **FEASIBLE**, 256 places filled and 8 vacant, with `optimality_proven=false`. No hard rule was relaxed. |
+
+### Commands and measured outcomes
+
+- `docker compose -p p47-local run --build --rm solver python -m unittest discover -s tests -v` — **21 passed** in 59.170 s. The additional after-boundary rest test added during verification passed separately (**1 passed**). The benchmark in the full run measured 12,506 ms end-to-end p95 / 10,319 ms CP-SAT p95 across five runs, 20 employees, 82 occurrences and 264 staffing places; final status FEASIBLE, 256 assigned and 8 vacant.
+- `docker compose -p p47-local run --build --rm backend-test composer run test` — **115 passed**, 686 assertions. A prior run found `fallback.invalid`; the feature failed because PHP converted numeric requirement string keys to integer array keys before a strict string membership check. The redundant check was removed; the focused `ShiftOccurrenceTest` then passed **11/11**, and the subsequent full feature run passed.
+- `docker compose -p p47-local run --rm backend-test php artisan test tests/Unit` — **60 passed**, 123 assertions. After adding timeout handling coverage, `RosterOptimizationServiceTest.php` passed **7/7**, 17 assertions.
+- `docker compose -p p47-solver-integration run --build --rm solver-integration-test` — **1 passed**, 5 assertions, using the real Laravel HTTP client and solver container over an internal test network. Its dedicated PostgreSQL container provides the `postgres-test` DNS alias needed by Laravel’s database identity guard; the integration test does not migrate or mutate data. The existing `backend-test` service remains attached only to its existing test network.
+- Focused solver boundary/DST tests — **3 passed**, then the after-boundary test — **1 passed**. The full solver suite also includes required-field, preference, repeatability, infeasibility and realistic-month cases.
+- `docker compose -p p47-local run --rm backend-test composer run lint` — **failed with 3 pre-existing style issues** in `RosterInputController.php`, `RosterInputE2eSeeder.php` and `RosterInputTest.php`. The three Slice 5B style issues found in that run were fixed with Pint; no unrelated files were changed.
+- `python3 docs/agents/tools/ledger-lint.py` — passed; it reports the repository’s existing long-ledger warnings for DECISIONS, CONTRACTS and OPEN-QUESTIONS.
+- Python compilation, deployment shell syntax, Compose/production/workflow YAML parsing and `git diff --check` — passed.
+
+### Verification changes and remaining items
+
+- The validator’s fallback target check relied on strict comparison of a string requirement ID against PHP’s integer-converted numeric array keys. Removing the redundant membership check preserves target validation through the already-resolved requirement and makes a valid shared-care fallback pass.
+- Rest/streak constraints now aggregate candidate variables by employee and occurrence before adding equivalent pairwise constraints. This keeps the approved hard rules intact. The measured 10-second p95 goal is still missed; the benchmark result is reported honestly as FEASIBLE.
+- Added a real Laravel-to-solver integration test, its isolated private Compose network/service, and a CI job. The existing `backend-test` network remains limited to the test database.
+- The repository-wide PHP style check remains red only for the three listed roster-input files, outside this plan. The 10-second performance target remains the only unmet solver criterion. Slice 5C, merge, push and deploy were not started.

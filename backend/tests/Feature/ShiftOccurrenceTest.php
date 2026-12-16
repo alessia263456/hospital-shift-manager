@@ -2,14 +2,14 @@
 
 namespace Tests\Feature;
 
-use App\Models\User;
 use App\Models\Employee;
 use App\Models\RosterInput;
-use App\Services\CalendarClassificationProvider;
+use App\Models\User;
 use App\Services\AutomaticShiftOccurrenceCreator;
+use App\Services\CalendarClassificationProvider;
 use App\Services\RosterSnapshotBuilder;
-use App\Services\WholeRosterValidator;
 use App\Services\UnavailableCalendarClassificationProvider;
+use App\Services\WholeRosterValidator;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;

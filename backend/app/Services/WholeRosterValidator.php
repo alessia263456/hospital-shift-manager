@@ -193,7 +193,7 @@ final class WholeRosterValidator
                 && ($source['replaced_by_place_id'] ?? null) === ($fallback['place_id'] ?? null);
             $properTarget = in_array('infirmier', $targetRoles, true) && in_array('ingrijitor', $targetRoles, true)
                 && in_array('infirmier', $requirementRoles, true) && in_array('ingrijitor', $requirementRoles, true)
-                && in_array((string) ($fallback['requirement_id'] ?? ''), array_keys($requirements), true);
+                && $targetRequirement !== null;
             $triggered = isset($triggers[$sourceId]);
             if (($fallback['fallback_kind'] ?? null) !== 'brancardier_concediu' || ! $properSource || ! $properTarget) {
                 $hard[] = $this->finding(RosterRuleCode::FALLBACK_INVALID, $occurrence, $fallback);

@@ -10,8 +10,8 @@ final class RosterGenerationService
     ) {}
 
     /** @param array<int, array{place_id: int|string, employee_id: int|string}> $preservedAssignments
-     *  @param array<string, mixed> $boundaryContext
-     *  @return array<string, mixed>
+     * @param  array<string, mixed>  $boundaryContext
+     * @return array<string, mixed>
      */
     public function generateMonth(string $month, array $preservedAssignments = [], array $boundaryContext = []): array
     {

@@ -213,50 +213,52 @@ def solve(data: dict) -> dict:
     for employee_id, entries in by_employee.items():
         fixed_entries = fixed_by_employee.get(employee_id, [])
         date_vars: dict[str, list[cp_model.IntVar]] = {}
+        occurrence_groups: dict[str, tuple[dict, list[cp_model.IntVar]]] = {}
         for _, variable, occurrence in entries:
             date_vars.setdefault(occurrence["roster_date"], []).append(variable)
+            occurrence_groups.setdefault(str(occurrence["occurrence_id"]), (occurrence, []))[1].append(variable)
         for day, candidates in date_vars.items():
             fixed_count = sum(1 for fixed in fixed_entries if fixed.get("roster_date") == day)
             model.add(sum(candidates) <= 1 - fixed_count)
 
-        # Pairwise real-time overlap and minimum rest. Eight-hour shifts require
-        # 24 hours between starts; 12-hour shifts require 24 hours after the end.
-        for index, (_, first_var, first_occurrence) in enumerate(entries):
+        # Compare each occurrence pair once per employee, regardless of how many
+        # staffing places that employee could fill in either occurrence.
+        distinct_occurrences = sorted(occurrence_groups.values(), key=lambda item: (item[0]["starts_at"], str(item[0]["occurrence_id"])))
+        for index, (first_occurrence, first_vars) in enumerate(distinct_occurrences):
             first_start = _timestamp(first_occurrence["starts_at"])
             first_end = _timestamp(first_occurrence["ends_at"])
-            for _, second_var, second_occurrence in entries[index + 1:]:
+            for second_occurrence, second_vars in distinct_occurrences[index + 1:]:
                 second_start = _timestamp(second_occurrence["starts_at"])
                 second_end = _timestamp(second_occurrence["ends_at"])
+                violates_rest = False
                 if first_start < second_end and second_start < first_end:
-                    model.add(first_var + second_var <= 1)
+                    violates_rest = True
                 elif first_start <= second_start:
                     min_start_gap = (second_start - first_start).total_seconds() / 3600
                     min_end_gap = (second_start - first_end).total_seconds() / 3600
                     violates_rest = min_start_gap < 24 if int(first_occurrence["configured_duration_hours"]) == 8 else min_end_gap < 24
-                    if violates_rest:
-                        model.add(first_var + second_var <= 1)
                 else:
                     min_start_gap = (first_start - second_start).total_seconds() / 3600
                     min_end_gap = (first_start - second_end).total_seconds() / 3600
                     violates_rest = min_start_gap < 24 if int(second_occurrence["configured_duration_hours"]) == 8 else min_end_gap < 24
-                    if violates_rest:
-                        model.add(first_var + second_var <= 1)
+                if violates_rest:
+                    model.add(sum(first_vars) + sum(second_vars) <= 1)
 
             for fixed in fixed_entries:
                 start = _timestamp(fixed.get("starts_at", fixed.get("scheduled_start_local")))
                 end = _timestamp(fixed.get("ends_at", fixed.get("scheduled_end_local")))
                 if first_start < end and start < first_end:
-                    model.add(first_var == 0)
+                    model.add(sum(first_vars) == 0)
                 elif first_start >= end:
                     violates_rest = ((first_start - start).total_seconds() / 3600 < 24 if int(fixed.get("configured_duration_hours", 8)) == 8
                                      else (first_start - end).total_seconds() / 3600 < 24)
                     if violates_rest:
-                        model.add(first_var == 0)
+                        model.add(sum(first_vars) == 0)
                 else:
                     violates_rest = ((start - first_start).total_seconds() / 3600 < 24 if int(first_occurrence["configured_duration_hours"]) == 8
                                      else (start - first_end).total_seconds() / 3600 < 24)
                     if violates_rest:
-                        model.add(first_var == 0)
+                        model.add(sum(first_vars) == 0)
 
         # At most three consecutive night assignments and five consecutive days.
         night_by_date: dict[str, list[cp_model.IntVar]] = {}
@@ -306,18 +308,25 @@ def solve(data: dict) -> dict:
             fixed_five = [fixed for fixed in fixed_entries if last_day - timedelta(days=4) <= date.fromisoformat(fixed["roster_date"]) <= last_day]
             if len(five_terms) + len(fixed_five) < 5:
                 continue
+            last_occurrences = {
+                str(occurrence["occurrence_id"]): occurrence
+                for _, _, occurrence in entries if occurrence["roster_date"] == last_date
+            }
             for later_date in all_dates:
                 if later_date <= last_date:
                     continue
-                for later_var in date_vars[later_date]:
-                    later_occurrence = next(occ for _, var, occ in entries if var is later_var)
-                    last_assignments = [(variable, occurrence) for _, variable, occurrence in entries if occurrence["roster_date"] == last_date]
-                    for _, last_occurrence in last_assignments:
+                later_occurrences = {
+                    str(occurrence["occurrence_id"]): (occurrence, variables)
+                    for _, (occurrence, variables) in occurrence_groups.items()
+                    if occurrence["roster_date"] == later_date
+                }
+                for later_occurrence, later_vars in later_occurrences.values():
+                    for last_occurrence in last_occurrences.values():
                         if (_timestamp(later_occurrence["starts_at"]) - _timestamp(last_occurrence["ends_at"])).total_seconds() < 48 * 3600:
-                            model.add(sum(five_terms) + len(fixed_five) + later_var <= 5)
+                            model.add(sum(five_terms) + len(fixed_five) + sum(later_vars) <= 5)
                     for last_occurrence in fixed_five:
                         if last_occurrence["roster_date"] == last_date and (_timestamp(later_occurrence["starts_at"]) - _timestamp(last_occurrence["ends_at"])).total_seconds() < 48 * 3600:
-                            model.add(sum(five_terms) + len(fixed_five) + later_var <= 5)
+                            model.add(sum(five_terms) + len(fixed_five) + sum(later_vars) <= 5)
 
     coverage = model.new_int_var(0, len(place_data), "filled_places")
     model.add(coverage == sum(all_vars))
