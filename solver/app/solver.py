@@ -167,6 +167,17 @@ def solve(data: dict) -> dict:
     _validate(data)
     employees = {str(item["employee_id"]): item for item in sorted(data["employees"], key=lambda item: str(item["employee_id"]))}
     occurrences = sorted(data["occurrences"], key=lambda item: (item["roster_date"], str(item["occurrence_id"])))
+    # These immutable values are used repeatedly while assembling weekly and
+    # monthly constraints. Parse and split each shift once per solve.
+    hour_parts = {
+        id(item): _configured_hour_parts(item)
+        for item in occurrences + _fixed_assignments(data)
+    }
+    timestamps = {
+        id(item): (_timestamp(item.get("starts_at", item.get("scheduled_start_local"))),
+                   _timestamp(item.get("ends_at", item.get("scheduled_end_local"))))
+        for item in occurrences + _fixed_assignments(data)
+    }
     model = cp_model.CpModel()
     variables: dict[tuple[str, str], cp_model.IntVar] = {}
     place_occurrence: dict[str, dict] = {}
@@ -223,13 +234,17 @@ def solve(data: dict) -> dict:
 
         # Compare each occurrence pair once per employee, regardless of how many
         # staffing places that employee could fill in either occurrence.
-        distinct_occurrences = sorted(occurrence_groups.values(), key=lambda item: (item[0]["starts_at"], str(item[0]["occurrence_id"])))
+        distinct_occurrences = sorted(occurrence_groups.values(), key=lambda item: (timestamps[id(item[0])][0], str(item[0]["occurrence_id"])))
         for index, (first_occurrence, first_vars) in enumerate(distinct_occurrences):
-            first_start = _timestamp(first_occurrence["starts_at"])
-            first_end = _timestamp(first_occurrence["ends_at"])
+            first_start, first_end = timestamps[id(first_occurrence)]
             for second_occurrence, second_vars in distinct_occurrences[index + 1:]:
-                second_start = _timestamp(second_occurrence["starts_at"])
-                second_end = _timestamp(second_occurrence["ends_at"])
+                second_start, second_end = timestamps[id(second_occurrence)]
+                # Occurrences are chronological. Once the next start is beyond
+                # the largest possible rest window, later pairs cannot conflict.
+                actual_hours = (first_end - first_start).total_seconds() / 3600
+                rest_window = max(24, actual_hours) if int(first_occurrence["configured_duration_hours"]) == 8 else actual_hours + 24
+                if (second_start - first_start).total_seconds() >= rest_window * 3600:
+                    break
                 violates_rest = False
                 if first_start < second_end and second_start < first_end:
                     violates_rest = True
@@ -245,8 +260,7 @@ def solve(data: dict) -> dict:
                     model.add(sum(first_vars) + sum(second_vars) <= 1)
 
             for fixed in fixed_entries:
-                start = _timestamp(fixed.get("starts_at", fixed.get("scheduled_start_local")))
-                end = _timestamp(fixed.get("ends_at", fixed.get("scheduled_end_local")))
+                start, end = timestamps[id(fixed)]
                 if first_start < end and start < first_end:
                     model.add(sum(first_vars) == 0)
                 elif first_start >= end:
@@ -286,19 +300,19 @@ def solve(data: dict) -> dict:
 
         # Weekly configured hours, split across Europe/Bucharest local weeks.
         weeks = sorted(
-            {(year, week) for _, _, occurrence in entries for _, _, year, week in _configured_hour_parts(occurrence)} |
-            {(year, week) for fixed in fixed_entries for _, _, year, week in _configured_hour_parts(fixed)}
+            {(year, week) for _, _, occurrence in entries for _, _, year, week in hour_parts[id(occurrence)]} |
+            {(year, week) for fixed in fixed_entries for _, _, year, week in hour_parts[id(fixed)]}
         )
         for year, week in weeks:
-            terms = [variable * hours for _, variable, occurrence in entries for _, hours, part_year, part_week in _configured_hour_parts(occurrence) if (part_year, part_week) == (year, week)]
-            fixed_hours = sum(hours for fixed in fixed_entries for _, hours, part_year, part_week in _configured_hour_parts(fixed) if (part_year, part_week) == (year, week))
+            terms = [variable * hours for _, variable, occurrence in entries for _, hours, part_year, part_week in hour_parts[id(occurrence)] if (part_year, part_week) == (year, week)]
+            fixed_hours = sum(hours for fixed in fixed_entries for _, hours, part_year, part_week in hour_parts[id(fixed)] if (part_year, part_week) == (year, week))
             model.add(sum(terms) + fixed_hours <= 48)
 
         # Monthly cap uses workdays excluding weekends and legal holidays.
         calendar = {day["local_date"]: day for day in data["calendar"]}
         workday_count = sum(1 for day, meta in calendar.items() if day.startswith(data["target_month"]) and not meta["is_weekend"] and not meta["is_legal_holiday"])
-        month_terms = [variable * hours for _, variable, occurrence in entries for day, hours, _, _ in _configured_hour_parts(occurrence) if day.startswith(data["target_month"])]
-        fixed_month_hours = sum(hours for fixed in fixed_entries for day, hours, _, _ in _configured_hour_parts(fixed) if day.startswith(data["target_month"]))
+        month_terms = [variable * hours for _, variable, occurrence in entries for day, hours, _, _ in hour_parts[id(occurrence)] if day.startswith(data["target_month"])]
+        fixed_month_hours = sum(hours for fixed in fixed_entries for day, hours, _, _ in hour_parts[id(fixed)] if day.startswith(data["target_month"]))
         model.add(sum(month_terms) + fixed_month_hours <= workday_count * 8)
 
         # Five consecutive days require 48 hours after the fifth shift.
@@ -322,10 +336,10 @@ def solve(data: dict) -> dict:
                 }
                 for later_occurrence, later_vars in later_occurrences.values():
                     for last_occurrence in last_occurrences.values():
-                        if (_timestamp(later_occurrence["starts_at"]) - _timestamp(last_occurrence["ends_at"])).total_seconds() < 48 * 3600:
+                        if (timestamps[id(later_occurrence)][0] - timestamps[id(last_occurrence)][1]).total_seconds() < 48 * 3600:
                             model.add(sum(five_terms) + len(fixed_five) + sum(later_vars) <= 5)
                     for last_occurrence in fixed_five:
-                        if last_occurrence["roster_date"] == last_date and (_timestamp(later_occurrence["starts_at"]) - _timestamp(last_occurrence["ends_at"])).total_seconds() < 48 * 3600:
+                        if last_occurrence["roster_date"] == last_date and (timestamps[id(later_occurrence)][0] - timestamps[id(last_occurrence)][1]).total_seconds() < 48 * 3600:
                             model.add(sum(five_terms) + len(fixed_five) + sum(later_vars) <= 5)
 
     coverage = model.new_int_var(0, len(place_data), "filled_places")
@@ -338,7 +352,7 @@ def solve(data: dict) -> dict:
     solver.parameters.max_time_in_seconds = max_seconds
     solver.parameters.num_search_workers = 1
     solver.parameters.random_seed = int(data["configuration"].get("random_seed", 0))
-    solver.parameters.search_branching = cp_model.FIXED_SEARCH
+    solver.parameters.search_branching = cp_model.AUTOMATIC_SEARCH
     status = solver.solve(model)
     if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         raise RuntimeError("no feasible solver result")

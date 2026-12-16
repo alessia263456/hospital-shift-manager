@@ -135,3 +135,40 @@ One builder: solver contract and focused model tests; implement the solver; add 
 - Rest/streak constraints now aggregate candidate variables by employee and occurrence before adding equivalent pairwise constraints. This keeps the approved hard rules intact. The measured 10-second p95 goal is still missed; the benchmark result is reported honestly as FEASIBLE.
 - Added a real Laravel-to-solver integration test, its isolated private Compose network/service, and a CI job. The existing `backend-test` network remains limited to the test database.
 - The repository-wide PHP style check remains red only for the three listed roster-input files, outside this plan. The 10-second performance target remains the only unmet solver criterion. Slice 5C, merge, push and deploy were not started.
+
+## Performance follow-up — 2026-12-16
+
+**Scope:** Continue Slice 5B from local commit `0aeb79b`. No 5C behavior, contract, hard rule, benchmark threshold or solver time limit was changed.
+
+### Investigation and implementation
+
+- The representative benchmark constructs the January 2027 request in Python and times five calls to `solve()`. Its “end-to-end” value includes solver request validation, model construction and CP-SAT; it does **not** include Laravel snapshot construction, the private HTTP hop or PHP whole-roster validation. CP-SAT elapsed time is separately reported from OR-Tools.
+- Initial five-run baseline on this branch: **11,265.4 ms end-to-end p95 / 10,005 ms CP-SAT p95**, 82 occurrences, 264 places, 256 filled and 8 vacant; final status FEASIBLE, optimality not proven.
+- Model profiling identified repeated parsing and splitting of identical occurrence timestamps/configured hours while constructing employee weekly/monthly constraints. The solver now computes those immutable values once per solve and reuses them. Rest-pair construction now sorts by parsed timestamps and stops scanning once later occurrences are outside the applicable rest window; the constraints inside that window are unchanged.
+- CP-SAT automatic branching was tested with one search worker, the same random seed, objective and decision strategy. Preference tie-case and repeatability tests passed. It found 258 assignments versus 256 under fixed branching on this dataset, so automatic branching is retained; results remain FEASIBLE and are not represented as optimal.
+
+### Updated benchmark
+
+Same Docker solver image, request factory, January 2027 dataset, five sequential solves, 10-second per-solve cap, and nearest-rank p95 (`ceil(0.95 * 5)`) were used. The final isolated benchmark reported **10,425.4 ms end-to-end p95 / 10,002 ms CP-SAT p95**, 82 occurrences, 264 places, 258 filled and 6 vacant; final status FEASIBLE, optimality not proven.
+
+| Measurement | End-to-end p95 | CP-SAT p95 | Filled / vacant | Status |
+|---|---:|---:|---:|---|
+| Previously saved verification | 12,506 ms | 10,319 ms | 256 / 8 | FEASIBLE, not proven |
+| Fresh baseline at `0aeb79b` | 11,265.4 ms | 10,005 ms | 256 / 8 | FEASIBLE, not proven |
+| Updated implementation | 10,425.4 ms | 10,002 ms | 258 / 6 | FEASIBLE, not proven |
+
+Against the fresh baseline, end-to-end p95 improved by **840.0 ms (7.46%)** and coverage increased by two places; CP-SAT p95 changed by **-3 ms**. Against the previously saved result, end-to-end improved by 2,080.6 ms and CP-SAT by 317 ms. The acceptance target remains **unmet**: the updated run exceeded 10,000 ms by 425.4 ms end-to-end and 2 ms CP-SAT. No threshold or time limit was relaxed, and no optimality claim is made.
+
+### Regression and validation results
+
+- `docker compose -p p47-local run --rm solver python -m unittest discover -s tests -v` — **22 passed**. Its embedded five-run benchmark measured 10,484.3 ms end-to-end p95 / 10,005 ms CP-SAT p95, 258 filled, 6 vacant, FEASIBLE and not proven optimal. Variation from the isolated benchmark is retained as observed evidence; the standalone run above is the comparison measurement.
+- `docker compose -p p47-local run --build --rm backend-test composer run test` — **115 passed**, 686 assertions.
+- `docker compose -p p47-local run --rm backend-test php artisan test tests/Unit` — **61 passed**, 125 assertions.
+- `docker compose -p p47-solver-integration run --build --rm solver-integration-test` — **1 passed**, 5 assertions; real Laravel HTTP client and solver container on the isolated integration network.
+- `docker compose -p p47-local run --rm backend-test composer run lint` — **failed only on the same three unrelated legacy files**: `RosterInputController.php`, `RosterInputE2eSeeder.php` and `RosterInputTest.php`. They were not changed.
+- `python3 -m py_compile solver/app/solver.py solver/app/server.py solver/tests/test_solver.py` and `git diff --check` — passed.
+- `python3 docs/agents/tools/ledger-lint.py` — passed with existing long-ledger warnings for DECISIONS, CONTRACTS and OPEN-QUESTIONS.
+
+### Remaining finding
+
+The realistic-month performance acceptance criterion remains unverified as a pass and is currently missed. CP-SAT uses nearly the full configured 10-second allowance on the representative dataset. Further improvement requires a model/search optimization that preserves the approved maximum-coverage objective, deterministic behavior, every hard constraint and honest proof status. Slice 5C, merge, push and deploy were not started.
