@@ -41,11 +41,21 @@ services:
       CACHE_STORE: database
       SESSION_DRIVER: database
       QUEUE_CONNECTION: database
+      ROSTER_SOLVER_URL: http://solver:8000
+    networks:
+      - default
+      - solver_private
     depends_on:
       postgres:
         condition: service_healthy
     ports:
       - "8000:8000"
+
+  solver:
+    build:
+      context: ./solver
+    networks:
+      - solver_private
 
   frontend:
     image: node:22-alpine
@@ -156,4 +166,6 @@ volumes:
 
 networks:
   test_only:
+    internal: true
+  solver_private:
     internal: true

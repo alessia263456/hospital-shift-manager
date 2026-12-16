@@ -56,11 +56,15 @@ services:
       SESSION_LIFETIME: ${SESSION_LIFETIME:-30}
       SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-true}
       QUEUE_CONNECTION: ${QUEUE_CONNECTION:-database}
+      ROSTER_SOLVER_URL: http://solver:8000
     networks:
       - proxy
       - database
+      - solver_private
     depends_on:
       postgres:
+        condition: service_healthy
+      solver:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "php", "-r", "$$r=@file_get_contents('http://127.0.0.1/health'); exit($$r===false?1:0);"]
@@ -68,6 +72,12 @@ services:
       timeout: 5s
       retries: 12
       start_period: 30s
+
+  solver:
+    image: ghcr.io/alessia263456/hospital-shift-manager-solver:${IMAGE_TAG:?IMAGE_TAG is required}
+    restart: unless-stopped
+    networks:
+      - solver_private
 
   postgres:
     image: postgres:18-alpine
@@ -103,4 +113,6 @@ networks:
   proxy:
     name: hospital-shift-manager_default
   database:
+    internal: true
+  solver_private:
     internal: true

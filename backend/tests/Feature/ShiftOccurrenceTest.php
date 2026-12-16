@@ -3,7 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Models\Employee;
+use App\Models\RosterInput;
 use App\Services\CalendarClassificationProvider;
+use App\Services\AutomaticShiftOccurrenceCreator;
+use App\Services\RosterSnapshotBuilder;
+use App\Services\WholeRosterValidator;
 use App\Services\UnavailableCalendarClassificationProvider;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -51,6 +56,90 @@ class ShiftOccurrenceTest extends TestCase
             ->assertJsonPath('data.shift_code', 'weekday_night')
             ->assertJsonPath('data.end_date', '2026-12-15')
             ->assertJsonPath('data.calendar.closure.is_closed', true);
+    }
+
+    public function test_automatic_month_creation_skips_closures_and_preserves_existing_manual_occurrences(): void
+    {
+        $headNurse = $this->user('head_nurse');
+        $manualId = $this->actingAs($headNurse)->postJson('/api/shifts', [
+            'date' => '2026-12-14',
+            'shift_code' => 'weekday_night',
+        ])->assertCreated()->json('data.id');
+
+        $creator = app(AutomaticShiftOccurrenceCreator::class);
+        $first = $creator->createMissingForMonth('2026-12');
+        $second = $creator->createMissingForMonth('2026-12');
+
+        $this->assertSame(0, $first);
+        $this->assertSame(0, $second);
+        $this->assertDatabaseHas('shift_occurrences', ['id' => $manualId, 'status' => 'draft']);
+        $this->assertSame(1, DB::table('shift_occurrences')->whereDate('roster_date', '2026-12-14')->count());
+    }
+
+    public function test_automatic_month_creation_adds_only_missing_patterns_once(): void
+    {
+        $this->app->bind(CalendarClassificationProvider::class, fn () => new class implements CalendarClassificationProvider
+        {
+            public function forDate(string $date): array
+            {
+                $dayClass = in_array(date('N', strtotime($date)), ['6', '7'], true) ? 'weekend_holiday' : 'weekday';
+
+                return ['day_class' => $dayClass, 'metadata' => ['automatic_generation_allowed' => $date !== '2026-12-14']];
+            }
+        });
+
+        $creator = app(AutomaticShiftOccurrenceCreator::class);
+        $created = $creator->createMissingForMonth('2026-12');
+        $again = $creator->createMissingForMonth('2026-12');
+
+        $this->assertGreaterThan(0, $created);
+        $this->assertSame(0, $again);
+        $this->assertDatabaseMissing('shift_occurrences', ['roster_date' => '2026-12-14']);
+        $this->assertDatabaseHas('shift_occurrences', ['roster_date' => '2026-12-15']);
+    }
+
+    public function test_snapshot_builder_keeps_manual_closure_occurrences_and_discloses_missing_history(): void
+    {
+        $this->actingAs($this->user('head_nurse'))->postJson('/api/shifts', [
+            'date' => '2026-12-14', 'shift_code' => 'weekday_night',
+        ])->assertCreated();
+
+        $snapshot = app(RosterSnapshotBuilder::class)->build('2026-12');
+
+        $this->assertCount(1, $snapshot['occurrences']);
+        $this->assertSame('2026-12-14', $snapshot['occurrences'][0]['roster_date']);
+        $this->assertSame('unavailable', $snapshot['boundary_context']['before']['state']);
+        $this->assertSame('unavailable', $snapshot['boundary_context']['after']['state']);
+    }
+
+    public function test_snapshot_builder_normalizes_a_preserved_brancardier_concediu_fallback(): void
+    {
+        $this->actingAs($this->user('head_nurse'))->postJson('/api/shifts', [
+            'date' => '2026-12-14', 'shift_code' => 'weekday_morning',
+        ])->assertCreated();
+        $occurrence = DB::table('shift_occurrences')->whereDate('roster_date', '2026-12-14')->first();
+        $brancardierRole = DB::table('professional_roles')->where('code', 'brancardier')->first();
+        $staffUser = $this->user('employee');
+        $employee = Employee::query()->create(['user_id' => $staffUser->id, 'professional_role_id' => $brancardierRole->id]);
+        RosterInput::query()->create(['employee_id' => $employee->id, 'roster_date' => '2026-12-14', 'mark' => 'C']);
+        $sourcePlaceId = DB::table('shift_occurrence_places')
+            ->join('professional_roles', 'professional_roles.id', '=', 'shift_occurrence_places.professional_role_id')
+            ->where('shift_occurrence_id', $occurrence->id)->where('professional_roles.code', 'brancardier')->value('shift_occurrence_places.id');
+
+        $snapshot = app(RosterSnapshotBuilder::class)->build('2026-12', [['place_id' => $sourcePlaceId, 'employee_id' => $employee->id]]);
+        $places = collect($snapshot['occurrences'][0]['staffing_places'])->keyBy(fn (array $place): string => (string) $place['place_id']);
+        $source = $places->get((string) $sourcePlaceId);
+        $fallback = $places->get((string) $source['replaced_by_place_id']);
+
+        $this->assertSame('brancardier_concediu', $fallback['fallback_kind']);
+        $this->assertNotSame($source['requirement_id'], $fallback['requirement_id']);
+        $this->assertContains('ingrijitor', $fallback['eligible_role_codes']);
+        $this->assertSame('ingrijitor', DB::table('shift_staffing_requirements')
+            ->join('professional_roles', 'professional_roles.id', '=', 'shift_staffing_requirements.professional_role_id')
+            ->where('shift_staffing_requirements.id', $fallback['requirement_id'])->value('professional_roles.code'));
+        $this->assertSame((int) $employee->id, $source['assigned_employee_id']);
+        $this->assertSame([], $snapshot['preserved_assignments']);
+        $this->assertSame([], app(WholeRosterValidator::class)->validate($snapshot)->hardViolations);
     }
 
     public function test_duplicate_dated_shift_occurrence_is_rejected(): void

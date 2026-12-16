@@ -15,6 +15,7 @@
 - PATTERN-007 · Map shadcn semantic variables to approved design tokens · candidate
 - PATTERN-008 · Reconcile dated shift places by role and number · candidate
 - PATTERN-009 · Independently validate every optimization result · candidate
+- PATTERN-010 · Canonicalize and fingerprint solver inputs · candidate
 
 ## Patterns
 
@@ -107,4 +108,14 @@
 - **Example:** Laravel validates an OR-Tools CP-SAT roster before its generation run can commit.
 - **Why:** Solver correctness, service availability and contract compatibility must not become an alternate authority for business rules.
 - **Evidence:** Approved D-066 and Slice 5 plan.
+- **Source:** agent · confidence medium
+
+### PATTERN-010 · Canonicalize and fingerprint solver inputs
+- **Status:** candidate
+- **Date:** 2026-12-16
+- **Rule:** A deterministic service request should have canonical collection ordering and a fingerprint computed from the exact submitted data.
+- **How:** Sort roster entities by stable identity and date, recursively sort object keys, pin deterministic run settings, then hash the serialized request before adding the fingerprint field.
+- **Example:** `SolverRequestFactory` creates the versioned Laravel-to-CP-SAT payload and stable SHA-256 input fingerprint.
+- **Why:** Repeated requests with identical roster data and solver settings must be comparable and solver responses must be bound to the exact input.
+- **Evidence:** Slice 5B C-016 boundary implementation.
 - **Source:** agent · confidence medium

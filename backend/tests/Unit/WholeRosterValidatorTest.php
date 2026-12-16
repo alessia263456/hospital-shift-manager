@@ -31,6 +31,21 @@ class WholeRosterValidatorTest extends TestCase
         $this->assertContains('fallback.place_missing', $this->codes($result->hardViolations));
     }
 
+    public function test_assigned_brancardier_with_concediu_triggers_fallback_without_a_designated_employee(): void
+    {
+        $occurrence = Fixtures::brancardierOccurrence();
+        $occurrence['staffing_requirements'][0]['designated_employee_id'] = null;
+        $occurrence['staffing_places'][0]['designated_employee_id'] = null;
+        $snapshot = Fixtures::snapshot([
+            Fixtures::employee(1, 'infirmier'), Fixtures::employee(2, 'ingrijitor'), Fixtures::employee(3, 'brancardier', [], ['C']), Fixtures::employee(4, 'infirmier'),
+        ], [$occurrence]);
+
+        $result = (new WholeRosterValidator)->validate($snapshot);
+
+        $this->assertSame([], $result->hardViolations);
+        $this->assertSame([], $result->shortages);
+    }
+
     public function test_fallback_with_wrong_source_requirement_is_reported_as_invalid(): void
     {
         $occurrence = Fixtures::brancardierOccurrence();

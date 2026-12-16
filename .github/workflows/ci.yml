@@ -92,6 +92,15 @@ jobs:
         working-directory: frontend
         run: npm run test:e2e
 
+  solver:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build pinned solver image
+        run: docker build --file solver/Dockerfile --tag p47-solver-check solver
+      - name: Test solver contract and optimization
+        run: docker run --rm p47-solver-check python -m unittest discover -s tests -v
+
   ledger:
     runs-on: ubuntu-latest
     steps:
@@ -101,7 +110,7 @@ jobs:
 
   publish:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [backend, frontend, ledger]
+    needs: [backend, frontend, solver, ledger]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -128,6 +137,13 @@ jobs:
           file: ./frontend/Dockerfile
           push: true
           tags: ghcr.io/alessia263456/hospital-shift-manager-frontend:${{ github.sha }}
+      - name: Build and publish solver image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./solver
+          file: ./solver/Dockerfile
+          push: true
+          tags: ghcr.io/alessia263456/hospital-shift-manager-solver:${{ github.sha }}
 
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

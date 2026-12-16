@@ -2,6 +2,10 @@
 
 return [
 
+    'roster_solver' => [
+        'url' => env('ROSTER_SOLVER_URL', 'http://solver:8000'),
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Third Party Services

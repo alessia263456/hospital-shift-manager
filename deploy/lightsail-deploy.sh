@@ -141,12 +141,13 @@ postgres_health=$(docker inspect --format '{{.State.Health.Status}}' "$postgres_
 compose exec -T postgres sh -eu -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"' >/dev/null || fail "PostgreSQL connectivity check failed"
 printf '%s\n' 'PASS postgres-connectivity'
 
-compose pull backend frontend
+compose pull backend frontend solver
 compose images
 compose run --rm --no-deps backend php artisan migrate --force
 
 # Keep the existing Caddy welcome page in service while the app services start.
-compose up -d --no-deps backend frontend
+compose up -d --no-deps solver backend frontend
+wait_for_healthy solver
 wait_for_healthy backend
 wait_for_healthy frontend
 

@@ -164,9 +164,8 @@ final class WholeRosterValidator
                 continue;
             }
             $assigned = $source['assigned_employee_id'] ?? null;
-            $designated = $source['designated_employee_id'] ?? $requirement['designated_employee_id'] ?? null;
             $employee = $assigned === null ? null : ($employees[(string) $assigned] ?? null);
-            $isTrigger = $assigned !== null && $designated !== null && (string) $assigned === (string) $designated
+            $isTrigger = $assigned !== null
                 && ($employee['professional_role_code'] ?? null) === 'brancardier'
                 && $this->markFor($employee ?? [], $occurrence['roster_date']) === 'C';
             if ($isTrigger) {

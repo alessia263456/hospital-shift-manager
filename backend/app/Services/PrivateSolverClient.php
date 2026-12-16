@@ -1,0 +1,55 @@
+<?php
+
+namespace App\Services;
+
+use Illuminate\Support\Facades\Http;
+use RuntimeException;
+
+final class PrivateSolverClient
+{
+    /** @param array<string, mixed> $request @return array<string, mixed> */
+    public function solve(array $request): array
+    {
+        $baseUrl = rtrim((string) config('services.roster_solver.url'), '/');
+        if ($baseUrl === '') {
+            throw new RuntimeException('Roster solver is not configured.');
+        }
+
+        try {
+            $response = Http::acceptJson()->asJson()->connectTimeout(2)->timeout(12)
+                ->post($baseUrl.'/v1/solve', $request);
+        } catch (\Throwable $exception) {
+            throw new RuntimeException('Roster solver is unavailable.', previous: $exception);
+        }
+        if (! $response->successful()) {
+            throw new RuntimeException('Roster solver rejected the request.');
+        }
+        $result = $response->json();
+        if (! is_array($result) || ($result['schema_version'] ?? null) !== 1
+            || ($result['input_fingerprint'] ?? null) !== ($request['input_fingerprint'] ?? null)
+            || ! in_array($result['status'] ?? null, ['OPTIMAL', 'FEASIBLE'], true)
+            || ! is_bool($result['optimality_proven'] ?? null)
+            || (($result['status'] === 'OPTIMAL') !== $result['optimality_proven'])
+            || ! is_bool($result['context_complete'] ?? null)
+            || ($result['solver_identity'] ?? null) !== 'python3.12.16+ortools9.15.6755'
+            || ! is_int($result['elapsed_ms'] ?? null)
+            || $result['elapsed_ms'] < 0
+            || ! is_array($result['assignments'] ?? null)
+            || ! is_array($result['unfilled_places'] ?? null)) {
+            throw new RuntimeException('Roster solver returned an invalid response.');
+        }
+        foreach ($result['assignments'] as $assignment) {
+            if (! is_array($assignment) || ! array_key_exists('place_id', $assignment) || ! array_key_exists('employee_id', $assignment)) {
+                throw new RuntimeException('Roster solver returned an invalid assignment.');
+            }
+        }
+        foreach ($result['unfilled_places'] as $vacancy) {
+            if (! is_array($vacancy) || ! array_key_exists('place_id', $vacancy)
+                || ! is_string($vacancy['finding_code'] ?? null) || ! is_string($vacancy['explanation'] ?? null)) {
+                throw new RuntimeException('Roster solver returned an invalid vacancy.');
+            }
+        }
+
+        return $result;
+    }
+}
