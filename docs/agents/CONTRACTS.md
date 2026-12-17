@@ -198,6 +198,7 @@
 
 ### C-014 · Hospital Shift Manager API with shared care staffing
 - **Status:** approved
+- **Confirmed:** 2026-12-17
 - **Interface:** Laravel REST API under `/api`, using same-origin Sanctum session authentication.
 - **Consumers:** React staffing configuration and roster in `frontend/`; Laravel shift definitions, occurrences and future assignment eligibility.
 - **Shape:** Preserve C-013 except for the shared care requirement. `GET /api/shift-definitions` returns one `ingrijitor` requirement labelled `Infirmier/Îngrijitor`; its `required_count` sums any existing `infirmier` and `ingrijitor` counts. `PUT /api/shift-definitions` accepts one canonical `ingrijitor` count for new versions. An optional legacy `infirmier` requirement must have count zero and is omitted from the new version. Returned requirements and occurrence staffing requirements include `eligible_role_codes`; this is `['infirmier', 'ingrijitor']` for either historical care requirement and `[role_code]` otherwise. Existing occurrence versions and places remain unchanged. The two employee professional roles remain separately listed in the directory. Normalized occurrence snapshots consumed by scheduling include each versioned requirement's `requirement_id` and configured `required_count`, plus stable IDs for its configured places. A replaced Brancardier place remains as source evidence with `replaced_by_place_id`; its separately supplied active shared-care fallback has a stable `place_id`, `fallback_kind: brancardier_concediu`, `fallback_source_requirement_id` and `fallback_source_place_id`. The validator checks this representation but does not create places.
@@ -222,6 +223,7 @@
 
 ### C-016 · OR-Tools solver service boundary
 - **Status:** approved
+- **Confirmed:** 2026-12-17
 - **Interface:** Versioned private backend-to-solver request/response over the Compose private network. The solver has no public port and accepts calls only from Laravel.
 - **Consumers:** Laravel solver client and independent whole-roster validator; private OR-Tools service; Compose, CI and production deployment.
 - **Request:** Stable, versioned data includes target roster month and timezone, shift occurrences, versioned staffing requirements with configured `required_count`, and staffing places with stable identity. A replaced source place is retained with `replaced_by_place_id`; an added Brancardier `Concediu` fallback place carries `fallback_kind: brancardier_concediu`, `fallback_source_requirement_id` and `fallback_source_place_id`. This is the same normalized place representation consumed by Laravel validation and persisted by the roster lifecycle. Also include employee professional roles and qualifications, availability and planning marks, approved rule configuration, relevant persisted boundary assignments, preserved/manual assignment locks for safe regeneration, deterministic run configuration and input fingerprint. Identifiers and collections are canonically ordered. Do not send credentials or unrelated personal data.
@@ -233,6 +235,7 @@
 
 ### C-017 · Monthly roster generation and lifecycle API
 - **Status:** approved
+- **Confirmed:** 2026-12-17
 - **Interface:** Laravel REST API under `/api`, using existing same-origin Sanctum session authentication; handwritten TypeScript types and PHPUnit response contract tests remain required.
 - **Consumers:** Head Nurse DS-008 workspace, Laravel generation/validator/lifecycle services, persisted monthly roster and downstream month invalidation.
 - **Authorization:** Only `head_nurse` may read planning inputs, generate/regenerate, manually correct assignments, publish, or resolve the specified published-next-month conflict. Preserve existing role access for other roster endpoints.
