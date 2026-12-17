@@ -142,6 +142,24 @@ class ShiftOccurrenceTest extends TestCase
         $this->assertSame([], app(WholeRosterValidator::class)->validate($snapshot)->hardViolations);
     }
 
+    public function test_snapshot_builder_marks_shared_care_places_eligible_for_both_roles(): void
+    {
+        $this->actingAs($this->user('head_nurse'))->postJson('/api/shifts', [
+            'date' => '2026-12-14', 'shift_code' => 'weekday_morning',
+        ])->assertCreated();
+
+        $snapshot = app(RosterSnapshotBuilder::class)->build('2026-12');
+        $occurrence = collect($snapshot['occurrences'])->firstWhere('roster_date', '2026-12-14');
+        $sharedRoles = ['infirmier', 'ingrijitor'];
+        $careRequirement = collect($occurrence['staffing_requirements'])->firstWhere('eligible_role_codes', $sharedRoles);
+
+        $this->assertNotNull($careRequirement);
+        $carePlaces = collect($occurrence['staffing_places'])
+            ->where('requirement_id', $careRequirement['requirement_id']);
+        $this->assertNotEmpty($carePlaces);
+        $this->assertTrue($carePlaces->every(fn (array $place): bool => $place['eligible_role_codes'] === $sharedRoles));
+    }
+
     public function test_duplicate_dated_shift_occurrence_is_rejected(): void
     {
         $headNurse = $this->user('head_nurse');

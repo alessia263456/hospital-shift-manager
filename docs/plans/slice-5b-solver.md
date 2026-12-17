@@ -172,3 +172,111 @@ Against the fresh baseline, end-to-end p95 improved by **840.0 ms (7.46%)** and 
 ### Remaining finding
 
 The realistic-month performance acceptance criterion remains unverified as a pass and is currently missed. CP-SAT uses nearly the full configured 10-second allowance on the representative dataset. Further improvement requires a model/search optimization that preserves the approved maximum-coverage objective, deterministic behavior, every hard constraint and honest proof status. Slice 5C, merge, push and deploy were not started.
+
+## Coverage diagnosis — 2026-12-16
+
+**Scope:** Diagnostic-only runs from local commit `f3bdab88c1bb37151a81b7378559f1a367238ae5`. The same January 2027 fixture, objective, solver model and constraints were used. Only `max_time_seconds` was changed in the in-memory request for these runs; the production default and benchmark threshold were not changed. No repository code affecting solver or application behavior was modified.
+
+### Extended-time diagnostic runs
+
+Each row is one solve of the same fixture (not a p95 sample). The objective value is the number of filled places; CP-SAT's best bound is reported separately.
+
+| Time limit | Status | Objective | Best objective bound | CP-SAT elapsed | End-to-end elapsed | Coverage |
+|---:|---|---:|---:|---:|---:|---|
+| 30 s | FEASIBLE | 258 | 264 | 30,004 ms | 30,392.1 ms | 258 filled, 6 vacant |
+| 60 s | FEASIBLE | 258 | 264 | 60,004 ms | 60,399.3 ms | 258 filled, 6 vacant |
+| 120 s | FEASIBLE | 258 | 264 | 120,003 ms | 120,425.7 ms | 258 filled, 6 vacant |
+
+At none of the limits did CP-SAT prove its bound; all three runs report `optimality_proven=false`. The solver's own optimality proof is therefore **inconclusive**. More search time did not improve the incumbent or bound.
+
+### Vacancies and eligibility
+
+All six vacancies are one-place `ingrijitor` requirements on night shifts. The only eligible employees in this fixture are employee IDs **12, 13, 14, 15 and 16**, all with professional role `ingrijitor`. The fixture has no employee with role `infirmier`; `asistent-medical` is a distinct, ineligible role for this shared requirement.
+
+| Vacant place | Date | Shift | Required / eligible role | Eligible employees |
+|---|---|---|---|---|
+| `p-5-weekday_night-ingrijitor-1` | 2027-01-05 | Weekday night, 23:00–07:00 | `ingrijitor` | 12, 13, 14, 15, 16 |
+| `p-10-weekend_night-ingrijitor-1` | 2027-01-10 | Weekend night, 19:00–07:00 | `ingrijitor` | 12, 13, 14, 15, 16 |
+| `p-13-weekday_night-ingrijitor-1` | 2027-01-13 | Weekday night, 23:00–07:00 | `ingrijitor` | 12, 13, 14, 15, 16 |
+| `p-16-weekend_night-ingrijitor-1` | 2027-01-16 | Weekend night, 19:00–07:00 | `ingrijitor` | 12, 13, 14, 15, 16 |
+| `p-21-weekday_night-ingrijitor-1` | 2027-01-21 | Weekday night, 23:00–07:00 | `ingrijitor` | 12, 13, 14, 15, 16 |
+| `p-22-weekday_night-ingrijitor-1` | 2027-01-22 | Weekday night, 23:00–07:00 | `ingrijitor` | 12, 13, 14, 15, 16 |
+
+### Hard-constraint findings and coverage proof
+
+- The fixture requires **31 `ingrijitor` night assignments**, one for each January date. Its five eligible employees are each limited by the approved hard rule to **five night assignments per roster month**, so at most **25 of the 31** can be staffed. This alone makes full coverage of 264 places mathematically impossible and requires at least six vacancies.
+- The 258-place incumbent assigns exactly five `ingrijitor` nights to each eligible employee (25 total), fills all 51 non-night `ingrijitor` places and all 182 other-role places, and leaves exactly the six `ingrijitor` night places listed above. Thus a feasible roster reaches the analytical upper bound of **233 other places + 25 allowed `ingrijitor` nights = 258**. The exact maximum coverage for this fixture is established independently of CP-SAT's proof flag, while CP-SAT itself remains FEASIBLE with bound 264.
+- In the returned incumbent, all five eligible employees already have their five monthly night assignments. That monthly cap directly blocks assigning any listed vacancy to any candidate without changing other assignments. The incumbent also has these additional local conflicts:
+
+  | Vacancy date | Already assigned that date | 24-hour rest conflict | Four-day night-streak conflict |
+  |---|---|---|---|
+  | Jan 5 | 13, 15 | 12, 13, 15 | — |
+  | Jan 10 | 13 | 12, 13, 14, 16 | 14 |
+  | Jan 13 | 12, 16 | 12, 13, 14, 16 | — |
+  | Jan 16 | 12 | 12, 13, 15 | 13 |
+  | Jan 21 | 14, 15 | 12, 13, 14, 15 | — |
+  | Jan 22 | 12, 13 | 12, 13, 14, 15 | — |
+
+  Every listed candidate also has the monthly night-cap conflict above. These date/rest/night-streak details describe the returned incumbent; they do not prove an employee could never take a date after a broader reassignment.
+- No hard rule was relaxed. The invariant monthly night cap, rather than a lack of role eligibility, is the binding aggregate capacity limit explaining the six vacancies.
+
+### Recommendation for future performance work
+
+Keep the current feasibility and objective reporting. The 30/60/120-second trials show that simply increasing the production solve time is not useful for this fixture. In an isolated model experiment, test a redundant aggregate capacity cut over interchangeable `ingrijitor` night places (at most five such assignments per each of the five eligible employees, hence at most 25 total). This cut follows from the existing per-employee hard rules and must not remove any valid roster; it may tighten CP-SAT's current objective bound of 264 to the analytical ceiling of 258. Also investigate proven independent subproblems or symmetry breaking among truly interchangeable staffing places. Compare objective, bound, deterministic output, hard-rule validation and runtime; do not treat the FEASIBLE status as a solver proof or change production behavior as part of this diagnosis.
+
+## Shared-care role verification — 2026-12-17
+
+**Approved rule:** D-060, C-014 and answered Q-018 specify one shared Infirmier/Îngrijitor staffing requirement, stored as `ingrijitor`; either employee role is eligible, while role identities stay distinct. The original January benchmark contains five `ingrijitor` employees and **zero** `infirmier` employees. Therefore its 25-assignment monthly night capacity and six-night vacancy lower bound remain valid for that exact fixture; the prior benchmark data and tables above have not been edited or replaced.
+
+### Eligibility path review
+
+- Laravel's `StaffingRole::eligibleCodes()` returns `['infirmier', 'ingrijitor']` for either care role. `RosterSnapshotBuilder` applies that mapping to both requirements and places, including legacy requirement rows. `WholeRosterValidator::roleMatches()` validates an assigned employee against those supplied eligible role codes. No Laravel implementation defect was found.
+- Python `_eligible()` checks the employee's professional role against the place's eligible role codes, falling back to the requirement's eligible role codes. The shared care snapshot supplies both role codes, so either role is admitted. Per-employee date, rest, streak, night and scheduled-hour constraints are built by employee ID after eligibility; they are not bypassed or changed by role. No Python implementation defect was found.
+- Before this follow-up, direct solver coverage used an `ingrijitor` for the shared-care fallback but did not separately exercise a normal shared-care place with each employee role. The Laravel validator already had a fallback-only two-role test; there was no direct normal-place snapshot assertion or real-solver integration case for both role directions. The missing coverage is now added.
+
+### Regression tests added and outcomes
+
+- Python solver tests: a normal shared-care place is filled when the only candidate is an `infirmier`, and again when the only candidate is an `ingrijitor`. A separate 12-night fixture with one employee of each role proves the existing monthly night cap remains active for both: exactly five nights assigned per employee, 10 assigned total and 2 vacant.
+- Laravel snapshot feature test: a normal configured shared-care requirement and its places carry both eligible role codes.
+- Laravel validator unit test: normal shared-care assignments from either role are accepted; for either role, six spaced night assignments still trigger `night.monthly_limit` and do not trigger `assignment.role_mismatch`.
+- Real Laravel-to-solver integration test: each role, in turn, is the sole candidate for the same shared-care place; the real service returns that employee and Laravel's independent validation accepts the result.
+
+### Separate both-role January diagnostic benchmark
+
+Added opt-in script `docker compose -p p47-local run --build --rm solver python tests/benchmark_shared_care_roles.py`. It reproduces the January benchmark's 82 occurrences, 264 staffing places, shift patterns, rules, objective, seed and 10-second solver limit, then adds two `infirmier` employees to the original five `ingrijitor` employees (22 employees total). The original benchmark code and saved results remain unchanged.
+
+| Dataset | Employees | Shared-care night places | Filled nights | Total objective / bound | Status | CP-SAT / end-to-end |
+|---|---:|---:|---:|---:|---|---:|
+| Original January benchmark | 5 Îngrijitori, 0 Infirmieri among 20 total | 31 | 25 | 258 / 264 | FEASIBLE, not proven | Saved five-run p95: 10,425.4 ms end-to-end / 10,002 ms CP-SAT; latest suite repeat: 10,857.8 / 10,007 ms |
+| Separate both-role diagnostic | 5 Îngrijitori, 2 Infirmieri among 22 total | 31 | 31 | 264 / 264 | OPTIMAL, proven | 3,037 ms / 3,987.1 ms, one solve |
+
+The diagnostic filled all **264/264** staffing places, including every required shared-care night place. This confirms both roles participate in the same assignment pool and that the benchmark's prior six vacancies came from its five-person eligible pool, not a role-eligibility defect. The separate result is a single diagnostic solve, not a p95 performance acceptance run, so its elapsed time is not a like-for-like replacement for the original benchmark p95.
+
+### Verification
+
+- `docker compose -p p47-local run --build --rm solver python -m unittest tests.test_solver.SolverTests.test_shared_care_places_accept_either_professional_role tests.test_solver.SolverTests.test_shared_care_night_cap_applies_to_both_professional_roles` — **2 passed**.
+- `docker compose -p p47-local run --rm solver python -m unittest discover -s tests -v` — **24 passed**. The unchanged original January benchmark in this full run measured 10,857.8 ms end-to-end p95 / 10,007 ms CP-SAT p95, 258 assigned, 6 vacant, FEASIBLE, not proven optimal. This run is additional evidence; the saved original benchmark values above remain unchanged.
+- `docker compose -p p47-local run --rm backend-test php artisan test tests/Feature/ShiftOccurrenceTest.php --filter=test_snapshot_builder_marks_shared_care_places_eligible_for_both_roles` — **1 passed**, 4 assertions.
+- `docker compose -p p47-local run --rm backend-test php artisan test tests/Unit/WholeRosterValidatorTest.php --filter=test_shared_care_places_accept_both_roles_and_keep_monthly_night_cap` — **1 passed**, 6 assertions.
+- `docker compose -p p47-local run --rm backend-test composer run test` — **116 passed**, 690 assertions.
+- `docker compose -p p47-local run --rm backend-test php artisan test tests/Unit` — **62 passed**, 131 assertions.
+- `docker compose -p p47-solver-integration run --build --rm solver-integration-test` — **2 passed**, 9 assertions, including both shared-role directions over the real Laravel-to-solver HTTP boundary.
+- `git diff --check` — passed.
+
+No application behavior change or hard-rule change was needed; this follow-up adds regression coverage and a separate diagnostic benchmark. The original benchmark still demonstrates the previously recorded performance miss; this role-verification work does not change its dataset or acceptance criteria.
+
+## Final acceptance review before local integration — 2026-12-17
+
+The approved plan's criteria **1–11 remain verified as passing** by the recorded implementation evidence and the full solver/backend/integration suites rerun for this review. Criterion **12 remains unmet**: the latest run of the unchanged original January benchmark reported **10,633.0 ms end-to-end p95 / 10,003 ms CP-SAT p95**, 258 assigned and 6 vacant, FEASIBLE without proof. The 10,000 ms threshold and 10-second production solve limit were not changed; Slice 5B is not fully acceptance-complete on performance.
+
+### Current review results
+
+- Solver suite: **24 passed**. The unchanged original January benchmark produced the measurement above.
+- Isolated backend feature suite: **116 passed**, 690 assertions.
+- Isolated backend unit suite: **62 passed**, 131 assertions.
+- Real Laravel-to-solver integration suite: **2 passed**, 9 assertions, including both shared-role directions.
+- Shared-care diagnostic benchmark rerun: **264 assignments / 0 vacancies, 31/31 shared-care nights, objective 264, best bound 264, OPTIMAL and proven**. The repeated single solve measured **4,525 ms CP-SAT / 5,939.7 ms end-to-end** while run alongside Docker image/test activity. Keep the prior isolated single-run result of 3,037 / 3,987.1 ms above; neither is a p95 performance acceptance measurement.
+- Pint on the three changed PHP files passed. Repository-wide Pint remains known to fail only on the three unrelated legacy files listed in the 2026-12-16 verification record.
+- Python compilation, Compose quiet validation, Compose/production/workflow YAML parsing, deployment shell syntax, ledger lint and `git diff --check` passed. Ledger lint reports only its existing long-ledger warnings.
+
+No approved criterion was waived. The performance miss remains explicit for follow-up planning; 5C is outside this review.

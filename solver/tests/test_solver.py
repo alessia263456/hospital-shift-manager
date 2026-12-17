@@ -159,6 +159,50 @@ class SolverTests(unittest.TestCase):
         self.assertEqual(1, len(result["assignments"]))
         self.assertEqual(4, result["assignments"][0]["employee_id"])
 
+    def test_shared_care_places_accept_either_professional_role(self):
+        for role in ("infirmier", "ingrijitor"):
+            with self.subTest(role=role):
+                shift = occurrence("care", "2027-01-04", "care-place")
+                shift["staffing_requirements"][0]["eligible_role_codes"] = ["infirmier", "ingrijitor"]
+                shift["staffing_places"][0]["eligible_role_codes"] = ["infirmier", "ingrijitor"]
+                employee = {"employee_id": 41, "professional_role_code": role, "qualification_codes": [], "planning_marks": []}
+
+                result = solve(request([shift], [employee]))
+
+                self.assertEqual([{"place_id": "care-place", "employee_id": 41}], result["assignments"])
+                self.assertEqual([], result["unfilled_places"])
+
+    def test_shared_care_night_cap_applies_to_both_professional_roles(self):
+        roles = ("ingrijitor", "infirmier")
+        employees = [
+            {"employee_id": index + 1, "professional_role_code": role, "qualification_codes": [], "planning_marks": []}
+            for index, role in enumerate(roles)
+        ]
+        shifts = []
+        for index, day in enumerate(range(1, 24, 2)):
+            shift = occurrence(
+                f"care-night-{index}",
+                f"2027-01-{day:02d}",
+                f"care-night-place-{index}",
+                start="23:00:00",
+                end="07:00:00",
+                period="night",
+                night=True,
+                overnight=True,
+            )
+            shift["staffing_requirements"][0]["eligible_role_codes"] = ["infirmier", "ingrijitor"]
+            shift["staffing_places"][0]["eligible_role_codes"] = ["infirmier", "ingrijitor"]
+            shifts.append(shift)
+
+        result = solve(request(shifts, employees))
+        counts = {employee["employee_id"]: 0 for employee in employees}
+        for assignment in result["assignments"]:
+            counts[assignment["employee_id"]] += 1
+
+        self.assertEqual(10, len(result["assignments"]))
+        self.assertEqual(2, len(result["unfilled_places"]))
+        self.assertEqual({1: 5, 2: 5}, counts)
+
     def test_configured_hours_split_at_local_month_boundary(self):
         overnight = occurrence("a", "2026-12-31", "p1", start="19:00:00", end="07:00:00", duration=12, period="night", night=True, overnight=True)
         overnight["scheduled_end_local"] = "2027-01-01T07:00:00"

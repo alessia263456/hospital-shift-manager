@@ -96,6 +96,30 @@ class WholeRosterValidatorTest extends TestCase
         }
     }
 
+    public function test_shared_care_places_accept_both_roles_and_keep_monthly_night_cap(): void
+    {
+        foreach (['infirmier', 'ingrijitor'] as $role) {
+            $dayPlace = Fixtures::occurrence();
+            $dayPlace['staffing_requirements'][0]['eligible_role_codes'] = ['infirmier', 'ingrijitor'];
+            $dayPlace['staffing_places'][0]['eligible_role_codes'] = ['infirmier', 'ingrijitor'];
+            $dayResult = (new WholeRosterValidator)->validate(Fixtures::snapshot([Fixtures::employee(1, $role)], [$dayPlace]));
+            $this->assertSame([], $dayResult->hardViolations, $role);
+
+            $nights = [];
+            foreach ([2, 4, 6, 8, 10, 12] as $day) {
+                $night = $this->nightOccurrence(sprintf('2027-01-%02d', $day), $role.'-night-'.$day);
+                $night['staffing_requirements'][0]['eligible_role_codes'] = ['infirmier', 'ingrijitor'];
+                $night['staffing_places'][0]['eligible_role_codes'] = ['infirmier', 'ingrijitor'];
+                $nights[] = $night;
+            }
+            $nightResult = (new WholeRosterValidator)->validate(Fixtures::snapshot([Fixtures::employee(1, $role)], $nights));
+
+            $codes = $this->codes($nightResult->hardViolations);
+            $this->assertNotContains('assignment.role_mismatch', $codes, $role);
+            $this->assertContains('night.monthly_limit', $codes, $role);
+        }
+    }
+
     public function test_unassigned_place_is_a_shortage_and_not_a_fallback_trigger(): void
     {
         $occurrence = Fixtures::brancardierOccurrence(false, false);
