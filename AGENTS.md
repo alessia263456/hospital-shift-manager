@@ -12,6 +12,10 @@ non-fast-forward or on uncommitted changes you did not make.
 
 ## Environment convention
 
+**Git worktrees:** create worktrees under `/home/elena/Work/worktrees` (Windows
+path: `\\wsl.localhost\Ubuntu\home\elena\Work\worktrees`). Do not create
+project worktrees under `/tmp`.
+
 If GitHub CLI calls fail in the Codex sandbox, retry with elevated network
 permissions (request approval when prompted) and reuse the existing login. Request
 reauthentication only if auth also fails outside the sandbox. Never expose or log
