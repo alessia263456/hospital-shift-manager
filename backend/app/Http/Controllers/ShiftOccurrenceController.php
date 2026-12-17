@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\ShiftDefinition;
 use App\Models\ShiftOccurrence;
 use App\Services\CalendarClassificationProvider;
+use App\Services\RosterCutoff;
 use App\Services\ShiftOccurrenceSynchronizer;
 use App\Services\StaffingRole;
 use Illuminate\Database\QueryException;
@@ -37,7 +38,7 @@ class ShiftOccurrenceController extends Controller
         return response()->json(['data' => $occurrences->map(fn (ShiftOccurrence $occurrence): array => $this->serialize($occurrence, $this->calendar->forDate($occurrence->roster_date->toDateString())['metadata']))->values()->all(), 'meta' => ['calendar' => $calendar]]);
     }
 
-    public function store(Request $request, ShiftOccurrenceSynchronizer $synchronizer): JsonResponse
+    public function store(Request $request, ShiftOccurrenceSynchronizer $synchronizer, RosterCutoff $cutoff): JsonResponse
     {
         $this->authorizeHeadNurse($request);
         if (array_diff(array_keys($request->all()), ['date', 'shift_code']) !== []) {
@@ -47,6 +48,7 @@ class ShiftOccurrenceController extends Controller
             'date' => ['required', 'date_format:Y-m-d'],
             'shift_code' => ['required', 'string', Rule::in(['weekday_morning', 'weekday_afternoon', 'weekday_night', 'weekend_morning', 'weekend_night'])],
         ]);
+        abort_unless($cutoff->isOpen(substr($data['date'], 0, 7)), 409, 'Perioada de modificare a registrului s-a încheiat.');
         $classified = $this->calendar->forDate($data['date']);
         $expectedClass = str_starts_with($data['shift_code'], 'weekend_') ? 'weekend_holiday' : 'weekday';
         if ($classified['day_class'] !== $expectedClass) {
@@ -56,7 +58,9 @@ class ShiftOccurrenceController extends Controller
         $definition = ShiftDefinition::query()->where('code', $data['shift_code'])->firstOrFail();
         $version = $definition->versions()->whereDate('effective_from', '<=', $data['date'])->orderByDesc('effective_from')->orderByDesc('version_number')->firstOrFail();
         try {
-            $occurrence = DB::transaction(function () use ($data, $definition, $version, $synchronizer): ShiftOccurrence {
+            $occurrence = DB::transaction(function () use ($data, $definition, $version, $synchronizer, $cutoff): ShiftOccurrence {
+                $cutoff->lockMonth(substr($data['date'], 0, 7));
+                $cutoff->assertUnpublished(substr($data['date'], 0, 7));
                 $occurrence = ShiftOccurrence::query()->create([
                     'roster_date' => $data['date'],
                     'shift_definition_id' => $definition->id,
@@ -64,6 +68,8 @@ class ShiftOccurrenceController extends Controller
                     'status' => 'draft',
                 ]);
                 $synchronizer->createPlaces($occurrence->load('version'));
+                $cutoff->bumpVersion(substr($data['date'], 0, 7));
+                $cutoff->invalidateDraft(substr($data['date'], 0, 7));
 
                 return $occurrence;
             });
@@ -77,7 +83,7 @@ class ShiftOccurrenceController extends Controller
         return response()->json(['data' => $this->serialize($occurrence->load(['definition', 'version.requirements.professionalRole', 'version.requirements.qualifications', 'places.requirement', 'places.requirement.professionalRole']), $classified['metadata'])], 201);
     }
 
-    public function update(Request $request, ShiftOccurrence $shift, ShiftOccurrenceSynchronizer $synchronizer): JsonResponse
+    public function update(Request $request, ShiftOccurrence $shift, ShiftOccurrenceSynchronizer $synchronizer, RosterCutoff $cutoff): JsonResponse
     {
         $this->authorizeHeadNurse($request);
         if (array_diff(array_keys($request->all()), ['date', 'shift_code']) !== []) {
@@ -87,6 +93,7 @@ class ShiftOccurrenceController extends Controller
             'date' => ['required', 'date_format:Y-m-d'],
             'shift_code' => ['required', 'string', Rule::in(['weekday_morning', 'weekday_afternoon', 'weekday_night', 'weekend_morning', 'weekend_night'])],
         ]);
+        abort_unless($cutoff->isOpen($shift->roster_date->format('Y-m')) && $cutoff->isOpen(substr($data['date'], 0, 7)), 409, 'Perioada de modificare a registrului s-a încheiat.');
         if ($shift->status === 'published') {
             return response()->json(['message' => 'Turele publicate nu pot fi modificate.'], 409);
         }
@@ -98,7 +105,14 @@ class ShiftOccurrenceController extends Controller
         $definition = ShiftDefinition::query()->where('code', $data['shift_code'])->firstOrFail();
         $version = $definition->versions()->whereDate('effective_from', '<=', $data['date'])->orderByDesc('effective_from')->orderByDesc('version_number')->firstOrFail();
         try {
-            DB::transaction(function () use ($shift, $data, $definition, $version, $synchronizer): void {
+            DB::transaction(function () use ($shift, $data, $definition, $version, $synchronizer, $cutoff): void {
+                $sourceMonth = $shift->roster_date->format('Y-m');
+                $targetMonth = substr($data['date'], 0, 7);
+                foreach (collect([$sourceMonth, $targetMonth])->unique()->sort()->values() as $month) {
+                    $cutoff->lockMonth($month);
+                }
+                $cutoff->assertUnpublished($sourceMonth);
+                $cutoff->assertUnpublished($targetMonth);
                 $locked = ShiftOccurrence::query()->whereKey($shift->id)->lockForUpdate()->firstOrFail();
                 if ($locked->status === 'published') {
                     abort(409);
@@ -106,6 +120,12 @@ class ShiftOccurrenceController extends Controller
                 $locked->fill(['roster_date' => $data['date'], 'shift_definition_id' => $definition->id, 'shift_definition_version_id' => $version->id])->save();
                 $locked->places()->delete();
                 $synchronizer->createPlaces($locked->load('version'));
+                $cutoff->bumpVersion($sourceMonth);
+                $cutoff->invalidateDraft($sourceMonth);
+                if ($targetMonth !== $sourceMonth) {
+                    $cutoff->bumpVersion($targetMonth);
+                    $cutoff->invalidateDraft($targetMonth);
+                }
             });
         } catch (QueryException $exception) {
             if ($exception->getCode() === '23505') {

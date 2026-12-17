@@ -595,9 +595,19 @@ For both roles also verify:
 | Q-006, Q-011, Q-013–Q-017 | Remaining attendance, permission, payroll, chain-notice and evidence boundaries. Q-003 is answered for roster ownership only; Q-008 is answered and D-065 governs post-publication substitution. |
 | `INTERVIEW.md:18-58,72-103,118-127,160-198,252-268` | Interviewed shift patterns, staffing, substitutes, Brancardier fallback, time rules, swaps, emergency cover and payroll input. |
 | `docs/API.md`, `docs/agents/BUSINESS-RULES.md` | Endpoint visibility, error behavior, assignment history, approval and whole-roster constraints. |
-| `backend/database/migrations/` | The deployed users migration, Laravel framework tables, and the implemented Slice 1, Subplan 1 role and eight-table migrations. |
+| `backend/database/migrations/` | The deployed users migration, Laravel framework tables, implemented Slice 1 product schema and Slice 5C roster lifecycle persistence. |
 | `docs/design/DESIGN.md`, `docs/design/registry.yaml` | Approved screen inventory/visual guardrails; design references do not grant database permissions. |
+
+## Implemented Slice 5C persistence
+
+The implementation adds five lifecycle tables without replacing the existing dated-occurrence and configured-place tables. `monthly_rosters` stores the first local day of the month, `empty`/`draft`/`published` state, a monotonically increasing version, stale flag, latest solver input fingerprint and publication timestamp. A unique month key provides the serialization row used by concurrent lifecycle/input mutations.
+
+`roster_generation_runs` stores append-only run numbers and solver evidence: fingerprint, pinned solver identity, status, proof flag, boundary-context completeness, elapsed time, vacancy list, validator findings, and actor/time provenance. `roster_assignments` links the monthly roster and occurrence to a stable text `place_key`, nullable employee and source (`generated`, `manual`, `preserved`). The text key represents both integer configured place IDs and deterministic fallback-place IDs without creating fallback places inside the validator.
+
+`roster_assignment_history` is append-only and records month, occurrence, stable place key, previous/current employee, actor, source, reason and time for each lifecycle assignment change. `roster_conflict_previews` stores one-time, short-lived proposed assignment changes for an already-published following month, together with both roster versions, approver and expiry. Resolution revalidates both rosters and commits atomically. These tables use `ON DELETE RESTRICT` for referenced business records.
+
+The deployed occurrence tables remain the source for shift definitions, requirements and configured places. Monthly roster assignments reference those occurrence IDs and carry the normalized place identity, including solver fallback places. The migration is `backend/database/migrations/2026_12_17_000001_create_monthly_roster_lifecycle_tables.php`.
 
 ## Current implementation state
 
-This file remains the approved relational architecture and design boundary. Slice 1, Subplan 1 implements the role and eight initial product tables, guarded initial Head Doctor provisioning, and the two approved qualification seed records. Remaining product tables and workflows are not implemented; they require their own approved subplans. Open questions continue to restrict behavior as described above.
+This file remains the approved relational architecture and design boundary. Slice 1, Subplan 1 implements the role and eight initial product tables, guarded initial Head Doctor provisioning, and the two approved qualification seed records. Slice 5C now implements monthly lifecycle state, immutable generation-run evidence, stable place-key assignments, append-only holder history, and short-lived published-next-month conflict previews. Its implemented schema uses `monthly_rosters`, `roster_generation_runs`, `roster_assignments`, `roster_assignment_history`, and `roster_conflict_previews`; this is the physical implementation of the D-067/C-017 lifecycle boundary. Other planned product tables and workflows remain unimplemented, and open questions continue to restrict behavior as described above.

@@ -4,9 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\HospitalClosurePeriod;
 use App\Models\ShiftOccurrence;
+use App\Services\RosterCutoff;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -23,12 +25,19 @@ class HospitalClosurePeriodController extends Controller
         return response()->json(['data' => $periods->map(fn (HospitalClosurePeriod $period): array => $this->serialize($period))->all()]);
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, RosterCutoff $cutoff): JsonResponse
     {
         $this->authorizeHeadNurse($request);
         $data = $this->validatedDates($request);
         try {
-            $period = HospitalClosurePeriod::query()->create($data + ['created_by_user_id' => $request->user()->id]);
+            $period = DB::transaction(function () use ($data, $request, $cutoff): HospitalClosurePeriod {
+                $months = $this->monthsForRanges([[$data['start_date'], $data['end_date']]]);
+                $this->lockMonths($months, $cutoff);
+                $period = HospitalClosurePeriod::query()->create($data + ['created_by_user_id' => $request->user()->id]);
+                $this->invalidateMonths($months, $cutoff);
+
+                return $period;
+            });
         } catch (QueryException $exception) {
             if ($exception->getCode() === '23P01') {
                 throw ValidationException::withMessages(['start_date' => ['Perioada se suprapune cu o perioadă de închidere existentă.']]);
@@ -39,14 +48,20 @@ class HospitalClosurePeriodController extends Controller
         return response()->json(['data' => $this->serialize($period), 'warnings' => $this->warnings($period)], 201);
     }
 
-    public function update(Request $request, HospitalClosurePeriod $hospitalClosurePeriod): JsonResponse
+    public function update(Request $request, HospitalClosurePeriod $hospitalClosurePeriod, RosterCutoff $cutoff): JsonResponse
     {
         $this->authorizeHeadNurse($request);
         $data = $this->validatedDates($request);
         try {
-            DB::transaction(function () use ($hospitalClosurePeriod, $data): void {
+            DB::transaction(function () use ($hospitalClosurePeriod, $data, $cutoff): void {
+                $months = $this->monthsForRanges([
+                    [$hospitalClosurePeriod->start_date->toDateString(), $hospitalClosurePeriod->end_date->toDateString()],
+                    [$data['start_date'], $data['end_date']],
+                ]);
+                $this->lockMonths($months, $cutoff);
                 $period = HospitalClosurePeriod::query()->whereKey($hospitalClosurePeriod->id)->lockForUpdate()->firstOrFail();
                 $period->fill($data)->save();
+                $this->invalidateMonths($months, $cutoff);
             });
         } catch (QueryException $exception) {
             if ($exception->getCode() === '23P01') {
@@ -59,10 +74,15 @@ class HospitalClosurePeriodController extends Controller
         return response()->json(['data' => $this->serialize($period), 'warnings' => $this->warnings($period)]);
     }
 
-    public function destroy(Request $request, HospitalClosurePeriod $hospitalClosurePeriod): JsonResponse
+    public function destroy(Request $request, HospitalClosurePeriod $hospitalClosurePeriod, RosterCutoff $cutoff): JsonResponse
     {
         $this->authorizeHeadNurse($request);
-        $hospitalClosurePeriod->delete();
+        DB::transaction(function () use ($hospitalClosurePeriod, $cutoff): void {
+            $months = $this->monthsForRanges([[$hospitalClosurePeriod->start_date->toDateString(), $hospitalClosurePeriod->end_date->toDateString()]]);
+            $this->lockMonths($months, $cutoff);
+            HospitalClosurePeriod::query()->whereKey($hospitalClosurePeriod->id)->lockForUpdate()->firstOrFail()->delete();
+            $this->invalidateMonths($months, $cutoff);
+        });
 
         return response()->json(status: 204);
     }
@@ -94,6 +114,41 @@ class HospitalClosurePeriodController extends Controller
     private function serialize(HospitalClosurePeriod $period): array
     {
         return ['id' => $period->id, 'start_date' => $period->start_date->toDateString(), 'end_date' => $period->end_date->toDateString()];
+    }
+
+    /** @param array<int, array{string, string}> $ranges @return array<int, string> */
+    private function monthsForRanges(array $ranges): array
+    {
+        $months = [];
+        foreach ($ranges as [$start, $end]) {
+            $date = Carbon::createFromFormat('!Y-m-d', $start, 'Europe/Bucharest')->startOfMonth();
+            $last = Carbon::createFromFormat('!Y-m-d', $end, 'Europe/Bucharest')->startOfMonth();
+            while ($date->lte($last)) {
+                $months[] = $date->format('Y-m');
+                $date->addMonth();
+            }
+        }
+
+        return array_values(array_unique($months));
+    }
+
+    /** @param array<int, string> $months */
+    private function lockMonths(array $months, RosterCutoff $cutoff): void
+    {
+        sort($months);
+        foreach ($months as $month) {
+            $cutoff->lockMonth($month);
+            $cutoff->assertUnpublished($month);
+        }
+    }
+
+    /** @param array<int, string> $months */
+    private function invalidateMonths(array $months, RosterCutoff $cutoff): void
+    {
+        foreach ($months as $month) {
+            $cutoff->bumpVersion($month);
+            $cutoff->invalidateDraft($month);
+        }
     }
 
     private function authorizeHeadNurse(Request $request): void

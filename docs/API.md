@@ -2,6 +2,22 @@
 
 The standalone React client calls Laravel on the same HTTPS origin. Application API endpoints use the `/api` prefix. Authentication routes use Sanctum's CSRF bootstrap plus Laravel's session middleware.
 
+## Monthly roster lifecycle (C-017)
+
+All lifecycle routes require a Sanctum session and are restricted to `head_nurse`. They return `401` when unauthenticated and `403` for other application roles. Month ownership follows the occurrence start date. A roster remains writable until 00:00 on the first day of the following month in `Europe/Bucharest`; after that, generation, corrections, publication, occurrence changes and planning-input replacement return `409`. Published rosters accept assignment-only corrections, not planning-input, shift-definition or occurrence edits. Reads remain available after cutoff.
+
+`GET /api/rosters?month=YYYY-MM` returns the stored roster. An empty month uses `data.status: "empty"`, has no assignments or vacancies and has no provenance. A populated response includes the month, status (`draft` or `published`), stale flag and version; assignments with occurrence/place/employee IDs and source; vacancies with stable finding codes and Romanian explanations; validator findings; solver provenance; whether both month boundaries were available; and `vacancies_fingerprint` for confirmation at publication.
+
+`POST /api/rosters/generate` accepts `{"month":"YYYY-MM"}`. Laravel builds the canonical monthly snapshot, includes available persisted month-boundary assignments, calls the private solver, independently validates its result and rechecks the input fingerprint under the month lock before writing. It persists assignments, vacancies, findings and immutable run provenance only after all checks pass. Started assignments and manual corrections are solver locks during regeneration. An unavailable adjacent month is disclosed through `context_complete: false`; it is not reported as fully checked. Solver unavailability returns `503`; a concurrent change or lifecycle conflict returns `409`.
+
+`PATCH /api/rosters/{month}/assignments/{place_id}` accepts `{"employee_id":42,"reason":"..."}`; `employee_id: null` clears the place. It changes only the assignment to a stable staffing place, validates the complete affected roster, and appends the previous/current holder, actor and reason to assignment history. A dependent draft in the following month is marked stale and cannot be published until regeneration. Current-month published assignments may be corrected before cutoff when the following month is not already published.
+
+If the following month is already published, `POST /api/rosters/{month}/conflicts/preview` accepts `{"place_id":"...","employee_id":42}` and returns a short-lived preview token plus proposed assignment-only changes for the following month. Laravel optimizes the following month against the proposed current-month assignment and validates both months together. `POST /api/rosters/{month}/conflicts/resolve` accepts `{"preview_token":"<uuid>"}` as the explicit approval. It rechecks both roster versions, validates both months again and commits current and following assignment changes in one transaction. A changed or expired preview returns `409` and leaves both rosters unchanged.
+
+`POST /api/rosters/publish` accepts `{"month":"YYYY-MM","confirmed_vacancies_fingerprint":"<sha256>"}`. The fingerprint must match the current vacancy list, so any shortage change requires fresh confirmation. Publication revalidates the full roster and atomically publishes the month and its occurrences. Stale or invalid rosters and changed vacancy lists return `409`; malformed requests return `422`.
+
+Assignment records use a stable text place key so both configured occurrence places and deterministic Slice 5A fallback places can be retained. History rows are append-only.
+
 ## Monthly planning inputs (C-015)
 
 The Head Nurse can read and replace the saved planning marks for one calendar month. Both routes require a Sanctum session and return `401` when unauthenticated or `403` for `employee`, `head_doctor`, and `admin`.

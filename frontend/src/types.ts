@@ -17,6 +17,59 @@ export type RosterInputMark = 'C' | 'L' | 'E' | 'PD' | 'PA' | 'PN'
 export type RosterInput = { employee_id: number; date: string; mark: RosterInputMark }
 export type RosterInputResponse = { data: RosterInput[] }
 export type RosterInputReplacement = { entries: RosterInput[] }
+export type RosterLifecycleStatus = 'empty' | 'draft' | 'published'
+export type RosterAssignmentSource = 'generated' | 'manual' | 'preserved'
+export type RosterAssignment = { occurrence_id: number; place_id: string; employee_id: number | null; source: RosterAssignmentSource }
+export type RosterVacancy = { place_id: string; finding_code: string; explanation: string }
+export type RosterFinding = {
+  code: string
+  occurrence_id: number | null
+  employee_id: number | null
+  place_id: string | null
+  details: Record<string, string | number | boolean | null>
+}
+export type RosterValidationFindings = {
+  hard_violations: RosterFinding[]
+  shortages: RosterFinding[]
+  preferences: RosterFinding[]
+  context_findings: RosterFinding[]
+}
+export type RosterGenerationProvenance = {
+  run_number: number
+  created_at: string
+  created_by_user_id: number
+  input_fingerprint: string
+  solver_identity: string
+  solver_status: 'OPTIMAL' | 'FEASIBLE'
+  optimality_proven: boolean
+  elapsed_ms: number
+}
+export type MonthlyRoster = {
+  month: string
+  status: RosterLifecycleStatus
+  stale: boolean
+  version: number
+  assignments: RosterAssignment[]
+  vacancies: RosterVacancy[]
+  vacancies_fingerprint: string | null
+  findings: RosterValidationFindings
+  provenance: RosterGenerationProvenance | null
+  context_complete: boolean
+}
+export type MonthlyRosterResponse = { data: MonthlyRoster }
+export type RosterGenerationRequest = { month: string }
+export type RosterAssignmentCorrection = { employee_id: number | null; reason: string }
+export type RosterPublicationRequest = { month: string; confirmed_vacancies_fingerprint: string }
+export type RosterConflictPreviewRequest = { place_id: string; employee_id: number | null }
+export type RosterConflictPreview = {
+  preview_token: string
+  expires_at: string
+  current_assignment: { place_id: string; employee_id: number | null }
+  following_month: string
+  following_assignment_changes: RosterAssignment[]
+  context_complete: boolean
+}
+export type RosterConflictResolutionRequest = { preview_token: string }
 export type CalendarDate = {
   date: string
   classification: 'weekday' | 'weekend' | 'public_holiday' | 'closure' | 'hospital_closure' | 'weekend_holiday'

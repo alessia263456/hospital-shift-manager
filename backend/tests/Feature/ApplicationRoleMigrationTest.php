@@ -72,6 +72,7 @@ class ApplicationRoleMigrationTest extends TestCase
         DB::table('shift_definition_versions')->delete();
         DB::table('shift_definitions')->delete();
 
+        $this->lifecycleMigration()->down();
         $this->configurationExtensionMigration()->down();
         $this->rosterInputsMigration()->down();
         $this->productMigration()->down();
@@ -126,8 +127,19 @@ class ApplicationRoleMigrationTest extends TestCase
         return require end($paths);
     }
 
+    private function lifecycleMigration(): object
+    {
+        $paths = glob(database_path('migrations/*_create_monthly_roster_lifecycle_tables.php'));
+        $this->assertNotEmpty($paths, 'The monthly roster lifecycle migration must exist.');
+
+        return require end($paths);
+    }
+
     private function removeProductSchemaAndRoleColumn(): void
     {
+        if (Schema::hasTable('monthly_rosters')) {
+            $this->lifecycleMigration()->down();
+        }
         foreach ([
             'roster_inputs',
             'shift_occurrence_places',

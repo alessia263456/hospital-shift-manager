@@ -17,21 +17,24 @@ final class RosterSnapshotBuilder
 
     /** @param array<int, array{place_id: int|string, employee_id: int|string}> $preservedAssignments
      * @param  array<string, mixed>  $boundaryContext
+     * @param  array<int, array{place_id: int|string, employee_id: int|string}>|null  $seedAssignments
      * @return array<string, mixed>
      */
-    public function build(string $month, array $preservedAssignments = [], array $boundaryContext = []): array
+    public function build(string $month, array $preservedAssignments = [], array $boundaryContext = [], ?array $seedAssignments = null, bool $createMissingOccurrences = true): array
     {
         if (! preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month)) {
             throw new InvalidArgumentException('Month must use YYYY-MM format.');
         }
-        $this->occurrences->createMissingForMonth($month);
+        if ($createMissingOccurrences) {
+            $this->occurrences->createMissingForMonth($month);
+        }
         $start = Carbon::createFromFormat('!Y-m-d', $month.'-01', 'Europe/Bucharest');
         $end = $start->copy()->endOfMonth();
         $employees = Employee::query()->with(['professionalRole', 'qualifications'])->orderBy('id')->get();
         $marks = RosterInput::query()->whereBetween('roster_date', [$start->toDateString(), $end->toDateString()])
             ->orderBy('employee_id')->orderBy('roster_date')->get()->groupBy('employee_id');
         $employeesById = $employees->keyBy(fn (Employee $employee): string => (string) $employee->id);
-        $locksByPlace = collect($preservedAssignments)->keyBy(fn (array $assignment): string => (string) $assignment['place_id']);
+        $locksByPlace = collect($seedAssignments ?? $preservedAssignments)->keyBy(fn (array $assignment): string => (string) $assignment['place_id']);
         $occurrences = ShiftOccurrence::query()
             ->with(['definition', 'version.requirements.professionalRole', 'version.requirements.qualifications', 'places.requirement.professionalRole', 'places.requirement.qualifications'])
             ->whereBetween('roster_date', [$start->toDateString(), $end->toDateString()])

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\RosterInput;
+use App\Services\RosterCutoff;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -23,11 +24,12 @@ class RosterInputController extends Controller
         return response()->json(['data' => $inputs->map(fn (RosterInput $input): array => $this->serialize($input))->values()->all()]);
     }
 
-    public function replace(Request $request): JsonResponse
+    public function replace(Request $request, RosterCutoff $cutoff): JsonResponse
     {
         $this->authorizeHeadNurse($request);
         $query = $request->query();
         $monthData = validator($query, ['month' => ['required', 'date_format:Y-m']])->validate();
+        abort_unless($cutoff->isOpen($monthData['month']), 409, 'Perioada de modificare a registrului s-a încheiat.');
         [$start, $end] = $this->monthBounds($monthData['month']);
 
         if (array_diff(array_keys($request->json()->all()), ['entries']) !== []) {
@@ -54,7 +56,9 @@ class RosterInputController extends Controller
             $seen[$key] = true;
         }
 
-        DB::transaction(function () use ($data, $start, $end): void {
+        DB::transaction(function () use ($data, $start, $end, $monthData, $cutoff): void {
+            $cutoff->lockMonth($monthData['month']);
+            $cutoff->assertUnpublished($monthData['month']);
             RosterInput::query()->whereBetween('roster_date', [$start, $end])->delete();
             if ($data['entries'] !== []) {
                 $timestamp = now();
@@ -66,6 +70,8 @@ class RosterInputController extends Controller
                     'updated_at' => $timestamp,
                 ], $data['entries']));
             }
+            $cutoff->bumpVersion($monthData['month']);
+            $cutoff->invalidateDraft($monthData['month']);
         });
 
         $inputs = RosterInput::query()->whereBetween('roster_date', [$start, $end])
@@ -78,6 +84,7 @@ class RosterInputController extends Controller
     private function monthBounds(string $month): array
     {
         $start = Carbon::createFromFormat('!Y-m', $month)->startOfMonth()->toDateString();
+
         return [$start, Carbon::parse($start)->endOfMonth()->toDateString()];
     }
 

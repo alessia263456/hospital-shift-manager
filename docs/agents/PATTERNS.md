@@ -16,6 +16,7 @@
 - PATTERN-008 · Reconcile dated shift places by role and number · candidate
 - PATTERN-009 · Independently validate every optimization result · candidate
 - PATTERN-010 · Canonicalize and fingerprint solver inputs · candidate
+- PATTERN-011 · Serialize roster mutations through the month row · candidate
 
 ## Patterns
 
@@ -118,4 +119,14 @@
 - **Example:** `SolverRequestFactory` creates the versioned Laravel-to-CP-SAT payload and stable SHA-256 input fingerprint.
 - **Why:** Repeated requests with identical roster data and solver settings must be comparable and solver responses must be bound to the exact input.
 - **Evidence:** Slice 5B C-016 boundary implementation.
+- **Source:** agent · confidence medium
+
+### PATTERN-011 · Serialize roster mutations through the month row
+- **Status:** candidate
+- **Date:** 2026-12-17
+- **Rule:** A write that changes a month's solver inputs or assignments must acquire that month's lifecycle row lock, enforce the local cutoff, and update its version or stale state in the same transaction.
+- **How:** Lock affected month rows in stable month order, validate against the complete roster, recheck the version/fingerprint before committing and invalidate dependent draft months atomically.
+- **Example:** `RosterCutoff::lockMonth()` and `invalidateDraft()` coordinate generation, assignment edits, planning-input replacement, shift-definition changes and dated occurrence changes.
+- **Why:** Solver results and downstream drafts must not commit against inputs that changed concurrently.
+- **Evidence:** C-017 monthly generation and lifecycle implementation; PostgreSQL-backed lifecycle feature tests.
 - **Source:** agent · confidence medium
