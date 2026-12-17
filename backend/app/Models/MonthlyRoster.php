@@ -11,7 +11,7 @@ class MonthlyRoster extends Model
 
     protected function casts(): array
     {
-        return ['roster_month' => 'date:Y-m-d', 'is_stale' => 'boolean', 'vacancies' => 'array', 'findings' => 'array', 'published_at' => 'immutable_datetime'];
+        return ['roster_month' => 'date:Y-m-d', 'is_stale' => 'boolean', 'vacancies' => 'array', 'findings' => 'array', 'source_provenance' => 'array', 'published_at' => 'immutable_datetime'];
     }
 
     public function runs(): HasMany

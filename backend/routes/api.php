@@ -30,6 +30,7 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::put('/roster-inputs', [RosterInputController::class, 'replace']);
     Route::get('/rosters', [RosterLifecycleController::class, 'show']);
     Route::post('/rosters/generate', [RosterLifecycleController::class, 'generate']);
+    Route::post('/rosters/{month}/clear-generated', [RosterLifecycleController::class, 'clearGenerated']);
     Route::post('/rosters/{month}/conflicts/preview', [RosterLifecycleController::class, 'previewConflict']);
     Route::post('/rosters/{month}/conflicts/resolve', [RosterLifecycleController::class, 'resolveConflict']);
     Route::patch('/rosters/{month}/assignments/{place}', [RosterLifecycleController::class, 'correct']);

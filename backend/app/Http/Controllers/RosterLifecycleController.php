@@ -49,6 +49,17 @@ class RosterLifecycleController extends Controller
         return response()->json(['data' => $rosters->correct($month, $place, $data['employee_id'], $request->user(), $data['reason'] ?? null)]);
     }
 
+    public function clearGenerated(Request $request, string $month, RosterLifecycleService $rosters): JsonResponse
+    {
+        $this->authorizeHeadNurse($request);
+        $month = $this->validateMonth($month);
+        if ($request->all() !== []) {
+            throw ValidationException::withMessages(['request' => ['Ștergerea nu acceptă date suplimentare.']]);
+        }
+
+        return response()->json(['data' => $rosters->clearGenerated($month, $request->user())]);
+    }
+
     public function publish(Request $request, RosterLifecycleService $rosters): JsonResponse
     {
         $this->authorizeHeadNurse($request);

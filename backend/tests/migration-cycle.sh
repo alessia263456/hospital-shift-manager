@@ -28,13 +28,13 @@ php tests/migration-initialization-check.php clear-before-reset
 php artisan migrate:reset --force
 php artisan migrate --force
 php tests/migration-initialization-check.php fresh
-php artisan migrate:rollback --step=3 --force
+php artisan migrate:rollback --step=4 --force
 php tests/migration-initialization-check.php prepare-upgrade
 php artisan migrate --force
 php tests/migration-initialization-check.php upgraded
 php artisan migrate --force
 php tests/migration-initialization-check.php upgraded
 php tests/migration-initialization-check.php clear-before-reset
-php artisan migrate:rollback --step=3 --force
+php artisan migrate:rollback --step=4 --force
 php artisan migrate --force
 php tests/migration-initialization-check.php fresh

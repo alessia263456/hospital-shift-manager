@@ -1,0 +1,377 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\Employee;
+use App\Models\MonthlyRoster;
+use App\Models\RosterAssignment;
+use App\Models\ShiftDefinition;
+use App\Models\ShiftOccurrence;
+use App\Models\ShiftOccurrencePlace;
+use App\Services\RosterCutoff;
+use App\Services\RosterSnapshotBuilder;
+use App\Services\RosterValidationResult;
+use App\Services\WholeRosterValidator;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use InvalidArgumentException;
+use RuntimeException;
+
+final class December2026RosterSeeder
+{
+    private const SHIFTS = [
+        'S1' => 'weekday_morning',
+        'S2' => 'weekday_afternoon',
+        'S3' => 'weekday_night',
+        'D12' => 'weekend_morning',
+        'N12' => 'weekend_night',
+    ];
+
+    public function __construct(
+        private readonly RosterCutoff $cutoff,
+        private readonly RosterSnapshotBuilder $snapshots,
+        private readonly WholeRosterValidator $validator,
+    ) {}
+
+    /** @param array<string, array{employee_id: int, professional_role_code: string}> $mapping
+     * @return array{source_assignments: int, imported_assignments: int, planning_inputs: int, validation_findings: int, findings: array<string, array<int, array<string, mixed>>>}
+     */
+    public function seed(array $mapping): array
+    {
+        $source = $this->sourceData();
+        $employees = $this->validateMapping($mapping, $source['employees']);
+
+        return DB::transaction(function () use ($mapping, $employees, $source): array {
+            $month = $source['month'];
+            $roster = MonthlyRoster::query()->whereDate('roster_month', $month.'-01')->lockForUpdate()->first();
+            if ($roster !== null && $roster->source_provenance === null) {
+                throw new RuntimeException('The December roster already has non-imported data; refusing to replace it.');
+            }
+            if ($roster?->status === 'published') {
+                return $this->summary($source, 0, 0, $roster->findings ?? []);
+            }
+
+            if ($roster === null) {
+                $roster = MonthlyRoster::query()->create([
+                    'roster_month' => $month.'-01',
+                    'status' => 'draft',
+                    'version' => 1,
+                    'is_stale' => false,
+                    'vacancies' => [],
+                    'findings' => [],
+                ]);
+            }
+
+            $occurrences = $this->ensureOccurrences($source);
+            $sourceRows = $this->expandAssignments($source, $employees, $occurrences);
+            $importedAssignments = $this->persistAssignments($roster, $sourceRows);
+            $planningInputs = $this->persistPlanningInputs($month, $source, $employees);
+            if ($importedAssignments > 0) {
+                $this->cutoff->invalidateFollowingDraft($month);
+            }
+
+            $assignmentLocks = $roster->assignments()->whereNotNull('employee_id')->get()
+                ->map(fn (RosterAssignment $assignment): array => [
+                    'place_id' => $assignment->place_key,
+                    'employee_id' => (int) $assignment->employee_id,
+                ])->values()->all();
+            $unavailable = ['state' => 'unavailable', 'assignments' => []];
+            $snapshot = $this->snapshots->build($month, $assignmentLocks, ['before' => $unavailable, 'after' => $unavailable], $assignmentLocks, false);
+            $validation = $this->validator->validate($snapshot);
+            $findings = $this->serializeFindings($validation);
+            $vacancies = array_map(fn ($finding): array => [
+                'place_id' => $finding->placeId,
+                'finding_code' => $finding->code,
+                'explanation' => 'Locul de personal nu este acoperit.',
+            ], $validation->shortages);
+
+            $sourceProvenance = $roster->source_provenance ?? [
+                'source' => 'ROSTER.md',
+                'imported_at' => now()->toIso8601String(),
+                'source_fingerprint' => hash('sha256', File::get(database_path('seeders/data/december_2026_roster.json'))),
+                'mapping_fingerprint' => $this->mappingFingerprint($mapping),
+                'source_assignment_count' => count($sourceRows),
+                'source_planning_input_count' => $this->sourcePlanningInputCount($source),
+            ];
+            $roster->fill([
+                'status' => 'draft',
+                'source_provenance' => $sourceProvenance,
+                'vacancies' => $vacancies,
+                'findings' => $findings,
+                'version' => $roster->version + (($importedAssignments + $planningInputs) > 0 && $roster->source_provenance !== null ? 1 : 0),
+            ])->save();
+
+            return $this->summary($source, $importedAssignments, $planningInputs, $findings);
+        }, 3);
+    }
+
+    /** @return array{month: string, source: string, employees: array<string, array<int, string|null>>} */
+    private function sourceData(): array
+    {
+        $source = json_decode(File::get(database_path('seeders/data/december_2026_roster.json')), true, flags: JSON_THROW_ON_ERROR);
+        if (($source['month'] ?? null) !== '2026-12' || ($source['source'] ?? null) !== 'ROSTER.md' || ! is_array($source['employees'] ?? null)) {
+            throw new RuntimeException('The December source roster data is invalid.');
+        }
+
+        return $source;
+    }
+
+    /** @param array<string, array<int, string|null>> $sourceEmployees
+     * @return array<string, Employee>
+     */
+    private function validateMapping(array $mapping, array $sourceEmployees): array
+    {
+        if (array_diff(array_keys($sourceEmployees), array_keys($mapping)) !== []
+            || array_diff(array_keys($mapping), array_keys($sourceEmployees)) !== []) {
+            throw new InvalidArgumentException('Mapping must contain exactly one entry for every source roster label.');
+        }
+
+        $employeeIds = [];
+        $employees = [];
+        foreach ($sourceEmployees as $label => $_) {
+            $entry = $mapping[$label] ?? null;
+            if (! is_array($entry) || ! isset($entry['employee_id'], $entry['professional_role_code'])
+                || ! is_int($entry['employee_id']) || ! is_string($entry['professional_role_code'])) {
+                throw new InvalidArgumentException('Each mapping entry must include an employee_id and professional_role_code.');
+            }
+            if (isset($employeeIds[$entry['employee_id']])) {
+                throw new InvalidArgumentException('Each source roster label must map to a distinct existing employee.');
+            }
+            $employeeIds[$entry['employee_id']] = true;
+            $employee = Employee::query()->with('professionalRole')->find($entry['employee_id']);
+            if ($employee === null || $employee->professionalRole->code !== $entry['professional_role_code']) {
+                throw new InvalidArgumentException('A mapping employee is missing or its professional role does not match the mapping.');
+            }
+            if (! in_array($entry['professional_role_code'], $this->allowedRoles($label), true)) {
+                throw new InvalidArgumentException('A mapping professional role does not match its source roster label.');
+            }
+            $employees[$label] = $employee;
+        }
+
+        return $employees;
+    }
+
+    /** @return array<int, string> */
+    private function allowedRoles(string $label): array
+    {
+        return match (true) {
+            str_starts_with($label, 'Asistent ') => ['asistent-medical', 'asistenta-sefa'],
+            str_starts_with($label, 'Infirmier ') => ['infirmier'],
+            str_starts_with($label, 'Îngrijitor ') => ['ingrijitor'],
+            $label === 'Registrator' => ['registrator'],
+            $label === 'Brancardier' => ['brancardier'],
+            default => [],
+        };
+    }
+
+    /** @param array<string, mixed> $source
+     * @return array<string, ShiftOccurrence>
+     */
+    private function ensureOccurrences(array $source): array
+    {
+        $keys = [];
+        foreach ($source['employees'] as $codes) {
+            foreach ($codes as $index => $code) {
+                if (isset(self::SHIFTS[$code])) {
+                    $keys['2026-12-'.str_pad((string) ($index + 1), 2, '0', STR_PAD_LEFT).':'.self::SHIFTS[$code]] = true;
+                }
+            }
+        }
+
+        $occurrences = [];
+        foreach (array_keys($keys) as $key) {
+            [$date, $definitionCode] = explode(':', $key, 2);
+            $definition = ShiftDefinition::query()->where('code', $definitionCode)->first();
+            if ($definition === null) {
+                throw new RuntimeException('A configured shift definition required by the source roster is missing.');
+            }
+            $version = $definition->versions()->whereDate('effective_from', '<=', $date)
+                ->orderByDesc('effective_from')->orderByDesc('version_number')->first();
+            if ($version === null) {
+                throw new RuntimeException('A configured shift version required by the source roster is missing.');
+            }
+            $occurrence = ShiftOccurrence::query()->firstOrCreate(
+                ['roster_date' => $date, 'shift_definition_id' => $definition->id],
+                ['shift_definition_version_id' => $version->id, 'status' => 'draft'],
+            );
+            if ($occurrence->status !== 'draft') {
+                throw new RuntimeException('The source roster cannot be imported into a published shift occurrence.');
+            }
+            if (! $occurrence->places()->exists()) {
+                foreach ($version->requirements()->where('required_count', '>', 0)->get() as $requirement) {
+                    for ($number = 1; $number <= (int) $requirement->required_count; $number++) {
+                        $occurrence->places()->create([
+                            'professional_role_id' => $requirement->professional_role_id,
+                            'place_number' => $number,
+                            'shift_staffing_requirement_id' => $requirement->id,
+                        ]);
+                    }
+                }
+            }
+            $occurrences[$key] = $occurrence->load('version.requirements.professionalRole');
+        }
+
+        return $occurrences;
+    }
+
+    /** @param array<string, mixed> $source
+     * @param  array<string, Employee>  $employees
+     * @param  array<string, ShiftOccurrence>  $occurrences
+     * @return array<int, array{occurrence: ShiftOccurrence, employee: Employee, place: ?ShiftOccurrencePlace, label: string, employee_role: string}>
+     */
+    private function expandAssignments(array $source, array $employees, array $occurrences): array
+    {
+        $rows = [];
+        $groups = [];
+        foreach ($source['employees'] as $label => $codes) {
+            $employee = $employees[$label];
+            foreach ($codes as $index => $code) {
+                if (! isset(self::SHIFTS[$code])) {
+                    continue;
+                }
+                $date = '2026-12-'.str_pad((string) ($index + 1), 2, '0', STR_PAD_LEFT);
+                $key = $date.':'.self::SHIFTS[$code];
+                $requirementCode = $employee->professionalRole->code;
+                if (in_array($requirementCode, ['infirmier', 'ingrijitor'], true)) {
+                    $requirementCode = 'ingrijitor';
+                }
+                $groupKey = $key.':'.$requirementCode;
+                $groups[$groupKey][] = ['occurrence' => $occurrences[$key], 'employee' => $employee, 'label' => $label, 'employee_role' => $employee->professionalRole->code, 'requirement_code' => $requirementCode];
+            }
+        }
+
+        foreach ($groups as $group) {
+            $occurrence = $group[0]['occurrence'];
+            $requirement = $occurrence->version->requirements->first(fn ($row): bool => $row->professionalRole->code === $group[0]['requirement_code']);
+            if ($requirement === null) {
+                throw new RuntimeException('A source roster assignment has no configured staffing requirement for its mapped employee role.');
+            }
+            $places = $occurrence->places()->where('shift_staffing_requirement_id', $requirement->id)->orderBy('place_number')->get();
+            $nextNumber = ((int) $occurrence->places()->where('professional_role_id', $requirement->professional_role_id)->max('place_number')) + 1;
+            while ($places->count() < count($group)) {
+                $places->push($occurrence->places()->create([
+                    'professional_role_id' => $requirement->professional_role_id,
+                    'place_number' => $nextNumber++,
+                    'shift_staffing_requirement_id' => $requirement->id,
+                ]));
+            }
+            foreach ($group as $index => $row) {
+                $rows[] = $row + ['place' => $places[$index]];
+            }
+        }
+
+        return $rows;
+    }
+
+    /** @param array<int, array{occurrence: ShiftOccurrence, employee: Employee, place: ShiftOccurrencePlace, label: string, employee_role: string, requirement_code: string}> $rows */
+    private function persistAssignments(MonthlyRoster $roster, array $rows): int
+    {
+        $inserted = 0;
+        foreach ($rows as $row) {
+            $place = $row['place'];
+            $existing = RosterAssignment::query()->where('monthly_roster_id', $roster->id)->where('place_key', (string) $place->id)->first();
+            if ($existing !== null) {
+                if ($existing->source === 'imported' && (int) $existing->employee_id !== (int) $row['employee']->id) {
+                    throw new RuntimeException('An imported source assignment conflicts with the existing imported assignment.');
+                }
+
+                continue;
+            }
+            $assignment = RosterAssignment::query()->create([
+                'monthly_roster_id' => $roster->id,
+                'shift_occurrence_id' => $row['occurrence']->id,
+                'place_key' => (string) $place->id,
+                'employee_id' => $row['employee']->id,
+                'source' => 'imported',
+                'source_label' => $row['label'],
+            ]);
+            DB::table('roster_assignment_history')->insert([
+                'monthly_roster_id' => $roster->id,
+                'shift_occurrence_id' => $row['occurrence']->id,
+                'place_key' => $assignment->place_key,
+                'previous_employee_id' => null,
+                'current_employee_id' => $row['employee']->id,
+                'changed_by_user_id' => null,
+                'source' => 'imported',
+                'source_label' => $row['label'],
+                'reason' => 'Import inițial din ROSTER.md',
+                'created_at' => now(),
+            ]);
+            $inserted++;
+        }
+
+        return $inserted;
+    }
+
+    /** @param array<string, mixed> $source
+     * @param  array<string, Employee>  $employees
+     */
+    private function persistPlanningInputs(string $month, array $source, array $employees): int
+    {
+        $created = 0;
+        foreach ($source['employees'] as $label => $marks) {
+            foreach ($marks as $index => $mark) {
+                if (! in_array($mark, ['C', 'L', 'E'], true)) {
+                    continue;
+                }
+                $date = $month.'-'.str_pad((string) ($index + 1), 2, '0', STR_PAD_LEFT);
+                $input = DB::table('roster_inputs')->where('employee_id', $employees[$label]->id)->whereDate('roster_date', $date)->first();
+                if ($input === null) {
+                    DB::table('roster_inputs')->insert([
+                        'employee_id' => $employees[$label]->id,
+                        'roster_date' => $date,
+                        'mark' => $mark,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                    $created++;
+                }
+            }
+        }
+
+        return $created;
+    }
+
+    private function sourcePlanningInputCount(array $source): int
+    {
+        return collect($source['employees'])->flatten()->filter(fn ($mark): bool => in_array($mark, ['C', 'L', 'E'], true))->count();
+    }
+
+    private function mappingFingerprint(array $mapping): string
+    {
+        ksort($mapping);
+
+        return hash('sha256', json_encode($mapping, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    }
+
+    private function serializeFindings(RosterValidationResult $validation): array
+    {
+        $serialize = fn (array $findings): array => array_map(fn ($finding): array => [
+            'code' => $finding->code,
+            'occurrence_id' => $finding->occurrenceId,
+            'employee_id' => $finding->employeeId,
+            'place_id' => $finding->placeId,
+            'details' => $finding->details,
+        ], $findings);
+
+        return [
+            'hard_violations' => $serialize($validation->hardViolations),
+            'shortages' => $serialize($validation->shortages),
+            'preferences' => $serialize($validation->preferences),
+            'context_findings' => $serialize($validation->contextFindings),
+        ];
+    }
+
+    private function summary(array $source, int $importedAssignments, int $planningInputs, array $findings): array
+    {
+        $findingCount = collect($findings)->sum(fn ($items): int => is_array($items) ? count($items) : 0);
+
+        return [
+            'source_assignments' => collect($source['employees'])->flatten()->filter(fn ($code): bool => isset(self::SHIFTS[$code]))->count(),
+            'imported_assignments' => $importedAssignments,
+            'planning_inputs' => $planningInputs,
+            'validation_findings' => $findingCount,
+            'findings' => $findings,
+        ];
+    }
+}

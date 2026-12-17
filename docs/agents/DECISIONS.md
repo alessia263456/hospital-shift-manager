@@ -16,6 +16,7 @@
 - D-068 · Deterministic preference tie-breaks and honest solver optimality
 - D-069 · Configured scheduled-hour accounting across daylight-saving changes
 - D-070 · Closure-date occurrence creation and shared validation boundary
+- D-071 · Seeded roster provenance and clearing generated draft assignments
 - D-006 · Single-instance deployment and manual backups
 - D-007 · Automated release from main
 - D-008 · Key-only public SSH deployment access
@@ -144,6 +145,15 @@
 - **Why:** The project owner approved keeping occurrence creation separate from the shared assignment validator while preserving the existing manual-closure exception in D-058.
 - **Evidence:** Project owner's explicit approval of the Slice 5A plan clarification on 2026-12-15.
 - **Source:** project-owner-approved implementation boundary · confidence high
+
+## D-071 · Seeded roster provenance and clearing generated draft assignments
+- **Status:** approved
+- **Date:** 2026-12-17
+- **Confirmed:** 2026-12-17
+- **Rule:** Import the anonymized December 2026 roster from `ROSTER.md` through a dedicated backend seed command using an explicit mapping from each source roster label to an existing employee record. The command must not create employee accounts or guess mappings. Import the original shift assignments and `C`, `L`, and `E` planning inputs, retain source provenance, and report validation findings without changing the source assignments to make them pass validation. Repeated runs must not create duplicates or overwrite later manual assignment corrections. A Head Nurse may clear generated assignments only from an unpublished, editable draft before its roster cutoff; clear atomically, retain manual corrections, imported assignments, and assignments for shifts that have started, preserve planning inputs and staffing requirements, and append audit history. Clearing one month must not modify another month.
+- **Why:** The approved December data is needed as historical scheduling context, while repeated January generation and safe draft clearing must preserve the imported source and subsequent manual work.
+- **Evidence:** Project owner's explicit approval of the Slice 5C seed and clear-action amendments on 2026-12-17.
+- **Source:** user · confidence high
 
 ## D-006 · Single-instance deployment and manual backups
 - **Status:** approved

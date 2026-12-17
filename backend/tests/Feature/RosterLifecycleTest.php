@@ -3,8 +3,13 @@
 namespace Tests\Feature;
 
 use App\Models\Employee;
+use App\Models\MonthlyRoster;
+use App\Models\RosterGenerationRun;
+use App\Models\ShiftDefinition;
+use App\Models\ShiftOccurrence;
 use App\Models\User;
 use App\Services\CalendarClassificationProvider;
+use App\Services\ShiftOccurrenceSynchronizer;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -187,6 +192,148 @@ class RosterLifecycleTest extends TestCase
         Carbon::setTestNow('2027-02-01 00:00:00 Europe/Bucharest');
         $this->putJson('/api/roster-inputs?month=2027-01', ['entries' => []])->assertStatus(409);
         $this->getJson('/api/rosters?month=2027-01')->assertOk();
+    }
+
+    public function test_head_nurse_can_clear_only_generated_assignments_in_an_editable_month_and_keeps_december_context(): void
+    {
+        $headNurse = $this->user('head_nurse');
+        $firstEmployee = $this->employee();
+        $secondEmployee = $this->employee();
+        Carbon::setTestNow('2027-01-02 08:00:00 Europe/Bucharest');
+
+        $december = MonthlyRoster::query()->create([
+            'roster_month' => '2026-12-01', 'status' => 'draft', 'version' => 3,
+            'is_stale' => false, 'vacancies' => [], 'findings' => [],
+        ]);
+        $january = MonthlyRoster::query()->create([
+            'roster_month' => '2027-01-01', 'status' => 'draft', 'version' => 4,
+            'is_stale' => false, 'vacancies' => [], 'findings' => [],
+        ]);
+        RosterGenerationRun::query()->create([
+            'monthly_roster_id' => $january->id,
+            'run_number' => 1,
+            'input_fingerprint' => str_repeat('a', 64),
+            'solver_identity' => 'test-solver',
+            'solver_status' => 'OPTIMAL',
+            'optimality_proven' => true,
+            'context_complete' => true,
+            'elapsed_ms' => 1,
+            'vacancies' => [],
+            'findings' => [],
+            'provenance' => ['run_number' => 1],
+            'created_at' => now(),
+        ]);
+        $startedPlace = $this->place('2027-01-01', 'weekday_morning');
+        $futurePlace = $this->place('2027-01-10', 'weekday_morning');
+        $manualPlace = $this->place('2027-01-11', 'weekday_morning');
+        $decemberPlace = $this->place('2026-12-31', 'weekday_morning');
+        $started = $january->assignments()->create([
+            'shift_occurrence_id' => $startedPlace->shift_occurrence_id,
+            'place_key' => (string) $startedPlace->id,
+            'employee_id' => $firstEmployee->id,
+            'source' => 'generated',
+        ]);
+        $future = $january->assignments()->create([
+            'shift_occurrence_id' => $futurePlace->shift_occurrence_id,
+            'place_key' => (string) $futurePlace->id,
+            'employee_id' => $firstEmployee->id,
+            'source' => 'generated',
+        ]);
+        $manual = $january->assignments()->create([
+            'shift_occurrence_id' => $manualPlace->shift_occurrence_id,
+            'place_key' => (string) $manualPlace->id,
+            'employee_id' => $secondEmployee->id,
+            'source' => 'manual',
+        ]);
+        $imported = $december->assignments()->create([
+            'shift_occurrence_id' => $decemberPlace->shift_occurrence_id,
+            'place_key' => (string) $decemberPlace->id,
+            'employee_id' => $firstEmployee->id,
+            'source' => 'imported',
+        ]);
+        DB::table('roster_inputs')->insert([
+            'employee_id' => $firstEmployee->id,
+            'roster_date' => '2027-01-03',
+            'mark' => 'C',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $requirementCount = DB::table('shift_occurrence_places')->where('shift_occurrence_id', $futurePlace->shift_occurrence_id)->count();
+
+        $this->actingAs($this->user('employee'))->postJson('/api/rosters/2027-01/clear-generated')->assertForbidden();
+        $this->actingAs($headNurse)->postJson('/api/rosters/2027-01/clear-generated')->assertOk()
+            ->assertJsonPath('data.version', 5)
+            ->assertJsonPath('data.status', 'draft');
+
+        $this->assertDatabaseHas('roster_assignments', ['id' => $started->id, 'employee_id' => $firstEmployee->id, 'source' => 'generated']);
+        $this->assertDatabaseHas('roster_assignments', ['id' => $manual->id, 'employee_id' => $secondEmployee->id, 'source' => 'manual']);
+        $this->assertDatabaseHas('roster_assignments', ['id' => $imported->id, 'employee_id' => $firstEmployee->id, 'source' => 'imported']);
+        $this->assertDatabaseHas('roster_assignments', ['id' => $future->id, 'employee_id' => null, 'source' => 'generated']);
+        $this->assertDatabaseHas('roster_assignment_history', [
+            'monthly_roster_id' => $january->id,
+            'place_key' => (string) $futurePlace->id,
+            'previous_employee_id' => $firstEmployee->id,
+            'current_employee_id' => null,
+            'changed_by_user_id' => $headNurse->id,
+            'source' => 'generated',
+        ]);
+        $this->assertSame($requirementCount, DB::table('shift_occurrence_places')->where('shift_occurrence_id', $futurePlace->shift_occurrence_id)->count());
+        $this->assertDatabaseHas('roster_inputs', ['employee_id' => $firstEmployee->id, 'roster_date' => '2027-01-03', 'mark' => 'C']);
+        $this->assertSame(3, (int) DB::table('monthly_rosters')->whereDate('roster_month', '2026-12-01')->value('version'));
+        $this->assertSame('2026-12-01', $imported->fresh()->roster->roster_month->toDateString());
+
+        $solverPayloads = [];
+        Http::fake(function ($request) use (&$solverPayloads) {
+            $payload = $request->data();
+            $solverPayloads[] = $payload;
+            $assignments = $payload['preserved_assignments'] ?? [];
+            $assignedPlaces = array_fill_keys(array_map(fn (array $assignment): string => (string) $assignment['place_id'], $assignments), true);
+            $vacancies = [];
+            foreach ($payload['occurrences'] as $occurrence) {
+                foreach ($occurrence['staffing_places'] as $place) {
+                    $placeId = (string) $place['place_id'];
+                    if (empty($place['replaced_by_place_id']) && ! isset($assignedPlaces[$placeId])) {
+                        $vacancies[] = ['place_id' => $place['place_id'], 'finding_code' => 'coverage.place_unfilled', 'explanation' => 'Locul de personal nu este acoperit.'];
+                    }
+                }
+            }
+
+            return Http::response([
+                'schema_version' => 1,
+                'input_fingerprint' => $payload['input_fingerprint'],
+                'status' => 'OPTIMAL',
+                'optimality_proven' => true,
+                'context_complete' => false,
+                'solver_identity' => 'python3.12.16+ortools9.15.6755',
+                'elapsed_ms' => 1,
+                'assignments' => $assignments,
+                'unfilled_places' => $vacancies,
+            ]);
+        });
+        $this->actingAs($headNurse)->postJson('/api/rosters/generate', ['month' => '2027-01'])->assertOk();
+        $boundaryAssignments = $solverPayloads[0]['boundary_context']['before']['assignments'];
+        $this->assertSame('complete', $solverPayloads[0]['boundary_context']['before']['state']);
+        $this->assertContains((string) $decemberPlace->id, array_map(fn (array $row): string => (string) $row['place_id'], $boundaryAssignments));
+        $this->assertDatabaseHas('roster_assignments', ['id' => $imported->id, 'employee_id' => $firstEmployee->id, 'source' => 'imported']);
+
+        Carbon::setTestNow('2027-02-01 00:00:00 Europe/Bucharest');
+        $this->actingAs($headNurse)->postJson('/api/rosters/2027-01/clear-generated')->assertStatus(409);
+    }
+
+    private function place(string $date, string $definitionCode): object
+    {
+        $definition = ShiftDefinition::query()->where('code', $definitionCode)->firstOrFail();
+        $version = $definition->versions()->orderByDesc('version_number')->firstOrFail();
+        $occurrence = ShiftOccurrence::query()->create([
+            'roster_date' => $date,
+            'shift_definition_id' => $definition->id,
+            'shift_definition_version_id' => $version->id,
+            'status' => 'draft',
+        ]);
+        app(ShiftOccurrenceSynchronizer::class)->createPlaces($occurrence->load('version'));
+        $roleId = DB::table('professional_roles')->where('code', 'asistent-medical')->value('id');
+
+        return $occurrence->places()->where('professional_role_id', $roleId)->orderBy('place_number')->firstOrFail();
     }
 
     private function user(string $role): User

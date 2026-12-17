@@ -18,8 +18,8 @@ export type RosterInput = { employee_id: number; date: string; mark: RosterInput
 export type RosterInputResponse = { data: RosterInput[] }
 export type RosterInputReplacement = { entries: RosterInput[] }
 export type RosterLifecycleStatus = 'empty' | 'draft' | 'published'
-export type RosterAssignmentSource = 'generated' | 'manual' | 'preserved'
-export type RosterAssignment = { occurrence_id: number; place_id: string; employee_id: number | null; source: RosterAssignmentSource }
+export type RosterAssignmentSource = 'generated' | 'manual' | 'preserved' | 'imported'
+export type RosterAssignment = { occurrence_id: number; place_id: string; employee_id: number | null; source: RosterAssignmentSource; source_label: string | null }
 export type RosterVacancy = { place_id: string; finding_code: string; explanation: string }
 export type RosterFinding = {
   code: string
@@ -44,6 +44,14 @@ export type RosterGenerationProvenance = {
   optimality_proven: boolean
   elapsed_ms: number
 }
+export type RosterSourceProvenance = {
+  source: 'ROSTER.md'
+  imported_at: string
+  source_fingerprint: string
+  mapping_fingerprint: string
+  source_assignment_count: number
+  source_planning_input_count: number
+}
 export type MonthlyRoster = {
   month: string
   status: RosterLifecycleStatus
@@ -53,7 +61,8 @@ export type MonthlyRoster = {
   vacancies: RosterVacancy[]
   vacancies_fingerprint: string | null
   findings: RosterValidationFindings
-  provenance: RosterGenerationProvenance | null
+  provenance: RosterGenerationProvenance | RosterSourceProvenance | null
+  source_provenance: RosterSourceProvenance | null
   context_complete: boolean
 }
 export type MonthlyRosterResponse = { data: MonthlyRoster }

@@ -25,7 +25,7 @@ final class RosterLifecycleService
     {
         $roster = MonthlyRoster::query()->whereDate('roster_month', $month.'-01')->with(['runs' => fn ($q) => $q->orderByDesc('run_number'), 'assignments'])->first();
         if ($roster === null) {
-            return ['month' => $month, 'status' => 'empty', 'stale' => false, 'version' => 0, 'assignments' => [], 'vacancies' => [], 'vacancies_fingerprint' => null, 'findings' => $this->emptyFindings(), 'provenance' => null, 'context_complete' => false];
+            return ['month' => $month, 'status' => 'empty', 'stale' => false, 'version' => 0, 'assignments' => [], 'vacancies' => [], 'vacancies_fingerprint' => null, 'findings' => $this->emptyFindings(), 'provenance' => null, 'source_provenance' => null, 'context_complete' => false];
         }
         $run = $roster->runs->first();
 
@@ -39,11 +39,13 @@ final class RosterLifecycleService
                 'place_id' => $assignment->place_key,
                 'employee_id' => $assignment->employee_id === null ? null : (int) $assignment->employee_id,
                 'source' => $assignment->source,
+                'source_label' => $assignment->source_label,
             ])->values()->all(),
             'vacancies' => $roster->vacancies ?? [],
             'vacancies_fingerprint' => $run === null ? null : hash('sha256', json_encode($roster->vacancies, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)),
             'findings' => $roster->findings ?: $this->emptyFindings(),
-            'provenance' => $run?->provenance ?? null,
+            'provenance' => $run?->provenance ?? $roster->source_provenance,
+            'source_provenance' => $roster->source_provenance,
             'context_complete' => $run?->context_complete ?? false,
         ];
     }
@@ -162,6 +164,43 @@ final class RosterLifecycleService
             }
             $roster->increment('version');
             $this->cutoff->invalidateDraft($month);
+
+            return $this->read($month);
+        }, 3);
+    }
+
+    /** @return array<string, mixed> */
+    public function clearGenerated(string $month, User $actor): array
+    {
+        $this->assertOpen($month);
+
+        return DB::transaction(function () use ($month, $actor): array {
+            $roster = $this->lockRoster($month);
+            abort_if($roster->status !== 'draft' || $roster->is_stale || ! $roster->runs()->exists(), 409, 'Ștergerea este disponibilă doar pentru un registru generat, editabil și nepublicat.');
+
+            $now = Carbon::now('Europe/Bucharest');
+            $cleared = 0;
+            $assignments = $roster->assignments()->with('occurrence.version')->whereNotNull('employee_id')->orderBy('id')->get();
+            foreach ($assignments as $assignment) {
+                if (in_array($assignment->source, ['manual', 'imported'], true) || $this->hasStarted($assignment, $now)) {
+                    continue;
+                }
+                if (! in_array($assignment->source, ['generated', 'preserved'], true)) {
+                    continue;
+                }
+
+                $this->recordHistory($roster, $assignment, null, $actor, 'Ștergere atribuire generată', 'generated');
+                $assignment->fill(['employee_id' => null, 'source' => 'generated'])->save();
+                $cleared++;
+            }
+
+            $this->assertOpen($month);
+            $snapshot = $this->snapshotWithAssignments($month, $roster);
+            $this->refreshRunFindings($roster, $this->validator->validate($snapshot));
+            $roster->fill(['version' => $roster->version + 1])->save();
+            if ($cleared > 0) {
+                $this->cutoff->invalidateFollowingDraft($month);
+            }
 
             return $this->read($month);
         }, 3);
@@ -408,7 +447,7 @@ final class RosterLifecycleService
 
         return $roster->assignments()->with('occurrence.version')->get()
             ->filter(fn (RosterAssignment $assignment): bool => $assignment->employee_id !== null
-                && ($assignment->source === 'manual' || $this->hasStarted($assignment, $now)))
+                && (in_array($assignment->source, ['manual', 'imported'], true) || $this->hasStarted($assignment, $now)))
             ->map(fn (RosterAssignment $assignment): array => ['place_id' => $assignment->place_key, 'employee_id' => (int) $assignment->employee_id])
             ->values()->all();
     }
@@ -431,6 +470,7 @@ final class RosterLifecycleService
             'current_employee_id' => $employeeId,
             'changed_by_user_id' => $actor->id,
             'source' => $source,
+            'source_label' => $assignment->source_label ?? null,
             'reason' => $reason,
             'created_at' => now(),
         ]);
@@ -520,10 +560,10 @@ final class RosterLifecycleService
                 $seen[$key] = true;
                 $old = $prior->get($key);
                 $employeeId = $place['assigned_employee_id'] === null ? null : (int) $place['assigned_employee_id'];
-                $source = $old?->source === 'manual' ? 'manual' : (($old?->employee_id !== null && $old?->employee_id === $employeeId) ? 'preserved' : 'generated');
-                if ($old?->source === 'manual') {
+                $source = in_array($old?->source, ['manual', 'imported'], true) ? $old->source : (($old?->employee_id !== null && $old?->employee_id === $employeeId) ? 'preserved' : 'generated');
+                if (in_array($old?->source, ['manual', 'imported'], true)) {
                     $employeeId = $old->employee_id;
-                    $source = 'manual';
+                    $source = $old->source;
                 }
                 if (($old?->id === null && $employeeId !== null) || ($old?->id !== null && $old->employee_id !== $employeeId)) {
                     $this->recordHistory($roster, (object) [
@@ -538,13 +578,13 @@ final class RosterLifecycleService
                 );
             }
         }
-        $removed = $roster->assignments()->whereNotIn('place_key', array_keys($seen))->where('source', '<>', 'manual')->get();
+        $removed = $roster->assignments()->whereNotIn('place_key', array_keys($seen))->whereNotIn('source', ['manual', 'imported'])->get();
         foreach ($removed as $assignment) {
             if ($assignment->employee_id !== null) {
                 $this->recordHistory($roster, $assignment, null, $actor, 'Eliminare loc din configurarea turei', 'generated');
             }
         }
-        $roster->assignments()->whereNotIn('place_key', array_keys($seen))->where('source', '<>', 'manual')->delete();
+        $roster->assignments()->whereNotIn('place_key', array_keys($seen))->whereNotIn('source', ['manual', 'imported'])->delete();
     }
 
     /** @return array<string, mixed> */

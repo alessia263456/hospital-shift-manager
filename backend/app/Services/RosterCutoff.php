@@ -45,4 +45,12 @@ final class RosterCutoff
         DB::table('monthly_rosters')->whereDate('roster_month', $next.'-01')->where('status', 'draft')
             ->update(['is_stale' => true, 'version' => DB::raw('version + 1'), 'updated_at' => now()]);
     }
+
+    public function invalidateFollowingDraft(string $month): void
+    {
+        $next = Carbon::createFromFormat('!Y-m', $month)->addMonth()->format('Y-m');
+        DB::table('monthly_rosters')->whereIn('roster_month', [$month.'-01', $next.'-01'])->orderBy('roster_month')->lockForUpdate()->get();
+        DB::table('monthly_rosters')->whereDate('roster_month', $next.'-01')->where('status', 'draft')
+            ->update(['is_stale' => true, 'version' => DB::raw('version + 1'), 'updated_at' => now()]);
+    }
 }
