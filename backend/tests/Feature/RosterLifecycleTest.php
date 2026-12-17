@@ -2,11 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Models\Employee;
 use App\Models\User;
 use App\Services\CalendarClassificationProvider;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -105,6 +107,77 @@ class RosterLifecycleTest extends TestCase
         $this->assertDatabaseCount('roster_generation_runs', 0);
     }
 
+    public function test_manual_correction_survives_regeneration_and_publication_requires_current_shortage_confirmation(): void
+    {
+        $headNurse = $this->user('head_nurse');
+        $firstEmployee = $this->employee();
+        $secondEmployee = $this->employee();
+        Http::fake(function ($request) {
+            $payload = $request->data();
+            $assignments = $payload['preserved_assignments'] ?? [];
+            if ($assignments === []) {
+                foreach ($payload['occurrences'] as $occurrence) {
+                    foreach ($occurrence['staffing_places'] as $place) {
+                        if (empty($place['replaced_by_place_id']) && in_array('asistent-medical', $place['eligible_role_codes'], true)) {
+                            $assignments[] = ['place_id' => $place['place_id'], 'employee_id' => $payload['employees'][0]['employee_id']];
+                            break 2;
+                        }
+                    }
+                }
+            }
+            $assignedPlaces = array_fill_keys(array_map(fn (array $assignment): string => (string) $assignment['place_id'], $assignments), true);
+            $vacancies = [];
+            foreach ($payload['occurrences'] as $occurrence) {
+                foreach ($occurrence['staffing_places'] as $place) {
+                    $placeId = (string) $place['place_id'];
+                    if (empty($place['replaced_by_place_id']) && ! isset($assignedPlaces[$placeId])) {
+                        $vacancies[] = ['place_id' => $place['place_id'], 'finding_code' => 'coverage.place_unfilled', 'explanation' => 'Locul de personal nu este acoperit.'];
+                    }
+                }
+            }
+
+            return Http::response([
+                'schema_version' => 1,
+                'input_fingerprint' => $payload['input_fingerprint'],
+                'status' => 'OPTIMAL',
+                'optimality_proven' => true,
+                'context_complete' => false,
+                'solver_identity' => 'python3.12.16+ortools9.15.6755',
+                'elapsed_ms' => 1,
+                'assignments' => $assignments,
+                'unfilled_places' => $vacancies,
+            ]);
+        });
+
+        $this->actingAs($headNurse)->postJson('/api/rosters/generate', ['month' => '2027-01'])->assertOk();
+        $assignments = $this->getJson('/api/rosters?month=2027-01')->assertOk()->json('data.assignments');
+        $assignment = collect($assignments)->first(fn (array $row): bool => $row['employee_id'] !== null);
+        $this->assertNotNull($assignment);
+        $this->assertSame($firstEmployee->id, $assignment['employee_id']);
+
+        $corrected = $this->patchJson("/api/rosters/2027-01/assignments/{$assignment['place_id']}", [
+            'employee_id' => $secondEmployee->id,
+            'reason' => 'Corectare manuală verificată',
+        ])->assertOk()->json('data.assignments');
+        $correctedAssignment = collect($corrected)->firstWhere('place_id', $assignment['place_id']);
+        $this->assertSame($secondEmployee->id, $correctedAssignment['employee_id']);
+        $this->assertSame('manual', $correctedAssignment['source']);
+        $this->assertDatabaseHas('roster_assignment_history', [
+            'place_key' => $assignment['place_id'],
+            'previous_employee_id' => $firstEmployee->id,
+            'current_employee_id' => $secondEmployee->id,
+            'reason' => 'Corectare manuală verificată',
+        ]);
+
+        $this->postJson('/api/rosters/generate', ['month' => '2027-01'])->assertOk();
+        $regenerated = $this->getJson('/api/rosters?month=2027-01')->assertOk()->json('data.assignments');
+        $this->assertSame($secondEmployee->id, collect($regenerated)->firstWhere('place_id', $assignment['place_id'])['employee_id']);
+        $roster = $this->getJson('/api/rosters?month=2027-01')->json('data');
+        $this->postJson('/api/rosters/publish', ['month' => '2027-01', 'confirmed_vacancies_fingerprint' => str_repeat('0', 64)])->assertStatus(409);
+        $this->postJson('/api/rosters/publish', ['month' => '2027-01', 'confirmed_vacancies_fingerprint' => $roster['vacancies_fingerprint']])
+            ->assertOk()->assertJsonPath('data.status', 'published');
+    }
+
     public function test_write_cutoff_closes_at_the_following_month_boundary(): void
     {
         $this->actingAs($this->user('head_nurse'));
@@ -123,5 +196,13 @@ class RosterLifecycleTest extends TestCase
         $user->save();
 
         return $user;
+    }
+
+    private function employee(): Employee
+    {
+        return Employee::query()->create([
+            'user_id' => $this->user('employee')->id,
+            'professional_role_id' => DB::table('professional_roles')->where('code', 'asistent-medical')->value('id'),
+        ]);
     }
 }
