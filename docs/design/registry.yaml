@@ -17,21 +17,6 @@
 #   scope: Mobile-first; current/upcoming shift, colleagues, clock-in/out and shared
 #     numeric-code dialog.
 #   mock: docs/design/mocks/DS-003.html
-# - id: DS-004
-#   kind: screen
-#   name: Head Nurse dashboard
-#   scope: Desktop-first, responsive operational overview and pending actions.
-#   mock: docs/design/mocks/DS-004.html
-# - id: DS-005
-#   kind: screen
-#   name: Admin dashboard
-#   scope: Desktop-first, responsive overview of staff, accounts and qualifications.
-#   mock: docs/design/mocks/DS-005.html
-# - id: DS-006
-#   kind: screen
-#   name: Head Doctor dashboard
-#   scope: Desktop-first, responsive payroll review and approval overview.
-#   mock: docs/design/mocks/DS-006.html
 # - id: DS-007
 #   kind: screen
 #   name: Staff management
@@ -90,6 +75,21 @@ designs:
     status: approved
     mock: docs/design/mocks/DS-003.html
     notes: Approved mobile-first employee dashboard mock with a responsive bento layout, five papercraft shift/day-state hero variants, mock numeric-code attendance dialog, personal week, leave balance, marketplace summary and recent activity. Theme and hero-state controls are mock-only; frontend implementation is not approved by this entry.
+  - id: DS-004
+    kind: screen
+    status: approved
+    mock: docs/design/mocks/DS-004.html
+    notes: Approved by the project owner on 2026-12-18. Desktop-first responsive Head Nurse dashboard with illustrative roster planning, shift-approval and attendance-review summaries, today's coverage and an active replacement-chain alert. Preview states are mock-only.
+  - id: DS-005
+    kind: screen
+    status: approved
+    mock: docs/design/mocks/DS-005.html
+    notes: Approved by the project owner on 2026-12-18. Desktop-first responsive Admin dashboard with illustrative personnel and account-management summaries and a conditional missing-current-contract alert. Preview data is mock-only.
+  - id: DS-006
+    kind: screen
+    status: approved
+    mock: docs/design/mocks/DS-006.html
+    notes: Approved by the project owner on 2026-12-18. Desktop-first responsive single-department Head Doctor dashboard with an illustrative monthly-timesheet review status and links to the department roster and staff directory. Preview data is mock-only.
   - id: DS-001
     kind: screen
     status: implemented
