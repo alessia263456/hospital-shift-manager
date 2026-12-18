@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date, datetime, time, timedelta
 from ortools.sat.python import cp_model
 
-VERSION = 1
+VERSION = 2
 TIMEZONE = "Europe/Bucharest"
 APPROVED_RULES = {
     "timezone": TIMEZONE,
@@ -215,6 +215,11 @@ def solve(data: dict) -> dict:
             raise ValueError("a preserved assignment is no longer eligible")
         model.add(variables[key] == 1)
 
+    manual_exceptions = {
+        (str(item["employee_id"]), str(item.get("roster_date", ""))): set(item.get("manual_exception_codes", []))
+        for item in data["preserved_assignments"]
+    }
+
     fixed_by_employee: dict[str, list[dict]] = {}
     for fixed in _fixed_assignments(data):
         employee_id = fixed.get("employee_id", fixed.get("assigned_employee_id"))
@@ -288,14 +293,16 @@ def solve(data: dict) -> dict:
         for night_date in night_by_date:
             first = date.fromisoformat(night_date)
             window = [variable for offset in range(4) for variable in night_by_date.get((first + timedelta(days=offset)).isoformat(), [])]
-            if window:
+            if any(not isinstance(variable, int) for variable in window):
                 model.add(sum(window) <= 3)
         all_dates = sorted(set(date_vars) | {str(f.get("roster_date")) for f in fixed_entries if f.get("roster_date")})
         for date_text in all_dates:
             first = date.fromisoformat(date_text)
             window_vars = [variable for offset in range(6) for variable in date_vars.get((first + timedelta(days=offset)).isoformat(), [])]
             fixed_count = sum(1 for fixed in fixed_entries if first <= date.fromisoformat(fixed["roster_date"]) <= first + timedelta(days=5))
-            if window_vars or fixed_count:
+            sixth_day = (first + timedelta(days=5)).isoformat()
+            has_preserved_exception = "rest.consecutive_workdays" in manual_exceptions.get((employee_id, sixth_day), set())
+            if window_vars and not has_preserved_exception:
                 model.add(sum(window_vars) <= 5 - fixed_count)
 
         # Weekly configured hours, split across Europe/Bucharest local weeks.
@@ -306,7 +313,11 @@ def solve(data: dict) -> dict:
         for year, week in weeks:
             terms = [variable * hours for _, variable, occurrence in entries for _, hours, part_year, part_week in hour_parts[id(occurrence)] if (part_year, part_week) == (year, week)]
             fixed_hours = sum(hours for fixed in fixed_entries for _, hours, part_year, part_week in hour_parts[id(fixed)] if (part_year, part_week) == (year, week))
-            model.add(sum(terms) + fixed_hours <= 48)
+            if terms:
+                exception_cap = max((int(round(float(item.get("weekly_exception_hours", {}).get(f"{year}-{week:02d}", 48))))
+                                     for item in data["preserved_assignments"]
+                                     if str(item["employee_id"]) == employee_id), default=48)
+                model.add(sum(terms) + fixed_hours <= max(48, exception_cap))
 
         # Monthly cap uses workdays excluding weekends and legal holidays.
         calendar = {day["local_date"]: day for day in data["calendar"]}
@@ -318,9 +329,16 @@ def solve(data: dict) -> dict:
         # Five consecutive days require 48 hours after the fifth shift.
         for last_date in all_dates:
             last_day = date.fromisoformat(last_date)
+            if manual_exceptions.get((employee_id, last_date), set()) & {"rest.after_five_days", "rest.consecutive_workdays"}:
+                continue
             five_terms = [variable for offset in range(-4, 1) for variable in date_vars.get((last_day + timedelta(days=offset)).isoformat(), [])]
             fixed_five = [fixed for fixed in fixed_entries if last_day - timedelta(days=4) <= date.fromisoformat(fixed["roster_date"]) <= last_day]
             if len(five_terms) + len(fixed_five) < 5:
+                continue
+            previous_day = (last_day - timedelta(days=5)).isoformat()
+            # A preserved six-day manual exception already waived the rest
+            # after day five. Do not invent a second 48-hour rest after day six.
+            if any(fixed.get("roster_date") == previous_day for fixed in fixed_entries):
                 continue
             last_occurrences = {
                 str(occurrence["occurrence_id"]): occurrence
@@ -335,10 +353,15 @@ def solve(data: dict) -> dict:
                     if occurrence["roster_date"] == later_date
                 }
                 for later_occurrence, later_vars in later_occurrences.values():
+                    later_exception_codes = manual_exceptions.get((employee_id, later_occurrence["roster_date"]), set())
+                    if "rest.after_five_days" in later_exception_codes or "rest.consecutive_workdays" in later_exception_codes:
+                        continue
                     for last_occurrence in last_occurrences.values():
                         if (timestamps[id(later_occurrence)][0] - timestamps[id(last_occurrence)][1]).total_seconds() < 48 * 3600:
                             model.add(sum(five_terms) + len(fixed_five) + sum(later_vars) <= 5)
                     for last_occurrence in fixed_five:
+                        if "rest.after_five_days" in manual_exceptions.get((employee_id, last_occurrence["roster_date"]), set()):
+                            continue
                         if last_occurrence["roster_date"] == last_date and (timestamps[id(later_occurrence)][0] - timestamps[id(last_occurrence)][1]).total_seconds() < 48 * 3600:
                             model.add(sum(five_terms) + len(fixed_five) + sum(later_vars) <= 5)
 

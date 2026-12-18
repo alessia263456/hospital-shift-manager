@@ -79,7 +79,7 @@ class RosterLifecycleTest extends TestCase
             }
 
             return Http::response([
-                'schema_version' => 1,
+                'schema_version' => 2,
                 'input_fingerprint' => $payload['input_fingerprint'],
                 'status' => 'OPTIMAL',
                 'optimality_proven' => true,
@@ -142,7 +142,7 @@ class RosterLifecycleTest extends TestCase
             }
 
             return Http::response([
-                'schema_version' => 1,
+                'schema_version' => 2,
                 'input_fingerprint' => $payload['input_fingerprint'],
                 'status' => 'OPTIMAL',
                 'optimality_proven' => true,
@@ -162,7 +162,6 @@ class RosterLifecycleTest extends TestCase
 
         $corrected = $this->patchJson("/api/rosters/2027-01/assignments/{$assignment['place_id']}", [
             'employee_id' => $secondEmployee->id,
-            'reason' => 'Corectare manuală verificată',
         ])->assertOk()->json('data.assignments');
         $correctedAssignment = collect($corrected)->firstWhere('place_id', $assignment['place_id']);
         $this->assertSame($secondEmployee->id, $correctedAssignment['employee_id']);
@@ -171,16 +170,122 @@ class RosterLifecycleTest extends TestCase
             'place_key' => $assignment['place_id'],
             'previous_employee_id' => $firstEmployee->id,
             'current_employee_id' => $secondEmployee->id,
-            'reason' => 'Corectare manuală verificată',
+            'changed_by_user_id' => $headNurse->id,
+            'source' => 'manual',
+            'reason' => null,
         ]);
 
         $this->postJson('/api/rosters/generate', ['month' => '2027-01'])->assertOk();
         $regenerated = $this->getJson('/api/rosters?month=2027-01')->assertOk()->json('data.assignments');
         $this->assertSame($secondEmployee->id, collect($regenerated)->firstWhere('place_id', $assignment['place_id'])['employee_id']);
         $roster = $this->getJson('/api/rosters?month=2027-01')->json('data');
-        $this->postJson('/api/rosters/publish', ['month' => '2027-01', 'confirmed_vacancies_fingerprint' => str_repeat('0', 64)])->assertStatus(409);
-        $this->postJson('/api/rosters/publish', ['month' => '2027-01', 'confirmed_vacancies_fingerprint' => $roster['vacancies_fingerprint']])
+        $this->postJson('/api/rosters/publish', ['month' => '2027-01', 'confirmed_vacancies_fingerprint' => str_repeat('0', 64), 'confirmed_warnings_fingerprint' => str_repeat('0', 64)])->assertStatus(409);
+        $this->postJson('/api/rosters/publish', ['month' => '2027-01', 'confirmed_vacancies_fingerprint' => $roster['vacancies_fingerprint'], 'confirmed_warnings_fingerprint' => $roster['warnings_fingerprint']])
             ->assertOk()->assertJsonPath('data.status', 'published');
+    }
+
+    public function test_manual_exception_warnings_must_be_confirmed_and_are_audited_at_publication(): void
+    {
+        $headNurse = $this->user('head_nurse');
+        $employee = $this->employee();
+        Http::fake(function ($request) use ($employee) {
+            $payload = $request->data();
+            $assignments = [];
+            $targetDates = ['2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07', '2027-01-08'];
+            foreach ($targetDates as $date) {
+                foreach ($payload['occurrences'] as $occurrence) {
+                    if ($occurrence['roster_date'] !== $date || $occurrence['shift_period'] !== 'morning') continue;
+                    foreach ($occurrence['staffing_places'] as $place) {
+                        if (empty($place['replaced_by_place_id']) && in_array('asistent-medical', $place['eligible_role_codes'], true)) {
+                            $assignments[] = ['place_id' => $place['place_id'], 'employee_id' => $employee->id];
+                            break 2;
+                        }
+                    }
+                }
+            }
+            $assignedPlaces = array_fill_keys(array_column($assignments, 'place_id'), true);
+            $vacancies = [];
+            foreach ($payload['occurrences'] as $occurrence) {
+                foreach ($occurrence['staffing_places'] as $place) {
+                    if (empty($place['replaced_by_place_id']) && ! isset($assignedPlaces[$place['place_id']])) {
+                        $vacancies[] = ['place_id' => $place['place_id'], 'finding_code' => 'coverage.place_unfilled', 'explanation' => 'Locul de personal nu este acoperit.'];
+                    }
+                }
+            }
+
+            return Http::response([
+                'schema_version' => 2, 'input_fingerprint' => $payload['input_fingerprint'], 'status' => 'OPTIMAL',
+                'optimality_proven' => true, 'context_complete' => false, 'solver_identity' => 'python3.12.16+ortools9.15.6755',
+                'elapsed_ms' => 1, 'assignments' => $assignments, 'unfilled_places' => $vacancies,
+            ]);
+        });
+
+        $this->actingAs($headNurse)->postJson('/api/rosters/generate', ['month' => '2027-01'])->assertOk();
+        $occurrences = $this->getJson('/api/shifts?month=2027-01')->assertOk()->json('data');
+        $sixthDay = collect($occurrences)->first(fn (array $occurrence): bool => $occurrence['roster_date'] === '2027-01-09' && $occurrence['shift_code'] === 'weekend_morning');
+        $this->assertNotNull($sixthDay);
+        $roster = $this->getJson('/api/rosters?month=2027-01')->assertOk()->json('data');
+        $vacancy = collect($roster['assignments'])->first(fn (array $assignment): bool => $assignment['occurrence_id'] === $sixthDay['id'] && $assignment['employee_id'] === null);
+        $this->assertNotNull($vacancy);
+
+        $this->patchJson("/api/rosters/2027-01/assignments/{$vacancy['place_id']}", ['employee_id' => $employee->id])->assertOk();
+        $corrected = $this->getJson('/api/rosters?month=2027-01')->assertOk()->json('data');
+        $warningCodes = array_column($corrected['findings']['warnings'], 'code');
+        $this->assertContains('rest.after_five_days', $warningCodes);
+        $this->assertContains('rest.consecutive_workdays', $warningCodes);
+        $this->assertContains('hours.weekly_cap', $warningCodes);
+
+        $this->postJson('/api/rosters/publish', [
+            'month' => '2027-01', 'confirmed_vacancies_fingerprint' => $corrected['vacancies_fingerprint'],
+            'confirmed_warnings_fingerprint' => str_repeat('0', 64),
+        ])->assertStatus(409);
+        $published = $this->postJson('/api/rosters/publish', [
+            'month' => '2027-01', 'confirmed_vacancies_fingerprint' => $corrected['vacancies_fingerprint'],
+            'confirmed_warnings_fingerprint' => $corrected['warnings_fingerprint'],
+        ]);
+        $this->assertSame(200, $published->status(), $published->getContent());
+        $published->assertJsonPath('data.status', 'published')->assertJsonPath('data.findings.audit_events.0.type', 'scheduling_warnings_acknowledged');
+    }
+
+    public function test_manual_correction_replaces_a_hard_planning_mark_only_after_availability_confirmation(): void
+    {
+        $headNurse = $this->user('head_nurse');
+        $employee = $this->employee();
+        Http::fake(function ($request) {
+            $payload = $request->data();
+            $vacancies = [];
+            foreach ($payload['occurrences'] as $occurrence) {
+                foreach ($occurrence['staffing_places'] as $place) {
+                    if (empty($place['replaced_by_place_id'])) {
+                        $vacancies[] = ['place_id' => $place['place_id'], 'finding_code' => 'coverage.place_unfilled', 'explanation' => 'Locul de personal nu este acoperit.'];
+                    }
+                }
+            }
+
+            return Http::response([
+                'schema_version' => 2, 'input_fingerprint' => $payload['input_fingerprint'], 'status' => 'OPTIMAL',
+                'optimality_proven' => true, 'context_complete' => false, 'solver_identity' => 'python3.12.16+ortools9.15.6755',
+                'elapsed_ms' => 1, 'assignments' => [], 'unfilled_places' => $vacancies,
+            ]);
+        });
+        $this->actingAs($headNurse)->postJson('/api/rosters/generate', ['month' => '2027-01'])->assertOk();
+        DB::table('roster_inputs')->insert(['employee_id' => $employee->id, 'roster_date' => '2027-01-04', 'mark' => 'C', 'created_at' => now(), 'updated_at' => now()]);
+        $occurrences = $this->getJson('/api/shifts?month=2027-01')->assertOk()->json('data');
+        $morning = collect($occurrences)->first(fn (array $occurrence): bool => $occurrence['roster_date'] === '2027-01-04' && $occurrence['shift_code'] === 'weekday_morning');
+        $this->assertNotNull($morning);
+        $roster = $this->getJson('/api/rosters?month=2027-01')->assertOk()->json('data');
+        $eligiblePlaceIds = collect($morning['staffing_requirements'])
+            ->filter(fn (array $requirement): bool => in_array('asistent-medical', $requirement['eligible_role_codes'], true))
+            ->flatMap(fn (array $requirement): array => array_column($requirement['places'], 'id'))->all();
+        $vacancy = collect($roster['assignments'])->first(fn (array $assignment): bool => $assignment['occurrence_id'] === $morning['id'] && $assignment['employee_id'] === null && in_array($assignment['place_id'], array_map('strval', $eligiblePlaceIds), true));
+        $this->assertNotNull($vacancy);
+
+        $this->patchJson("/api/rosters/2027-01/assignments/{$vacancy['place_id']}", ['employee_id' => $employee->id])->assertUnprocessable();
+        $this->assertDatabaseHas('roster_inputs', ['employee_id' => $employee->id, 'roster_date' => '2027-01-04', 'mark' => 'C']);
+        $corrected = $this->patchJson("/api/rosters/2027-01/assignments/{$vacancy['place_id']}", ['employee_id' => $employee->id, 'confirm_availability' => true]);
+        $this->assertSame(200, $corrected->status(), $corrected->getContent());
+        $this->assertDatabaseMissing('roster_inputs', ['employee_id' => $employee->id, 'roster_date' => '2027-01-04']);
+        $this->getJson('/api/rosters?month=2027-01')->assertOk()->assertJsonPath('data.findings.audit_events.0.type', 'planning_mark_replaced');
     }
 
     public function test_write_cutoff_closes_at_the_following_month_boundary(): void
@@ -299,7 +404,7 @@ class RosterLifecycleTest extends TestCase
             }
 
             return Http::response([
-                'schema_version' => 1,
+                'schema_version' => 2,
                 'input_fingerprint' => $payload['input_fingerprint'],
                 'status' => 'OPTIMAL',
                 'optimality_proven' => true,

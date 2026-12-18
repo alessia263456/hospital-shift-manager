@@ -36,16 +36,36 @@ final class December2026RosterSeeder
     /** @param array<string, array{employee_id: int, professional_role_code: string}> $mapping
      * @return array{source_assignments: int, imported_assignments: int, planning_inputs: int, validation_findings: int, findings: array<string, array<int, array<string, mixed>>>}
      */
-    public function seed(array $mapping): array
+    public function seed(array $mapping, bool $replaceGeneratedDraft = false, bool $replaceImportedSource = false): array
     {
         $source = $this->sourceData();
         $employees = $this->validateMapping($mapping, $source['employees']);
 
-        return DB::transaction(function () use ($mapping, $employees, $source): array {
+        return DB::transaction(function () use ($mapping, $employees, $source, $replaceGeneratedDraft, $replaceImportedSource): array {
             $month = $source['month'];
+            $obsoleteImportedOccurrenceIds = [];
             $roster = MonthlyRoster::query()->whereDate('roster_month', $month.'-01')->lockForUpdate()->first();
             if ($roster !== null && $roster->source_provenance === null) {
-                throw new RuntimeException('The December roster already has non-imported data; refusing to replace it.');
+                if (! $replaceGeneratedDraft || $roster->status !== 'draft'
+                    || $roster->assignments()->where('source', '<>', 'generated')->exists()
+                    || DB::table('roster_assignment_history')->where('monthly_roster_id', $roster->id)->where('source', '<>', 'generated')->exists()) {
+                    throw new RuntimeException('The December roster contains non-replaceable data; refusing to replace it.');
+                }
+                DB::table('roster_assignment_history')->where('monthly_roster_id', $roster->id)->where('source', 'generated')->delete();
+                $roster->assignments()->delete();
+                $roster->runs()->delete();
+                DB::table('roster_inputs')->whereBetween('roster_date', [$month.'-01', $month.'-31'])->delete();
+            } elseif ($roster !== null && $replaceImportedSource) {
+                $this->assertReplaceableImportedSource($roster, $month, $source, $employees);
+                $obsoleteImportedOccurrenceIds = $roster->assignments()->where('source', 'imported')->pluck('shift_occurrence_id')->map(fn ($id): int => (int) $id)->all();
+                DB::table('roster_assignment_history')->where('monthly_roster_id', $roster->id)->where('source', 'imported')->delete();
+                $roster->assignments()->where('source', 'imported')->delete();
+                DB::table('roster_inputs')->whereBetween('roster_date', [$month.'-01', $month.'-31'])
+                    ->whereIn('employee_id', array_map(fn (Employee $employee): int => (int) $employee->id, array_values($employees)))
+                    ->delete();
+            } elseif ($roster !== null && $roster->source_provenance !== null
+                && ($roster->source_provenance['source_fingerprint'] ?? null) !== $source['source_fingerprint']) {
+                throw new RuntimeException('The imported December source differs from ROSTER.md; rerun with --replace-imported-source after reviewing the local backup.');
             }
             if ($roster?->status === 'published') {
                 return $this->summary($source, 0, 0, $roster->findings ?? []);
@@ -64,6 +84,10 @@ final class December2026RosterSeeder
 
             $occurrences = $this->ensureOccurrences($source);
             $sourceRows = $this->expandAssignments($source, $employees, $occurrences);
+            $expectedOccurrenceIds = array_values(array_unique(array_map(fn (array $row): int => (int) $row['occurrence']->id, $sourceRows)));
+            foreach (array_diff($obsoleteImportedOccurrenceIds, $expectedOccurrenceIds) as $obsoleteOccurrenceId) {
+                $this->deleteUnreferencedObsoleteOccurrence((int) $obsoleteOccurrenceId, $month);
+            }
             $importedAssignments = $this->persistAssignments($roster, $sourceRows);
             $planningInputs = $this->persistPlanningInputs($month, $source, $employees);
             if ($importedAssignments > 0) {
@@ -85,14 +109,17 @@ final class December2026RosterSeeder
                 'explanation' => 'Locul de personal nu este acoperit.',
             ], $validation->shortages);
 
-            $sourceProvenance = $roster->source_provenance ?? [
-                'source' => 'ROSTER.md',
-                'imported_at' => now()->toIso8601String(),
-                'source_fingerprint' => hash('sha256', File::get(database_path('seeders/data/december_2026_roster.json'))),
-                'mapping_fingerprint' => $this->mappingFingerprint($mapping),
-                'source_assignment_count' => count($sourceRows),
-                'source_planning_input_count' => $this->sourcePlanningInputCount($source),
-            ];
+            $sourceProvenance = $roster->source_provenance;
+            if ($sourceProvenance === null || $replaceImportedSource) {
+                $sourceProvenance = [
+                    'source' => 'ROSTER.md',
+                    'imported_at' => now()->toIso8601String(),
+                    'source_fingerprint' => $source['source_fingerprint'],
+                    'mapping_fingerprint' => $this->mappingFingerprint($mapping),
+                    'source_assignment_count' => count($sourceRows),
+                    'source_planning_input_count' => $this->sourcePlanningInputCount($source),
+                ];
+            }
             $roster->fill([
                 'status' => 'draft',
                 'source_provenance' => $sourceProvenance,
@@ -112,8 +139,61 @@ final class December2026RosterSeeder
         if (($source['month'] ?? null) !== '2026-12' || ($source['source'] ?? null) !== 'ROSTER.md' || ! is_array($source['employees'] ?? null)) {
             throw new RuntimeException('The December source roster data is invalid.');
         }
+        $sourcePath = base_path('../ROSTER.md');
+        if (File::isFile($sourcePath) && ($source['source_fingerprint'] ?? null) !== hash('sha256', File::get($sourcePath))) {
+            throw new RuntimeException('The December source mirror is stale; update it from the latest ROSTER.md before importing.');
+        }
+        if (! preg_match('/^[a-f0-9]{64}$/', (string) ($source['source_fingerprint'] ?? ''))) {
+            throw new RuntimeException('The December source fingerprint is missing or invalid.');
+        }
 
         return $source;
+    }
+
+    /** @param array<string, array<int, string|null>> $source
+     *  @param array<string, Employee> $employees
+     */
+    private function assertReplaceableImportedSource(MonthlyRoster $roster, string $month, array $source, array $employees): void
+    {
+        if ($roster->status !== 'draft'
+            || $roster->source_provenance === null
+            || ($roster->source_provenance['source'] ?? null) !== 'ROSTER.md'
+            || $roster->assignments()->where('source', '<>', 'imported')->exists()
+            || DB::table('roster_assignment_history')->where('monthly_roster_id', $roster->id)->where('source', '<>', 'imported')->exists()) {
+            throw new RuntimeException('December contains non-imported or locked data; refusing to replace the source roster.');
+        }
+
+        $expectedMarks = [];
+        foreach ($source['employees'] as $label => $marks) {
+            foreach ($marks as $index => $mark) {
+                if (in_array($mark, ['C', 'L', 'E'], true)) {
+                    $expectedMarks[] = [(int) $employees[$label]->id, $month.'-'.str_pad((string) ($index + 1), 2, '0', STR_PAD_LEFT), $mark];
+                }
+            }
+        }
+        $actualMarks = DB::table('roster_inputs')->whereBetween('roster_date', [$month.'-01', $month.'-31'])
+            ->whereIn('employee_id', array_map(fn (Employee $employee): int => (int) $employee->id, array_values($employees)))
+            ->orderBy('employee_id')->orderBy('roster_date')->get(['employee_id', 'roster_date', 'mark'])
+            ->map(fn ($row): array => [(int) $row->employee_id, substr((string) $row->roster_date, 0, 10), (string) $row->mark])->all();
+        usort($expectedMarks, fn (array $a, array $b): int => [$a[0], $a[1]] <=> [$b[0], $b[1]]);
+        if ($actualMarks !== $expectedMarks) {
+            throw new RuntimeException('December planning marks differ from the source; refusing to replace the imported roster.');
+        }
+    }
+
+    private function deleteUnreferencedObsoleteOccurrence(int $occurrenceId, string $month): void
+    {
+        $occurrence = ShiftOccurrence::query()->with('definition')->find($occurrenceId);
+        if ($occurrence === null || $occurrence->status !== 'draft' || ! str_starts_with($occurrence->roster_date->toDateString(), $month.'-')) {
+            return;
+        }
+        if (RosterAssignment::query()->where('shift_occurrence_id', $occurrenceId)->exists()
+            || DB::table('roster_assignment_history')->where('shift_occurrence_id', $occurrenceId)->exists()) {
+            return;
+        }
+
+        $occurrence->places()->delete();
+        $occurrence->delete();
     }
 
     /** @param array<string, array<int, string|null>> $sourceEmployees
@@ -356,6 +436,7 @@ final class December2026RosterSeeder
 
         return [
             'hard_violations' => $serialize($validation->hardViolations),
+            'warnings' => $serialize($validation->warnings),
             'shortages' => $serialize($validation->shortages),
             'preferences' => $serialize($validation->preferences),
             'context_findings' => $serialize($validation->contextFindings),

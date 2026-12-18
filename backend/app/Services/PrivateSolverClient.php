@@ -22,10 +22,12 @@ final class PrivateSolverClient
             throw new RuntimeException('Roster solver is unavailable.', previous: $exception);
         }
         if (! $response->successful()) {
-            throw new RuntimeException('Roster solver rejected the request.');
+            $error = $response->json('error');
+            $detail = is_string($error) ? ': '.mb_substr($error, 0, 200) : '';
+            throw new RuntimeException('Roster solver rejected the request (HTTP '.$response->status().')'.$detail.'.');
         }
         $result = $response->json();
-        if (! is_array($result) || ($result['schema_version'] ?? null) !== 1
+        if (! is_array($result) || ($result['schema_version'] ?? null) !== 2
             || ($result['input_fingerprint'] ?? null) !== ($request['input_fingerprint'] ?? null)
             || ! in_array($result['status'] ?? null, ['OPTIMAL', 'FEASIBLE'], true)
             || ! is_bool($result['optimality_proven'] ?? null)

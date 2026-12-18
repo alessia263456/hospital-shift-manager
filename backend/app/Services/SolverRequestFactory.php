@@ -27,7 +27,7 @@ final class SolverRequestFactory
         }
         unset($occurrence);
         $canonical['calendar'] = $this->ordered($canonical['calendar'], ['local_date']);
-        $canonical['schema_version'] = 1;
+        $canonical['schema_version'] = 2;
         $canonical['configuration'] = $this->sortRecursively($configuration + ['max_time_seconds' => 10, 'random_seed' => 0]);
         $canonical['preserved_assignments'] = $this->ordered($canonical['preserved_assignments'] ?? [], ['place_id']);
         $canonical['rules'] = [

@@ -40,17 +40,28 @@ final class RosterSnapshotBuilder
             ->whereBetween('roster_date', [$start->toDateString(), $end->toDateString()])
             ->orderBy('roster_date')->orderBy('id')->get();
 
+        $calendarMonths = [$month => true];
+        foreach ($occurrences as $occurrence) {
+            if ($occurrence->version->ends_next_day) {
+                $endDate = Carbon::parse($occurrence->roster_date->toDateString(), 'Europe/Bucharest')->addDay()->toDateString();
+                $calendarMonths[substr($endDate, 0, 7)] = true;
+            }
+        }
         $calendar = [];
-        for ($date = $start->copy(); $date->lte($end); $date->addDay()) {
-            $dateString = $date->toDateString();
-            $classification = $this->calendar->forDate($dateString);
-            $metadata = $classification['metadata'];
-            $calendar[] = [
-                'local_date' => $dateString,
-                'is_weekend' => $date->isWeekend(),
-                'is_legal_holiday' => (bool) ($metadata['is_public_holiday'] ?? false),
-                'is_closure' => (bool) ($metadata['closure']['is_closed'] ?? false),
-            ];
+        foreach (array_keys($calendarMonths) as $calendarMonth) {
+            $calendarStart = Carbon::createFromFormat('!Y-m-d', $calendarMonth.'-01', 'Europe/Bucharest');
+            $calendarEnd = $calendarStart->copy()->endOfMonth();
+            for ($date = $calendarStart; $date->lte($calendarEnd); $date->addDay()) {
+                $dateString = $date->toDateString();
+                $classification = $this->calendar->forDate($dateString);
+                $metadata = $classification['metadata'];
+                $calendar[] = [
+                    'local_date' => $dateString,
+                    'is_weekend' => $date->isWeekend(),
+                    'is_legal_holiday' => (bool) ($metadata['is_public_holiday'] ?? false),
+                    'is_closure' => (bool) ($metadata['closure']['is_closed'] ?? false),
+                ];
+            }
         }
 
         $employeeRows = $employees->map(fn (Employee $employee): array => [

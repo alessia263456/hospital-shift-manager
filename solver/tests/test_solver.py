@@ -1,5 +1,6 @@
 import unittest
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, time
+from zoneinfo import ZoneInfo
 from time import perf_counter
 from math import ceil
 
@@ -24,14 +25,17 @@ def occurrence(occurrence_id, day, place_id, start="07:00:00", end="15:00:00", d
     }
 
 
-def request(occurrences, employees=None):
+def request(occurrences, employees=None, target_month="2027-01"):
+    month_start = date.fromisoformat(f"{target_month}-01")
+    next_month = (month_start.replace(day=28) + timedelta(days=4)).replace(day=1)
+    month_days = (next_month - month_start).days
     return {
-        "schema_version": 1,
-        "target_month": "2027-01",
+        "schema_version": 2,
+        "target_month": target_month,
         "timezone": "Europe/Bucharest",
         "employees": employees or [{"employee_id": 7, "professional_role_code": "asistent-medical", "qualification_codes": [], "planning_marks": []}],
         "occurrences": occurrences,
-        "calendar": [{"local_date": f"2027-01-{day:02d}", "is_weekend": day in (2, 3, 9, 10, 16, 17, 23, 24, 30, 31), "is_legal_holiday": day == 1, "is_closure": False} for day in range(1, 32)],
+        "calendar": [{"local_date": f"{target_month}-{day:02d}", "is_weekend": date.fromisoformat(f"{target_month}-{day:02d}").weekday() >= 5, "is_legal_holiday": day == 1, "is_closure": False} for day in range(1, month_days + 1)],
         "boundary_context": {"before": {"state": "complete", "assignments": []}, "after": {"state": "complete", "assignments": []}},
         "configuration": {"max_time_seconds": 5, "random_seed": 0},
         "rules": {
@@ -51,7 +55,7 @@ def request(occurrences, employees=None):
 class SolverTests(unittest.TestCase):
     def test_contract_version_is_required(self):
         with self.assertRaises(ValueError):
-            solve({"schema_version": 2})
+            solve({"schema_version": 1})
 
     def test_contract_required_fields_are_validated(self):
         for field in ("employees", "occurrences", "calendar", "boundary_context", "configuration", "rules", "preserved_assignments", "input_fingerprint"):
@@ -369,6 +373,51 @@ class SolverTests(unittest.TestCase):
         result = solve(payload)
         self.assertEqual(5, len(result["assignments"]))
         self.assertEqual(["p-return"], [item["place_id"] for item in result["unfilled_places"]])
+
+    def test_historical_only_violations_do_not_make_month_transitions_infeasible(self):
+        transitions = ["2026-01", "2027-02", "2028-03", "2027-04", "2027-11"]
+        for target_month in transitions:
+            with self.subTest(target_month=target_month):
+                target_date = date.fromisoformat(f"{target_month}-01")
+                target = occurrence("target", target_date.isoformat(), "target-place")
+                employees = [
+                    {"employee_id": employee_id, "professional_role_code": "asistent-medical", "qualification_codes": [], "planning_marks": []}
+                    for employee_id in (7, 8)
+                ]
+                payload = request([target], employees, target_month)
+                history = []
+                first_history_day = target_date - timedelta(days=7)
+                timezone = ZoneInfo("Europe/Bucharest")
+                for offset in range(7):
+                    local_start = datetime.combine(first_history_day + timedelta(days=offset), time(7), timezone)
+                    local_end = local_start + timedelta(hours=8)
+                    history.append({
+                        "employee_id": 7, "occurrence_id": f"history-{offset}", "roster_date": local_start.date().isoformat(),
+                        "starts_at": local_start.isoformat(), "ends_at": local_end.isoformat(),
+                        "scheduled_start_local": local_start.replace(tzinfo=None).isoformat(), "scheduled_end_local": local_end.replace(tzinfo=None).isoformat(),
+                        "configured_duration_hours": 8, "is_night": False,
+                    })
+                payload["boundary_context"]["before"]["assignments"] = history
+
+                result = solve(payload)
+
+                self.assertEqual([{"place_id": "target-place", "employee_id": 8}], result["assignments"])
+                self.assertEqual([], result["unfilled_places"])
+
+    def test_preserved_sixth_day_exception_is_kept_without_extending_the_streak(self):
+        shifts = [occurrence(str(day), f"2027-01-{day:02d}", f"p{day}") for day in (*range(4, 10), 11)]
+        payload = request(shifts)
+        payload["preserved_assignments"] = [
+            {"place_id": f"p{day}", "employee_id": 7,
+             "roster_date": f"2027-01-{day:02d}",
+             "manual_exception_codes": ["rest.consecutive_workdays", "rest.after_five_days"] if day == 9 else []}
+            for day in range(4, 10)
+        ]
+
+        result = solve(payload)
+
+        self.assertEqual({f"p{day}" for day in range(4, 10)} | {"p11"}, {item["place_id"] for item in result["assignments"]})
+        self.assertEqual([], result["unfilled_places"])
 
 
 if __name__ == "__main__":

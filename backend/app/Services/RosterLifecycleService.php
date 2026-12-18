@@ -25,7 +25,7 @@ final class RosterLifecycleService
     {
         $roster = MonthlyRoster::query()->whereDate('roster_month', $month.'-01')->with(['runs' => fn ($q) => $q->orderByDesc('run_number'), 'assignments'])->first();
         if ($roster === null) {
-            return ['month' => $month, 'status' => 'empty', 'stale' => false, 'version' => 0, 'assignments' => [], 'vacancies' => [], 'vacancies_fingerprint' => null, 'findings' => $this->emptyFindings(), 'provenance' => null, 'source_provenance' => null, 'context_complete' => false];
+            return ['month' => $month, 'status' => 'empty', 'stale' => false, 'version' => 0, 'assignments' => [], 'vacancies' => [], 'vacancies_fingerprint' => null, 'warnings_fingerprint' => null, 'findings' => $this->emptyFindings(), 'provenance' => null, 'source_provenance' => null, 'context_complete' => false];
         }
         $run = $roster->runs->first();
 
@@ -43,6 +43,7 @@ final class RosterLifecycleService
             ])->values()->all(),
             'vacancies' => $roster->vacancies ?? [],
             'vacancies_fingerprint' => $run === null ? null : hash('sha256', json_encode($roster->vacancies, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)),
+            'warnings_fingerprint' => $this->warningsFingerprint($roster->findings['warnings'] ?? []),
             'findings' => $roster->findings ?: $this->emptyFindings(),
             'provenance' => $run?->provenance ?? $roster->source_provenance,
             'source_provenance' => $roster->source_provenance,
@@ -81,6 +82,7 @@ final class RosterLifecycleService
                 'explanation' => $finding['explanation'],
             ], $solver['unfilled_places']);
             $findings = $this->serializeFindings($result['validation']);
+            $findings['audit_events'] = $roster->findings['audit_events'] ?? [];
             $run = RosterGenerationRun::query()->create([
                 'monthly_roster_id' => $roster->id,
                 'run_number' => $runNumber,
@@ -111,11 +113,11 @@ final class RosterLifecycleService
     }
 
     /** @return array<string, mixed> */
-    public function correct(string $month, string $placeId, ?int $employeeId, User $actor, ?string $reason): array
+    public function correct(string $month, string $placeId, ?int $employeeId, User $actor, bool $confirmAvailability = false): array
     {
         $this->assertOpen($month);
 
-        return DB::transaction(function () use ($month, $placeId, $employeeId, $actor, $reason): array {
+        return DB::transaction(function () use ($month, $placeId, $employeeId, $actor, $confirmAvailability): array {
             $roster = $this->lockRoster($month);
             $isCurrentMonth = $month === Carbon::now('Europe/Bucharest')->format('Y-m');
             abort_if(($roster->status !== 'draft' && ! ($roster->status === 'published' && $isCurrentMonth)) || $roster->is_stale, 409, 'Generați din nou registrul înainte de corectare.');
@@ -124,6 +126,21 @@ final class RosterLifecycleService
             $existing = $roster->assignments()->where('place_key', $placeId)->firstOrFail();
             $previousEmployeeId = $existing->employee_id;
             $snapshot = $this->snapshotWithAssignments($month, $roster);
+            $replacedMark = null;
+            if ($employeeId !== null) {
+                $occurrenceDate = $existing->occurrence->roster_date->toDateString();
+                $input = DB::table('roster_inputs')->where('employee_id', $employeeId)->whereDate('roster_date', $occurrenceDate)->first();
+                if ($input !== null && in_array($input->mark, ['C', 'L', 'E'], true)) {
+                    abort_unless($confirmAvailability, 422, 'Confirmați că angajatul este disponibil pentru a înlocui marcajul de planificare.');
+                    $replacedMark = $input->mark;
+                    foreach ($snapshot['employees'] as &$employee) {
+                        if ((int) $employee['employee_id'] === $employeeId) {
+                            $employee['planning_marks'] = array_values(array_filter($employee['planning_marks'], fn (array $mark): bool => $mark['date'] !== $occurrenceDate));
+                        }
+                    }
+                    unset($employee);
+                }
+            }
             $found = false;
             foreach ($snapshot['occurrences'] as &$occurrence) {
                 foreach ($occurrence['staffing_places'] as &$place) {
@@ -139,6 +156,9 @@ final class RosterLifecycleService
             $validation = $this->validator->validate($snapshot);
             abort_unless($validation->isValid(), 422, 'Corectarea încalcă regulile registrului.');
 
+            if ($replacedMark !== null) {
+                DB::table('roster_inputs')->where('employee_id', $employeeId)->whereDate('roster_date', $occurrenceDate)->delete();
+            }
             $existing->fill(['employee_id' => $employeeId, 'source' => 'manual'])->save();
             DB::table('roster_assignment_history')->insert([
                 'monthly_roster_id' => $roster->id,
@@ -148,7 +168,7 @@ final class RosterLifecycleService
                 'current_employee_id' => $employeeId,
                 'changed_by_user_id' => $actor->id,
                 'source' => 'manual',
-                'reason' => $reason,
+                'reason' => null,
                 'created_at' => now(),
             ]);
             $run = $roster->runs()->orderByDesc('run_number')->first();
@@ -162,8 +182,16 @@ final class RosterLifecycleService
                 $run->findings = $this->serializeFindings($validation);
                 $run->save();
             }
+            $auditEvents = $roster->findings['audit_events'] ?? [];
+            $currentFindings = $this->serializeFindings($validation);
+            $currentFindings['audit_events'] = $auditEvents;
+            $roster->findings = $currentFindings;
+            $roster->save();
+            if ($replacedMark !== null) {
+                $this->appendAuditEvent($roster, ['type' => 'planning_mark_replaced', 'employee_id' => $employeeId, 'date' => $occurrenceDate, 'mark' => $replacedMark, 'place_id' => $placeId, 'actor_id' => (int) $actor->id, 'created_at' => now()->toIso8601String()]);
+            }
             $roster->increment('version');
-            $this->cutoff->invalidateDraft($month);
+            $this->cutoff->invalidateFollowingDraft($month);
 
             return $this->read($month);
         }, 3);
@@ -207,11 +235,11 @@ final class RosterLifecycleService
     }
 
     /** @return array<string, mixed> */
-    public function publish(string $month, string $confirmedVacanciesFingerprint): array
+    public function publish(string $month, string $confirmedVacanciesFingerprint, string $confirmedWarningsFingerprint, User $actor): array
     {
         $this->assertOpen($month);
 
-        return DB::transaction(function () use ($month, $confirmedVacanciesFingerprint): array {
+        return DB::transaction(function () use ($month, $confirmedVacanciesFingerprint, $confirmedWarningsFingerprint, $actor): array {
             $roster = $this->lockRoster($month);
             abort_if($roster->status !== 'draft' || $roster->is_stale, 409, 'Registrul trebuie generat din nou înainte de publicare.');
             $run = $roster->runs()->orderByDesc('run_number')->firstOrFail();
@@ -220,6 +248,12 @@ final class RosterLifecycleService
             $snapshot = $this->snapshotWithAssignments($month, $roster);
             $validation = $this->validator->validate($snapshot);
             abort_unless($validation->isValid(), 409, 'Registrul nu mai respectă regulile de planificare.');
+            $warnings = $this->serializeFindings($validation)['warnings'];
+            $warningsFingerprint = $this->warningsFingerprint($warnings);
+            abort_unless(hash_equals($warningsFingerprint, $confirmedWarningsFingerprint), 409, 'Avertismentele registrului s-au modificat. Confirmați lista actuală.');
+            if ($warnings !== []) {
+                $this->appendAuditEvent($roster, ['type' => 'scheduling_warnings_acknowledged', 'warnings' => $warnings, 'actor_id' => (int) $actor->id, 'created_at' => now()->toIso8601String()]);
+            }
             $this->assertOpen($month);
             $roster->fill(['status' => 'published', 'published_at' => now(), 'version' => $roster->version + 1])->save();
             ShiftOccurrence::query()->whereBetween('roster_date', [$month.'-01', Carbon::parse($month.'-01')->endOfMonth()->toDateString()])->update(['status' => 'published']);
@@ -444,11 +478,30 @@ final class RosterLifecycleService
     private function preservedAssignments(MonthlyRoster $roster): array
     {
         $now = Carbon::now('Europe/Bucharest');
+        $warnings = $roster->findings['warnings'] ?? [];
 
         return $roster->assignments()->with('occurrence.version')->get()
             ->filter(fn (RosterAssignment $assignment): bool => $assignment->employee_id !== null
                 && (in_array($assignment->source, ['manual', 'imported'], true) || $this->hasStarted($assignment, $now)))
-            ->map(fn (RosterAssignment $assignment): array => ['place_id' => $assignment->place_key, 'employee_id' => (int) $assignment->employee_id])
+            ->map(function (RosterAssignment $assignment) use ($warnings): array {
+                $assignmentWarnings = array_values(array_filter($warnings, fn (array $warning): bool => ($warning['place_id'] ?? null) === $assignment->place_key
+                    && (int) ($warning['employee_id'] ?? 0) === (int) $assignment->employee_id));
+                $manual = $assignment->source === 'manual';
+                $weekHours = [];
+                foreach ($assignmentWarnings as $warning) {
+                    if ($manual && ($warning['code'] ?? null) === RosterRuleCode::WEEKLY_CAP) {
+                        $weekHours[(string) ($warning['details']['week'] ?? '')] = (float) ($warning['details']['hours'] ?? 48);
+                    }
+                }
+
+                return [
+                    'place_id' => $assignment->place_key,
+                    'employee_id' => (int) $assignment->employee_id,
+                    'roster_date' => $assignment->occurrence->roster_date->toDateString(),
+                    'manual_exception_codes' => $manual ? array_values(array_unique(array_column($assignmentWarnings, 'code'))) : [],
+                    'weekly_exception_hours' => $weekHours,
+                ];
+            })
             ->values()->all();
     }
 
@@ -484,7 +537,10 @@ final class RosterLifecycleService
             'finding_code' => $finding->code,
             'explanation' => $old->get($finding->placeId)['explanation'] ?? 'Locul de personal nu este acoperit.',
         ], $validation->shortages);
-        $roster->findings = $this->serializeFindings($validation);
+        $auditEvents = $roster->findings['audit_events'] ?? [];
+        $findings = $this->serializeFindings($validation);
+        $findings['audit_events'] = $auditEvents;
+        $roster->findings = $findings;
         $roster->save();
     }
 
@@ -598,12 +654,46 @@ final class RosterLifecycleService
             'details' => $finding->details,
         ], $findings);
 
-        return ['hard_violations' => $serialize($validation->hardViolations), 'shortages' => $serialize($validation->shortages), 'preferences' => $serialize($validation->preferences), 'context_findings' => $serialize($validation->contextFindings)];
+        return ['hard_violations' => $serialize($validation->hardViolations), 'warnings' => $serialize($validation->warnings), 'shortages' => $serialize($validation->shortages), 'preferences' => $serialize($validation->preferences), 'context_findings' => $serialize($validation->contextFindings)];
     }
 
     /** @return array<string, array<int, mixed>> */
     private function emptyFindings(): array
     {
-        return ['hard_violations' => [], 'shortages' => [], 'preferences' => [], 'context_findings' => []];
+        return ['hard_violations' => [], 'warnings' => [], 'shortages' => [], 'preferences' => [], 'context_findings' => [], 'audit_events' => []];
+    }
+
+    /** @param array<string, mixed> $event */
+    private function appendAuditEvent(MonthlyRoster $roster, array $event): void
+    {
+        $findings = $roster->findings ?? $this->emptyFindings();
+        $findings['audit_events'] = array_values($findings['audit_events'] ?? []);
+        $findings['audit_events'][] = $event;
+        $roster->findings = $findings;
+        $roster->save();
+    }
+
+    /** @param array<int, array<string, mixed>> $warnings */
+    private function warningsFingerprint(array $warnings): string
+    {
+        $normalize = function (mixed $value) use (&$normalize): mixed {
+            if (is_float($value) && floor($value) === $value) {
+                return (int) $value;
+            }
+            if (! is_array($value)) {
+                return $value;
+            }
+            foreach ($value as &$item) {
+                $item = $normalize($item);
+            }
+            unset($item);
+            if (! array_is_list($value)) {
+                ksort($value);
+            }
+
+            return $value;
+        };
+
+        return hash('sha256', json_encode($normalize($warnings), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     }
 }

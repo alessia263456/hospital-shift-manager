@@ -3,6 +3,7 @@
 use App\Models\User;
 use App\Services\AcceptanceAccountProvisioner;
 use Database\Seeders\December2026RosterSeeder;
+use Database\Seeders\December2026WorkforceSeeder;
 use Database\Seeders\LocalDemoEmployeeSeeder;
 use Illuminate\Console\Command;
 use Illuminate\Foundation\Inspiring;
@@ -29,7 +30,7 @@ Artisan::command('demo:seed-employees', function (LocalDemoEmployeeSeeder $seede
     return Command::SUCCESS;
 })->purpose('Seed fictional DS-007 employees for local design review');
 
-Artisan::command('roster:seed-december-2026 {mapping}', function (December2026RosterSeeder $seeder): int {
+Artisan::command('roster:seed-december-2026 {mapping} {--replace-generated-draft} {--replace-imported-source}', function (December2026RosterSeeder $seeder): int {
     $mappingPath = $this->argument('mapping');
     if (! is_string($mappingPath) || ! File::isFile($mappingPath)) {
         $this->error('Provide a readable JSON file with the explicit source-label-to-employee mapping.');
@@ -42,7 +43,16 @@ Artisan::command('roster:seed-december-2026 {mapping}', function (December2026Ro
         if (! is_array($mapping)) {
             throw new InvalidArgumentException('Mapping JSON must be an object.');
         }
-        $result = $seeder->seed($mapping);
+        $isolatedTestDatabase = app()->environment('testing')
+            && config('database.connections.pgsql.host') === 'postgres-test'
+            && config('database.connections.pgsql.database') === 'shift_manager_test';
+        if ($this->option('replace-generated-draft') && ! app()->environment('local') && ! $isolatedTestDatabase) {
+            throw new RuntimeException('Generated-draft replacement is restricted to the local development environment.');
+        }
+        if ($this->option('replace-imported-source') && ! app()->environment('local') && ! $isolatedTestDatabase) {
+            throw new RuntimeException('Imported-source replacement is restricted to the local development environment.');
+        }
+        $result = $seeder->seed($mapping, (bool) $this->option('replace-generated-draft'), (bool) $this->option('replace-imported-source'));
     } catch (JsonException|InvalidArgumentException|RuntimeException $exception) {
         $this->error($exception->getMessage());
 
@@ -61,6 +71,23 @@ Artisan::command('roster:seed-december-2026 {mapping}', function (December2026Ro
 
     return Command::SUCCESS;
 })->purpose('Import the anonymized December 2026 roster with an explicit employee mapping');
+
+Artisan::command('roster:provision-december-workforce-2026', function (December2026WorkforceSeeder $seeder): int {
+    try {
+        $result = $seeder->seed();
+        $path = storage_path('app/local-roster-mapping-2026-12.json');
+        File::ensureDirectoryExists(dirname($path));
+        File::put($path, json_encode($result['mapping'], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+    } catch (RuntimeException $exception) {
+        $this->error($exception->getMessage());
+
+        return Command::FAILURE;
+    }
+
+    $this->info("Roster workforce ready; created {$result['created']}, reused {$result['reused']}. Mapping saved for the separate import command.");
+
+    return Command::SUCCESS;
+})->purpose('Provision the exact local December 2026 roster workforce without importing assignments');
 
 Artisan::command('accounts:provision-initial-head-doctor {--name=} {--email=}', function (): int {
     if (User::query()->where('application_role', 'head_doctor')->exists()) {

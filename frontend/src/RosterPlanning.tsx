@@ -1,12 +1,17 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
 import { CalendarClock, CalendarDays, CalendarOff, CalendarX, ChevronLeft, ChevronRight, Eraser, MousePointer2, Save, Undo2 } from 'lucide-react'
-import type { CalendarDate, ClosurePeriod, ClosureWarning, EmployeeProfile, RosterInput, RosterInputMark, RosterInputResponse, ShiftDefinition, ShiftOccurrence } from './types'
+import type { CalendarDate, ClosurePeriod, ClosureWarning, EmployeeProfile, MonthlyRoster, RosterConflictPreview, RosterInput, RosterInputMark, RosterInputResponse, ShiftDefinition, ShiftOccurrence } from './types'
 
 type CalendarDay = CalendarDate
 type ShiftResponse = { data: ShiftOccurrence[]; meta?: { calendar?: CalendarDay[] } }
-type DialogName = 'shifts' | 'closures' | null
+type DialogName = 'shifts' | 'closures' | 'clear' | 'correct' | 'publish' | 'conflict' | null
 const shiftLabels: Record<string, string> = { weekday_morning: 'Dimineață', weekday_afternoon: 'După-amiază', weekday_night: 'Noapte', weekend_morning: 'Zi weekend', weekend_night: 'Noapte weekend' }
+const warningLabels: Record<string, (details: Record<string, string | number | boolean | null>) => string> = {
+  'rest.consecutive_workdays': () => 'Peste cinci zile lucrătoare consecutive.',
+  'rest.after_five_days': () => 'Nu s-au respectat cele 48 de ore de repaus după a cincea zi.',
+  'hours.weekly_cap': (details) => `${String(details.hours ?? 0)} de ore programate în săptămâna ${String(details.week ?? '')}, peste limita de 48 de ore.`,
+}
 const monthTitle = (month: string) => new Date(`${month}-01T12:00:00`).toLocaleDateString('ro-RO', { month: 'long', year: 'numeric', timeZone: 'Europe/Bucharest' })
 const iso = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
 const currentMonth = () => {
@@ -38,7 +43,7 @@ async function json<T>(url: string, init?: RequestInit): Promise<T> {
   return body as T
 }
 
-type RosterData = { employees: EmployeeProfile[]; occurrences: ShiftOccurrence[]; calendar: CalendarDay[]; inputs: RosterInput[] }
+type RosterData = { employees: EmployeeProfile[]; occurrences: ShiftOccurrence[]; calendar: CalendarDay[]; inputs: RosterInput[]; lifecycle: MonthlyRoster }
 
 const inputTools: { mark: RosterInputMark; label: string }[] = [
   { mark: 'C', label: 'Concediu' }, { mark: 'L', label: 'Liber' }, { mark: 'E', label: 'Eveniment' },
@@ -124,15 +129,21 @@ function validCalendarResponse(value: unknown, month: string): value is Calendar
 }
 
 async function fetchRoster(month: string): Promise<RosterData> {
-  const [staff, shifts, inputResponse] = await Promise.all([
+  const [staff, shifts, inputResponse, lifecycleResponse] = await Promise.all([
     json<{ data: EmployeeProfile[] }>('/api/employees'),
     json<ShiftResponse>(`/api/shifts?month=${month}`),
     json<RosterInputResponse>(`/api/roster-inputs?month=${month}`),
+    json<{ data: MonthlyRoster }>(`/api/rosters?month=${month}`),
   ])
   if (!validEmployeeResponse(staff) || !Array.isArray(shifts.data) || !validRosterInputs(inputResponse, month, new Set(staff.data.map((employee) => employee.id)))) throw new Error('Datele lunii sunt incomplete sau invalide. Reîncarcă luna înainte de a salva.')
   const calendar = shifts.meta?.calendar
   if (!validCalendarResponse(calendar, month)) throw new Error('Clasificarea calendarului nu este disponibilă pentru toate zilele acestei luni. Reîncearcă mai târziu.')
-  return { employees: staff.data, occurrences: shifts.data, calendar, inputs: inputResponse.data }
+  const occurrenceIds = new Set(shifts.data.map((occurrence) => occurrence.id))
+  const employeeIds = new Set(staff.data.map((employee) => employee.id))
+  const unrenderableAssignment = lifecycleResponse.data.assignments.find((assignment) => assignment.employee_id !== null &&
+    (!occurrenceIds.has(assignment.occurrence_id) || !employeeIds.has(assignment.employee_id)))
+  if (unrenderableAssignment) throw new Error('Atribuirile registrului nu corespund turelor și angajaților încărcați. Reîncarcă luna înainte de a continua.')
+  return { employees: staff.data, occurrences: shifts.data, calendar, inputs: inputResponse.data, lifecycle: lifecycleResponse.data }
 }
 
 function RosterPlanning() {
@@ -141,6 +152,7 @@ function RosterPlanning() {
   const [occurrences, setOccurrences] = useState<ShiftOccurrence[]>([])
   const [calendar, setCalendar] = useState<CalendarDay[]>([])
   const [rosterInputs, setRosterInputs] = useState<RosterInput[]>([])
+  const [lifecycle, setLifecycle] = useState<MonthlyRoster | null>(null)
   const [loadedMonth, setLoadedMonth] = useState('')
   const [selectedMark, setSelectedMark] = useState<RosterInputMark | null>('PD')
   const [lastEdit, setLastEdit] = useState<{ key: string; previous?: RosterInput } | null>(null)
@@ -161,6 +173,11 @@ function RosterPlanning() {
   const monthLoadGeneration = useRef(0)
   const [editingClosure, setEditingClosure] = useState<number | null>(null)
   const [confirmingDelete, setConfirmingDelete] = useState<number | null>(null)
+  const [lifecycleBusy, setLifecycleBusy] = useState(false)
+  const [resetMonth, setResetMonth] = useState('')
+  const [correction, setCorrection] = useState<{ placeId: string; employeeId: number | null; confirmAvailability: boolean } | null>(null)
+  const [conflictPreview, setConflictPreview] = useState<RosterConflictPreview | null>(null)
+  const [mutationError, setMutationError] = useState('')
   const opener = useRef<HTMLElement | null>(null)
   const dialogRef = useRef<HTMLDivElement>(null)
 
@@ -186,9 +203,9 @@ function RosterPlanning() {
   async function loadRoster(target = month) {
     try {
       const roster = await fetchRoster(target)
-      setEmployees(roster.employees); setOccurrences(roster.occurrences); setCalendar(roster.calendar); setRosterInputs(roster.inputs); setLoadedMonth(target); setLastEdit(null)
+      setEmployees(roster.employees); setOccurrences(roster.occurrences); setCalendar(roster.calendar); setRosterInputs(roster.inputs); setLifecycle(roster.lifecycle); setLoadedMonth(target); setLastEdit(null)
     } catch (error) {
-      setEmployees([]); setOccurrences([]); setCalendar([]); setRosterInputs([]); setLoadedMonth(''); setLoadError(error instanceof Error ? error.message : 'Calendarul nu a putut fi încărcat.'); setLastEdit(null)
+      setEmployees([]); setOccurrences([]); setCalendar([]); setRosterInputs([]); setLifecycle(null); setLoadedMonth(''); setLoadError(error instanceof Error ? error.message : 'Calendarul nu a putut fi încărcat.'); setLastEdit(null)
     } finally { setLoading(false) }
   }
   function refreshRoster(target = month) {
@@ -197,11 +214,13 @@ function RosterPlanning() {
     return loadRoster(target)
   }
   function showMonth(target: string) {
+    setMutationError(''); setDialogError(''); setStatus(''); setDialog(null); setConflictPreview(null)
     if (target === month) { void refreshRoster(target); return }
     monthLoadGeneration.current += 1
     setLoading(true); setLoadError(''); setLoadedMonth(''); setLastEdit(null); setMonth(target)
   }
   function moveMonth(offset: number) {
+    setMutationError(''); setDialogError(''); setStatus(''); setDialog(null); setConflictPreview(null)
     monthLoadGeneration.current += 1
     setLoading(true); setLoadError(''); setLoadedMonth(''); setLastEdit(null)
     setMonth((value) => { const date = new Date(`${value}-01T12:00:00`); date.setMonth(date.getMonth() + offset); return iso(date) })
@@ -210,10 +229,10 @@ function RosterPlanning() {
     let active = true
     void fetchRoster(month).then((roster) => {
       if (!active) return
-      setEmployees(roster.employees); setOccurrences(roster.occurrences); setCalendar(roster.calendar); setRosterInputs(roster.inputs); setLoadedMonth(month); setLoadError(''); setLastEdit(null)
+      setEmployees(roster.employees); setOccurrences(roster.occurrences); setCalendar(roster.calendar); setRosterInputs(roster.inputs); setLifecycle(roster.lifecycle); setLoadedMonth(month); setLoadError(''); setLastEdit(null)
     }).catch((error: unknown) => {
       if (!active) return
-      setEmployees([]); setOccurrences([]); setCalendar([]); setRosterInputs([]); setLoadedMonth(''); setLoadError(error instanceof Error ? error.message : 'Calendarul nu a putut fi încărcat.'); setLastEdit(null)
+      setEmployees([]); setOccurrences([]); setCalendar([]); setRosterInputs([]); setLifecycle(null); setLoadedMonth(''); setLoadError(error instanceof Error ? error.message : 'Calendarul nu a putut fi încărcat.'); setLastEdit(null)
     }).finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [month])
@@ -222,7 +241,7 @@ function RosterPlanning() {
     const focusables = () => [...(dialogRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])') ?? [])]
     focusables()[0]?.focus()
     const trap = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !saving) { setDialog(null); return }
+      if (event.key === 'Escape' && !saving && !lifecycleBusy) { setDialog(null); return }
       if (event.key === 'Tab') {
         const items = focusables(); if (!items.length) return
         if (event.shiftKey && document.activeElement === items[0]) { event.preventDefault(); items.at(-1)?.focus() }
@@ -231,7 +250,7 @@ function RosterPlanning() {
     }
     document.addEventListener('keydown', trap)
     return () => document.removeEventListener('keydown', trap)
-  }, [dialog, saving])
+  }, [dialog, saving, lifecycleBusy])
 
   async function openDialog(name: Exclude<DialogName, null>, button: HTMLElement) {
     opener.current = button; setDialog(name); setDialogError(''); setStatus('')
@@ -291,7 +310,7 @@ function RosterPlanning() {
     const key = `${employeeId}:${date}`
     const previous = rosterInputs.find((entry) => entry.employee_id === employeeId && entry.date === date)
     setLastEdit({ key, previous })
-    setRosterInputs((entries) => entries.filter((entry) => `${entry.employee_id}:${entry.date}` !== key).concat(selectedMark ? [{ employee_id: employeeId, date, mark: selectedMark }] : []))
+    setRosterInputs((entries) => entries.filter((entry) => `${entry.employee_id}:${entry.date}` !== key).concat(activeMark ? [{ employee_id: employeeId, date, mark: activeMark }] : []))
     setStatus('Modificări nesalvate.')
   }
   function undoRosterInput() {
@@ -309,44 +328,137 @@ function RosterPlanning() {
       const saved = await json<RosterInputResponse>(`/api/roster-inputs?month=${saveMonth}`, { method: 'PUT', body: JSON.stringify({ entries: rosterInputs }) })
       if (saveGeneration !== monthLoadGeneration.current || saveMonth !== month) return
       if (!validRosterInputs(saved, saveMonth, new Set(employees.map((employee) => employee.id)))) throw new Error('Răspunsul de salvare este invalid. Reîncarcă luna înainte de a continua.')
-      setRosterInputs(saved.data); setLoadedMonth(saveMonth); setStatus('Marcajele lunii au fost salvate.')
+      setRosterInputs(saved.data); setLoadedMonth(saveMonth); setLifecycle((current) => current?.status === 'draft' ? { ...current, stale: true } : current); setStatus('Marcajele lunii au fost salvate.')
     } catch (error) {
       if (saveGeneration === monthLoadGeneration.current && saveMonth === month) setLoadError(error instanceof Error ? error.message : 'Marcajele lunii nu au putut fi salvate.')
     }
     finally { setSaving(false) }
+  }
+  const cutoffOpen = month >= currentMonth()
+  const canGenerate = Boolean(lifecycle && lifecycle.status !== 'published' && cutoffOpen && !loading && !lifecycleBusy)
+  const canCorrect = Boolean(lifecycle && lifecycle.status !== 'empty' && !lifecycle.stale && cutoffOpen && (lifecycle.status === 'draft' || month === currentMonth()) && !lifecycleBusy)
+  async function generateRoster() {
+    setLifecycleBusy(true); setMutationError(''); setStatus('')
+    try { const generatedMonth = month; await json<{ data: MonthlyRoster }>('/api/rosters/generate', { method: 'POST', body: JSON.stringify({ month: generatedMonth }) }); await refreshRoster(generatedMonth); setResetMonth(''); setStatus('Registrul a fost generat.'); }
+    catch (error) { setMutationError(error instanceof Error ? error.message : 'Registrul nu a putut fi generat.') }
+    finally { setLifecycleBusy(false) }
+  }
+  async function clearGenerated() {
+    setLifecycleBusy(true); setMutationError('')
+    try { const result = await json<{ data: MonthlyRoster }>(`/api/rosters/${month}/clear-generated`, { method: 'POST', body: JSON.stringify({}) }); setLifecycle(result.data); setResetMonth(month); setDialog(null); setStatus('Generarea a fost resetată. Marcajele de planificare și atribuirile protejate au fost păstrate.'); }
+    catch (error) { setMutationError(error instanceof Error ? error.message : 'Generarea nu a putut fi resetată.') }
+    finally { setLifecycleBusy(false) }
+  }
+  function beginCorrection(assignment: MonthlyRoster['assignments'][number]) {
+    setCorrection({ placeId: assignment.place_id, employeeId: assignment.employee_id, confirmAvailability: false }); setMutationError(''); setStatus(''); setConflictPreview(null); setDialog('correct')
+  }
+  const correctionAssignment = lifecycle?.assignments.find((assignment) => assignment.place_id === correction?.placeId)
+  const correctionOccurrence = occurrences.find((occurrence) => occurrence.id === correctionAssignment?.occurrence_id)
+  const correctionMark = correction && correctionOccurrence ? rosterInputs.find((entry) => entry.employee_id === correction.employeeId && entry.date === correctionOccurrence.roster_date && ['C', 'L', 'E'].includes(entry.mark))?.mark : undefined
+  async function saveCorrection(event: React.FormEvent) {
+    event.preventDefault()
+    if (!correction) return
+    setLifecycleBusy(true); setMutationError('')
+    try {
+      const nextMonthDate = new Date(`${month}-01T12:00:00`); nextMonthDate.setMonth(nextMonthDate.getMonth() + 1)
+      const nextMonth = iso(nextMonthDate)
+      const next = await json<{ data: MonthlyRoster }>(`/api/rosters?month=${nextMonth}`)
+      if (next.data.status === 'published') {
+        const preview = await json<{ data: RosterConflictPreview }>(`/api/rosters/${month}/conflicts/preview`, { method: 'POST', body: JSON.stringify({ place_id: correction.placeId, employee_id: correction.employeeId }) })
+        setConflictPreview(preview.data); setDialog('conflict'); return
+      }
+      const result = await json<{ data: MonthlyRoster }>(`/api/rosters/${month}/assignments/${encodeURIComponent(correction.placeId)}`, { method: 'PATCH', body: JSON.stringify({ employee_id: correction.employeeId, ...(correctionMark ? { confirm_availability: correction.confirmAvailability } : {}) }) })
+      setLifecycle(result.data); setDialog(null); setCorrection(null); setStatus('Corectarea manuală a fost salvată.')
+    } catch (error) { setMutationError(error instanceof Error ? error.message : 'Corectarea nu a putut fi salvată.') }
+    finally { setLifecycleBusy(false) }
+  }
+  async function resolveConflict() {
+    if (!conflictPreview) return
+    setLifecycleBusy(true); setMutationError('')
+    try {
+      const result = await json<{ data: { current: MonthlyRoster; following: MonthlyRoster } }>(`/api/rosters/${month}/conflicts/resolve`, { method: 'POST', body: JSON.stringify({ preview_token: conflictPreview.preview_token }) })
+      setLifecycle(result.data.current); setDialog(null); setCorrection(null); setConflictPreview(null); setStatus('Corectarea și modificările lunii următoare au fost salvate împreună.')
+    } catch (error) { setMutationError(error instanceof Error ? error.message : 'Rezolvarea conflictului nu a putut fi salvată.') }
+    finally { setLifecycleBusy(false) }
+  }
+  async function publishRoster() {
+    if (!lifecycle?.vacancies_fingerprint || !lifecycle.warnings_fingerprint) return
+    setLifecycleBusy(true); setMutationError('')
+    try {
+      const result = await json<{ data: MonthlyRoster }>('/api/rosters/publish', { method: 'POST', body: JSON.stringify({ month, confirmed_vacancies_fingerprint: lifecycle.vacancies_fingerprint, confirmed_warnings_fingerprint: lifecycle.warnings_fingerprint }) })
+      setLifecycle(result.data); setDialog(null); setStatus('Registrul a fost publicat.')
+    } catch (error) { setMutationError(error instanceof Error ? error.message : 'Registrul nu a putut fi publicat.') }
+    finally { setLifecycleBusy(false) }
   }
   const days = useMemo(() => Array.from({ length: daysInMonth(month) }, (_, index) => {
     const day = `${month}-${String(index + 1).padStart(2, '0')}`
     const dateMeta = calendar.find((item) => item.date === day)
     return { day, dateMeta, weekday: new Date(`${day}T12:00:00`).getDay() }
   }), [month, calendar])
-  const byCell = (employeeId: number, date: string) => occurrences.filter((item) => item.roster_date === date && item.staffing_requirements.some((requirement) => requirement.places.some((place) => place.assignee?.id === employeeId)))
-  const canSaveInputs = loadedMonth === month && !loading && !loadError && !saving
+  const canSaveInputs = loadedMonth === month && !loading && !loadError && !saving && cutoffOpen && lifecycle?.status !== 'published'
+  const planningState = Boolean(lifecycle && (lifecycle.status === 'empty' || resetMonth === month || (lifecycle.status === 'draft' && !lifecycle.provenance && !lifecycle.source_provenance)))
+  const activeMark = planningState || !selectedMark || ['C', 'L', 'E'].includes(selectedMark) ? selectedMark : null
+  const canClear = Boolean(lifecycle?.status === 'draft' && !planningState && !lifecycle.stale && lifecycle.provenance && 'run_number' in lifecycle.provenance && cutoffOpen && !lifecycleBusy)
   const cellMark = (employeeId: number, date: string) => rosterInputs.find((entry) => entry.employee_id === employeeId && entry.date === date)?.mark
   const rosterEmployees = useMemo(() => employees.filter((employee) => employee.professional_role.code !== 'medic-sef').sort(compareRosterEmployees), [employees])
-
+  const occurrenceById = useMemo(() => new Map(occurrences.map((occurrence) => [occurrence.id, occurrence])), [occurrences])
+  const assignmentsByCell = useMemo(() => {
+    const grouped = new Map<string, { assignment: MonthlyRoster['assignments'][number]; occurrence: ShiftOccurrence }[]>()
+    for (const assignment of lifecycle?.assignments ?? []) {
+      if (assignment.employee_id === null) continue
+      const occurrence = occurrenceById.get(assignment.occurrence_id)
+      if (!occurrence) continue
+      const key = `${assignment.employee_id}:${occurrence.roster_date}`
+      grouped.set(key, [...(grouped.get(key) ?? []), { assignment, occurrence }])
+    }
+    return grouped
+  }, [lifecycle, occurrenceById])
+  const byCell = (employeeId: number, date: string) => assignmentsByCell.get(`${employeeId}:${date}`) ?? []
+  const vacancyGroups = useMemo(() => {
+    const groups = new Map<string, { finding_code: string; explanation: string; count: number }>()
+    for (const vacancy of lifecycle?.vacancies ?? []) {
+      const key = `${vacancy.finding_code}:${vacancy.explanation}`
+      const current = groups.get(key)
+      groups.set(key, current ? { ...current, count: current.count + 1 } : { finding_code: vacancy.finding_code, explanation: vacancy.explanation, count: 1 })
+    }
+    return [...groups.values()]
+  }, [lifecycle?.vacancies])
   return <section className="roster-workspace" aria-labelledby="roster-title">
     <header className="roster-heading"><div><p className="roster-eyebrow">Program lunar</p><h1 id="roster-title">Planificare</h1></div></header>
     <div className="roster-calendar-shell"><div className="roster-toolbar">
-      <div className="roster-monthbar" aria-label="Luna graficului"><button className="roster-nav-button" type="button" aria-label="Luna anterioară" onClick={() => moveMonth(-1)}><ChevronLeft aria-hidden="true" size={18}/></button><h2>{monthTitle(month)}</h2><button className="roster-nav-button" type="button" aria-label="Luna următoare" onClick={() => moveMonth(1)}><ChevronRight aria-hidden="true" size={18}/></button><button className="staff-button staff-button-quiet roster-today" type="button" onClick={() => showMonth(currentMonth())}>Luna curentă</button></div>
+      <div className="roster-monthbar" aria-label="Luna graficului"><button className="roster-nav-button" type="button" aria-label="Luna anterioară" onClick={() => moveMonth(-1)}><ChevronLeft aria-hidden="true" size={18}/></button><h2 data-roster-month={month}>{monthTitle(month)}</h2><button className="roster-nav-button" type="button" aria-label="Luna următoare" onClick={() => moveMonth(1)}><ChevronRight aria-hidden="true" size={18}/></button><button className="staff-button staff-button-quiet roster-today" type="button" onClick={() => showMonth(currentMonth())}>Luna curentă</button></div>
       <div className="roster-tools"><button className="staff-button staff-button-secondary" type="button" onClick={(event) => void openDialog('shifts', event.currentTarget)}><CalendarClock aria-hidden="true" size={16}/>Necesar de personal</button><button className="staff-button staff-button-secondary" type="button" onClick={(event) => void openDialog('closures', event.currentTarget)}><CalendarOff aria-hidden="true" size={16}/>Perioade de închidere</button></div>
+    </div>
+    <div className="roster-month-status" aria-busy={loading || lifecycleBusy}>
+      {loading ? <p role="status">Se încarcă starea registrului…</p> : lifecycle && <>
+        {lifecycle.status === 'published' && <strong>Registru publicat</strong>}
+        {lifecycle.stale && <p className="roster-lifecycle-alert" role="alert">Datele lunii s-au schimbat. Regenerează registrul înainte de publicare sau corectare.</p>}
+        {lifecycle.source_provenance && <span aria-label="Proveniența datelor">Sursă de date · {lifecycle.source_provenance.source}</span>}
+        {!cutoffOpen && <span className="roster-cutoff-note">Termen lunar depășit · Registru doar pentru citire</span>}
+        {lifecycle.provenance && 'run_number' in lifecycle.provenance && <span>{lifecycle.provenance.optimality_proven ? 'Acoperirea maximă a fost confirmată' : 'S-a găsit o variantă validă; acoperirea maximă nu a putut fi confirmată.'}</span>}
+        {lifecycle.provenance && 'run_number' in lifecycle.provenance && !lifecycle.context_complete && <span className="roster-context-warning">Nu au fost disponibile toate datele pentru verificarea lunilor alăturate.</span>}
+        {!planningState && lifecycle.vacancies.length > 0 && <details className="roster-vacancy-summary"><summary>{lifecycle.vacancies.length} locuri neacoperite · Vezi explicațiile</summary><ul className="roster-vacancy-list" aria-label="Explicații pentru locurile neacoperite">{vacancyGroups.map((vacancy) => <li key={`${vacancy.finding_code}:${vacancy.explanation}`}><strong>{vacancy.count} {vacancy.count === 1 ? 'loc' : 'locuri'}</strong><span>{vacancy.explanation}</span></li>)}</ul></details>}
+        {!planningState && lifecycle.findings.hard_violations.length > 0 && <span className="roster-lifecycle-alert" role="alert">Registrul necesită verificări suplimentare.</span>}
+        {!planningState && lifecycle.findings.preferences.length > 0 && <span>{lifecycle.findings.preferences.length} preferințe de tură neîndeplinite</span>}
+        {mutationError && <p className="roster-lifecycle-alert" role="alert">{mutationError}</p>}
+      </>}
     </div>
     <aside className="roster-input-toolbar" aria-label="Instrumente">
       <h2 className="roster-input-heading">Instrumente</h2>
-      <div className="roster-active-tool" aria-live="polite"><span className="roster-active-tool-label">Activ:</span>{selectedMark ? <><RosterMarkBadge mark={selectedMark}/><strong>{inputTools.find((tool) => tool.mark === selectedMark)?.label}</strong></> : <><Eraser aria-hidden="true" size={16}/><strong>Șterge</strong></>}</div>
+      <div className="roster-active-tool" aria-live="polite"><span className="roster-active-tool-label">Activ:</span>{activeMark ? <><RosterMarkBadge mark={activeMark}/><strong>{inputTools.find((tool) => tool.mark === activeMark)?.label}</strong></> : <><Eraser aria-hidden="true" size={16}/><strong>Șterge</strong></>}</div>
       <div className="roster-mark-groups">
-        {inputToolGroups.map(({ id, title, marks }) => <section key={id} className="roster-mark-group" aria-labelledby={`roster-mark-group-${id}`}>
+        {inputToolGroups.filter(({ id }) => id === 'availability' || planningState).map(({ id, title, marks }) => <section key={id} className="roster-mark-group" aria-labelledby={`roster-mark-group-${id}`}>
           <h3 id={`roster-mark-group-${id}`}>{title}</h3>
           <div className="roster-mark-list" role="group" aria-label={title}>
             {marks.map((mark) => {
               const { label } = inputTools.find((tool) => tool.mark === mark)!
-              return <button key={mark} className="roster-mark-tool" type="button" aria-label={`${mark} · ${label}`} aria-pressed={selectedMark === mark} onClick={() => setSelectedMark(mark)}><RosterMarkBadge mark={mark}/><span className="roster-mark-label">{label}</span></button>
+              return <button key={mark} className="roster-mark-tool" type="button" aria-label={`${mark} · ${label}`} aria-pressed={activeMark === mark} onClick={() => setSelectedMark(mark)}><RosterMarkBadge mark={mark}/><span className="roster-mark-label">{label}</span></button>
             })}
           </div>
         </section>)}
       </div>
       <div className="roster-input-actions">
-        <button className="roster-input-secondary" type="button" aria-pressed={selectedMark === null} onClick={() => setSelectedMark(null)}><Eraser aria-hidden="true" size={16}/>Șterge</button>
+        <button className="roster-input-secondary" type="button" aria-pressed={activeMark === null} onClick={() => setSelectedMark(null)}><Eraser aria-hidden="true" size={16}/>Șterge</button>
         <button className="roster-input-secondary" type="button" disabled={!lastEdit || !canSaveInputs} onClick={undoRosterInput}><Undo2 aria-hidden="true" size={16}/>Anulează</button>
       </div>
       <div className="roster-save-area">
@@ -354,15 +466,34 @@ function RosterPlanning() {
         {status && <span className="roster-input-status" role="status">{status}</span>}
       </div>
     </aside>
-    {loading ? <div className="roster-state" role="status">Se încarcă graficul…</div> : loadError ? <div className="roster-state roster-error" role="alert"><p>{loadError}</p><button className="staff-button staff-button-primary" type="button" onClick={() => void refreshRoster()}>Încearcă din nou</button></div> : rosterEmployees.length === 0 ? <div className="roster-state">Nu există angajați în director.</div> : <div className="roster-calendar" onPointerMove={moveToolCursor} onPointerLeave={hideToolCursor}><div className="roster-grid-wrap" tabIndex={0} role="region" aria-label={`Graficul lunar, ${monthTitle(month)}`}><table className="roster-grid" style={{ width: `${220 + days.length * 46}px` }}><colgroup><col className="roster-employee-col"/><col className="roster-day-col" span={days.length}/></colgroup><thead><tr><th scope="col">Personal</th>{days.map(({ day, dateMeta }) => <th key={day} scope="col" data-calendar-class={dateMeta?.classification} className={dateMeta?.classification === 'hospital_closure' ? 'roster-closure' : dateMeta?.is_public_holiday ? 'roster-holiday' : dateMeta?.classification === 'weekend_holiday' || dateMeta?.classification === 'weekend' ? 'roster-weekend' : ''}><strong>{day.slice(-2)}</strong><span className="roster-weekday">{new Date(`${day}T12:00:00`).toLocaleDateString('ro-RO', { weekday: 'short', timeZone: 'Europe/Bucharest' }).replace(/\.$/, '')}</span><span className="roster-day-markers">{dateMeta?.is_public_holiday && <span className="roster-holiday-marker" tabIndex={0} title={`Sărbătoare legală: ${dateMeta.public_holiday_name ?? 'sărbătoare legală'}`} aria-label={`Sărbătoare legală: ${dateMeta.public_holiday_name ?? 'sărbătoare legală'}`}>★</span>}{dateMeta?.classification === 'hospital_closure' && <span className="roster-closure-marker" tabIndex={0} title={closureLabel(dateMeta)} aria-label={closureLabel(dateMeta)}><CalendarX aria-hidden="true" size={14}/></span>}</span></th>)}</tr></thead><tbody>{rosterEmployees.map((employee, employeeIndex) => <Fragment key={employee.id}>{employeeIndex > 0 && rosterRoleGroup(rosterEmployees[employeeIndex - 1].professional_role.code) !== rosterRoleGroup(employee.professional_role.code) && <tr aria-hidden="true" className="roster-role-separator"><td colSpan={days.length + 1}/></tr>}<tr data-roster-employee={employee.id}><th scope="row" title={`${employee.name}, ${employee.professional_role.name}`}><strong>{employee.name}</strong><span>{employee.professional_role.name}</span></th>{days.map(({ day, dateMeta }) => {
+    {loading ? <div className="roster-state" role="status">Se încarcă graficul…</div> : loadError ? <div className="roster-state roster-error" role="alert"><p>{loadError}</p><button className="staff-button staff-button-primary" type="button" onClick={() => void refreshRoster()}>Încearcă din nou</button></div> : rosterEmployees.length === 0 ? <div className="roster-state">Nu există angajați în director.</div> : <div className="roster-calendar" onPointerMove={moveToolCursor} onPointerLeave={hideToolCursor}><div className="roster-grid-wrap" tabIndex={0} role="region" aria-label={`Graficul lunar, ${monthTitle(month)}`}><table className="roster-grid" style={{ width: `${220 + days.length * 46}px` }}><colgroup><col className="roster-employee-col"/><col className="roster-day-col" span={days.length}/></colgroup><thead><tr><th scope="col">Personal</th>{days.map(({ day, dateMeta }) => <th key={day} scope="col" data-calendar-class={dateMeta?.classification} className={dateMeta?.classification === 'hospital_closure' ? 'roster-closure' : dateMeta?.is_public_holiday ? 'roster-holiday' : dateMeta?.classification === 'weekend_holiday' || dateMeta?.classification === 'weekend' ? 'roster-weekend' : ''}><strong>{day.slice(-2)}</strong><span className="roster-weekday">{new Date(`${day}T12:00:00`).toLocaleDateString('ro-RO', { weekday: 'short', timeZone: 'Europe/Bucharest' }).replace(/\.$/, '')}</span><span className="roster-day-markers">{dateMeta?.is_public_holiday && <span className="roster-holiday-marker" tabIndex={0} title={`Sărbătoare legală: ${dateMeta.public_holiday_name ?? 'sărbătoare legală'}`} aria-label={`Sărbătoare legală: ${dateMeta.public_holiday_name ?? 'sărbătoare legală'}`}>★</span>}{dateMeta?.classification === 'hospital_closure' && <span className="roster-closure-marker" tabIndex={0} title={closureLabel(dateMeta)} aria-label={closureLabel(dateMeta)}><CalendarX aria-hidden="true" size={14}/></span>}</span></th>)}</tr></thead><tbody>{rosterEmployees.map((employee, employeeIndex) => <Fragment key={employee.id}>{employeeIndex > 0 && rosterRoleGroup(rosterEmployees[employeeIndex - 1].professional_role.code) !== rosterRoleGroup(employee.professional_role.code) && <tr aria-hidden="true" className="roster-role-separator"><td colSpan={days.length + 1}/></tr>}<tr data-roster-employee={employee.id} data-professional-role={employee.professional_role.code}><th scope="row" title={`${employee.name}, ${employee.professional_role.name}`}><strong>{employee.name}</strong><span>{employee.professional_role.name}</span></th>{days.map(({ day, dateMeta }) => {
       const mark = cellMark(employee.id, day)
-      return <td key={day} data-calendar-class={dateMeta?.classification} className={`roster-input-cell-container ${dateMeta?.classification === 'hospital_closure' ? 'roster-closure' : dateMeta?.is_public_holiday ? 'roster-holiday' : dateMeta?.classification === 'weekend_holiday' || dateMeta?.classification === 'weekend' ? 'roster-weekend' : ''}`}>{byCell(employee.id, day).map((occurrence) => <span className={`roster-shift roster-${occurrence.shift_code}`} key={occurrence.id} title={`${shiftLabels[occurrence.shift_code] ?? occurrence.shift_code}, ${occurrence.starts_local}–${occurrence.ends_local}`}><b>{shiftLabels[occurrence.shift_code] ?? occurrence.shift_code}</b>{occurrence.shift_code.startsWith('weekend_') ? <span className="roster-shift-segments" aria-label="Tura de 12 ore, segment de 8 ore și segment de 4 ore"><i>8h</i><i>4h</i></span> : null}<small>{occurrence.starts_local.slice(0, 5)}–{occurrence.ends_local.slice(0, 5)}</small></span>)}<button className="roster-input-cell" type="button" disabled={!canSaveInputs} aria-label={`${employee.name}, ${dateLabel(day)}: ${mark ?? 'fără marcaj'}`} onClick={() => editRosterInput(employee.id, day)}>{mark ? <RosterMarkBadge mark={mark}/> : null}</button></td>
+      return <td key={day} data-calendar-class={dateMeta?.classification} className={`roster-input-cell-container ${dateMeta?.classification === 'hospital_closure' ? 'roster-closure' : dateMeta?.is_public_holiday ? 'roster-holiday' : dateMeta?.classification === 'weekend_holiday' || dateMeta?.classification === 'weekend' ? 'roster-weekend' : ''}`}>{byCell(employee.id, day).map(({ assignment, occurrence }) => {
+        const shiftLabel = shiftLabels[occurrence.shift_code] ?? occurrence.shift_code
+        const content = occurrence.shift_code.startsWith('weekend_')
+          ? <span className="roster-shift-segments" aria-hidden="true"><i>8</i><i>4</i></span>
+          : <b aria-hidden="true">8</b>
+        const className = `roster-shift roster-${occurrence.shift_code}`
+        const title = `${shiftLabel}, ${occurrence.starts_local}–${occurrence.ends_local}`
+        return assignment && canCorrect
+          ? <button className={className} type="button" key={occurrence.id} title={title} aria-label={`Corectează atribuirea ${shiftLabel} pentru ${employee.name}, ${dateLabel(day)}`} onClick={() => void beginCorrection(assignment)}>{content}</button>
+          : <span className={className} key={occurrence.id} title={title} aria-label={`${shiftLabel}, ${dateLabel(day)}, ${occurrence.starts_local}–${occurrence.ends_local}`}>{content}</span>
+      })}<button className="roster-input-cell" type="button" disabled={!canSaveInputs} aria-label={`${employee.name}, ${dateLabel(day)}: ${mark ?? 'fără marcaj'}`} onClick={() => editRosterInput(employee.id, day)}>{mark ? <RosterMarkBadge mark={mark}/> : null}</button></td>
     })}</tr></Fragment>)}</tbody></table></div></div>}
-    {employees.length > 0 && !loading && !loadError && <span ref={toolCursorRef} aria-hidden="true" className="roster-tool-cursor" style={{ visibility: 'hidden' }}><MousePointer2 className="roster-tool-cursor-pointer" size={16}/>{selectedMark ? <RosterMarkBadge mark={selectedMark}/> : <span className="roster-tool-cursor-eraser"><Eraser aria-hidden="true" size={16}/></span>}</span>}
+    {occurrences.length > 0 && !loading && !loadError && <div className="roster-shift-legend" aria-label="Legendă ture"><div className="roster-shift-legend-group"><strong>Zile lucrătoare</strong><span><i className="roster-legend-mark roster-legend-day">8</i>Tură de zi</span><span><i className="roster-legend-mark roster-legend-afternoon">8</i>Tură de după-amiază</span><span><i className="roster-legend-mark roster-legend-night">8</i>Tură de noapte</span></div><div className="roster-shift-legend-group"><strong>Weekend și sărbători legale</strong><span><i className="roster-legend-mark roster-legend-weekend-day"><b>8</b><b>4</b></i>Tură de zi</span><span><i className="roster-legend-mark roster-legend-weekend-night"><b>8</b><b>4</b></i>Tură de noapte</span></div><p>Marcajele duble reprezintă 12 ore: 8 + 4.</p></div>}
+    {employees.length > 0 && !loading && !loadError && <span ref={toolCursorRef} aria-hidden="true" className="roster-tool-cursor" style={{ visibility: 'hidden' }}><MousePointer2 className="roster-tool-cursor-pointer" size={16}/>{activeMark ? <RosterMarkBadge mark={activeMark}/> : <span className="roster-tool-cursor-eraser"><Eraser aria-hidden="true" size={16}/></span>}</span>}
     </div>
-    {dialog && <div className="staff-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) setDialog(null) }}><div ref={dialogRef} className="staff-dialog roster-dialog" role="dialog" aria-modal="true" aria-label={dialog === 'shifts' ? 'Necesar de personal' : 'Perioade de închidere'}><header className="staff-dialog-header"><div><h2>{dialog === 'shifts' ? 'Necesar de personal' : 'Perioade de închidere'}</h2><p className="staff-muted">{dialog === 'shifts' ? 'Tipurile și orele turelor sunt fixe.' : 'Datele de început și sfârșit sunt incluse.'}</p></div><button className="staff-close" type="button" aria-label="Închide" onClick={() => setDialog(null)}>×</button></header>
+    {!loading && !loadError && lifecycle && <div className="roster-action-row">
+      {planningState && <button className="staff-button staff-button-primary" type="button" disabled={!canGenerate} onClick={() => void generateRoster()}>{lifecycleBusy ? 'Se generează…' : 'Generează grafic'}</button>}
+      {!planningState && lifecycle.status === 'draft' && <>
+        <button className="staff-button staff-button-primary" type="button" disabled={!canGenerate} onClick={() => void generateRoster()}>{lifecycleBusy ? 'Se generează…' : 'Regenerează'}</button>
+        <button className="staff-button staff-button-secondary" type="button" disabled={!canClear} onClick={() => { setStatus(''); setDialog('clear') }}>Resetează</button>
+        {!lifecycle.stale && <button className="staff-button staff-button-secondary" type="button" onClick={() => setDialog('publish')}>Publică graficul</button>}
+      </>}
+    </div>}
+    {dialog && <div className="staff-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving && !lifecycleBusy) setDialog(null) }}><div ref={dialogRef} className="staff-dialog roster-dialog" role="dialog" aria-modal="true" aria-label={dialog === 'shifts' ? 'Necesar de personal' : dialog === 'closures' ? 'Perioade de închidere' : dialog === 'clear' ? 'Resetează generarea?' : dialog === 'correct' ? 'Corectare manuală' : dialog === 'conflict' ? 'Rezolvare conflict lunar' : 'Confirmă publicarea'}><header className="staff-dialog-header"><div><h2>{dialog === 'shifts' ? 'Necesar de personal' : dialog === 'closures' ? 'Perioade de închidere' : dialog === 'clear' ? 'Resetezi generarea?' : dialog === 'correct' ? 'Corectează atribuirea' : dialog === 'conflict' ? 'Rezolvare conflict lunar' : 'Confirmi publicarea registrului?'}</h2><p className="staff-muted">{dialog === 'clear' ? `Atribuirile generate pentru ${monthTitle(month)} vor fi eliminate.` : dialog === 'conflict' ? `Modificările pentru ${monthTitle(month)} și luna următoare vor fi validate și salvate împreună.` : dialog === 'publish' ? 'Verifică registrul și confirmă publicarea pentru luna selectată.' : dialog === 'shifts' ? 'Tipurile și orele turelor sunt fixe.' : dialog === 'closures' ? 'Datele de început și sfârșit sunt incluse.' : ''}</p></div><button className="staff-close" type="button" aria-label="Închide" onClick={() => setDialog(null)}>×</button></header>
       {dialogError && <p className="roster-dialog-alert" role="alert">{dialogError}</p>}{status && <p className="roster-dialog-status" role="status">{status}</p>}
-      {dialog === 'shifts' ? <form onSubmit={saveDefinitions}><div className="roster-dialog-body">{definitions.map((definition) => <fieldset className="roster-definition" key={definition.code}><legend>{definition.name || shiftLabels[definition.code] || definition.code} · {definition.starts_local.slice(0, 5)}–{definition.ends_local.slice(0, 5)}</legend>{roles.map((role) => { const requirement = definition.requirements.find((item) => item.role_code === role.code); if (!requirement) return null; const label = requirement.role_name; return <div className="roster-requirement" key={role.code}><label>{label}<input aria-label={`${definition.code}: ${label}`} type="number" min="0" max={['asistenta-sefa', 'registrator'].includes(role.code) ? 1 : undefined} value={requirement.required_count} onChange={(event) => setDefinitions((current) => current.map((item) => item.code !== definition.code ? item : { ...item, requirements: item.requirements.map((entry) => entry.role_code === role.code ? { ...entry, required_count: Number(event.target.value) } : entry) }))}/></label></div> })}</fieldset>)}</div><footer className="staff-dialog-footer"><button className="staff-button staff-button-primary" type="submit" disabled={saving || definitions.length !== 5}>{saving ? 'Se salvează…' : 'Salvează configurația'}</button></footer></form> : <><form className="roster-dialog-body" onSubmit={saveClosure}><label>Data de început<span className="roster-date-field"><input aria-label="Data de început" type="text" inputMode="numeric" placeholder="dd/mm/yyyy" required value={closureText.start_date} onChange={(event) => { setClosureText({ ...closureText, start_date: formatClosureInput(event.target.value) }); setClosureForm({ ...closureForm, start_date: closureDateIso(formatClosureInput(event.target.value)) }) }}/><button className="roster-date-picker-button" type="button" aria-label="Alege data de început din calendar" onClick={() => startPickerRef.current?.showPicker()}><CalendarDays aria-hidden="true" size={18}/></button><input ref={startPickerRef} className="roster-native-date-picker" type="date" aria-label="Calendar pentru data de început" value={closureForm.start_date} onChange={(event) => { setClosureForm({ ...closureForm, start_date: event.target.value }); setClosureText({ ...closureText, start_date: event.target.value ? closureDateLabel(event.target.value) : '' }) }}/></span></label><label>Data de sfârșit<span className="roster-date-field"><input aria-label="Data de sfârșit" type="text" inputMode="numeric" placeholder="dd/mm/yyyy" required value={closureText.end_date} onChange={(event) => { setClosureText({ ...closureText, end_date: formatClosureInput(event.target.value) }); setClosureForm({ ...closureForm, end_date: closureDateIso(formatClosureInput(event.target.value)) }) }}/><button className="roster-date-picker-button" type="button" aria-label="Alege data de sfârșit din calendar" onClick={() => endPickerRef.current?.showPicker()}><CalendarDays aria-hidden="true" size={18}/></button><input ref={endPickerRef} className="roster-native-date-picker" type="date" aria-label="Calendar pentru data de sfârșit" min={closureForm.start_date} value={closureForm.end_date} onChange={(event) => { setClosureForm({ ...closureForm, end_date: event.target.value }); setClosureText({ ...closureText, end_date: event.target.value ? closureDateLabel(event.target.value) : '' }) }}/></span></label><button className="staff-button staff-button-primary" type="submit" disabled={saving}>{editingClosure ? 'Salvează modificările' : 'Adaugă perioada'}</button></form><ul className="roster-closure-list">{closures.map((period) => <li key={period.id}><span>{closureDateLabel(period.start_date)} – {closureDateLabel(period.end_date)}</span><button className="staff-button staff-button-quiet" type="button" onClick={() => { setEditingClosure(period.id); setClosureForm({ start_date: period.start_date, end_date: period.end_date }); setClosureText({ start_date: closureDateLabel(period.start_date), end_date: closureDateLabel(period.end_date) }) }}>Editează</button>{confirmingDelete === period.id ? <><span role="alert">Elimini această perioadă?</span><button className="staff-button staff-button-quiet" type="button" onClick={() => setConfirmingDelete(null)}>Păstrează</button><button className="staff-button staff-button-quiet" type="button" disabled={saving} onClick={() => void removeClosure(period.id)}>Confirmă eliminarea</button></> : <button className="staff-button staff-button-quiet" type="button" disabled={saving} onClick={() => setConfirmingDelete(period.id)}>Elimină</button>}</li>)}</ul></>}
+      {dialog === 'shifts' ? <form onSubmit={saveDefinitions}><div className="roster-dialog-body">{definitions.map((definition) => <fieldset className="roster-definition" key={definition.code}><legend>{definition.name || shiftLabels[definition.code] || definition.code} · {definition.starts_local.slice(0, 5)}–{definition.ends_local.slice(0, 5)}</legend>{roles.map((role) => { const requirement = definition.requirements.find((item) => item.role_code === role.code); if (!requirement) return null; const label = requirement.role_name; return <div className="roster-requirement" key={role.code}><label>{label}<input aria-label={`${definition.code}: ${label}`} type="number" min="0" max={['asistenta-sefa', 'registrator'].includes(role.code) ? 1 : undefined} value={requirement.required_count} onChange={(event) => setDefinitions((current) => current.map((item) => item.code !== definition.code ? item : { ...item, requirements: item.requirements.map((entry) => entry.role_code === role.code ? { ...entry, required_count: Number(event.target.value) } : entry) }))}/></label></div> })}</fieldset>)}</div><footer className="staff-dialog-footer"><button className="staff-button staff-button-primary" type="submit" disabled={saving || definitions.length !== 5}>{saving ? 'Se salvează…' : 'Salvează configurația'}</button></footer></form> : dialog === 'closures' ? <><form className="roster-dialog-body" onSubmit={saveClosure}><label>Data de început<span className="roster-date-field"><input aria-label="Data de început" type="text" inputMode="numeric" placeholder="dd/mm/yyyy" required value={closureText.start_date} onChange={(event) => { setClosureText({ ...closureText, start_date: formatClosureInput(event.target.value) }); setClosureForm({ ...closureForm, start_date: closureDateIso(formatClosureInput(event.target.value)) }) }}/><button className="roster-date-picker-button" type="button" aria-label="Alege data de început din calendar" onClick={() => startPickerRef.current?.showPicker()}><CalendarDays aria-hidden="true" size={18}/></button><input ref={startPickerRef} className="roster-native-date-picker" type="date" aria-label="Calendar pentru data de început" value={closureForm.start_date} onChange={(event) => { setClosureForm({ ...closureForm, start_date: event.target.value }); setClosureText({ ...closureText, start_date: event.target.value ? closureDateLabel(event.target.value) : '' }) }}/></span></label><label>Data de sfârșit<span className="roster-date-field"><input aria-label="Data de sfârșit" type="text" inputMode="numeric" placeholder="dd/mm/yyyy" required value={closureText.end_date} onChange={(event) => { setClosureText({ ...closureText, end_date: formatClosureInput(event.target.value) }); setClosureForm({ ...closureForm, end_date: closureDateIso(formatClosureInput(event.target.value)) }) }}/><button className="roster-date-picker-button" type="button" aria-label="Alege data de sfârșit din calendar" onClick={() => endPickerRef.current?.showPicker()}><CalendarDays aria-hidden="true" size={18}/></button><input ref={endPickerRef} className="roster-native-date-picker" type="date" aria-label="Calendar pentru data de sfârșit" min={closureForm.start_date} value={closureForm.end_date} onChange={(event) => { setClosureForm({ ...closureForm, end_date: event.target.value }); setClosureText({ ...closureText, end_date: event.target.value ? closureDateLabel(event.target.value) : '' }) }}/></span></label><button className="staff-button staff-button-primary" type="submit" disabled={saving}>{editingClosure ? 'Salvează modificările' : 'Adaugă perioada'}</button></form><ul className="roster-closure-list">{closures.map((period) => <li key={period.id}><span>{closureDateLabel(period.start_date)} – {closureDateLabel(period.end_date)}</span><button className="staff-button staff-button-quiet" type="button" onClick={() => { setEditingClosure(period.id); setClosureForm({ start_date: period.start_date, end_date: period.end_date }); setClosureText({ start_date: closureDateLabel(period.start_date), end_date: closureDateLabel(period.end_date) }) }}>Editează</button>{confirmingDelete === period.id ? <><span role="alert">Elimini această perioadă?</span><button className="staff-button staff-button-quiet" type="button" onClick={() => setConfirmingDelete(null)}>Păstrează</button><button className="staff-button staff-button-quiet" type="button" disabled={saving} onClick={() => void removeClosure(period.id)}>Confirmă eliminarea</button></> : <button className="staff-button staff-button-quiet" type="button" disabled={saving} onClick={() => setConfirmingDelete(period.id)}>Elimină</button>}</li>)}</ul></> : dialog === 'clear' ? <div className="roster-confirm-body"><p>Marcajele de planificare, atribuirile protejate și necesarul de personal vor fi păstrate.</p><div className="staff-dialog-footer"><button className="staff-button staff-button-quiet" type="button" onClick={() => setDialog(null)}>Păstrează registrul</button><button className="staff-button staff-button-primary" type="button" disabled={lifecycleBusy} onClick={() => void clearGenerated()}>{lifecycleBusy ? 'Se resetează…' : 'Confirmă resetarea'}</button></div></div> : dialog === 'correct' ? <form className="roster-dialog-body" onSubmit={saveCorrection}><label>Angajat<select aria-label="Angajat" value={correction?.employeeId ?? ''} onChange={(event) => setCorrection((value) => value ? { ...value, employeeId: event.target.value ? Number(event.target.value) : null, confirmAvailability: false } : value)}><option value="">Loc neacoperit</option>{employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name} · {employee.professional_role.name}</option>)}</select></label>{correctionMark ? <label className="roster-availability-confirm"><input type="checkbox" checked={correction?.confirmAvailability ?? false} onChange={(event) => setCorrection((value) => value ? { ...value, confirmAvailability: event.target.checked } : value)}/>Confirm că angajatul este disponibil și înlocuiesc marcajul {correctionMark}.</label> : null}<div className="staff-dialog-footer"><button className="staff-button staff-button-quiet" type="button" onClick={() => setDialog(null)}>Anulează</button><button className="staff-button staff-button-primary" type="submit" disabled={lifecycleBusy || Boolean(correctionMark && !correction?.confirmAvailability)}>{lifecycleBusy ? 'Se validează…' : 'Salvează corectarea'}</button></div></form> : dialog === 'conflict' && conflictPreview ? <div className="roster-confirm-body"><p>Rezolvarea va actualiza luna selectată și registrul publicat pentru {monthTitle(conflictPreview.following_month)} într-o singură operație.</p><p>{conflictPreview.following_assignment_changes.length} atribuiri propuse pentru luna următoare.</p><ul>{conflictPreview.following_assignment_changes.map((change) => <li key={change.place_id}>{change.place_id}: {change.employee_id ? employees.find((employee) => employee.id === change.employee_id)?.name ?? `Angajat #${change.employee_id}` : 'Loc neacoperit'}</li>)}</ul><div className="staff-dialog-footer"><button className="staff-button staff-button-quiet" type="button" onClick={() => { setDialog('correct'); setConflictPreview(null) }}>Înapoi la corectare</button><button className="staff-button staff-button-primary" type="button" disabled={lifecycleBusy} onClick={() => void resolveConflict()}>{lifecycleBusy ? 'Se salvează…' : 'Confirmă rezolvarea'}</button></div></div> : <div className="roster-confirm-body"><p>{lifecycle?.vacancies.length ? 'Registrul conține locuri neacoperite. Confirmarea publică registrul cu aceste lipsuri afișate.' : 'Publicarea blochează planificarea pentru acest registru.'}</p>{lifecycle?.vacancies.length ? <ul className="roster-vacancy-list">{vacancyGroups.map((vacancy) => <li key={`${vacancy.finding_code}:${vacancy.explanation}`}><strong>{vacancy.count} {vacancy.count === 1 ? 'loc' : 'locuri'}</strong><span>{vacancy.explanation}</span></li>)}</ul> : null}{lifecycle?.findings.warnings.length ? <section className="roster-publication-warnings" aria-labelledby="roster-warning-title"><h3 id="roster-warning-title">Avertismente pentru publicare</h3><ul>{lifecycle.findings.warnings.map((warning, index) => { const occurrence = occurrences.find((item) => item.id === warning.occurrence_id); const employee = employees.find((item) => item.id === warning.employee_id); return <li key={`${warning.code}:${warning.occurrence_id}:${warning.employee_id}:${index}`}><strong>{employee?.name ?? 'Angajat'}</strong><span>{occurrence ? dateLabel(occurrence.roster_date) : 'Data turei indisponibilă'} · {warningLabels[warning.code]?.(warning.details) ?? 'Abatere de planificare permisă prin corectare manuală.'}</span></li> })}</ul><p>Confirm că am verificat avertismentele și public registrul în această formă.</p></section> : null}<div className="staff-dialog-footer"><button className="staff-button staff-button-quiet" type="button" onClick={() => setDialog(null)}>Revino la registru</button><button className="staff-button staff-button-primary" type="button" disabled={lifecycleBusy} onClick={() => void publishRoster()}>{lifecycleBusy ? 'Se publică…' : lifecycle?.vacancies.length ? 'Confirmă publicarea cu lipsuri' : 'Confirmă publicarea'}</button></div></div>}
     </div></div>}
   </section>
 }

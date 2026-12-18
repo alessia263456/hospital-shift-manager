@@ -38,15 +38,15 @@ class RosterLifecycleController extends Controller
     {
         $this->authorizeHeadNurse($request);
         $month = $this->validateMonth($month);
-        if (array_diff(array_keys($request->all()), ['employee_id', 'reason']) !== []) {
-            throw ValidationException::withMessages(['request' => ['Sunt permise doar angajatul și motivul corectării.']]);
+        if (array_diff(array_keys($request->all()), ['employee_id', 'confirm_availability']) !== []) {
+            throw ValidationException::withMessages(['request' => ['Sunt permise doar angajatul propus și confirmarea disponibilității.']]);
         }
         $data = $request->validate([
             'employee_id' => ['present', 'nullable', 'integer', 'exists:employees,id'],
-            'reason' => ['required', 'string', 'min:1', 'max:1000'],
+            'confirm_availability' => ['sometimes', 'boolean'],
         ]);
 
-        return response()->json(['data' => $rosters->correct($month, $place, $data['employee_id'], $request->user(), $data['reason'] ?? null)]);
+        return response()->json(['data' => $rosters->correct($month, $place, $data['employee_id'], $request->user(), (bool) ($data['confirm_availability'] ?? false))]);
     }
 
     public function clearGenerated(Request $request, string $month, RosterLifecycleService $rosters): JsonResponse
@@ -66,9 +66,10 @@ class RosterLifecycleController extends Controller
         $data = $request->validate([
             'month' => ['required', 'date_format:Y-m'],
             'confirmed_vacancies_fingerprint' => ['required', 'string', 'size:64'],
+            'confirmed_warnings_fingerprint' => ['required', 'string', 'size:64'],
         ]);
 
-        return response()->json(['data' => $rosters->publish($data['month'], $data['confirmed_vacancies_fingerprint'])]);
+        return response()->json(['data' => $rosters->publish($data['month'], $data['confirmed_vacancies_fingerprint'], $data['confirmed_warnings_fingerprint'], $request->user())]);
     }
 
     public function previewConflict(Request $request, string $month, RosterLifecycleService $rosters): JsonResponse

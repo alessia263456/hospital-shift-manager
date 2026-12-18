@@ -215,6 +215,7 @@ class WholeRosterValidatorTest extends TestCase
                 'configured_duration_hours' => $hours, 'day_class' => $dayClass, 'shift_period' => $period, 'is_night' => true,
             ]);
             $snapshot = Fixtures::snapshot([], [$occurrence], $this->calendarForMonths([substr($date, 0, 7), substr($nextDate, 0, 7)]));
+            $snapshot['target_month'] = substr($date, 0, 7);
             $result = (new WholeRosterValidator)->validate($snapshot);
             $capFindings = array_values(array_filter($result->hardViolations, fn ($finding): bool => $finding->code === 'hours.monthly_cap'));
             $this->assertNotEmpty($capFindings);
@@ -455,13 +456,100 @@ class WholeRosterValidatorTest extends TestCase
         $occurrences[] = $next;
         $result = (new WholeRosterValidator)->validate(Fixtures::snapshot([Fixtures::employee()], $occurrences));
 
-        $this->assertContains('rest.consecutive_workdays', $this->codes($result->hardViolations));
+        $this->assertContains('rest.after_five_days', $this->codes($result->warnings));
+        $this->assertSame([], $this->codes($result->hardViolations));
 
         $next['starts_at'] = '2027-01-10T15:00:00+02:00';
         $next['ends_at'] = '2027-01-10T23:00:00+02:00';
         $occurrences[array_key_last($occurrences)] = $next;
         $exact = (new WholeRosterValidator)->validate(Fixtures::snapshot([Fixtures::employee()], $occurrences));
-        $this->assertNotContains('rest.consecutive_workdays', $this->codes($exact->hardViolations));
+        $this->assertNotContains('rest.after_five_days', $this->codes($exact->warnings));
+    }
+
+    public function test_seventh_day_does_not_invent_a_new_48_hour_rest_rule_after_day_six(): void
+    {
+        $occurrences = [];
+        for ($day = 4; $day <= 9; $day++) {
+            $date = sprintf('2027-01-%02d', $day);
+            $occurrence = Fixtures::occurrence(['occurrence_id' => 'streak-'.$day, 'roster_date' => $date, 'starts_at' => $date.'T07:00:00+02:00', 'ends_at' => $date.'T15:00:00+02:00', 'scheduled_start_local' => $date.'T07:00:00', 'scheduled_end_local' => $date.'T15:00:00']);
+            $occurrence['staffing_places'][0]['place_id'] = 'streak-place-'.$day;
+            $occurrences[] = $occurrence;
+        }
+        $date = '2027-01-10';
+        $seventh = Fixtures::occurrence(['occurrence_id' => 'seventh', 'roster_date' => $date, 'starts_at' => $date.'T07:00:00+02:00', 'ends_at' => $date.'T19:00:00+02:00', 'scheduled_start_local' => $date.'T07:00:00', 'scheduled_end_local' => $date.'T19:00:00', 'configured_duration_hours' => 12, 'day_class' => 'weekend_holiday']);
+        $seventh['staffing_places'][0]['place_id'] = 'seventh-place';
+        $occurrences[] = $seventh;
+
+        $result = (new WholeRosterValidator)->validate(Fixtures::snapshot([Fixtures::employee()], $occurrences));
+        $restAfterFifth = array_values(array_filter($result->warnings, fn ($finding): bool => $finding->code === 'rest.after_five_days'));
+
+        $this->assertCount(1, $restAfterFifth);
+        $this->assertSame('streak-9', $restAfterFifth[0]->occurrenceId);
+        $this->assertSame([], $this->codes($result->hardViolations));
+    }
+
+    public function test_weekly_cap_is_a_manual_warning_while_monthly_cap_remains_blocking(): void
+    {
+        $weekly = [];
+        foreach (range(4, 10) as $day) {
+            $date = sprintf('2027-01-%02d', $day);
+            $occurrence = Fixtures::occurrence(['occurrence_id' => 'weekly-'.$day, 'roster_date' => $date, 'starts_at' => $date.'T07:00:00+02:00', 'ends_at' => $date.'T15:00:00+02:00', 'scheduled_start_local' => $date.'T07:00:00', 'scheduled_end_local' => $date.'T15:00:00']);
+            $occurrence['staffing_places'][0]['place_id'] = 'weekly-place-'.$day;
+            $weekly[] = $occurrence;
+        }
+        $result = (new WholeRosterValidator)->validate(Fixtures::snapshot([Fixtures::employee()], $weekly));
+
+        $this->assertContains('hours.weekly_cap', $this->codes($result->warnings));
+        $this->assertNotContains('hours.weekly_cap', $this->codes($result->hardViolations));
+        $this->assertTrue($result->isValid());
+
+        $monthly = [];
+        foreach (range(1, 22) as $day) {
+            $date = sprintf('2027-01-%02d', $day);
+            $occurrence = Fixtures::occurrence(['occurrence_id' => 'monthly-'.$day, 'roster_date' => $date, 'starts_at' => $date.'T07:00:00+02:00', 'ends_at' => $date.'T15:00:00+02:00', 'scheduled_start_local' => $date.'T07:00:00', 'scheduled_end_local' => $date.'T15:00:00']);
+            $occurrence['staffing_places'][0]['place_id'] = 'monthly-place-'.$day;
+            $monthly[] = $occurrence;
+        }
+        $monthlyResult = (new WholeRosterValidator)->validate(Fixtures::snapshot([Fixtures::employee()], $monthly));
+        $this->assertContains('hours.monthly_cap', $this->codes($monthlyResult->hardViolations));
+    }
+
+    #[DataProvider('historicalMonthTransitions')]
+    public function test_historical_only_violations_do_not_make_a_later_month_invalid(string $targetMonth, string $historyStart): void
+    {
+        $snapshot = Fixtures::snapshot();
+        $snapshot['target_month'] = $targetMonth;
+        $snapshot['occurrences'] = [];
+        $snapshot['boundary_context']['before']['assignments'] = [];
+        $firstDate = new \DateTimeImmutable($historyStart, new \DateTimeZone('Europe/Bucharest'));
+        for ($offset = 0; $offset < 7; $offset++) {
+            $localStart = $firstDate->modify("+{$offset} days");
+            $localEnd = $localStart->modify('+8 hours');
+            $date = $localStart->format('Y-m-d');
+            $snapshot['boundary_context']['before']['assignments'][] = [
+                'employee_id' => 1, 'occurrence_id' => 'historical-'.$offset, 'roster_date' => $date,
+                'starts_at' => $localStart->format(DATE_ATOM), 'ends_at' => $localEnd->format(DATE_ATOM),
+                'scheduled_start_local' => $localStart->format('Y-m-d\\TH:i:s'), 'scheduled_end_local' => $localEnd->format('Y-m-d\\TH:i:s'),
+                'configured_duration_hours' => 8, 'is_night' => false,
+            ];
+        }
+
+        $result = (new WholeRosterValidator)->validate($snapshot);
+
+        $this->assertTrue($result->isValid());
+        $this->assertSame([], $result->warnings);
+        $this->assertSame([], $result->hardViolations);
+    }
+
+    public static function historicalMonthTransitions(): array
+    {
+        return [
+            'year boundary' => ['2026-01', '2025-12-25'],
+            'February boundary' => ['2027-02', '2027-01-25'],
+            'leap February boundary' => ['2028-03', '2028-02-23'],
+            'spring daylight-saving transition' => ['2027-04', '2027-03-25'],
+            'autumn daylight-saving transition' => ['2027-11', '2027-10-25'],
+        ];
     }
 
     public function test_four_consecutive_nights_and_six_monthly_nights_exceed_separate_limits(): void
@@ -506,7 +594,7 @@ class WholeRosterValidatorTest extends TestCase
         $extra['staffing_places'][0]['place_id'] = 'week-place-7';
         $weekly[] = $extra;
         $weeklyResult = (new WholeRosterValidator)->validate(Fixtures::snapshot([Fixtures::employee()], $weekly));
-        $this->assertContains('hours.weekly_cap', $this->codes($weeklyResult->hardViolations));
+        $this->assertContains('hours.weekly_cap', $this->codes($weeklyResult->warnings));
 
         $monthly = [];
         foreach (range(1, 21) as $index) {
@@ -574,7 +662,7 @@ class WholeRosterValidatorTest extends TestCase
 
         $result = (new WholeRosterValidator)->validate($snapshot);
 
-        $this->assertContains('hours.weekly_cap', $this->codes($result->hardViolations));
+        $this->assertContains('hours.weekly_cap', $this->codes($result->warnings));
     }
 
     public function test_configured_hours_split_at_local_monday_midnight(): void
@@ -592,9 +680,9 @@ class WholeRosterValidatorTest extends TestCase
         }
 
         $result = (new WholeRosterValidator)->validate(Fixtures::snapshot([Fixtures::employee()], $occurrences));
-        $weekly = array_values(array_filter($result->hardViolations, fn ($finding): bool => $finding->code === 'hours.weekly_cap'));
+        $weekly = array_values(array_filter($result->warnings, fn ($finding): bool => $finding->code === 'hours.weekly_cap'));
 
-        $this->assertCount(1, $weekly);
+        $this->assertCount(7, $weekly);
         $this->assertSame('2027-01', $weekly[0]->details['week']);
         $this->assertEquals(49.0, $weekly[0]->details['hours']);
     }
@@ -645,7 +733,7 @@ class WholeRosterValidatorTest extends TestCase
 
         $result = (new WholeRosterValidator)->validate($snapshot);
 
-        $this->assertContains('rest.consecutive_workdays', $this->codes($result->hardViolations));
+        $this->assertContains('rest.after_five_days', $this->codes($result->warnings));
     }
 
     public function test_calendar_holiday_is_excluded_from_monthly_workday_cap(): void

@@ -19,6 +19,7 @@ final class WholeRosterValidator
     public function validate(array $snapshot): RosterValidationResult
     {
         $hard = [];
+        $warnings = [];
         $shortages = [];
         $preferences = [];
         $contextFindings = [];
@@ -116,12 +117,13 @@ final class WholeRosterValidator
             }
         }
 
-        $this->validateAssignmentConflicts($assignments, $hard);
+        $this->validateAssignmentConflicts($assignments, $hard, $warnings);
         $this->validateNightLimits($assignments, $snapshot['target_month'] ?? '', $hard);
-        $this->validateHourCaps($assignments, $calendar, $hard);
+        $this->validateHourCaps($assignments, $calendar, $snapshot['target_month'] ?? '', $hard, $warnings);
 
         return new RosterValidationResult(
             $this->ordered($hard),
+            $this->ordered($warnings),
             $this->ordered($shortages),
             $this->ordered($preferences),
             $boundaryComplete,
@@ -295,7 +297,7 @@ final class WholeRosterValidator
             'roster_date' => $occurrence['roster_date'], 'starts_at' => $occurrence['starts_at'], 'ends_at' => $occurrence['ends_at'],
             'configured_duration_hours' => (int) $occurrence['configured_duration_hours'], 'is_night' => (bool) $occurrence['is_night'],
             'scheduled_start_local' => $occurrence['scheduled_start_local'], 'scheduled_end_local' => $occurrence['scheduled_end_local'],
-            'place_id' => $place['place_id'], 'boundary' => false,
+            'place_id' => $place['place_id'], 'boundary' => false, 'is_target' => true,
         ];
     }
 
@@ -303,10 +305,10 @@ final class WholeRosterValidator
     {
         return $assignment + ['employee_id' => $employeeId, 'occurrence_id' => $assignment['occurrence_id'] ?? null,
             'configured_duration_hours' => (int) ($assignment['configured_duration_hours'] ?? 8), 'is_night' => (bool) ($assignment['is_night'] ?? false),
-            'place_id' => $assignment['place_id'] ?? null, 'boundary' => true];
+            'place_id' => $assignment['place_id'] ?? null, 'boundary' => true, 'is_target' => false];
     }
 
-    private function validateAssignmentConflicts(array $assignments, array &$hard): void
+    private function validateAssignmentConflicts(array $assignments, array &$hard, array &$warnings): void
     {
         $byEmployee = [];
         foreach ($assignments as $assignment) {
@@ -314,50 +316,102 @@ final class WholeRosterValidator
         }
         foreach ($byEmployee as $employeeId => $employeeAssignments) {
             usort($employeeAssignments, fn (array $a, array $b): int => (new DateTimeImmutable($a['starts_at']))->getTimestamp() <=> (new DateTimeImmutable($b['starts_at']))->getTimestamp());
-            $seenDates = [];
+            $byDate = [];
+            foreach ($employeeAssignments as $assignment) {
+                $byDate[(string) $assignment['roster_date']][] = $assignment;
+            }
+            foreach ($byDate as $sameDateAssignments) {
+                if (count($sameDateAssignments) < 2) {
+                    continue;
+                }
+                foreach ($sameDateAssignments as $assignment) {
+                    if ($assignment['is_target'] ?? false) {
+                        $hard[] = new RosterFinding(RosterRuleCode::SAME_ROSTER_DATE, $assignment['occurrence_id'], (int) $employeeId, $assignment['place_id']);
+                    }
+                }
+                for ($index = 0; $index < count($sameDateAssignments); $index++) {
+                    for ($next = $index + 1; $next < count($sameDateAssignments); $next++) {
+                        $first = $sameDateAssignments[$index];
+                        $second = $sameDateAssignments[$next];
+                        $firstEnd = new DateTimeImmutable($first['ends_at']);
+                        $secondStart = new DateTimeImmutable($second['starts_at']);
+                        if ($secondStart < $firstEnd) {
+                            $targetAssignment = ($second['is_target'] ?? false) ? $second : (($first['is_target'] ?? false) ? $first : null);
+                            if ($targetAssignment !== null) {
+                                $hard[] = new RosterFinding(RosterRuleCode::OVERLAP, $targetAssignment['occurrence_id'], (int) $employeeId, $targetAssignment['place_id']);
+                            }
+                        }
+                    }
+                }
+            }
+
             $previous = null;
             $workStreakLength = 0;
             $fifthDayEnd = null;
+            $postFifthRestEvaluated = false;
             $lastWorkDate = null;
-            foreach ($employeeAssignments as $assignment) {
-                $date = (string) $assignment['roster_date'];
-                if (isset($seenDates[$date])) {
-                    $hard[] = new RosterFinding(RosterRuleCode::SAME_ROSTER_DATE, $assignment['occurrence_id'], (int) $employeeId, $assignment['place_id']);
-                }
-                $seenDates[$date] = true;
+            foreach ($byDate as $date => $dateAssignments) {
+                usort($dateAssignments, fn (array $a, array $b): int => strcmp($a['starts_at'], $b['starts_at']));
+                $firstForDate = $dateAssignments[0];
+                $lastForDate = $dateAssignments[array_key_last($dateAssignments)];
+
+                // Every historical shift remains in the sequence. Findings are
+                // emitted only when a target-month assignment participates.
                 if ($previous !== null) {
                     $previousEnd = new DateTimeImmutable($previous['ends_at']);
-                    $currentStart = new DateTimeImmutable($assignment['starts_at']);
-                    if ($currentStart < $previousEnd) {
-                        $hard[] = new RosterFinding(RosterRuleCode::OVERLAP, $assignment['occurrence_id'], (int) $employeeId, $assignment['place_id']);
-                    }
-                    $requiredRestTimestamp = ((int) $previous['configured_duration_hours'] === 8)
-                        ? (new DateTimeImmutable($previous['starts_at']))->getTimestamp() + 86400
-                        : $previousEnd->getTimestamp() + 86400;
-                    if ($currentStart->getTimestamp() < $requiredRestTimestamp) {
-                        $hard[] = new RosterFinding(RosterRuleCode::MINIMUM_REST, $assignment['occurrence_id'], (int) $employeeId, $assignment['place_id']);
+                    $currentStart = new DateTimeImmutable($firstForDate['starts_at']);
+                    $targetAssignment = ($firstForDate['is_target'] ?? false) ? $firstForDate : (($previous['is_target'] ?? false) ? $previous : null);
+                    if ($targetAssignment !== null) {
+                        if ($currentStart < $previousEnd) {
+                            $hard[] = new RosterFinding(RosterRuleCode::OVERLAP, $targetAssignment['occurrence_id'], (int) $employeeId, $targetAssignment['place_id']);
+                        }
+                        $requiredRestTimestamp = ((int) $previous['configured_duration_hours'] === 8)
+                            ? (new DateTimeImmutable($previous['starts_at']))->getTimestamp() + 86400
+                            : $previousEnd->getTimestamp() + 86400;
+                        if ($currentStart->getTimestamp() < $requiredRestTimestamp) {
+                            $hard[] = new RosterFinding(RosterRuleCode::MINIMUM_REST, $targetAssignment['occurrence_id'], (int) $employeeId, $targetAssignment['place_id']);
+                        }
                     }
                 }
-                if ($lastWorkDate !== $date) {
-                    if ($workStreakLength >= 5 && $fifthDayEnd !== null
-                        && new DateTimeImmutable($assignment['starts_at'])->getTimestamp() < (new DateTimeImmutable($fifthDayEnd))->getTimestamp() + 172800) {
-                        $hard[] = new RosterFinding(RosterRuleCode::CONSECUTIVE_WORKDAYS, $assignment['occurrence_id'], (int) $employeeId, $assignment['place_id'], ['reason' => 'rest_after_fifth_day']);
+
+                // The 48-hour post-fifth-day rule applies to the first later
+                // assignment. A permitted manual sixth day is that exception;
+                // do not invent another 48-hour rest after it.
+                $currentStart = new DateTimeImmutable($firstForDate['starts_at']);
+                if ($fifthDayEnd !== null && ! $postFifthRestEvaluated) {
+                    if ($currentStart->getTimestamp() < (new DateTimeImmutable($fifthDayEnd))->getTimestamp() + 172800) {
+                        foreach ($dateAssignments as $assignment) {
+                            if ($assignment['is_target'] ?? false) {
+                                $warnings[] = new RosterFinding(RosterRuleCode::REST_AFTER_FIFTH_DAY, $assignment['occurrence_id'], (int) $employeeId, $assignment['place_id']);
+                            }
+                        }
                     }
-                    $consecutive = $lastWorkDate !== null
-                        && (int) (new DateTimeImmutable($lastWorkDate))->diff(new DateTimeImmutable($date))->days === 1;
-                    if (! $consecutive) {
-                        $workStreakLength = 0;
-                        $fifthDayEnd = null;
-                    }
-                    $workStreakLength++;
-                    if ($workStreakLength === 5) {
-                        $fifthDayEnd = $assignment['ends_at'];
-                    } elseif ($workStreakLength > 5) {
-                        $hard[] = new RosterFinding(RosterRuleCode::CONSECUTIVE_WORKDAYS, $assignment['occurrence_id'], (int) $employeeId, $assignment['place_id']);
-                    }
-                    $lastWorkDate = $date;
+                    $postFifthRestEvaluated = true;
                 }
-                $previous = $assignment;
+
+                $consecutive = $lastWorkDate !== null
+                    && (int) (new DateTimeImmutable($lastWorkDate))->diff(new DateTimeImmutable($date))->days === 1;
+                if (! $consecutive) {
+                    $workStreakLength = 0;
+                    $fifthDayEnd = null;
+                    $postFifthRestEvaluated = false;
+                }
+                $workStreakLength++;
+                if ($workStreakLength === 5) {
+                    $fifthDayEnd = $lastForDate['ends_at'];
+                    $postFifthRestEvaluated = false;
+                } elseif ($workStreakLength > 5) {
+                    foreach ($dateAssignments as $assignment) {
+                        if ($assignment['is_target'] ?? false) {
+                            $warnings[] = new RosterFinding(RosterRuleCode::CONSECUTIVE_WORKDAYS, $assignment['occurrence_id'], (int) $employeeId, $assignment['place_id']);
+                        }
+                    }
+                }
+                $lastWorkDate = $date;
+
+                foreach ($dateAssignments as $assignment) {
+                    $previous = $assignment;
+                }
             }
         }
     }
@@ -384,7 +438,7 @@ final class WholeRosterValidator
                     $streak = [];
                 }
                 $streak[] = $assignment;
-                if (count($streak) > 3) {
+                if (count($streak) > 3 && ($assignment['is_target'] ?? false)) {
                     $hard[] = new RosterFinding(RosterRuleCode::CONSECUTIVE_NIGHTS, $assignment['occurrence_id'], (int) $employeeId, $assignment['place_id']);
                 }
                 $previousDate = $date;
@@ -392,7 +446,7 @@ final class WholeRosterValidator
         }
     }
 
-    private function validateHourCaps(array $assignments, array $calendar, array &$hard): void
+    private function validateHourCaps(array $assignments, array $calendar, string $targetMonth, array &$hard, array &$warnings): void
     {
         $weekly = [];
         $monthly = [];
@@ -408,32 +462,51 @@ final class WholeRosterValidator
                 $month = $cursor->format('Y-m');
                 $week = $cursor->format('o-W');
                 $key = (string) $assignment['employee_id'];
-                $weekly[$key][$week] = ($weekly[$key][$week] ?? 0.0) + $hours;
-                $monthly[$key][$month] = ($monthly[$key][$month] ?? 0.0) + $hours;
+                $entry = ['hours' => $hours, 'assignment' => $assignment, 'target_month_part' => $month === $targetMonth];
+                $weekly[$key][$week][] = $entry;
+                if ($targetMonth === '' || $month === $targetMonth || ($assignment['is_target'] ?? false)) {
+                    $monthly[$key][$month][] = $entry;
+                }
                 $cursor = $segmentEnd;
             }
         }
         foreach ($weekly as $employeeId => $weeks) {
-            foreach ($weeks as $week => $hours) {
+            foreach ($weeks as $week => $entries) {
+                $hours = array_sum(array_column($entries, 'hours'));
                 if ($hours > 48.000001) {
-                    $hard[] = new RosterFinding(RosterRuleCode::WEEKLY_CAP, null, (int) $employeeId, null, ['week' => $week, 'hours' => $hours]);
+                    $relevant = array_filter($entries, fn (array $entry): bool => ($entry['assignment']['is_target'] ?? false) || $entry['target_month_part']);
+                    $affected = [];
+                    foreach ($relevant as $entry) {
+                        $assignment = $entry['assignment'];
+                        $affected[(string) $assignment['occurrence_id'].'|'.(string) $assignment['place_id']] = $assignment;
+                    }
+                    foreach ($affected as $assignment) {
+                        $warnings[] = new RosterFinding(RosterRuleCode::WEEKLY_CAP, $assignment['occurrence_id'], (int) $employeeId, $assignment['place_id'], ['week' => $week, 'hours' => $hours]);
+                    }
                 }
             }
         }
         $workdays = [];
-        $calendarMonths = [];
         foreach ($calendar as $date => $day) {
             $month = substr($date, 0, 7);
-            $calendarMonths[$month] = true;
             if (! ($day['is_weekend'] ?? false) && ! ($day['is_legal_holiday'] ?? false)) {
                 $workdays[$month] = ($workdays[$month] ?? 0) + 1;
             }
         }
         foreach ($monthly as $employeeId => $months) {
-            foreach ($months as $month => $hours) {
+            foreach ($months as $month => $entries) {
+                $hours = array_sum(array_column($entries, 'hours'));
                 $cap = 8 * ($workdays[$month] ?? 0);
-                if (isset($calendarMonths[$month]) && $hours > $cap + 0.000001) {
-                    $hard[] = new RosterFinding(RosterRuleCode::MONTHLY_CAP, null, (int) $employeeId, null, ['month' => $month, 'hours' => $hours, 'cap' => $cap]);
+                $hasTargetAssignment = collect($entries)->contains(fn (array $entry): bool => (bool) ($entry['assignment']['is_target'] ?? false));
+                if (($targetMonth === '' || $month === $targetMonth || $hasTargetAssignment) && $hours > $cap + 0.000001) {
+                    $affected = [];
+                    foreach ($entries as $entry) {
+                        $assignment = $entry['assignment'];
+                        $affected[(string) $assignment['occurrence_id'].'|'.(string) $assignment['place_id']] = $assignment;
+                    }
+                    foreach ($affected as $assignment) {
+                        $hard[] = new RosterFinding(RosterRuleCode::MONTHLY_CAP, $assignment['occurrence_id'], (int) $employeeId, $assignment['place_id'], ['month' => $month, 'hours' => $hours, 'cap' => $cap]);
+                    }
                 }
             }
         }

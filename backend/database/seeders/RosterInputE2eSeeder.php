@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use RuntimeException;
 
@@ -24,22 +25,45 @@ class RosterInputE2eSeeder extends Seeder
             throw new RuntimeException('Set the isolated browser-test password before seeding fixtures.');
         }
 
-        User::query()->create([
+        $headNurse = new User([
             'name' => 'Head Nurse E2E',
             'email' => 'head-nurse-e2e@example.test',
             'password' => Hash::make($password),
-            'application_role' => 'head_nurse',
+        ]);
+        $headNurse->application_role = 'head_nurse';
+        $headNurse->save();
+
+        $year = (int) now()->format('Y');
+        DB::table('holiday_calendar_years')->insertOrIgnore([
+            ['year' => $year, 'refreshed_at' => now()],
+            ['year' => $year + 1, 'refreshed_at' => now()],
         ]);
 
-        $employeeUser = User::query()->create([
-            'name' => 'Employee E2E',
-            'email' => 'employee-e2e@example.test',
-            'password' => Hash::make(Str::random(64)),
-            'application_role' => 'employee',
-        ]);
-        $role = ProfessionalRole::query()->where('code', 'asistent-medical')->firstOrFail();
-        Employee::query()->create(['user_id' => $employeeUser->id, 'professional_role_id' => $role->id]);
+        $source = json_decode(File::get(database_path('seeders/data/december_2026_roster.json')), true, flags: JSON_THROW_ON_ERROR);
+        $mapping = [];
+        foreach ($source['employees'] as $label => $_) {
+            $role = match (true) {
+                $label === 'Asistent 1' => 'asistenta-sefa',
+                str_starts_with($label, 'Asistent ') => 'asistent-medical',
+                str_starts_with($label, 'Infirmier ') => 'infirmier',
+                str_starts_with($label, 'Îngrijitor ') => 'ingrijitor',
+                $label === 'Registrator' => 'registrator',
+                $label === 'Brancardier' => 'brancardier',
+            };
+            $sourceUser = new User([
+                'name' => $label,
+                'email' => 'roster-source-'.strtolower(str_replace([' ', 'Î', 'î'], ['-', 'i', 'i'], $label)).'@example.test',
+                'password' => Hash::make(Str::random(64)),
+            ]);
+            $sourceUser->application_role = 'employee';
+            $sourceUser->save();
+            $sourceEmployee = Employee::query()->create([
+                'user_id' => $sourceUser->id,
+                'professional_role_id' => ProfessionalRole::query()->where('code', $role)->value('id'),
+            ]);
+            $mapping[$label] = ['employee_id' => (int) $sourceEmployee->id, 'professional_role_code' => $role];
+        }
 
-        DB::table('holiday_calendar_years')->insert(['year' => (int) now()->format('Y'), 'refreshed_at' => now()]);
+        app(December2026RosterSeeder::class)->seed($mapping);
     }
 }

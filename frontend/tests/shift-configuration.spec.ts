@@ -14,6 +14,10 @@ async function openRoster(page: import('@playwright/test').Page, calendarAvailab
   await page.route('**/sanctum/csrf-cookie', (route) => route.fulfill({ status: 204 }))
   await page.route('**/api/user', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: { id: 1, name: 'Elena', email: 'e@test', application_role: 'head_nurse' } }) }))
   await page.route('**/api/employees', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: employeeData }) }))
+  await page.route('**/api/rosters?*', (route) => {
+    const month = new URL(route.request().url()).searchParams.get('month') ?? '2026-12'
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: { month, status: 'empty', stale: false, version: 0, assignments: [], vacancies: [], vacancies_fingerprint: null, findings: { hard_violations: [], shortages: [], preferences: [], context_findings: [] }, provenance: null, source_provenance: null, context_complete: false } }) })
+  })
   await page.route('**/api/roster-inputs?*', inputHandler ?? ((route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) })))
   await page.route('**/api/shifts?*', shiftHandler ?? (async (route) => {
     const month = new URL(route.request().url()).searchParams.get('month') ?? '2026-12'

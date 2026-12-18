@@ -112,6 +112,30 @@ class ShiftOccurrenceTest extends TestCase
         $this->assertSame('unavailable', $snapshot['boundary_context']['after']['state']);
     }
 
+    public function test_snapshot_calendar_covers_the_full_month_touched_by_a_cross_month_shift(): void
+    {
+        $headNurse = $this->user('head_nurse');
+        $occurrenceId = $this->actingAs($headNurse)->postJson('/api/shifts', [
+            'date' => '2027-01-31',
+            'shift_code' => 'weekend_night',
+        ])->assertCreated()->json('data.id');
+        $employeeUser = $this->user('employee');
+        $employee = Employee::query()->create([
+            'user_id' => $employeeUser->id,
+            'professional_role_id' => DB::table('professional_roles')->where('code', 'asistent-medical')->value('id'),
+        ]);
+        $placeId = DB::table('shift_occurrence_places')
+            ->where('shift_occurrence_id', $occurrenceId)
+            ->value('id');
+
+        $snapshot = app(RosterSnapshotBuilder::class)->build('2027-01', [['place_id' => $placeId, 'employee_id' => $employee->id]]);
+        $validation = app(WholeRosterValidator::class)->validate($snapshot);
+        $monthlyCapFindings = array_values(array_filter($validation->hardViolations, fn ($finding) => $finding->code === 'hours.monthly_cap'));
+
+        $this->assertSame([], $monthlyCapFindings, 'The February portion of the Jan 31 shift must be checked against February workdays, not a zero-day calendar.');
+        $this->assertContains('2027-02-28', array_column($snapshot['calendar'], 'local_date'));
+    }
+
     public function test_snapshot_builder_normalizes_a_preserved_brancardier_concediu_fallback(): void
     {
         $this->actingAs($this->user('head_nurse'))->postJson('/api/shifts', [

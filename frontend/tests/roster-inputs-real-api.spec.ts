@@ -1,7 +1,22 @@
 import { expect, test } from '@playwright/test'
 import { resolve } from 'node:path'
 
-const month = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Bucharest', year: 'numeric', month: '2-digit' }).format(new Date()).slice(0, 7)
+const month = (() => {
+  const date = new Date()
+  date.setMonth(date.getMonth() + 1)
+  const parts = new Intl.DateTimeFormat('en', { timeZone: 'Europe/Bucharest', year: 'numeric', month: '2-digit' }).formatToParts(date)
+  return `${parts.find((part) => part.type === 'year')!.value}-${parts.find((part) => part.type === 'month')!.value}`
+})()
+
+async function selectTestMonth(page: import('@playwright/test').Page) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const selectedMonth = await page.locator('[data-roster-month]').getAttribute('data-roster-month')
+    if (selectedMonth === month) break
+    await page.getByRole('button', { name: selectedMonth && selectedMonth < month ? 'Luna următoare' : 'Luna anterioară' }).click()
+  }
+  await expect(page.locator('[data-roster-month]')).toHaveAttribute('data-roster-month', month)
+  await expect(page.getByRole('button', { name: 'Salvează marcajele' })).toBeEnabled({ timeout: 30_000 })
+}
 const e2ePassword = process.env.E2E_HEAD_NURSE_PASSWORD ?? ''
 
 test('Head Nurse saves, replaces, undoes, erases and reloads monthly inputs through the isolated API @real', async ({ page }) => {
@@ -13,7 +28,8 @@ test('Head Nurse saves, replaces, undoes, erases and reloads monthly inputs thro
   await page.getByRole('button', { name: 'Autentificare' }).click()
   await page.getByRole('link', { name: 'Planificare' }).click()
   await expect(page.getByRole('heading', { name: 'Planificare' })).toBeVisible()
-  await expect(page.locator(`[data-roster-employee]`).first()).toBeVisible()
+  await selectTestMonth(page)
+  await expect(page.locator(`[data-roster-employee]`).first()).toBeVisible({ timeout: 30_000 })
   const firstEmployee = page.locator('[data-roster-employee]').first()
   const firstCell = firstEmployee.locator('td').first()
   const markButton = () => firstCell.locator('button.roster-input-cell')
@@ -59,6 +75,7 @@ test('Head Nurse saves, replaces, undoes, erases and reloads monthly inputs thro
   await page.reload()
   await page.getByRole('navigation', { name: 'Navigare principală' }).getByRole('link', { name: 'Planificare' }).click()
   await expect(page.getByRole('heading', { name: 'Planificare' })).toBeVisible()
+  await selectTestMonth(page)
   await expect(markButton()).toHaveAttribute('aria-label', /: C$/)
 
   await page.getByRole('button', { name: 'PA · Preferință după-amiază' }).click()
@@ -74,6 +91,7 @@ test('Head Nurse saves, replaces, undoes, erases and reloads monthly inputs thro
   await page.reload()
   await page.getByRole('navigation', { name: 'Navigare principală' }).getByRole('link', { name: 'Planificare' }).click()
   await expect(page.getByRole('heading', { name: 'Planificare' })).toBeVisible()
+  await selectTestMonth(page)
   await expect(markButton()).toHaveAttribute('aria-label', /fără marcaj$/)
 
   const response = await page.evaluate(async (url) => {

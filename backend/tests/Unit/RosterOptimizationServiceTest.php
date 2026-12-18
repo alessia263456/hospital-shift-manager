@@ -56,7 +56,7 @@ class RosterOptimizationServiceTest extends TestCase
     {
         config(['services.roster_solver.url' => 'http://solver:8000']);
         Http::fake(fn ($request) => Http::response([
-            'schema_version' => 1,
+            'schema_version' => 2,
             'assignments' => [['place_id' => 'place-1', 'employee_id' => 1]],
             'unfilled_places' => [],
             'status' => 'OPTIMAL',
@@ -81,7 +81,7 @@ class RosterOptimizationServiceTest extends TestCase
             [Fixtures::occurrence(['staffing_places' => [['assigned_employee_id' => null]]])],
         );
         Http::fake(fn ($request) => Http::response([
-            'schema_version' => 1,
+            'schema_version' => 2,
             'assignments' => [['place_id' => 'place-1', 'employee_id' => 1]],
             'unfilled_places' => [],
             'status' => 'OPTIMAL',
@@ -100,7 +100,7 @@ class RosterOptimizationServiceTest extends TestCase
     {
         config(['services.roster_solver.url' => 'http://solver:8000']);
         Http::fake(fn ($request) => Http::response([
-            'schema_version' => 1,
+            'schema_version' => 2,
             'assignments' => [['place_id' => 'place-1', 'employee_id' => 1]],
             'unfilled_places' => [],
             'status' => 'FEASIBLE',
@@ -121,7 +121,7 @@ class RosterOptimizationServiceTest extends TestCase
     public function test_malformed_solver_response_is_rejected(): void
     {
         config(['services.roster_solver.url' => 'http://solver:8000']);
-        Http::fake(['solver:8000/v1/solve' => Http::response(['schema_version' => 2])]);
+        Http::fake(['solver:8000/v1/solve' => Http::response(['schema_version' => 1])]);
 
         $this->expectException(RuntimeException::class);
         (new PrivateSolverClient)->solve((new SolverRequestFactory)->make(Fixtures::snapshot()));

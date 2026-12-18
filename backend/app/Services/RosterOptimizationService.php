@@ -59,8 +59,8 @@ final class RosterOptimizationService
         }
         unset($occurrence);
         $validation = $this->validator->validate($resultSnapshot);
-        if (! $validation->isValid()) {
-            throw new RuntimeException('Roster solver result failed independent whole-roster validation.');
+        if (! $validation->isValid() || $validation->warnings !== []) {
+            throw new RuntimeException('Roster solver result failed strict independent whole-roster validation.');
         }
         $expectedUnfilled = [];
         foreach ($validation->shortages as $finding) {

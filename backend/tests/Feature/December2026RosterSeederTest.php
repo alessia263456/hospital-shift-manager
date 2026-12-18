@@ -145,6 +145,53 @@ class December2026RosterSeederTest extends TestCase
         ]);
     }
 
+    public function test_explicit_imported_source_replacement_reconciles_to_the_current_roster_source(): void
+    {
+        $mapping = $this->employeeMapping();
+        $mappingPath = $this->writeMapping($mapping);
+        $this->artisan('roster:seed-december-2026', ['mapping' => $mappingPath])->assertExitCode(0);
+
+        $sourceAssignment = DB::table('roster_assignments as assignments')
+            ->join('shift_occurrences as occurrences', 'occurrences.id', '=', 'assignments.shift_occurrence_id')
+            ->join('shift_definitions as definitions', 'definitions.id', '=', 'occurrences.shift_definition_id')
+            ->where('assignments.source', 'imported')->whereDate('occurrences.roster_date', '2026-12-19')
+            ->where('definitions.code', 'weekend_morning')->first(['assignments.id', 'assignments.monthly_roster_id']);
+        $this->assertNotNull($sourceAssignment);
+        DB::table('roster_assignments')->where('id', $sourceAssignment->id)->update(['employee_id' => $mapping['Asistent 3']['employee_id']]);
+        DB::table('monthly_rosters')->where('id', $sourceAssignment->monthly_roster_id)->update([
+            'source_provenance' => json_encode([
+                'source' => 'ROSTER.md',
+                'imported_at' => '2026-12-17T10:00:00+00:00',
+                'source_fingerprint' => str_repeat('8', 64),
+                'mapping_fingerprint' => str_repeat('9', 64),
+                'source_assignment_count' => 255,
+                'source_planning_input_count' => 163,
+            ], JSON_THROW_ON_ERROR),
+        ]);
+
+        $this->artisan('roster:seed-december-2026', [
+            'mapping' => $mappingPath,
+            '--replace-imported-source' => true,
+        ])->assertExitCode(0);
+
+        $this->assertDatabaseCount('roster_assignments', 255);
+        $this->assertDatabaseCount('roster_assignment_history', 255);
+        $this->assertDatabaseCount('roster_inputs', 163);
+        $this->assertDatabaseHas('roster_assignments', [
+            'monthly_roster_id' => $sourceAssignment->monthly_roster_id,
+            'employee_id' => $mapping['Asistent 4']['employee_id'],
+            'source' => 'imported',
+            'source_label' => 'Asistent 4',
+        ]);
+        $mappingForFingerprint = $mapping;
+        ksort($mappingForFingerprint);
+        $this->assertDatabaseHas('monthly_rosters', [
+            'id' => $sourceAssignment->monthly_roster_id,
+            'source_provenance->source_fingerprint' => $this->sourceData()['source_fingerprint'],
+            'source_provenance->mapping_fingerprint' => hash('sha256', json_encode($mappingForFingerprint, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)),
+        ]);
+    }
+
     public function test_incomplete_mapping_fails_before_any_roster_write(): void
     {
         $mapping = $this->employeeMapping();
@@ -178,6 +225,33 @@ class December2026RosterSeederTest extends TestCase
         $this->assertDatabaseCount('roster_assignments', 0);
     }
 
+    public function test_explicit_replacement_replaces_only_an_unpublished_generated_draft(): void
+    {
+        $mapping = $this->employeeMapping();
+        $mappingPath = $this->writeMapping($mapping);
+        $this->artisan('roster:seed-december-2026', ['mapping' => $mappingPath])->assertExitCode(0);
+
+        $rosterId = DB::table('monthly_rosters')->whereDate('roster_month', '2026-12-01')->value('id');
+        DB::table('monthly_rosters')->where('id', $rosterId)->update(['source_provenance' => null]);
+        DB::table('roster_assignments')->where('monthly_roster_id', $rosterId)->update(['source' => 'generated', 'source_label' => null]);
+        DB::table('roster_assignment_history')->where('monthly_roster_id', $rosterId)->update(['source' => 'generated', 'source_label' => null]);
+        DB::table('roster_inputs')->whereBetween('roster_date', ['2026-12-01', '2026-12-31'])->update(['mark' => 'PD']);
+        DB::table('monthly_rosters')->where('id', $rosterId)->update(['version' => 7]);
+
+        $this->artisan('roster:seed-december-2026', [
+            'mapping' => $mappingPath,
+            '--replace-generated-draft' => true,
+        ])->assertExitCode(0);
+
+        $this->assertDatabaseCount('roster_assignments', 255);
+        $this->assertDatabaseCount('roster_assignment_history', 255);
+        $this->assertDatabaseCount('roster_inputs', 163);
+        $this->assertSame(255, DB::table('roster_assignments')->where('monthly_roster_id', $rosterId)->where('source', 'imported')->count());
+        $this->assertSame(0, DB::table('roster_generation_runs')->where('monthly_roster_id', $rosterId)->count());
+        $this->assertSame(7, DB::table('monthly_rosters')->where('id', $rosterId)->value('version'));
+        $this->assertDatabaseHas('monthly_rosters', ['id' => $rosterId, 'source_provenance->source' => 'ROSTER.md']);
+    }
+
     /** @return array<string, array{employee_id: int, professional_role_code: string}> */
     private function employeeMapping(): array
     {
@@ -185,6 +259,7 @@ class December2026RosterSeederTest extends TestCase
         $mapping = [];
         foreach ($source['employees'] as $label => $_) {
             $role = match (true) {
+                $label === 'Asistent 1' => 'asistenta-sefa',
                 str_starts_with($label, 'Asistent ') => 'asistent-medical',
                 str_starts_with($label, 'Infirmier ') => 'infirmier',
                 str_starts_with($label, 'Îngrijitor ') => 'ingrijitor',

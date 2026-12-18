@@ -34,6 +34,8 @@ final class RosterRuleCode
 
     public const CONSECUTIVE_WORKDAYS = 'rest.consecutive_workdays';
 
+    public const REST_AFTER_FIFTH_DAY = 'rest.after_five_days';
+
     public const CONSECUTIVE_NIGHTS = 'night.consecutive_limit';
 
     public const MONTHLY_NIGHTS = 'night.monthly_limit';

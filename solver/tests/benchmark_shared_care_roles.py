@@ -92,7 +92,7 @@ def build_request():
             })
 
     payload = {
-        "schema_version": 1,
+        "schema_version": 2,
         "target_month": "2027-01",
         "timezone": "Europe/Bucharest",
         "employees": employees,

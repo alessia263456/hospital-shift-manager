@@ -30,9 +30,11 @@ export type RosterFinding = {
 }
 export type RosterValidationFindings = {
   hard_violations: RosterFinding[]
+  warnings: RosterFinding[]
   shortages: RosterFinding[]
   preferences: RosterFinding[]
   context_findings: RosterFinding[]
+  audit_events?: Record<string, unknown>[]
 }
 export type RosterGenerationProvenance = {
   run_number: number
@@ -60,6 +62,7 @@ export type MonthlyRoster = {
   assignments: RosterAssignment[]
   vacancies: RosterVacancy[]
   vacancies_fingerprint: string | null
+  warnings_fingerprint: string | null
   findings: RosterValidationFindings
   provenance: RosterGenerationProvenance | RosterSourceProvenance | null
   source_provenance: RosterSourceProvenance | null
@@ -67,8 +70,8 @@ export type MonthlyRoster = {
 }
 export type MonthlyRosterResponse = { data: MonthlyRoster }
 export type RosterGenerationRequest = { month: string }
-export type RosterAssignmentCorrection = { employee_id: number | null; reason: string }
-export type RosterPublicationRequest = { month: string; confirmed_vacancies_fingerprint: string }
+export type RosterAssignmentCorrection = { employee_id: number | null }
+export type RosterPublicationRequest = { month: string; confirmed_vacancies_fingerprint: string; confirmed_warnings_fingerprint: string }
 export type RosterConflictPreviewRequest = { place_id: string; employee_id: number | null }
 export type RosterConflictPreview = {
   preview_token: string
