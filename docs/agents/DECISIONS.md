@@ -17,6 +17,7 @@
 - D-069 · Configured scheduled-hour accounting across daylight-saving changes
 - D-070 · Closure-date occurrence creation and shared validation boundary
 - D-071 · Seeded roster provenance and clearing generated draft assignments
+- D-072 · Employee dashboard mock scope and visual treatment
 - D-006 · Single-instance deployment and manual backups
 - D-007 · Automated release from main
 - D-008 · Key-only public SSH deployment access
@@ -154,6 +155,15 @@
 - **Why:** The approved December data is needed as historical scheduling context, while repeated January generation and safe draft clearing must preserve the imported source and subsequent manual work.
 - **Evidence:** Project owner's explicit approval of the Slice 5C seed and clear-action amendments on 2026-12-17.
 - **Source:** user · confidence high
+
+## D-072 · Employee dashboard mock scope and visual treatment
+- **Status:** approved
+- **Date:** 2026-12-18
+- **Confirmed:** 2026-12-18
+- **Rule:** DS-003's mobile-first employee dashboard mock retains its current/upcoming shift, colleagues, clock-in/clock-out actions and shared numeric-code attendance dialog, and adds a personalized greeting and date, weekly personal calendar, remaining leave balance, shift marketplace summary and recent schedule/request activity. Preserve the existing application shell, navigation, typography and design-system foundations. The mock may use a colorful asymmetric bento layout, screen-specific accent surfaces, and distinct papercraft hero illustrations for morning, afternoon, night, day-off and leave states. Theme and hero-state controls are temporary mock-preview controls only. This decision authorizes the design mock and its adjacent illustration assets; implementation in frontend source, routes, runtime assets or backend requires separate explicit approval.
+- **Why:** The project owner approved the DS-003 mock scope and expressly limited this task to visual review before any frontend implementation.
+- **Evidence:** Project owner's approved scope adjustment on 2026-12-18.
+- **Source:** project-owner-approved design scope · confidence high
 
 ## D-006 · Single-instance deployment and manual backups
 - **Status:** approved

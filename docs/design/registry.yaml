@@ -85,6 +85,11 @@ designs:
     source: frontend/src/App.tsx
     mock: docs/design/mocks/DS-002.html
     notes: Shared sign-in for all application roles; implemented to the confirmed Powder Blue & Deep Blue mock. Chromium light/dark compact/wide evidence is under docs/design/screens/implementation/.
+  - id: DS-003
+    kind: screen
+    status: approved
+    mock: docs/design/mocks/DS-003.html
+    notes: Approved mobile-first employee dashboard mock with a responsive bento layout, five papercraft shift/day-state hero variants, mock numeric-code attendance dialog, personal week, leave balance, marketplace summary and recent activity. Theme and hero-state controls are mock-only; frontend implementation is not approved by this entry.
   - id: DS-001
     kind: screen
     status: implemented
