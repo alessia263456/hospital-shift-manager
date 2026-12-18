@@ -6,498 +6,76 @@
   <meta name="color-scheme" content="light dark" />
   <title>DS-009 · Calendar angajat · Grafic Smart</title>
   <style>
-    :root {
-      color-scheme: light;
-      --color-background:#F5F8FC; --color-surface:#FFFFFF; --color-surface-elevated:#FFFFFF;
-      --color-text-primary:#282F59; --color-text-secondary:#626880; --color-border:#D5E3F0;
-      --color-neutral:#F2F3F6; --color-accent-primary:#195FA6; --color-accent-primary-text:#FFFFFF;
-      --color-accent-hover:#154D85; --color-accent-active:#123F70; --color-selection:#E8F2FB;
-      --color-accent-lilac:#EDE8FF; --color-brand-panel:#A9C9E8; --color-brand-decoration:#C8DFF2;
-      --color-brand-panel-text:#282F59; --color-roster-blue:#8096F9; --color-roster-green:#49C5A2;
-      --color-roster-red:#F47B91; --color-text-on-roster:#282F59;
-      --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px;
-      --target-touch:44px; --row-desktop:40px; --row-touch:44px; --radius-control:6px; --radius-card:8px; --radius-dialog:12px;
-      --shadow-elevated:0 2px 8px rgba(40,47,89,.10); --motion-quick:120ms; --motion-standard:180ms;
-      --motion-emphasis:240ms; --motion-easing:cubic-bezier(.2,0,0,1); --font-family:"Instrument Sans",sans-serif;
-      --type-page-size:28px; --type-page-line:36px; --type-section-size:20px; --type-section-line:28px;
-      --type-component-size:16px; --type-component-line:24px; --type-body-size:15px; --type-body-line:22px;
-      --type-button-size:14px; --type-button-line:20px; --type-data-size:14px; --type-data-line:20px;
-      --type-caption-size:12px; --type-caption-line:16px;
-    }
-    html[data-theme="dark"] { color-scheme:dark; --color-background:#171925; --color-surface:#202334; --color-surface-elevated:#292D42; --color-text-primary:#F0EFF8; --color-text-secondary:#A8ADC3; --color-border:#363B52; --color-neutral:#292D42; --color-accent-primary:#91BCE5; --color-accent-primary-text:#171925; --color-accent-hover:#AACDEE; --color-accent-active:#7CAAD6; --color-selection:#2D4058; --color-accent-lilac:#34314F; --color-brand-panel:#263D55; --color-brand-decoration:#354F6B; --color-brand-panel-text:#F0EFF8; --color-text-on-roster:#171925; }
-    * { box-sizing:border-box; }
-    [hidden] { display:none !important; }
-    html,body { margin:0; width:100%; min-height:100%; }
-    body { background:var(--color-background); color:var(--color-text-primary); font:var(--type-body-size)/var(--type-body-line) var(--font-family); }
-    button,a { color:inherit; font:inherit; } button { cursor:pointer; } a { text-decoration:none; }
-    :focus-visible { outline:var(--space-1) solid var(--color-accent-primary); outline-offset:var(--space-1); }
-    .icon-button { display:grid; width:var(--target-touch); height:var(--target-touch); flex:none; place-items:center; border:0; border-radius:50%; background:var(--color-neutral); color:var(--color-text-primary); }
-    .icon-button:hover { background:var(--color-selection); color:var(--color-accent-hover); }
-    .icon-button svg { width:var(--type-section-size); height:var(--type-section-size); }
-    .app-shell { display:grid; min-height:100vh; min-height:100dvh; grid-template-rows:auto minmax(0,1fr); }
-    .app-header { position:relative; z-index:2; display:flex; align-items:center; justify-content:space-between; gap:var(--space-5); padding:var(--space-3) var(--space-5); border-bottom:thin solid var(--color-border); background:var(--color-surface); }
-    .brand-line { display:flex; min-width:0; align-items:center; gap:var(--space-4); }
-    .brand { color:var(--color-text-primary); font-size:var(--type-section-size); line-height:var(--type-section-line); font-weight:700; white-space:nowrap; }
-    .brand-divider { align-self:stretch; border-inline-start:thin solid var(--color-border); }
-    .department { overflow:hidden; color:var(--color-text-secondary); text-overflow:ellipsis; white-space:nowrap; }
-    .header-actions { display:flex; align-items:center; gap:var(--space-2); }
-    .workspace { display:grid; min-height:0; grid-template-columns:minmax(0,1fr) minmax(0,4fr); }
-    .sidebar { display:flex; min-height:0; flex-direction:column; gap:var(--space-3); padding:var(--space-4); border-inline-end:thin solid var(--color-border); background:var(--color-surface); }
-    .menu-title { padding:var(--space-2); color:var(--color-text-secondary); font-size:var(--type-caption-size); font-weight:600; letter-spacing:.04em; }
-    .side-nav { display:grid; gap:var(--space-1); }
-    .side-link { display:flex; min-height:var(--target-touch); align-items:center; gap:var(--space-3); padding:var(--space-2) var(--space-3); border-radius:var(--radius-control); color:var(--color-text-secondary); }
-    .side-link svg { width:var(--type-section-size); height:var(--type-section-size); flex:none; }
-    .side-link:hover { background:var(--color-neutral); color:var(--color-accent-hover); }
-    .side-link[aria-current="page"] { background:var(--color-selection); color:var(--color-accent-primary); font-weight:600; }
-    .sidebar-spacer { flex:1; }
-    .identity { display:flex; align-items:center; gap:var(--space-3); padding:var(--space-3) var(--space-2); border-top:thin solid var(--color-border); }
-    .avatar { display:grid; width:var(--target-touch); height:var(--target-touch); flex:none; place-items:center; border-radius:50%; background:var(--color-selection); color:var(--color-accent-primary); font-weight:600; }
-    .identity-name { font-weight:600; } .identity-role { color:var(--color-text-secondary); font-size:var(--type-caption-size); }
-    .main { min-width:0; padding:var(--space-5); }
-    .main-inner { width:100%; margin-inline:auto; }
-    .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
-    .eyebrow { margin:0; color:var(--color-text-secondary); font-size:var(--type-caption-size); line-height:var(--type-caption-line); }
-    h1 { margin:0 0 var(--space-4); font-size:var(--type-page-size); line-height:var(--type-page-line); font-weight:600; }
-    .calendar-card { overflow:hidden; border:thin solid var(--color-border); border-radius:var(--radius-card); background:var(--color-surface); box-shadow:var(--shadow-elevated); }
-    .calendar-toolbar { display:flex; align-items:center; justify-content:space-between; gap:var(--space-3); padding:var(--space-3) var(--space-4); border-bottom:thin solid var(--color-border); }
-    .month-controls { display:flex; min-width:0; align-items:center; gap:var(--space-2); }
-    .month-button { display:grid; width:var(--target-touch); height:var(--target-touch); flex:none; place-items:center; border:thin solid var(--color-border); border-radius:var(--radius-control); background:var(--color-surface); color:var(--color-accent-primary); }
-    .month-button:hover { background:var(--color-selection); }
-    .month-button:disabled { cursor:not-allowed; opacity:.5; }
-    .month-button svg { width:var(--type-section-size); height:var(--type-section-size); }
-    .month-title { min-width:calc(var(--space-6) * 4); margin:0; text-align:center; font-size:var(--type-component-size); line-height:var(--type-component-line); font-weight:600; text-transform:capitalize; }
-    .today-button { min-height:var(--target-touch); padding-inline:var(--space-3); border:0; border-radius:var(--radius-control); background:var(--color-selection); color:var(--color-accent-primary); font-weight:600; }
-    .calendar-tabs { display:flex; min-width:0; align-items:center; gap:var(--space-1); padding:var(--space-2) var(--space-4); border-bottom:thin solid var(--color-border); }
-    .tab { min-height:var(--target-touch); padding:var(--space-2) var(--space-4); border:0; border-radius:var(--radius-control); background:transparent; color:var(--color-text-secondary); font-weight:600; }
-    .tab:hover { background:var(--color-neutral); color:var(--color-accent-hover); }
-    .tab[aria-selected="true"] { background:var(--color-selection); color:var(--color-accent-primary); }
-    .calendar-view { display:none; } .calendar-view.is-active { display:block; }
-    .personal-calendar { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); }
-    .weekday { display:grid; min-height:var(--target-touch); place-items:center; border-bottom:thin solid var(--color-border); background:var(--color-surface); color:var(--color-text-secondary); font-size:var(--type-caption-size); font-weight:600; }
-    .day-cell { position:relative; display:flex; min-width:0; min-height:calc(var(--space-6) * 3 + var(--space-4)); flex-direction:column; align-items:flex-start; gap:var(--space-2); padding:var(--space-2); border-inline-end:thin solid color-mix(in srgb,var(--color-text-secondary) 18%,var(--color-surface)); border-bottom:thin solid color-mix(in srgb,var(--color-text-secondary) 18%,var(--color-surface)); background:var(--color-surface); text-align:left; }
-    .day-cell:nth-child(7n) { border-inline-end:0; }
-    .day-cell.weekend { background:color-mix(in srgb,var(--color-selection) 45%,var(--color-surface)); }
-    .day-cell.holiday { background:color-mix(in srgb,var(--color-selection) 45%,var(--color-surface)); }
-    .day-cell.outside { color:var(--color-text-secondary); opacity:.52; }
-    .day-number { display:flex; min-width:var(--space-6); min-height:var(--space-6); align-items:center; justify-content:center; border-radius:50%; font-variant-numeric:tabular-nums; }
-    .day-cell.today .day-number { background:var(--color-accent-primary); color:var(--color-accent-primary-text); font-weight:700; }
-    .holiday-star { color:var(--color-accent-primary); font-size:var(--type-caption-size); }
-    .cell-mark { display:inline-grid; min-width:var(--space-6); min-height:var(--space-6); place-items:center; padding-inline:var(--space-2); border-radius:var(--radius-control); color:var(--color-text-on-roster); font-size:var(--type-data-size); line-height:var(--type-data-line); font-weight:700; }
-    .cell-mark.c { background:var(--color-roster-green); } .cell-mark.l { background:var(--color-neutral); }
-    .cell-mark.e { background:var(--color-accent-lilac); }
-    .shift-marking { display:inline-flex; min-height:var(--space-6); align-items:center; overflow:hidden; border-radius:var(--radius-control); color:var(--color-text-on-roster); font-size:var(--type-caption-size); line-height:var(--type-caption-line); font-weight:700; white-space:nowrap; }
-    .shift-marking span { display:grid; min-width:var(--space-6); min-height:var(--space-6); place-items:center; padding-inline:var(--space-1); }
-    .shift-marking .blue { background:var(--color-roster-blue); } .shift-marking .green { background:var(--color-roster-green); }
-    .shift-marking .red { background:var(--color-roster-red); }
-    .shift-marking .paired-segment:first-child { border-inline-end:thin solid var(--color-surface); }
-    .personal-shift { display:grid; min-width:var(--target-touch); min-height:var(--target-touch); place-items:start; max-width:100%; padding:0; border:0; border-radius:var(--radius-control); background:transparent; }
-    .personal-shift:hover .shift-marking,.personal-shift:focus-visible .shift-marking { box-shadow:0 0 0 2px var(--color-accent-primary); }
-    .mark-caption { color:var(--color-text-secondary); font-size:var(--type-caption-size); line-height:var(--type-caption-line); }
-    .department-scroll { overflow:auto; max-width:100%; overscroll-behavior-inline:contain; }
-    .department-grid { width:max-content; min-width:100%; border-collapse:separate; border-spacing:0; table-layout:fixed; }
-    .department-grid th,.department-grid td { height:var(--row-touch); padding:var(--space-1); border-inline-end:thin solid color-mix(in srgb,var(--color-text-secondary) 18%,var(--color-surface)); border-bottom:thin solid color-mix(in srgb,var(--color-text-secondary) 18%,var(--color-surface)); text-align:center; font-size:var(--type-data-size); }
-    .department-grid thead th { position:sticky; z-index:3; top:0; height:calc(var(--target-touch) + var(--space-3)); background:var(--color-surface); }
-    .department-grid .employee-head,.department-grid .employee-cell { position:sticky; z-index:2; left:0; width:calc(var(--space-6) * 7); text-align:left; background:var(--color-surface); }
-    .department-grid .employee-head { z-index:4; background:var(--color-selection); }
-    .department-grid .employee-cell { padding-inline:var(--space-3); }
-    .department-grid .employee-name { display:block; overflow:hidden; font-weight:600; text-overflow:ellipsis; white-space:nowrap; }
-    .department-grid .employee-role { display:block; overflow:hidden; color:var(--color-text-secondary); font-size:var(--type-caption-size); text-overflow:ellipsis; white-space:nowrap; }
-    .department-grid .day-head { width:calc(var(--space-6) * 2); min-width:calc(var(--space-6) * 2); }
-    .department-grid .weekend { background:color-mix(in srgb,var(--color-selection) 45%,var(--color-surface)); }
-    .department-grid thead .weekend,.department-grid thead .holiday { background:var(--color-selection); }
-    .department-grid .group-row th { position:static; height:var(--row-desktop); padding:var(--space-2) var(--space-3); background:var(--color-neutral); color:var(--color-text-secondary); text-align:left; font-size:var(--type-caption-size); letter-spacing:.03em; text-transform:uppercase; }
-    .department-grid .empty-day { color:var(--color-text-secondary); }
-    .department-cell-button { display:grid; min-width:44px; min-height:44px; place-items:center; margin:auto; border:0; border-radius:var(--radius-control); background:transparent; }
-    .department-cell-button:hover { background:var(--color-selection); }
-    .unpublished { display:flex; min-height:300px; align-items:center; justify-content:center; padding:var(--space-6); }
-    .unpublished-inner { max-width:calc(var(--space-6) * 14); text-align:center; }
-    .unpublished-icon { display:grid; width:calc(var(--space-6) + var(--space-5)); height:calc(var(--space-6) + var(--space-5)); place-items:center; margin:0 auto var(--space-4); border-radius:50%; background:var(--color-selection); color:var(--color-accent-primary); }
-    .unpublished-icon svg { width:var(--type-component-size); height:var(--type-component-size); }
-    .unpublished h2 { margin:0 0 var(--space-2); font-size:var(--type-section-size); line-height:var(--type-section-line); }
-    .unpublished p { margin:0; color:var(--color-text-secondary); }
-    .footer { margin-top:var(--space-5); color:var(--color-text-secondary); font-size:var(--type-caption-size); }
-    .mobile-nav { display:none; }
-    .dialog-backdrop { position:fixed; z-index:10; inset:0; display:none; align-items:center; justify-content:center; padding:var(--space-5); background:rgba(16,23,43,.42); }
-    .dialog-backdrop.open { display:flex; }
-    .shift-dialog { width:min(100%,calc(var(--space-6) * 16)); max-height:min(86vh,calc(var(--space-6) * 24)); overflow:auto; border:thin solid var(--color-border); border-radius:var(--radius-dialog); background:var(--color-surface); box-shadow:var(--shadow-elevated); }
-    .dialog-header { display:flex; align-items:flex-start; justify-content:space-between; gap:var(--space-3); padding:var(--space-5) var(--space-5) var(--space-3); }
-    .dialog-kicker { margin:0 0 var(--space-1); color:var(--color-text-secondary); font-size:var(--type-caption-size); }
-    .dialog-header h2 { margin:0; font-size:var(--type-section-size); line-height:var(--type-section-line); }
-    .dialog-body { display:grid; gap:var(--space-4); padding:var(--space-2) var(--space-5) var(--space-5); }
-    .detail-row { display:flex; justify-content:space-between; gap:var(--space-4); padding-bottom:var(--space-3); border-bottom:thin solid var(--color-border); }
-    .detail-label { color:var(--color-text-secondary); } .detail-value { font-weight:600; text-align:right; }
-    .colleagues-title { margin:0 0 var(--space-2); font-size:var(--type-component-size); }
-    .colleague-list { display:grid; gap:var(--space-2); margin:0; padding:0; list-style:none; }
-    .colleague { display:flex; align-items:center; gap:var(--space-3); padding:var(--space-2); border-radius:var(--radius-control); background:var(--color-neutral); }
-    .colleague .avatar { width:var(--target-touch); height:var(--target-touch); font-size:var(--type-caption-size); }
-    .colleague-copy { min-width:0; } .colleague-role { display:block; color:var(--color-text-secondary); font-size:var(--type-caption-size); }
-    .dialog-footer { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:var(--space-2); padding:var(--space-3) var(--space-5) var(--space-5); border-top:thin solid var(--color-border); }
-    .button { display:inline-flex; min-height:var(--target-touch); align-items:center; justify-content:center; gap:var(--space-2); padding:var(--space-2) var(--space-4); border:thin solid var(--color-border); border-radius:var(--radius-control); background:var(--color-surface); font-size:var(--type-button-size); line-height:var(--type-button-line); font-weight:600; }
-    .button:hover { background:var(--color-selection); }
-    .button.primary { border-color:var(--color-accent-primary); background:var(--color-accent-primary); color:var(--color-accent-primary-text); }
-    .button.primary:hover { background:var(--color-accent-hover); }
-    .dialog-note { margin:0; color:var(--color-text-secondary); font-size:var(--type-caption-size); }
-    .toast { position:fixed; z-index:12; right:var(--space-5); bottom:var(--space-5); max-width:min(calc(var(--space-6) * 13),calc(100vw - var(--space-6))); padding:var(--space-3) var(--space-4); border:thin solid var(--color-border); border-radius:var(--radius-card); background:var(--color-surface-elevated); box-shadow:var(--shadow-elevated); }
-    .preview-tools { position:relative; z-index:15; display:flex; align-items:center; justify-content:flex-end; gap:var(--space-3); padding:var(--space-1) var(--space-4); border-bottom:thin solid var(--color-border); background:var(--color-neutral); }
-    .preview-tools summary { min-height:var(--target-touch); padding:var(--space-2) var(--space-3); border:thin solid var(--color-border); border-radius:var(--radius-control); background:var(--color-surface-elevated); color:var(--color-text-secondary); font-size:var(--type-caption-size); cursor:pointer; }
-    .preview-tools[open] { justify-content:space-between; }
-    .preview-tools label { display:grid; grid-template-columns:auto minmax(0,calc(var(--space-6) * 7)); align-items:center; gap:var(--space-2); color:var(--color-text-secondary); font-size:var(--type-caption-size); }
-    .preview-tools select { width:100%; min-height:var(--target-touch); padding-inline:var(--space-2); border:thin solid var(--color-text-secondary); border-radius:var(--radius-control); background:var(--color-surface); color:var(--color-text-primary); font:inherit; }
-    @media (max-width:639px) {
-      .app-header { min-height:62px; padding:var(--space-2) var(--space-4); }
-      .brand { font-size:var(--type-component-size); line-height:var(--type-component-line); }
-      .department,.brand-divider,.header-notifications { display:none; }
-      .workspace { display:grid; grid-template-columns:minmax(0,1fr); padding-bottom:calc(var(--target-touch) + var(--space-6)); }
-      .sidebar { display:none !important; }
-      .main { width:100%; min-width:0; grid-column:1; }
-      .main { padding:var(--space-4) var(--space-3); }
-      h1 { margin-bottom:var(--space-3); font-size:var(--type-page-size); line-height:var(--type-page-line); }
-      .calendar-toolbar { min-height:60px; padding:var(--space-2); }
-      .month-title { min-width:calc(var(--space-6) * 3); font-size:var(--type-body-size); line-height:var(--type-body-line); }
-      .today-button { padding-inline:var(--space-2); font-size:var(--type-caption-size); }
-      .calendar-tabs { padding-inline:var(--space-2); }
-      .tab { flex:1; padding-inline:var(--space-2); }
-      .weekday { min-height:var(--space-6); }
-      .day-cell { min-height:calc(var(--space-6) * 2 + var(--space-2)); gap:var(--space-1); padding:var(--space-1); }
-      .day-number { min-width:var(--space-6); min-height:var(--space-6); font-size:var(--type-caption-size); }
-      .cell-mark { min-width:var(--space-5); min-height:var(--space-5); padding-inline:var(--space-1); font-size:var(--type-caption-size); }
-      .shift-marking span { min-width:var(--space-4); min-height:var(--space-5); font-size:var(--type-caption-size); }
-      .mark-caption { max-width:100%; overflow:hidden; font-size:var(--type-caption-size); text-overflow:ellipsis; white-space:nowrap; }
-      .department-grid .employee-head,.department-grid .employee-cell { width:calc(var(--space-6) * 5 + var(--space-5)); }
-      .department-grid .day-head { width:calc(var(--target-touch) + var(--space-3)); min-width:calc(var(--target-touch) + var(--space-3)); }
-      .department-grid th,.department-grid td { height:var(--row-touch); }
-      .department-grid .group-row th { height:var(--row-desktop); }
-      .footer { margin-top:var(--space-4); }
-      .mobile-nav { position:fixed; z-index:5; right:0; bottom:0; left:0; display:grid; grid-template-columns:repeat(3,1fr); min-height:calc(var(--target-touch) + var(--space-6)); padding:var(--space-1) var(--space-2) calc(var(--space-1) + env(safe-area-inset-bottom)); border-top:thin solid var(--color-border); background:var(--color-accent-primary); color:var(--color-accent-primary-text); }
-      .mobile-link { display:grid; justify-items:center; align-content:center; gap:var(--space-1); min-height:calc(var(--target-touch) + var(--space-5)); border-radius:var(--radius-control); font-size:var(--type-caption-size); }
-      .mobile-link svg { width:var(--type-section-size); height:var(--type-section-size); }
-      .mobile-link[aria-current="page"] .mobile-link-icon { display:grid; width:var(--target-touch); height:var(--space-6); place-items:center; border-radius:var(--radius-dialog); background:var(--color-selection); color:var(--color-accent-primary); }
-      .dialog-backdrop { align-items:flex-end; padding:0; }
-      .shift-dialog { width:100%; max-height:88dvh; border-radius:var(--radius-dialog) var(--radius-dialog) 0 0; border-bottom:0; animation:sheet-in var(--motion-emphasis) var(--motion-easing); }
-      .dialog-header { padding-top:var(--space-4); }
-      .toast { right:var(--space-3); bottom:calc(var(--target-touch) + var(--space-6) + var(--space-3)); }
-      .preview-tools { padding-inline:var(--space-3); }
-    }
-    @keyframes sheet-in { from { transform:translateY(24px); opacity:.6; } to { transform:translateY(0); opacity:1; } }
-    @media (prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; } }
+    :root{color-scheme:light;--bg:#F5F8FC;--surface:#fff;--raised:#fff;--text:#282F59;--muted:#626880;--border:#D5E3F0;--neutral:#F2F3F6;--accent:#195FA6;--accent-text:#fff;--hover:#154D85;--selection:#E8F2FB;--lilac:#EDE8FF;--brand:#A9C9E8;--brand-text:#282F59;--blue:#8096F9;--green:#49C5A2;--red:#F47B91;--on-roster:#282F59;--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--touch:44px;--r1:6px;--r2:8px;--r3:12px;--shadow:0 2px 8px rgba(40,47,89,.1);--font:"Instrument Sans",sans-serif;--body:15px/22px var(--font);--caption:12px/16px var(--font)}
+    html[data-theme=dark]{color-scheme:dark;--bg:#171925;--surface:#202334;--raised:#292D42;--text:#F0EFF8;--muted:#A8ADC3;--border:#363B52;--neutral:#292D42;--accent:#91BCE5;--accent-text:#171925;--hover:#AACDEE;--selection:#2D4058;--lilac:#34314F;--brand:#263D55;--brand-text:#F0EFF8;--on-roster:#171925}
+    *{box-sizing:border-box}[hidden]{display:none!important}html,body{margin:0;width:100%;min-height:100%}body{background:var(--bg);color:var(--text);font:var(--body)}button,a,select{font:inherit;color:inherit}button{cursor:pointer}a{text-decoration:none}:focus-visible{outline:var(--s1) solid var(--accent);outline-offset:var(--s1)}
+    .app-shell{display:grid;min-height:100vh;min-height:100dvh;grid-template-rows:auto minmax(0,1fr)}.app-header{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:var(--s5);padding:var(--s3) var(--s5);border-bottom:thin solid var(--border);background:var(--surface)}.brand-line,.header-actions,.brand-lockup{display:flex;align-items:center;gap:var(--s3)}.brand{font-size:20px;line-height:28px;font-weight:700;white-space:nowrap}.brand-divider{align-self:stretch;border-inline-start:thin solid var(--border)}.department-name{color:var(--muted);white-space:nowrap}.avatar{display:grid;width:var(--touch);height:var(--touch);flex:none;place-items:center;border-radius:50%;background:var(--brand);color:var(--brand-text);font-weight:700}.icon-button{display:grid;width:var(--touch);height:var(--touch);flex:none;place-items:center;border:0;border-radius:50%;background:var(--neutral)}.icon-button:hover{background:var(--selection);color:var(--hover)}.icon-button svg{width:20px;height:20px}
+    .workspace{display:grid;min-height:0;grid-template-columns:minmax(220px,1fr) minmax(0,4fr)}.sidebar{display:flex;flex-direction:column;gap:var(--s3);padding:var(--s4);border-inline-end:thin solid var(--border);background:var(--surface)}.menu-title{padding:var(--s2);color:var(--muted);font:var(--caption);font-weight:600;letter-spacing:.04em}.side-nav{display:grid;gap:var(--s1)}.side-link{display:flex;min-height:var(--touch);align-items:center;gap:var(--s3);padding:var(--s2) var(--s3);border-radius:var(--r1);color:var(--muted)}.side-link svg{width:20px;height:20px;flex:none}.side-link[aria-current=page]{background:var(--selection);color:var(--accent);font-weight:600}.sidebar-spacer{flex:1}.identity{display:flex;align-items:center;gap:var(--s3);padding:var(--s2)}.identity small{display:block;color:var(--muted)}main{min-width:0;padding:var(--s5)}.page{width:min(100%,1200px);margin-inline:auto}.preview-tools{margin-bottom:var(--s3);text-align:right;color:var(--muted);font:var(--caption)}.preview-tools summary{display:inline-flex;min-height:var(--touch);align-items:center;padding:var(--s2) var(--s3);border:thin solid var(--border);border-radius:var(--r1);background:var(--surface);cursor:pointer}.preview-tools label{display:flex;justify-content:flex-end;align-items:center;gap:var(--s2);margin-top:var(--s2)}.preview-tools select{min-height:var(--touch);padding-inline:var(--s2);border:thin solid var(--muted);border-radius:var(--r1);background:var(--surface)}.page-heading{margin-bottom:var(--s4)}h1{margin:0;font-size:28px;line-height:36px;font-weight:600}.page-heading p{margin:var(--s1) 0 0;color:var(--muted)}
+    .calendar-card,.details-panel,.shift-card{min-width:0;border:thin solid var(--border);border-radius:var(--r2);background:var(--surface);box-shadow:var(--shadow)}.calendar-card{padding:var(--s4)}.calendar-toolbar{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);margin-bottom:var(--s3)}.period{flex:1;text-align:center;font-size:16px;line-height:24px;font-weight:600;text-transform:capitalize}.toolbar-actions{display:flex;align-items:center;gap:var(--s1)}.today-button{min-height:var(--touch);padding-inline:var(--s3);border:thin solid var(--border);border-radius:var(--r1);background:var(--surface)}.today-button:hover{background:var(--selection)}.tabs{display:flex;gap:var(--s2);margin-bottom:var(--s4);border-bottom:thin solid var(--border)}.tab{min-height:var(--touch);padding:var(--s2) var(--s3);border:0;border-bottom:3px solid transparent;background:transparent;color:var(--muted)}.tab[aria-selected=true]{border-color:var(--accent);color:var(--accent);font-weight:600}
+    .personal-layout{display:grid;grid-template-columns:minmax(0,min(100%,560px)) minmax(270px,1fr);align-items:start;gap:var(--s4)}.calendar-main{min-width:0}.weekdays,.month-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}.weekday{display:grid;min-height:var(--touch);place-items:center;color:var(--muted);font:var(--caption);font-weight:600}.month-grid{border-top:thin solid color-mix(in srgb,var(--muted) 18%,var(--surface));border-inline-start:thin solid color-mix(in srgb,var(--muted) 18%,var(--surface))}.date-slot{position:relative;display:grid;min-width:0;min-height:var(--touch);place-items:center;border-inline-end:thin solid color-mix(in srgb,var(--muted) 18%,var(--surface));border-bottom:thin solid color-mix(in srgb,var(--muted) 18%,var(--surface))}.date-slot.weekend{background:color-mix(in srgb,var(--selection) 36%,var(--surface))}.date-slot.holiday{background:color-mix(in srgb,var(--selection) 60%,var(--surface))}.date-slot.outside{background:color-mix(in srgb,var(--neutral) 42%,var(--surface))}.date-button{display:grid;width:100%;min-height:var(--touch);place-items:center;border:0;background:transparent}.date-circle{position:relative;display:grid;width:36px;height:36px;place-items:center;border:2px solid transparent;border-radius:50%;background:var(--neutral);color:var(--text);font-variant-numeric:tabular-nums;transition:transform 120ms ease,box-shadow 120ms ease}.date-button:hover .date-circle{transform:scale(1.07)}.date-circle.shift{background:var(--mark);color:var(--on-roster)}.date-circle.pair-blue{background:linear-gradient(to bottom,var(--blue) 0 66.667%,var(--green) 66.667%)}.date-circle.pair-red{background:linear-gradient(to bottom,var(--red) 0 66.667%,var(--green) 66.667%)}.date-circle.mark-c{background:var(--green)}.date-circle.mark-l{background:var(--neutral);box-shadow:inset 0 0 0 2px var(--muted)}.date-circle.mark-e{background:var(--lilac);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 45%,var(--lilac))}.date-slot.outside .date-circle{opacity:.43}.date-slot.today .date-circle{box-shadow:0 0 0 2px var(--accent)}.date-slot.selected .date-circle{border-color:var(--text);box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--accent)}.date-slot.today.selected .date-circle{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--accent),0 0 0 6px var(--text)}.holiday-star{position:absolute;top:-2px;right:-1px;color:var(--accent);font-size:10px;line-height:12px}.date-slot.outside .holiday-star{opacity:.5}
+    .legend{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s4);margin-top:var(--s3);padding-top:var(--s3);border-top:thin solid var(--border)}.legend-item{display:flex;align-items:center;gap:var(--s2);color:var(--muted);font:var(--caption);white-space:nowrap}.legend-dot{width:16px;height:16px;border-radius:50%;background:var(--mark)}.legend-dot.pair-blue{background:linear-gradient(to bottom,var(--blue) 0 66.667%,var(--green) 66.667%)}.legend-dot.pair-red{background:linear-gradient(to bottom,var(--red) 0 66.667%,var(--green) 66.667%)}
+    .details-panel{position:sticky;top:var(--s4);padding:var(--s4)}.details-panel h2{margin:0 0 var(--s3);font-size:16px;line-height:24px;font-weight:600}.detail-date{margin-bottom:var(--s3);font-weight:600;text-transform:capitalize}.detail-empty{color:var(--muted)}.shift-marking{display:inline-flex;width:34px;height:30px;overflow:hidden;flex:none;flex-direction:column;border-radius:50%;vertical-align:middle}.shift-marking span{display:grid;min-height:0;flex:1;place-items:center;color:var(--on-roster);font-size:10px;line-height:1;font-variant-numeric:tabular-nums}.shift-marking .blue{background:var(--blue)}.shift-marking .green{background:var(--green)}.shift-marking .red{background:var(--red)}.detail-shift-title{display:flex;align-items:center;gap:var(--s2);margin:var(--s3) 0;font-weight:600}.detail-meta{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s4);color:var(--muted);font-size:14px}.detail-section{margin-top:var(--s4);padding-top:var(--s3);border-top:thin solid var(--border)}.detail-section h3{margin:0 0 var(--s2);font:var(--caption);font-weight:600}.colleague-list{display:grid;gap:var(--s2);margin:0;padding:0;list-style:none}.colleague{display:flex;align-items:center;gap:var(--s2)}.colleague .avatar{width:32px;height:32px;font-size:12px}.primary-action{display:flex;width:100%;min-height:var(--touch);align-items:center;justify-content:center;margin-top:var(--s3);padding:var(--s2) var(--s3);border:0;border-radius:var(--r1);background:var(--accent);color:var(--accent-text);font-weight:600}.primary-action:hover{background:var(--hover)}.action-note,.readonly-note{margin:var(--s2) 0 0;color:var(--muted);font:var(--caption)}
+    .department-panel{display:grid;gap:var(--s4)}.week-strip-card{padding:var(--s3);border:thin solid var(--border);border-radius:var(--r2);background:var(--surface)}.week-strip-toolbar{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);margin-bottom:var(--s2)}.week-range{color:var(--muted);font:var(--caption);text-align:center}.week-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:var(--s1)}.week-day{position:relative;display:grid;min-width:0;min-height:68px;align-content:center;justify-items:center;gap:var(--s1);border:thin solid transparent;border-radius:var(--r1);background:var(--surface);color:var(--muted)}.week-day:hover{background:var(--selection)}.week-day[aria-pressed=true]{border-color:var(--accent);background:var(--selection);color:var(--text);box-shadow:inset 0 -3px 0 var(--accent)}.weekday-name{font:var(--caption)}.date-number{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}.holiday-dot{position:absolute;top:var(--s1);right:var(--s1);color:var(--accent);font-size:11px}.outside-month .date-number{opacity:.68}.daily-heading{display:flex;align-items:baseline;justify-content:space-between;gap:var(--s2)}.daily-heading h2{margin:0;font-size:20px;line-height:28px;font-weight:600;text-transform:capitalize}.daily-heading span{color:var(--muted);font:var(--caption)}.shift-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));align-items:start;gap:var(--s3)}.shift-card{overflow:hidden}.shift-card-header{display:flex;align-items:center;gap:var(--s3);padding:var(--s3);border-bottom:thin solid var(--border)}.shift-card-header .shift-marking{width:30px;height:28px}.shift-info{min-width:0;flex:1}.shift-info h3{margin:0;font-size:16px;line-height:24px;font-weight:600}.shift-info p{margin:var(--s1) 0 0;color:var(--muted);font:var(--caption)}.duration{padding:var(--s1) var(--s2);border-radius:var(--r1);background:var(--neutral);color:var(--muted);font:var(--caption);white-space:nowrap}.role-group{padding:var(--s3)}.role-group+.role-group{border-top:thin solid var(--border)}.role-heading{margin:0 0 var(--s2);color:var(--muted);font:var(--caption);font-weight:600}.employee-list{display:grid;gap:var(--s2)}.employee-row{display:flex;min-height:var(--touch);align-items:center;gap:var(--s2);padding:var(--s1) var(--s2);border-radius:var(--r1)}.employee-row.own{background:var(--selection);font-weight:600}.employee-row .avatar{width:32px;height:32px;font-size:12px}.employee-name{flex:1}.you-tag{color:var(--accent);font:var(--caption)}.employee-row button{min-height:var(--touch);padding-inline:var(--s2);border:thin solid var(--border);border-radius:var(--r1);background:var(--surface);font-size:13px}.employee-row button:hover{background:var(--selection)}.empty-state,.unpublished{padding:var(--s5);border:thin solid var(--border);border-radius:var(--r2);background:var(--neutral);color:var(--muted);text-align:center}.empty-state strong,.unpublished strong{display:block;margin-bottom:var(--s2);color:var(--text);font-size:16px}.unpublished button{min-height:var(--touch);margin-top:var(--s3);padding-inline:var(--s3);border:thin solid var(--border);border-radius:var(--r1);background:var(--surface)}
+    .bottom-nav{display:none}.dialog-backdrop{position:fixed;z-index:30;inset:0;display:none;align-items:flex-end;justify-content:center;background:rgba(15,20,40,.44)}.dialog-backdrop.open{display:flex}.shift-dialog{width:min(100%,640px);max-height:90dvh;overflow:auto;padding:var(--s5);border-radius:var(--r3) var(--r3) 0 0;background:var(--surface);box-shadow:var(--shadow)}.dialog-top{display:flex;align-items:center;justify-content:space-between;gap:var(--s3)}.dialog-top h2{margin:0;font-size:20px;line-height:28px;text-transform:capitalize}.dialog-close{display:grid;width:var(--touch);height:var(--touch);place-items:center;border:0;border-radius:50%;background:var(--neutral);font-size:20px}.dialog-content{padding-top:var(--s3)}.toast{position:fixed;z-index:40;right:var(--s4);bottom:var(--s4);max-width:min(420px,calc(100vw - var(--s5)));padding:var(--s3) var(--s4);border-radius:var(--r1);background:var(--text);color:var(--bg);box-shadow:var(--shadow)}
+    @media(min-width:640px){.date-slot,.date-button{min-height:56px}.date-circle{width:40px;height:40px}.week-day{min-height:76px}.dialog-backdrop{align-items:center}.shift-dialog{border-radius:var(--r3)}}@media(max-width:900px){.personal-layout{grid-template-columns:minmax(0,1fr)}.details-panel{position:static}.shift-groups{grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}}@media(max-width:639px){.app-header{padding:var(--s2) var(--s3)}.brand{font-size:16px}.department-name,.brand-divider,.header-notifications,.sidebar{display:none}.workspace{display:block;padding-bottom:calc(68px + env(safe-area-inset-bottom))}main{padding:var(--s3)}.page-heading{margin-bottom:var(--s3)}h1{font-size:24px;line-height:32px}.calendar-card{padding:var(--s3)}.calendar-toolbar{gap:var(--s1)}.today-button{padding-inline:var(--s2)}.date-slot,.date-button{min-height:48px}.date-circle{width:34px;height:34px}.weekday{min-height:40px}.legend{gap:var(--s2) var(--s3)}.week-day{min-height:64px}.weekday-name{font-size:11px}.shift-groups{grid-template-columns:minmax(0,1fr)}.bottom-nav{position:fixed;z-index:10;inset:auto 0 0;display:grid;grid-template-columns:repeat(4,1fr);min-height:calc(64px + env(safe-area-inset-bottom));padding:var(--s1) var(--s2) calc(var(--s1) + env(safe-area-inset-bottom));border-top:thin solid var(--border);background:var(--surface)}.bottom-nav a{display:grid;align-content:center;justify-items:center;gap:2px;color:var(--muted);font:var(--caption)}.bottom-nav a.active{color:var(--accent);font-weight:600}.bottom-nav svg{width:20px;height:20px}.dialog-backdrop{padding-top:10dvh}.shift-dialog{max-height:90dvh;padding:var(--s4)}}@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important}}
+    /* Owner-reviewed refinement: keep the roster grid quiet and let the markings carry the schedule. */
+    .month-navigation,.week-navigation{display:flex;min-width:0;align-items:center;gap:var(--s2)}.month-navigation{flex:1;justify-content:center}.month-navigation .period{flex:0 1 auto;min-width:0}.calendar-toolbar>.today-button{flex:none}
+    .month-grid{border:0}.date-slot{border:0}.date-circle{background:transparent}.date-circle.shift{background:var(--mark)}.date-circle.mark-c{background:color-mix(in srgb,var(--green) 18%,var(--surface));border:1.5px dashed var(--green);color:var(--text)}.date-circle.mark-l{background:transparent;border:1.5px solid var(--muted);box-shadow:none}.date-circle.mark-e{background:color-mix(in srgb,var(--lilac) 82%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 45%,var(--lilac));box-shadow:none}.date-button{position:relative}.date-slot.today .date-button::after{position:absolute;top:0;left:50%;width:4px;height:4px;transform:translateX(-50%);border-radius:50%;background:var(--text);content:""}.date-slot.selected .date-circle{border-color:var(--accent);box-shadow:none;outline:2px solid var(--accent);outline-offset:2px}.date-slot.selected .date-circle.mark-c{border-style:dashed}.date-slot.today.selected .date-circle{box-shadow:none}
+    .legend{display:grid;gap:var(--s3);border-top:0}.legend-group{display:grid;gap:var(--s1)}.legend-title{margin:0;color:var(--muted);font:var(--caption);font-weight:600}.legend-items{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s4)}.legend-dot.mark-c{background:color-mix(in srgb,var(--green) 18%,var(--surface));border:1.5px dashed var(--green)}.legend-dot.mark-l{background:transparent;border:1.5px solid var(--muted)}.legend-dot.mark-e{background:color-mix(in srgb,var(--lilac) 82%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 45%,var(--lilac))}
+    .detail-date{display:block;margin:0 0 var(--s3);font-size:18px;line-height:26px;font-weight:600}.details-panel h2.detail-date{margin:0 0 var(--s3)}.detail-meta{align-items:center}.detail-hours{padding:var(--s1) var(--s2);border-radius:var(--r1);background:var(--selection);color:var(--accent);font-weight:700;font-variant-numeric:tabular-nums}.colleague-list{gap:var(--s1)}.colleague{min-height:30px;gap:var(--s2)}.colleague .avatar{width:24px;height:24px;font-size:10px}
+    .week-strip-card{padding:0;border:0;background:transparent}.week-strip-toolbar{justify-content:space-between;margin-bottom:var(--s1)}.week-navigation{gap:var(--s2)}.week-range{color:var(--text);font-weight:600}.week-day{min-height:54px}.shift-card-header{width:100%;min-height:var(--touch);text-align:left;cursor:pointer;background:color-mix(in srgb,var(--shift-color,var(--accent)) 12%,var(--surface))}.shift-card-header[data-pattern=weekendDay]{background:linear-gradient(90deg,color-mix(in srgb,var(--blue) 12%,var(--surface)) 66.667%,color-mix(in srgb,var(--green) 12%,var(--surface)) 66.667%)}.shift-card-header[data-pattern=weekendNight]{background:linear-gradient(90deg,color-mix(in srgb,var(--red) 12%,var(--surface)) 66.667%,color-mix(in srgb,var(--green) 12%,var(--surface)) 66.667%)}.role-group{padding:var(--s2) var(--s3)}.role-group+.role-group{border-top:0}.employee-list{gap:0}.employee-row{min-height:40px;padding-block:var(--s1)}.employee-row button{display:none}
+    @media(min-width:640px){.week-day{min-height:60px}}
+    @media(max-width:639px){.calendar-toolbar{gap:var(--s1)}.month-navigation{gap:var(--s1)}.month-navigation .period{font-size:15px}.week-day{min-height:50px}.legend-items{gap:var(--s2) var(--s3)}}
+    .legend-holiday{color:var(--accent);font-size:16px;line-height:16px}.shift-card-header{border:0;color:inherit;font:inherit}
   </style>
 </head>
 <body>
-  <details class="preview-tools" id="preview-tools"><summary>Stări mock</summary><label for="preview-state">Deschide o stare demonstrativă<select id="preview-state"><option value="current">Personal · publicat</option><option value="department">Departament · publicat</option><option value="unpublished">Lună nepublicată</option></select></label></details>
   <div class="app-shell">
-    <header class="app-header">
-      <div class="brand-line"><span class="brand">Grafic Smart</span><span class="brand-divider" aria-hidden="true"></span><span class="department">Secția de chirurgie</span></div>
-      <div class="header-actions" role="group" aria-label="Acțiuni principale">
-        <button class="icon-button" id="theme-toggle" type="button" aria-label="Schimbă tema" title="Schimbă tema"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg></button>
-        <button class="icon-button header-notifications" type="button" aria-label="Notificări" title="Notificări"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12h4"/></svg></button>
-        <button class="icon-button" type="button" aria-label="Contul meu" title="Contul meu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></button>
-      </div>
-    </header>
+    <header class="app-header"><div class="brand-line"><div class="brand-lockup"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true"><rect width="28" height="28" rx="8" fill="var(--brand)"/><path d="M14 6v16M6 14h16" stroke="var(--brand-text)" stroke-width="3" stroke-linecap="round"/></svg><span class="brand">Grafic Smart</span></div><span class="brand-divider" aria-hidden="true"></span><span class="department-name">Secția de chirurgie</span></div><div class="header-actions"><button class="icon-button header-notifications" type="button" aria-label="Notificări"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></button><button class="icon-button" id="theme-toggle" type="button" aria-label="Activează tema întunecată"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20.5 15.5A8.5 8.5 0 0 1 8.5 3.5a8.6 8.6 0 1 0 12 12Z"/></svg></button><button class="avatar" type="button" aria-label="Profil: Maria Popescu">MP</button></div></header>
     <div class="workspace">
-      <aside class="sidebar" aria-label="Navigare principală">
-        <div class="menu-title">MENIU</div>
-        <nav class="side-nav" aria-label="Meniu angajat">
-          <a class="side-link" href="#acasa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z"/></svg>Acasă</a>
-          <a class="side-link" href="#calendar" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M7 2v4m10-4v4M3 9h18"/></svg>Calendar</a>
-          <a class="side-link" href="#schimburi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/><circle cx="8" cy="5" r="2" fill="currentColor"/><circle cx="16" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="19" r="2" fill="currentColor"/></svg>Schimburi</a>
-        </nav>
-        <div class="sidebar-spacer"></div>
-        <div class="identity"><span class="avatar" aria-hidden="true">MP</span><div><div class="identity-name">Maria Popescu</div><div class="identity-role">Asistent medical</div></div></div>
-      </aside>
-      <main class="main" id="calendar">
-        <div class="main-inner">
-          <p class="eyebrow">Calendar</p>
-          <h1>Programul meu</h1>
-          <section class="calendar-card" aria-label="Calendar lunar">
-            <div class="calendar-toolbar">
-              <div class="month-controls" role="group" aria-label="Navigare între luni">
-                <button class="month-button" id="previous-month" type="button" aria-label="Luna anterioară" title="Luna anterioară"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
-                <h2 class="month-title" id="month-title" aria-live="polite">Decembrie 2026</h2>
-                <button class="month-button" id="next-month" type="button" aria-label="Luna următoare" title="Luna următoare"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
-                <button class="today-button" id="today-button" type="button">Luna curentă</button>
-              </div>
-            </div>
-            <div class="calendar-tabs" role="tablist" aria-label="Tip calendar">
-              <button class="tab" id="personal-tab" type="button" role="tab" aria-selected="true" aria-controls="personal-view">Personal</button>
-              <button class="tab" id="department-tab" type="button" role="tab" aria-selected="false" aria-controls="department-view" tabindex="-1">Departament</button>
-            </div>
-            <div class="calendar-view is-active" id="personal-view" role="tabpanel" aria-labelledby="personal-tab">
-              <div class="personal-calendar" id="personal-calendar" role="grid" aria-label="Zilele lunii"></div>
-            </div>
-            <div class="calendar-view" id="department-view" role="tabpanel" aria-labelledby="department-tab" hidden>
-              <div class="department-scroll" tabindex="0" aria-label="Calendarul secției. Derulează orizontal pentru toate zilele lunii.">
-                <table class="department-grid" id="department-grid"><caption class="sr-only">Turele publicate pentru personalul secției</caption><thead id="department-head"></thead><tbody id="department-body"></tbody></table>
-              </div>
-            </div>
-            <div class="unpublished" id="unpublished-view" hidden>
-              <div class="unpublished-inner">
-                <div class="unpublished-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M7 2v4m10-4v4M3 9h18m4 8-4 4m0-4 4 4"/></svg></div>
-                <h2>Graficul nu este publicat</h2>
-                <p>Graficul pentru <span id="unpublished-month">această lună</span> nu a fost publicat încă. Turele vor apărea aici după publicare.</p>
-              </div>
-            </div>
-          </section>
-          <footer class="footer">© 2026 Grafic Smart.</footer>
-        </div>
-      </main>
+      <aside class="sidebar" aria-label="Navigare principală"><div class="menu-title">MENIU</div><nav class="side-nav"><a class="side-link" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 9h18"/></svg>Grafic</a><a class="side-link" href="#calendar" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 9h18"/></svg>Calendarul meu</a><a class="side-link" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 5.2a3 3 0 0 1 0 5.6M18 14c1.8.8 3 2.8 3 5"/></svg>Personal</a></nav><div class="sidebar-spacer"></div><div class="identity"><span class="avatar">MP</span><span>Maria Popescu<small>Asistent medical</small></span></div></aside>
+      <main id="calendar"><div class="page">
+        <details class="preview-tools" id="preview-tools"><summary>Stări mock</summary><label>Deschide o stare demonstrativă<select id="preview-state"><option value="current">Personal · publicat</option><option value="department">Departament · publicat</option><option value="unpublished">Lună nepublicată</option></select></label></details>
+        <div class="page-heading"><h1>Calendarul meu</h1><p>Graficul publicat și turele secției</p></div>
+        <section class="calendar-card" aria-label="Calendarul angajatului">
+          <div class="calendar-toolbar"><div class="month-navigation"><button class="icon-button" id="previous-month" type="button" aria-label="Luna anterioară"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><div class="period" id="period-title"></div><button class="icon-button" id="next-month" type="button" aria-label="Luna următoare"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div><button class="today-button" id="today" type="button">Astăzi</button></div>
+          <div class="tabs" role="tablist" aria-label="Calendar"><button class="tab" id="personal-tab" role="tab" aria-selected="true" aria-controls="personal-view">Personal</button><button class="tab" id="department-tab" role="tab" aria-selected="false" aria-controls="department-view" tabindex="-1">Departament</button></div>
+          <div id="personal-view" role="tabpanel" aria-labelledby="personal-tab"><div class="personal-layout"><div class="calendar-main"><div class="weekdays" role="row"><div class="weekday" role="columnheader">Lu</div><div class="weekday" role="columnheader">Ma</div><div class="weekday" role="columnheader">Mi</div><div class="weekday" role="columnheader">Jo</div><div class="weekday" role="columnheader">Vi</div><div class="weekday" role="columnheader">Sâ</div><div class="weekday" role="columnheader">Du</div></div><div class="month-grid" id="month-grid" role="grid" aria-label="Zilele lunii"></div><div class="legend" aria-label="Legendă marcaje"><section class="legend-group"><h3 class="legend-title">Ture</h3><div class="legend-items"><span class="legend-item"><span class="legend-dot" style="--mark:var(--blue)"></span>Zi · lucrătoare</span><span class="legend-item"><span class="legend-dot" style="--mark:var(--green)"></span>După-amiază</span><span class="legend-item"><span class="legend-dot" style="--mark:var(--red)"></span>Noapte · lucrătoare</span><span class="legend-item"><span class="legend-dot pair-blue"></span>Zi · weekend / sărbătoare</span><span class="legend-item"><span class="legend-dot pair-red"></span>Noapte · weekend / sărbătoare</span></div></section><section class="legend-group"><h3 class="legend-title">Alte marcaje</h3><div class="legend-items"><span class="legend-item"><span class="legend-dot mark-c"></span>Concediu</span><span class="legend-item"><span class="legend-dot mark-l"></span>Liber</span><span class="legend-item"><span class="legend-dot mark-e"></span>Eveniment</span><span class="legend-item"><span class="legend-holiday" aria-hidden="true">★</span>Sărbătoare legală</span></div></section></div></div><aside class="details-panel" id="personal-details" aria-live="polite"></aside></div></div>
+          <div id="department-view" role="tabpanel" aria-labelledby="department-tab" hidden><div class="department-panel"><div class="week-strip-card"><div class="week-strip-toolbar"><div class="week-navigation"><button class="icon-button" id="previous-week" type="button" aria-label="Săptămâna anterioară"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><div class="week-range" id="week-range"></div><button class="icon-button" id="next-week" type="button" aria-label="Săptămâna următoare"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div><button class="today-button" id="current-date" type="button">Astăzi</button></div><div class="week-strip" id="week-strip" aria-label="Selectează ziua săptămânii"></div></div><div class="daily-heading"><h2 id="daily-title"></h2><span id="daily-status"></span></div><div class="shift-groups" id="shift-groups"></div></div></div>
+          <div class="unpublished" id="unpublished" hidden><strong>Graficul nu este publicat</strong><span id="unpublished-copy"></span><br><button type="button" id="published-month">Vezi ultima lună publicată</button></div>
+        </section>
+      </div></main>
     </div>
-    <nav class="mobile-nav" aria-label="Navigare principală">
-      <a class="mobile-link" href="#acasa"><span class="mobile-link-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z"/></svg></span>Acasă</a>
-      <a class="mobile-link" href="#calendar" aria-current="page"><span class="mobile-link-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M7 2v4m10-4v4M3 9h18"/></svg></span>Calendar</a>
-      <a class="mobile-link" href="#schimburi"><span class="mobile-link-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/><circle cx="8" cy="5" r="2" fill="currentColor"/><circle cx="16" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="19" r="2" fill="currentColor"/></svg></span>Schimburi</a>
-    </nav>
+    <nav class="bottom-nav" aria-label="Navigare principală"><a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 9h18"/></svg>Grafic</a><a class="active" href="#calendar" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 9h18"/></svg>Calendar</a><a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 5.2a3 3 0 0 1 0 5.6M18 14c1.8.8 3 2.8 3 5"/></svg>Personal</a><a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M5 21c0-4 3-7 7-7s7 3 7 7"/></svg>Profil</a></nav>
   </div>
-
-  <div class="dialog-backdrop" id="shift-backdrop" role="presentation" aria-hidden="true">
-    <section class="shift-dialog" id="shift-dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title" aria-describedby="dialog-description">
-      <header class="dialog-header"><div><p class="dialog-kicker" id="dialog-kicker">Tura mea</p><h2 id="dialog-title">Tură de zi</h2></div><button class="icon-button" id="close-dialog" type="button" aria-label="Închide detaliile turei"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12"/></svg></button></header>
-      <div class="dialog-body" id="dialog-description">
-        <div class="detail-row"><span class="detail-label">Data</span><span class="detail-value" id="detail-date"></span></div>
-        <div class="detail-row"><span class="detail-label">Program</span><span class="detail-value" id="detail-hours"></span></div>
-        <div class="detail-row"><span class="detail-label">Tip tură</span><span class="detail-value" id="detail-type"></span></div>
-        <section><h3 class="colleagues-title">Colegii din tură</h3><ul class="colleague-list" id="colleague-list"></ul></section>
-        <p class="dialog-note" id="read-only-note" hidden>Poți consulta detaliile turei colegului. Schimburile sunt disponibile doar pentru turele tale.</p>
-      </div>
-      <footer class="dialog-footer"><a class="button primary" id="exchange-link" href="#ds-010">Solicită schimb</a><button class="button" id="dialog-done" type="button">Închide</button></footer>
-    </section>
-  </div>
-  <div class="toast" id="exchange-toast" role="status" aria-live="polite" hidden>Continuă în Schimburi pentru a trimite o solicitare.</div>
-
+  <div class="toast" id="toast" role="status" hidden>Intrarea către DS-010 este pregătită.</div>
+  <div class="dialog-backdrop" id="shift-dialog" aria-hidden="true"><section class="shift-dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-date"><div class="dialog-top"><h2 id="dialog-date"></h2><button class="dialog-close" id="close-dialog" type="button" aria-label="Închide detaliile">×</button></div><div class="dialog-content" id="dialog-content"></div></section></div>
   <script>
-    const MONTH_START = new Date(2026, 11, 1);
-    const MONTH_END = new Date(2026, 11, 31);
-    const SHIFT_TYPES = {
-      weekdayDay: { name: 'Tură de zi', hours: '07:00–15:00', parts: [['8','blue']] },
-      weekdayAfternoon: { name: 'Tură de după-amiază', hours: '15:00–23:00', parts: [['8','green']] },
-      weekdayNight: { name: 'Tură de noapte', hours: '23:00–07:00', parts: [['8','red']] },
-      weekendDay: { name: 'Tură de zi', hours: '07:00–19:00', parts: [['8','blue'],['4','green']] },
-      weekendNight: { name: 'Tură de noapte', hours: '19:00–07:00', parts: [['8','red'],['4','green']] }
-    };
-    const staff = [
-      { name:'Maria Popescu', role:'Asistent medical', group:'Asistent medical', initial:'MP', own:true },
-      { name:'Andrei Ionescu', role:'Asistent medical', group:'Asistent medical', initial:'AI' },
-      { name:'Elena Dumitru', role:'Asistent medical', group:'Asistent medical', initial:'ED' },
-      { name:'Ioana Marinescu', role:'Asistent medical', group:'Asistent medical', initial:'IM' },
-      { name:'Radu Georgescu', role:'Asistent medical', group:'Asistent medical', initial:'RG' },
-      { name:'Ana Stan', role:'Asistentă șefă', group:'Asistentă șefă', initial:'AS' },
-      { name:'Mihai Pavel', role:'Registrator', group:'Registrator', initial:'MP' },
-      { name:'Alina Vasilescu', role:'Asistent medical', group:'Asistent medical', initial:'AV' },
-      { name:'Diana Radu', role:'Asistent medical', group:'Asistent medical', initial:'DR' }
-    ];
-    const shifts = {
-      '2026-12-03': { staff:0, type:'weekdayDay', colleagues:[0,1,5] },
-      '2026-12-05': { staff:1, type:'weekendDay', colleagues:[1,2,5] },
-      '2026-12-08': { staff:0, type:'weekdayAfternoon', colleagues:[0,3,6] },
-      '2026-12-12': { staff:0, type:'weekendNight', colleagues:[0,2,5] },
-      '2026-12-17': { staff:0, type:'weekdayDay', colleagues:[0,3,4] },
-      '2026-12-21': { staff:0, type:'weekdayNight', colleagues:[0,1,6], eligible:true },
-      '2026-12-22': { staff:2, type:'weekdayAfternoon', colleagues:[2,4,7] },
-      '2026-12-28': { staff:0, type:'weekdayDay', colleagues:[0,2,5] }
-    };
-    const marks = { '2026-12-02':'C', '2026-12-09':'L', '2026-12-18':'E', '2026-12-25':'L' };
-    const departmentMarks = { '0:2026-12-02':'C', '1:2026-12-09':'L', '3:2026-12-18':'E', '6:2026-12-25':'L' };
-    const publishedMonths = new Set(['2026-12','2026-11']);
-    const monthTitle = document.querySelector('#month-title');
-    const personalTab = document.querySelector('#personal-tab');
-    const departmentTab = document.querySelector('#department-tab');
-    const personalView = document.querySelector('#personal-view');
-    const departmentView = document.querySelector('#department-view');
-    const unpublishedView = document.querySelector('#unpublished-view');
-    let activeTab = 'personal';
-    let monthCursor = new Date(MONTH_START);
-    let focusBeforeDialog = null;
-    const monthFormatter = new Intl.DateTimeFormat('ro-RO', { month:'long', year:'numeric' });
-    const dateFormatter = new Intl.DateTimeFormat('ro-RO', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
-    const shortWeekdays = ['Lun','Mar','Mie','Joi','Vin','Sâm','Dum'];
-    const holidayNames = { '2026-12-01':'Ziua Națională a României' };
-    const idFor = (year, month, day) => `${year}-${String(month+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
-    function monthKey(date) { return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}`; }
-    function weekdayStart(date) { return (date.getDay()+6)%7; }
-    function classify(date) {
-      const key = idFor(date.getFullYear(),date.getMonth(),date.getDate());
-      return { weekend:date.getDay()===0||date.getDay()===6, holiday:holidayNames[key]||'' };
-    }
-    function getShiftForDate(key) {
-      if (shifts[key]) return shifts[key];
-      if (!key.startsWith('2026-11-')) return null;
-      const day = Number(key.slice(-2));
-      if ([2,5,9,13,16,19,23,26,30].includes(day)) {
-        const index = day % staff.length;
-        const type = [5,19].includes(day) ? 'weekendDay' : (day%3===0 ? 'weekdayAfternoon' : 'weekdayDay');
-        return { staff:index, type, colleagues:[index,(index+1)%staff.length,(index+5)%staff.length] };
-      }
-      return null;
-    }
-    function shiftMarkup(type, full=false) {
-      const shift = SHIFT_TYPES[type];
-      if (!shift) return '';
-      return `<span class="shift-marking" role="img" aria-label="${shift.name}, ${shift.hours}">${shift.parts.map(([value,color],index)=>`<span class="${color}${shift.parts.length>1&&index===0?' paired-segment':''}">${value}</span>`).join('')}</span>`;
-    }
-    function monthCells() {
-      const first = new Date(monthCursor.getFullYear(),monthCursor.getMonth(),1);
-      const days = new Date(monthCursor.getFullYear(),monthCursor.getMonth()+1,0).getDate();
-      const slots = Math.ceil((weekdayStart(first)+days)/7)*7;
-      return Array.from({length:slots},(_,i)=>new Date(monthCursor.getFullYear(),monthCursor.getMonth(),i-weekdayStart(first)+1));
-    }
-    function renderPersonal() {
-      const root = document.querySelector('#personal-calendar');
-      root.replaceChildren();
-      shortWeekdays.forEach(day => { const header=document.createElement('div'); header.className='weekday'; header.setAttribute('role','columnheader'); header.textContent=day; root.append(header); });
-      monthCells().forEach(date => {
-        const inMonth=date.getMonth()===monthCursor.getMonth();
-        const key=idFor(date.getFullYear(),date.getMonth(),date.getDate());
-        const {weekend,holiday}=classify(date);
-        const cell=document.createElement('div');
-        cell.className=`day-cell${weekend?' weekend':''}${holiday?' holiday':''}${inMonth?'':' outside'}${key==='2026-12-17'?' today':''}`;
-        cell.setAttribute('role','gridcell'); cell.setAttribute('aria-label',`${dateFormatter.format(date)}${holiday?`, sărbătoare legală: ${holiday}`:''}`);
-        const number=document.createElement('span'); number.className='day-number'; number.textContent=String(date.getDate());
-        if (holiday) { const star=document.createElement('span'); star.className='holiday-star'; star.setAttribute('aria-label',holiday); star.textContent='★'; number.append(' ',star); }
-        cell.append(number);
-        if (inMonth) {
-          const shift=getShiftForDate(key);
-          if (shift && shift.staff===0) {
-            const button=document.createElement('button'); button.className='personal-shift'; button.type='button';
-            button.setAttribute('aria-label',`${dateFormatter.format(date)}, ${SHIFT_TYPES[shift.type].name}, ${SHIFT_TYPES[shift.type].hours}; afișează detaliile turei`);
-            button.innerHTML=shiftMarkup(shift.type); button.addEventListener('click',()=>openShift(key,shift,true)); cell.append(button);
-            const caption=document.createElement('span'); caption.className='mark-caption'; caption.textContent=SHIFT_TYPES[shift.type].name.replace('Tură de ',''); cell.append(caption);
-          } else if (marks[key]) {
-            const badge=document.createElement('span'); badge.className=`cell-mark ${marks[key].toLowerCase()}`; badge.setAttribute('role','img'); badge.textContent=marks[key];
-            badge.setAttribute('aria-label',({C:'Concediu',L:'Liber',E:'Eveniment'})[marks[key]]); cell.append(badge);
-          }
-        }
-        root.append(cell);
-      });
-    }
-    function cellMark(key, staffIndex) {
-      const shift=getShiftForDate(key);
-      if (shift && shift.staff===staffIndex) {
-        const button=document.createElement('button'); button.className='department-cell-button'; button.type='button';
-        button.innerHTML=shiftMarkup(shift.type);
-        button.setAttribute('aria-label',`${staff[staffIndex].name}, ${dateFormatter.format(new Date(`${key}T12:00:00`))}, ${SHIFT_TYPES[shift.type].name}, ${SHIFT_TYPES[shift.type].hours}`);
-        button.addEventListener('click',()=>openShift(key,shift,Boolean(staff[staffIndex].own)));
-        return button;
-      }
-      const code=departmentMarks[`${staffIndex}:${key}`];
-      if (code) {
-        const mark=document.createElement('span'); mark.className=`cell-mark ${code.toLowerCase()}`; mark.setAttribute('role','img'); mark.textContent=code;
-        mark.setAttribute('aria-label',({C:'Concediu',L:'Liber',E:'Eveniment'})[code]); return mark;
-      }
-      const empty=document.createElement('span'); empty.className='empty-day'; empty.textContent='—'; empty.setAttribute('aria-hidden','true'); return empty;
-    }
-    function renderDepartment() {
-      const head=document.querySelector('#department-head');
-      const body=document.querySelector('#department-body');
-      head.replaceChildren(); body.replaceChildren();
-      const header=document.createElement('tr');
-      const personHead=document.createElement('th'); personHead.className='employee-head'; personHead.scope='col'; personHead.textContent='Personal'; header.append(personHead);
-      const days=new Date(monthCursor.getFullYear(),monthCursor.getMonth()+1,0).getDate();
-      for (let day=1;day<=days;day++) {
-        const date=new Date(monthCursor.getFullYear(),monthCursor.getMonth(),day);
-        const {weekend,holiday}=classify(date); const th=document.createElement('th'); th.className=`day-head${weekend||holiday?' weekend':''}${holiday?' public-holiday':''}`; th.scope='col';
-        th.innerHTML=`<span class="day-number">${String(day).padStart(2,'0')}${holiday?' <span class="holiday-star" aria-hidden="true">★</span>':''}</span><span class="day-name">${shortWeekdays[weekdayStart(date)]}</span>`;
-        const key=idFor(date.getFullYear(),date.getMonth(),day); th.setAttribute('aria-label',`${dateFormatter.format(date)}${holiday?`, sărbătoare legală: ${holiday}`:''}`); th.title=holiday||''; header.append(th);
-      }
-      head.append(header);
-      const groups=['Asistent medical','Asistentă șefă','Registrator'];
-      groups.forEach(group=>{
-        const members=staff.map((person,index)=>({person,index})).filter(item=>item.person.group===group);
-        if (!members.length) return;
-        const groupRow=document.createElement('tr'); groupRow.className='group-row'; const label=document.createElement('th'); label.colSpan=days+1; label.scope='colgroup'; label.textContent=group; groupRow.append(label); body.append(groupRow);
-        members.forEach(({person,index})=>{
-          const row=document.createElement('tr');
-          const name=document.createElement('th'); name.className='employee-cell'; name.scope='row';
-          name.innerHTML=`<span class="employee-name">${person.name}</span><span class="employee-role">${person.role}</span>`; row.append(name);
-          for(let day=1;day<=days;day++) {
-            const date=new Date(monthCursor.getFullYear(),monthCursor.getMonth(),day); const {weekend,holiday}=classify(date);
-            const td=document.createElement('td'); td.className=weekend||holiday?'weekend':'';
-            td.append(cellMark(idFor(date.getFullYear(),date.getMonth(),day),index)); row.append(td);
-          }
-          body.append(row);
-        });
-      });
-    }
-    function render() {
-      monthTitle.textContent=monthFormatter.format(monthCursor);
-      const published=publishedMonths.has(monthKey(monthCursor));
-      document.querySelector('#previous-month').disabled=false;
-      personalView.hidden=!published||activeTab!=='personal';
-      departmentView.hidden=!published||activeTab!=='department';
-      personalView.classList.toggle('is-active',!personalView.hidden);
-      departmentView.classList.toggle('is-active',!departmentView.hidden);
-      unpublishedView.hidden=published;
-      document.querySelector('#unpublished-month').textContent=monthFormatter.format(monthCursor);
-      personalTab.setAttribute('aria-selected',String(activeTab==='personal')); personalTab.tabIndex=activeTab==='personal'?0:-1;
-      departmentTab.setAttribute('aria-selected',String(activeTab==='department')); departmentTab.tabIndex=activeTab==='department'?0:-1;
-      if (published) { renderPersonal(); renderDepartment(); }
-    }
-    function setTab(tab) { activeTab=tab; render(); }
-    function openShift(key,shift,isOwn) {
-      const date=new Date(`${key}T12:00:00`); const type=SHIFT_TYPES[shift.type];
-      document.querySelector('#dialog-kicker').textContent=isOwn?'Tura mea':`Tura lui ${staff[shift.staff].name}`;
-      document.querySelector('#dialog-title').textContent=type.name;
-      document.querySelector('#detail-date').textContent=dateFormatter.format(date);
-      document.querySelector('#detail-hours').textContent=type.hours;
-      document.querySelector('#detail-type').textContent=type.name;
-      const colleagues=document.querySelector('#colleague-list'); colleagues.replaceChildren();
-      shift.colleagues.filter(index=>index!==shift.staff).forEach(index=>{
-        const item=document.createElement('li'); item.className='colleague';
-        item.innerHTML=`<span class="avatar" aria-hidden="true">${staff[index].initial}</span><span class="colleague-copy"><strong>${staff[index].name}</strong><span class="colleague-role">${staff[index].role}</span></span>`; colleagues.append(item);
-      });
-      const eligible=Boolean(isOwn&&shift.eligible);
-      const exchange=document.querySelector('#exchange-link'); exchange.hidden=!eligible;
-      document.querySelector('#read-only-note').hidden=isOwn;
-      document.querySelector('.dialog-footer').hidden=!isOwn&&!eligible;
-      if (!isOwn) document.querySelector('.dialog-footer').hidden=false;
-      focusBeforeDialog=document.activeElement;
-      const backdrop=document.querySelector('#shift-backdrop'); backdrop.classList.add('open'); backdrop.setAttribute('aria-hidden','false');
-      document.body.style.overflow='hidden'; document.querySelector('#preview-tools').hidden=true; document.querySelector('#close-dialog').focus();
-    }
-    function closeShift() {
-      const backdrop=document.querySelector('#shift-backdrop'); backdrop.classList.remove('open'); backdrop.setAttribute('aria-hidden','true');
-      document.body.style.overflow=''; document.querySelector('#preview-tools').hidden=false; if (focusBeforeDialog?.isConnected) focusBeforeDialog.focus();
-    }
-    document.querySelector('#previous-month').addEventListener('click',()=>{monthCursor=new Date(monthCursor.getFullYear(),monthCursor.getMonth()-1,1);render();});
-    document.querySelector('#next-month').addEventListener('click',()=>{monthCursor=new Date(monthCursor.getFullYear(),monthCursor.getMonth()+1,1);render();});
-    document.querySelector('#today-button').addEventListener('click',()=>{monthCursor=new Date(MONTH_START);render();});
-    personalTab.addEventListener('click',()=>setTab('personal'));
-    departmentTab.addEventListener('click',()=>setTab('department'));
-    [personalTab,departmentTab].forEach(tab=>tab.addEventListener('keydown',event=>{
-      if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
-      event.preventDefault(); const next=event.key==='Home'||event.key==='ArrowLeft'?'personal':'department'; setTab(next); document.querySelector(`#${next}-tab`).focus();
-    }));
-    document.querySelector('#theme-toggle').addEventListener('click',()=>{document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'light':'dark';});
-    document.querySelector('#close-dialog').addEventListener('click',closeShift);
-    document.querySelector('#dialog-done').addEventListener('click',closeShift);
-    document.querySelector('#shift-backdrop').addEventListener('click',event=>{if(event.target.id==='shift-backdrop')closeShift();});
-    document.addEventListener('keydown',event=>{
-      const dialog=document.querySelector('#shift-dialog');
-      if (!document.querySelector('#shift-backdrop').classList.contains('open')) return;
-      if (event.key==='Escape') { closeShift(); return; }
-      if (event.key==='Tab') {
-        const focusable=[...dialog.querySelectorAll('button:not([hidden]),a:not([hidden])')].filter(element=>element.getClientRects().length);
-        const first=focusable[0],last=focusable[focusable.length-1];
-        if (event.shiftKey&&document.activeElement===first) { event.preventDefault(); last.focus(); }
-        else if (!event.shiftKey&&document.activeElement===last) { event.preventDefault(); first.focus(); }
-      }
-    });
-    document.querySelector('#exchange-link').addEventListener('click',event=>{event.preventDefault();document.querySelector('#exchange-toast').hidden=false;setTimeout(()=>document.querySelector('#exchange-toast').hidden=true,3600);});
-    document.querySelector('#preview-state').addEventListener('change',event=>{
-      if(event.target.value==='current'){monthCursor=new Date(MONTH_START);setTab('personal');}
-      if(event.target.value==='department'){monthCursor=new Date(MONTH_START);setTab('department');}
-      if(event.target.value==='unpublished'){monthCursor=new Date(2026,9,1);setTab('personal');}
-      document.querySelector('#preview-tools').open=false;
-    });
-    const previewParams=new URLSearchParams(location.search);
-    if (previewParams.get('theme')==='dark') document.documentElement.dataset.theme='dark';
-    if (previewParams.get('month')) {
-      const [year,month]=previewParams.get('month').split('-').map(Number);
-      if (year&&month>=1&&month<=12) monthCursor=new Date(year,month-1,1);
-    }
-    if (previewParams.get('view')==='department') activeTab='department';
-    document.querySelector('#preview-state').value=previewParams.get('view')==='department'?'department':publishedMonths.has(monthKey(monthCursor))?'current':'unpublished';
-    render();
-    if (previewParams.get('dialog')==='own') openShift('2026-12-21',shifts['2026-12-21'],true);
-    if (previewParams.get('dialog')==='colleague') openShift('2026-12-05',shifts['2026-12-05'],false);
+    const TODAY=new Date(2026,11,17,12), STAFF=[{name:'Ana Stan',role:'Asistentă șefă',initials:'AS'},{name:'Maria Popescu',role:'Asistent medical',initials:'MP',own:true},{name:'Andrei Ionescu',role:'Asistent medical',initials:'AI'},{name:'Elena Dumitru',role:'Asistent medical',initials:'ED'},{name:'Ioana Marinescu',role:'Asistent medical',initials:'IM'},{name:'Radu Georgescu',role:'Asistent medical',initials:'RG'},{name:'Alina Vasilescu',role:'Asistent medical',initials:'AV'},{name:'Diana Radu',role:'Asistent medical',initials:'DR'},{name:'Mihai Pavel',role:'Registrator',initials:'MP'},{name:'Vlad Enache',role:'Infirmier',initials:'VE'},{name:'Sorin Matei',role:'Brancardier',initials:'SM'}];
+    const PATTERNS={weekdayDay:{name:'Tură de zi',time:'07:00–15:00',hours:8,parts:[['8','blue']]},weekdayAfternoon:{name:'Tură de după-amiază',time:'15:00–23:00',hours:8,parts:[['8','green']]},weekdayNight:{name:'Tură de noapte',time:'23:00–07:00',hours:8,parts:[['8','red']]},weekendDay:{name:'Tură de zi',time:'07:00–19:00',hours:12,parts:[['8','blue'],['4','green']]},weekendNight:{name:'Tură de noapte',time:'19:00–07:00',hours:12,parts:[['8','red'],['4','green']]}};
+    const PUBLISHED=new Set(['2026-11','2026-12']),HOLIDAYS={'2026-12-01':'Ziua Națională a României'};
+    const OWN={'2026-12-04':{pattern:'weekdayAfternoon',staff:[1,4,8]},'2026-12-05':{pattern:'weekendDay',staff:[1,3,5,9]},'2026-12-08':{pattern:'weekdayNight',staff:[1,2,6]},'2026-12-10':{pattern:'weekdayDay',staff:[1,5,8]},'2026-12-12':{pattern:'weekendNight',staff:[1,2,4,8,10]},'2026-12-15':{pattern:'weekdayAfternoon',staff:[1,3,6]},'2026-12-17':{pattern:'weekdayDay',staff:[0,1,2,3,5,8,9,10]},'2026-12-21':{pattern:'weekdayNight',staff:[1,2,5,8],eligible:true},'2026-12-27':{pattern:'weekendNight',staff:[1,4,6,8,10]},'2026-12-30':{pattern:'weekdayAfternoon',staff:[1,2,4,9]},'2026-12-31':{pattern:'weekdayNight',staff:[1,3,5,8]}};
+    const DAILY={'2026-12-01':{weekendDay:[2,4,9],weekendNight:[0,3,8,10]},'2026-12-03':{weekdayDay:[2,3,4,9],weekdayAfternoon:[0,6,8],weekdayNight:[5,7,10]},'2026-12-05':{weekendDay:[1,3,5,9],weekendNight:[0,2,4,8,10]},'2026-12-08':{weekdayDay:[0,2,3,6,9],weekdayAfternoon:[4,5,8],weekdayNight:[1,2,6]},'2026-12-12':{weekendDay:[0,3,5,9],weekendNight:[1,2,4,8,10]},'2026-12-17':{weekdayDay:[0,1,2,3,5,8,9,10],weekdayAfternoon:[0,4,6,8],weekdayNight:[2,3,5,7,10]},'2026-12-21':{weekdayDay:[0,2,4,9],weekdayAfternoon:[3,5,8],weekdayNight:[1,2,5,8]},'2026-12-22':{weekdayDay:[0,2,3,9],weekdayAfternoon:[1,4,6,8],weekdayNight:[5,7,10]},'2026-12-25':{weekendDay:[3,7,9],weekendNight:[0,2,4,8,10]},'2026-12-28':{weekdayDay:[0,2,3,5,9],weekdayAfternoon:[1,4,6,8],weekdayNight:[2,5,7,10]},'2026-12-30':{weekdayAfternoon:[1,2,4,9]}};
+    const MARKS={'2026-12-02':'C','2026-12-09':'L','2026-12-18':'E','2026-12-25':'L'},LEAVE_PERIODS={'2026-12-02':{start:'2026-12-02',end:'2026-12-02'}},ROLE_ORDER=['Asistent medical','Asistentă șefă','Registrator','Infirmier','Brancardier'],$=s=>document.querySelector(s),MONTH_FMT=new Intl.DateTimeFormat('ro-RO',{month:'long',year:'numeric'}),FULL_FMT=new Intl.DateTimeFormat('ro-RO',{weekday:'long',day:'numeric',month:'long',year:'numeric'}),SHORT_FMT=new Intl.DateTimeFormat('ro-RO',{weekday:'short'}),PERIOD_FMT=new Intl.DateTimeFormat('ro-RO',{day:'numeric',month:'long',year:'numeric'});
+    let activeTab='personal',monthCursor=new Date(2026,11,1),selectedDate=new Date(TODAY),selectedMonthDate=new Date(TODAY),lastFocus=null;
+    const key=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`,monthKey=d=>key(new Date(d.getFullYear(),d.getMonth(),1)).slice(0,7),monday=d=>{const x=new Date(d);x.setHours(12,0,0,0);x.setDate(x.getDate()-((x.getDay()+6)%7));return x},addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x},isPublished=d=>PUBLISHED.has(monthKey(d)),dateText=d=>FULL_FMT.format(d),markName=m=>({C:'Concediu',L:'Liber',E:'Eveniment'})[m]||'';
+    function shiftMark(type){const p=PATTERNS[type];return `<span class="shift-marking" role="img" aria-label="${p.name}, ${p.time}, ${p.hours} ore">${p.parts.map(([n,c])=>`<span class="${c}">${n}</span>`).join('')}</span>`}
+    function periodText(period){const start=new Date(`${period.start}T12:00:00`),end=new Date(`${period.end}T12:00:00`);return key(start)===key(end)?PERIOD_FMT.format(start):`${PERIOD_FMT.format(start)} – ${PERIOD_FMT.format(end)}`}
+    function renderMonth(){const start=new Date(monthCursor.getFullYear(),monthCursor.getMonth(),1),offset=(start.getDay()+6)%7,days=new Date(monthCursor.getFullYear(),monthCursor.getMonth()+1,0).getDate(),count=Math.ceil((offset+days)/7)*7,grid=$('#month-grid');grid.replaceChildren();$('#period-title').textContent=MONTH_FMT.format(monthCursor);for(let i=0;i<count;i++){const d=new Date(monthCursor.getFullYear(),monthCursor.getMonth(),i-offset+1),k=key(d),inside=d.getMonth()===monthCursor.getMonth(),holiday=HOLIDAYS[k]||'',isToday=k===key(TODAY),selected=k===key(selectedMonthDate),weekend=d.getDay()===0||d.getDay()===6,shift=inside?OWN[k]:null,mark=inside?MARKS[k]:null,p=shift&&PATTERNS[shift.pattern],slot=document.createElement('div');slot.className=`date-slot${weekend?' weekend':''}${holiday?' holiday':''}${inside?'':' outside'}${isToday?' today':''}${selected?' selected':''}`;const button=document.createElement('button');button.className='date-button';button.type='button';button.setAttribute('role','gridcell');button.dataset.date=k;button.setAttribute('aria-label',`${dateText(d)}${holiday?`, sărbătoare legală: ${holiday}`:''}${p?`, ${p.name}, ${p.time}, ${p.hours} ore`:mark?`, ${markName(mark)}`:inside?', fără tură publicată':''}`);const circle=document.createElement('span');circle.className='date-circle';circle.textContent=d.getDate();if(p){circle.classList.add('shift');if(shift.pattern==='weekdayDay')circle.style.setProperty('--mark','var(--blue)');if(shift.pattern==='weekdayAfternoon')circle.style.setProperty('--mark','var(--green)');if(shift.pattern==='weekdayNight')circle.style.setProperty('--mark','var(--red)');if(shift.pattern==='weekendDay')circle.classList.add('pair-blue');if(shift.pattern==='weekendNight')circle.classList.add('pair-red')}if(mark)circle.classList.add(`mark-${mark.toLowerCase()}`);button.append(circle);if(holiday){const star=document.createElement('span');star.className='holiday-star';star.setAttribute('aria-hidden','true');star.textContent='★';button.append(star);button.title=holiday}button.addEventListener('click',()=>{selectedMonthDate=new Date(d);if(!inside){monthCursor=new Date(d.getFullYear(),d.getMonth(),1);render()}else{renderMonth();renderPersonalDetails(d)}});slot.append(button);grid.append(slot)}}
+    function colleagues(s){return s.staff.map(i=>STAFF[i])}
+    function detailMarkup(d,s,readOnly=false,inDialog=false){let html=`<h2 class="detail-date">${dateText(d)}${HOLIDAYS[key(d)]?` · ★ ${HOLIDAYS[key(d)]}`:''}</h2>`;if(!isPublished(d))return html+'<p class="detail-empty">Graficul pentru această lună nu este publicat.</p>';const k=key(d),mark=MARKS[k];if(s){const p=PATTERNS[s.pattern];html+=`<div class="detail-shift-title">${shiftMark(s.pattern)}<span>${p.name}</span></div><div class="detail-meta"><span>${p.time}</span><strong class="detail-hours">${p.hours} ore</strong></div><div class="detail-section"><h3>Colegi în tură</h3><ul class="colleague-list">${colleagues(s).map(x=>`<li class="colleague"><span class="avatar">${x.initials}</span><span>${x.name}</span></li>`).join('')}</ul></div>`;if(!readOnly&&!inDialog)html+='<button class="today-button open-details" type="button">Deschide detaliile turei</button>';if(!readOnly&&s.eligible)html+='<a class="primary-action" id="exchange-action" href="#ds-010">Solicită schimb de tură</a><p class="action-note">Continuă către DS-010 pentru a pregăti solicitarea.</p>';else if(readOnly)html+='<p class="readonly-note">Detaliile colegilor sunt doar pentru consultare.</p>';return html}if(mark==='C'&&LEAVE_PERIODS[k])return html+`<div class="detail-section"><h3>Concediu</h3><div class="detail-meta"><span>Perioada</span><strong>${periodText(LEAVE_PERIODS[k])}</strong></div></div>`;if(mark){const color=mark==='E'?'var(--lilac)':'var(--neutral)';return html+`<div class="detail-meta"><span class="legend-dot" style="--mark:${color}"></span>${markName(mark)}</div>`}return html+'<p class="detail-empty">Nu ai o tură publicată pentru această zi.</p>'}
+    function renderPersonalDetails(d){$('#personal-details').innerHTML=detailMarkup(d,OWN[key(d)]||null);const b=$('#personal-details .open-details');if(b)b.addEventListener('click',()=>openShift(d,OWN[key(d)],true))}
+    function renderWeek(){const start=monday(selectedDate),end=addDays(start,6),same=start.getMonth()===end.getMonth()&&start.getFullYear()===end.getFullYear();$('#week-range').textContent=same?`${start.getDate()}–${end.getDate()} ${MONTH_FMT.format(start)}`:`${start.getDate()} ${MONTH_FMT.format(start)} – ${end.getDate()} ${MONTH_FMT.format(end)}`;const strip=$('#week-strip');strip.replaceChildren();for(let i=0;i<7;i++){const d=addDays(start,i),k=key(d),holiday=HOLIDAYS[k]||'',b=document.createElement('button');b.type='button';b.className=`week-day${d.getMonth()!==selectedDate.getMonth()?' outside-month':''}`;b.dataset.date=k;b.setAttribute('aria-pressed',String(k===key(selectedDate)));b.setAttribute('aria-label',`${dateText(d)}${holiday?`, sărbătoare legală: ${holiday}`:''}`);const weekday=matchMedia('(min-width:640px)').matches?new Intl.DateTimeFormat('ro-RO',{weekday:'long'}).format(d):SHORT_FMT.format(d).replace('.','');b.innerHTML=`${holiday?'<span class="holiday-dot" aria-hidden="true">★</span>':''}<span class="weekday-name">${weekday}</span><span class="date-number">${d.getDate()}</span>`;b.addEventListener('click',()=>{selectedDate=new Date(d);renderWeek();renderDepartment()});strip.append(b)}$('#daily-title').textContent=dateText(selectedDate)}
+    function dailyShifts(d){if(!isPublished(d))return null;if(DAILY[key(d)])return DAILY[key(d)];if(key(d).startsWith('2026-11-')){const i=(d.getDate()*3)%STAFF.length;return {[d.getDay()===0||d.getDay()===6?'weekendDay':'weekdayDay']:[i,(i+2)%STAFF.length,(i+4)%STAFF.length]}}return {}}
+    function renderDepartment(){const root=$('#shift-groups'),groups=dailyShifts(selectedDate);root.replaceChildren();$('#daily-status').textContent=isPublished(selectedDate)?'Grafic publicat':'Grafic nepublicat';if(!groups){root.innerHTML='<div class="empty-state"><strong>Graficul nu este publicat</strong>Programul secției va apărea aici după publicare.</div>';return}const patterns=Object.keys(groups);if(!patterns.length){root.innerHTML='<div class="empty-state"><strong>Nicio tură afișată</strong>Nu sunt ture publicate pentru această zi.</div>';return}for(const type of patterns){const p=PATTERNS[type],indices=groups[type],card=document.createElement('section');card.className='shift-card';const header=document.createElement('button');header.className='shift-card-header';header.type='button';header.dataset.pattern=type;header.style.setProperty('--shift-color',type==='weekdayDay'||type==='weekendDay'?'var(--blue)':type==='weekdayAfternoon'?'var(--green)':'var(--red)');header.setAttribute('aria-label',`Vezi colegii din ${p.name}, ${p.time}, ${p.hours} ore`);header.innerHTML=`${shiftMark(type)}<div class="shift-info"><h3>${p.name}</h3><p>${p.time}</p></div>`;header.addEventListener('click',()=>openShift(selectedDate,{pattern:type,staff:indices},false));card.append(header);const byRole=new Map();for(const i of indices){const person=STAFF[i];if(!byRole.has(person.role))byRole.set(person.role,[]);byRole.get(person.role).push(person)}for(const role of ROLE_ORDER){const people=byRole.get(role);if(!people?.length)continue;const group=document.createElement('div');group.className='role-group';group.innerHTML=`<h4 class="role-heading">${role}</h4><div class="employee-list">${people.map(person=>`<div class="employee-row${person.own?' own':''}" ${person.own?'aria-current="true"':''}><span class="avatar">${person.initials}</span><span class="employee-name">${person.name}</span>${person.own?'<span class="you-tag">Tu</span>':''}</div>`).join('')}</div>`;card.append(group)}root.append(card)}}
+    function render(){const published=PUBLISHED.has(monthKey(monthCursor));$('#period-title').textContent=MONTH_FMT.format(monthCursor);$('.calendar-toolbar').hidden=activeTab==='department';$('#personal-view').hidden=!published||activeTab!=='personal';$('#department-view').hidden=!published||activeTab!=='department';$('#unpublished').hidden=published;$('#unpublished-copy').textContent=`Graficul pentru ${MONTH_FMT.format(monthCursor)} nu a fost publicat încă.`;for(const tab of ['personal','department']){$(`#${tab}-tab`).setAttribute('aria-selected',String(activeTab===tab));$(`#${tab}-tab`).tabIndex=activeTab===tab?0:-1}if(published){renderMonth();renderPersonalDetails(selectedMonthDate);renderWeek();renderDepartment()}}
+    function openShift(d,s,own){lastFocus=document.activeElement;$('#dialog-date').textContent=dateText(d);$('#dialog-content').innerHTML=detailMarkup(d,s,!own,true);$('#shift-dialog').classList.add('open');$('#shift-dialog').setAttribute('aria-hidden','false');document.body.style.overflow='hidden';$('#preview-tools').hidden=true;$('#close-dialog').focus()}
+    function closeShift(){if(!$('#shift-dialog').classList.contains('open'))return;$('#shift-dialog').classList.remove('open');$('#shift-dialog').setAttribute('aria-hidden','true');document.body.style.overflow='';$('#preview-tools').hidden=false;if(lastFocus?.isConnected)lastFocus.focus()}
+    function setTab(t){activeTab=t;render()}
+    $('#previous-month').addEventListener('click',()=>{monthCursor=new Date(monthCursor.getFullYear(),monthCursor.getMonth()-1,1);selectedMonthDate=new Date(monthCursor.getFullYear(),monthCursor.getMonth(),Math.min(selectedMonthDate.getDate(),new Date(monthCursor.getFullYear(),monthCursor.getMonth()+1,0).getDate()));render()});$('#next-month').addEventListener('click',()=>{monthCursor=new Date(monthCursor.getFullYear(),monthCursor.getMonth()+1,1);selectedMonthDate=new Date(monthCursor.getFullYear(),monthCursor.getMonth(),Math.min(selectedMonthDate.getDate(),new Date(monthCursor.getFullYear(),monthCursor.getMonth()+1,0).getDate()));render()});$('#today').addEventListener('click',()=>{monthCursor=new Date(TODAY.getFullYear(),TODAY.getMonth(),1);selectedDate=new Date(TODAY);selectedMonthDate=new Date(TODAY);render()});$('#current-date').addEventListener('click',()=>{selectedDate=new Date(TODAY);renderWeek();renderDepartment()});$('#previous-week').addEventListener('click',()=>{selectedDate=addDays(selectedDate,-7);renderWeek();renderDepartment()});$('#next-week').addEventListener('click',()=>{selectedDate=addDays(selectedDate,7);renderWeek();renderDepartment()});$('#personal-tab').addEventListener('click',()=>setTab('personal'));$('#department-tab').addEventListener('click',()=>setTab('department'));
+    [$('#personal-tab'),$('#department-tab')].forEach(t=>t.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();const n=e.key==='Home'?'personal':e.key==='End'?'department':activeTab==='personal'?'department':'personal';setTab(n);$(`#${n}-tab`).focus()}}));$('#published-month').addEventListener('click',()=>{monthCursor=new Date(2026,11,1);activeTab='personal';selectedMonthDate=new Date(TODAY);render()});$('#close-dialog').addEventListener('click',closeShift);$('#shift-dialog').addEventListener('click',e=>{if(e.target===$('#shift-dialog'))closeShift()});document.addEventListener('keydown',e=>{if(!$('#shift-dialog').classList.contains('open'))return;if(e.key==='Escape')closeShift();if(e.key==='Tab'){const f=[...$('#shift-dialog').querySelectorAll('button,a')].filter(x=>x.getClientRects().length);if(e.shiftKey&&document.activeElement===f[0]){e.preventDefault();f.at(-1).focus()}else if(!e.shiftKey&&document.activeElement===f.at(-1)){e.preventDefault();f[0].focus()}}});document.addEventListener('click',e=>{if(e.target.closest('#exchange-action')){e.preventDefault();closeShift();$('#toast').hidden=false;setTimeout(()=>$('#toast').hidden=true,3000)}});
+    $('#theme-toggle').addEventListener('click',()=>{const dark=document.documentElement.dataset.theme!=='dark';document.documentElement.dataset.theme=dark?'dark':'light';$('#theme-toggle').setAttribute('aria-label',dark?'Activează tema luminoasă':'Activează tema întunecată')});$('#preview-state').addEventListener('change',e=>{if(e.target.value==='current'){monthCursor=new Date(2026,11,1);activeTab='personal';selectedMonthDate=new Date(TODAY)}else if(e.target.value==='department'){monthCursor=new Date(2026,11,1);activeTab='department';selectedDate=new Date(TODAY)}else{monthCursor=new Date(2026,9,1);activeTab='personal'}$('#preview-tools').open=false;render()});
+    const params=new URLSearchParams(location.search);if(params.get('theme')==='dark'){document.documentElement.dataset.theme='dark';$('#theme-toggle').setAttribute('aria-label','Activează tema luminoasă')}if(params.get('month')){const[y,m]=params.get('month').split('-').map(Number);if(y&&m>=1&&m<=12)monthCursor=new Date(y,m-1,1)}if(params.get('date')){const[y,m,d]=params.get('date').split('-').map(Number);if(y&&m&&d){selectedDate=new Date(y,m-1,d,12);selectedMonthDate=new Date(y,m-1,d,12);if(!params.get('month'))monthCursor=new Date(y,m-1,1)}}if(params.get('view')==='department')activeTab='department';if(params.get('state')==='unpublished'){monthCursor=new Date(2026,9,1);activeTab='personal'}if(params.get('state')==='empty'){monthCursor=new Date(2026,11,1);activeTab='department';selectedDate=new Date(2026,11,6,12)}render();if(params.get('dialog')==='own')openShift(new Date(2026,11,21,12),OWN['2026-12-21'],true);if(params.get('dialog')==='colleague')openShift(new Date(2026,11,17,12),OWN['2026-12-17'],false);
   </script>
 </body>
 </html>
