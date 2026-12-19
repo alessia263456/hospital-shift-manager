@@ -24,7 +24,7 @@ class RosterInputController extends Controller
         return response()->json(['data' => $inputs->map(fn (RosterInput $input): array => $this->serialize($input))->values()->all()]);
     }
 
-    public function replace(Request $request, RosterCutoff $cutoff): JsonResponse
+    public function replace(Request $request, RosterCutoff $cutoff, \App\Services\RosterLifecycleService $rosters): JsonResponse
     {
         $this->authorizeHeadNurse($request);
         $query = $request->query();
@@ -56,9 +56,12 @@ class RosterInputController extends Controller
             $seen[$key] = true;
         }
 
-        DB::transaction(function () use ($data, $start, $end, $monthData, $cutoff): void {
+        DB::transaction(function () use ($data, $start, $end, $monthData, $cutoff, $request): void {
             $cutoff->lockMonth($monthData['month']);
             $cutoff->assertUnpublished($monthData['month']);
+            $roster = DB::table('monthly_rosters')->whereDate('roster_month', $monthData['month'].'-01')->lockForUpdate()->first();
+            $beforeAssignments = $roster === null ? [] : DB::table('roster_assignments')->where('monthly_roster_id', $roster->id)->get()->map(fn ($row): array => ['occurrence_id' => (int) $row->shift_occurrence_id, 'place_key' => $row->place_key, 'employee_id' => $row->employee_id === null ? null : (int) $row->employee_id, 'source' => $row->source, 'source_label' => $row->source_label ?? null, 'is_overage' => (bool) ($row->is_overage ?? false), 'overage_requirement_id' => $row->overage_requirement_id ?? null])->all();
+            $beforeInputs = DB::table('roster_inputs')->whereBetween('roster_date', [$start, $end])->get()->map(fn ($row): array => ['employee_id' => (int) $row->employee_id, 'date' => $row->roster_date, 'mark' => $row->mark])->all();
             RosterInput::query()->whereBetween('roster_date', [$start, $end])->delete();
             if ($data['entries'] !== []) {
                 $timestamp = now();
@@ -70,9 +73,27 @@ class RosterInputController extends Controller
                     'updated_at' => $timestamp,
                 ], $data['entries']));
             }
+            if ($roster !== null && $roster->status === 'draft') {
+                foreach ($data['entries'] as $entry) {
+                    if (! in_array($entry['mark'], ['C', 'L', 'E'], true)) continue;
+                    foreach (DB::table('roster_assignments as a')->join('shift_occurrences as o', 'o.id', '=', 'a.shift_occurrence_id')->join('shift_definition_versions as v', 'v.id', '=', 'o.shift_definition_version_id')->where('a.monthly_roster_id', $roster->id)->where('a.employee_id', $entry['employee_id'])->whereDate('o.roster_date', $entry['date'])->select('a.*', 'o.roster_date', 'v.starts_local')->get() as $assignment) {
+                        $startsAt = Carbon::createFromFormat('!Y-m-d H:i:s', $assignment->roster_date.' '.substr((string) $assignment->starts_local, 0, 8), 'Europe/Bucharest');
+                        abort_if($startsAt->lte(Carbon::now('Europe/Bucharest')), 409, 'Tura a început și marcajul nu poate elimina atribuirea.');
+                        DB::table('roster_assignment_history')->insert(['monthly_roster_id' => $roster->id, 'shift_occurrence_id' => $assignment->shift_occurrence_id, 'place_key' => $assignment->place_key, 'previous_employee_id' => $assignment->employee_id, 'current_employee_id' => null, 'changed_by_user_id' => $request->user()->id, 'source' => 'manual', 'reason' => 'Marcaj de disponibilitate aplicat', 'created_at' => now()]);
+                        if (($assignment->is_overage ?? false)) DB::table('roster_assignments')->where('id', $assignment->id)->delete();
+                        else DB::table('roster_assignments')->where('id', $assignment->id)->update(['employee_id' => null, 'source' => 'generated', 'updated_at' => now()]);
+                    }
+                }
+            }
+            if ($roster !== null && $roster->status === 'draft') {
+                $afterAssignments = DB::table('roster_assignments')->where('monthly_roster_id', $roster->id)->get()->map(fn ($row): array => ['occurrence_id' => (int) $row->shift_occurrence_id, 'place_key' => $row->place_key, 'employee_id' => $row->employee_id === null ? null : (int) $row->employee_id, 'source' => $row->source, 'source_label' => $row->source_label ?? null, 'is_overage' => (bool) ($row->is_overage ?? false), 'overage_requirement_id' => $row->overage_requirement_id ?? null])->all();
+                $afterInputs = array_map(fn (array $row): array => ['employee_id' => $row['employee_id'], 'date' => $row['date'], 'mark' => $row['mark']], $data['entries']);
+                DB::table('roster_manual_actions')->insert(['monthly_roster_id' => $roster->id, 'revision_id' => null, 'actor_id' => $request->user()->id, 'before_state' => json_encode(['assignments' => $beforeAssignments, 'inputs' => $beforeInputs], JSON_THROW_ON_ERROR), 'after_state' => json_encode(['assignments' => $afterAssignments, 'inputs' => $afterInputs], JSON_THROW_ON_ERROR), 'created_at' => now(), 'updated_at' => now()]);
+                DB::table('monthly_rosters')->where('id', $roster->id)->update(['is_stale' => false, 'version' => DB::raw('version + 1'), 'updated_at' => now()]);
+            }
             $cutoff->bumpVersion($monthData['month']);
-            $cutoff->invalidateDraft($monthData['month']);
         });
+        $rosters->revalidateInputs($monthData['month'], $request->user());
 
         $inputs = RosterInput::query()->whereBetween('roster_date', [$start, $end])
             ->orderBy('roster_date')->orderBy('employee_id')->get();

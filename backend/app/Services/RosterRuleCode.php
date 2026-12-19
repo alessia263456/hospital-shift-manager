@@ -18,6 +18,8 @@ final class RosterRuleCode
 
     public const PLACE_COUNT_MISMATCH = 'coverage.place_count_mismatch';
 
+    public const STAFFING_OVERAGE = 'coverage.staffing_overage';
+
     public const SAME_ROSTER_DATE = 'assignment.same_roster_date';
 
     public const PLACE_ASSIGNED_MORE_THAN_ONCE = 'assignment.place_assigned_more_than_once';

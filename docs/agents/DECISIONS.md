@@ -12,7 +12,6 @@
 - D-003 · PostgreSQL, database queues and Reverb
 - D-004 · Handwritten API types and minimal testing infrastructure
 - D-066 · OR-Tools CP-SAT month-wide scheduling sidecar
-- D-067 · Monthly roster ownership, cutoff and safe assignment lifecycle
 - D-068 · Deterministic preference tie-breaks and honest solver optimality
 - D-069 · Configured scheduled-hour accounting across daylight-saving changes
 - D-070 · Closure-date occurrence creation and shared validation boundary
@@ -65,6 +64,10 @@
 - D-063 · Hard planning restrictions and partial roster generation
 - D-064 · Isolate and verify automated test databases
 - D-073 · Same-date shift assignments activate qualified substitution
+- D-074 · Temporary overstaffing during manual roster editing
+- D-075 · Availability marks remove future assignments without confirmation
+- D-076 · Roster freshness, preparation saving and reset results
+- D-077 · Published roster revisions
 
 ## D-001 · Standalone frontend and REST backend
 - **Status:** approved
@@ -110,15 +113,6 @@
 - **Why:** The project owner approved CP-SAT after reconsidering the earlier custom PHP search proposal; this replaces D-005's PHP generation implementation while retaining its React roster presentation.
 - **Evidence:** Project owner's explicit approval of the revised Slice 5 plan and D-005 → D-066 architecture change on 2026-12-15.
 - **Source:** project-owner-approved architecture · confidence high
-
-## D-067 · Monthly roster ownership, cutoff and safe assignment lifecycle
-- **Status:** approved
-- **Date:** 2026-12-15
-- **Confirmed:** 2026-12-18
-- **Rule:** A shift belongs to the roster month containing its start date, including an overnight shift that ends in the next month. Its month is editable until 00:00 on the first day of the following month in Europe/Bucharest, after which that month's roster is permanently read-only. The Head Nurse may correct assignment-to-place relationships in a current-month roster, including a published roster, before cutoff; manual corrections do not alter shift definitions or staffing places. Historical locked assignments remain readable as scheduling context and are preserved as historical facts without retrospective validation. Only relevant assignments at the month boundary constrain target assignments; historical-only violations never block later month generation. Boundary rest, working-day streaks, night restrictions and applicable hour calculations continue across month transitions. Automatic regeneration preserves assignments for shifts already started, imported source assignments and manual corrections, including their existing acknowledged warnings; it must not add violations or extend an exception. If current-month changes invalidate a subsequent draft's context, mark that draft stale and prevent publication until regeneration. Never silently change a published subsequent month: show proposed assignment-only corrections, validate both months together, and commit explicitly and atomically; when no valid resolution exists, leave both rosters unchanged and report the conflict. If prior-month assignments are absent, disclose that boundary context is incomplete.
-- **Why:** The project owner resolved Q-003 roster ownership and specified cutoff, correction, historical context and downstream conflict behavior for safe month-to-month scheduling.
-- **Evidence:** Project-owner answers and explicit approvals recorded in the Slice 5 planning conversation on 2026-12-15.
-- **Source:** project-owner-approved prototype decision; not a hospital-confirmed payroll policy · confidence high
 
 ## D-068 · Deterministic preference tie-breaks and honest solver optimality
 - **Status:** approved
@@ -587,4 +581,40 @@
 - **Rule:** Before generation or during roster validation, the designated Head Nurse or Registrar is unavailable for a target shift when either a C/L/E mark is recorded for that roster date or that employee is assigned to a different shift-pattern occurrence on the same roster date. A same-date assignment activates substitution only for a different occurrence/shift; merely being unassigned does not. The substitute must hold the matching fixed qualification, be available, and satisfy all other approved scheduling constraints. This applies in every selected month. Preserve D-065's post-publication emergency replacement chain, offer order, assignment history and final Head Nurse approval.
 - **Why:** The project owner confirmed that another same-date shift counts as unavailability for S1 and permits the qualified substitute, then clarified that the Head Nurse's assigned night shift covers the regular nurse place instead of creating a vacancy.
 - **Evidence:** Project owner's explicit same-date unavailability answer and Dec 11 clarification on 2026-12-19.
+- **Source:** user · confidence high
+
+## D-074 · Temporary overstaffing during manual roster editing
+- **Status:** approved
+- **Date:** 2026-12-19
+- **Confirmed:** 2026-12-19
+- **Rule:** Configured staffing counts are targets during manual draft and published-revision editing. The Head Nurse may add a manual assignment above a target without automatic displacement, a delete-first step or an additional confirmation dialog. Show the staffing count and retain the excess assignment as a manual assignment that contributes to scheduled hours, validation and audit history. Do not create additional configured staffing places. Automatic generation and publication enforce the configured capacity. Regeneration may reconsider eligible generated assignments to resolve excess staffing, but never discards manual, imported or otherwise protected assignments. Block generation only when protected assignments alone exceed their eligible configured capacity. Reconcile an eligible manual overage assignment into a newly vacant configured place when possible, preserving its manual provenance and audit history; do not report an overage and vacancy together when the target is met.
+- **Why:** The Head Nurse must be able to correct staffing incrementally while automatic generation and publication retain strict staffing capacity.
+- **Evidence:** Project owner's explicit approval of the revised assisted-roster plan and regeneration reconciliation on 2026-12-19.
+- **Source:** user · confidence high
+
+## D-075 · Availability marks remove future assignments without confirmation
+- **Status:** approved
+- **Date:** 2026-12-19
+- **Confirmed:** 2026-12-19
+- **Rule:** Applying `C`, `L` or `E` to a future assigned roster cell directly removes the assignment and applies the mark as one validated, atomic manual operation; do not show a confirmation dialog. The operation follows the applicable staged or automatic saving behavior and supports undo. Manual removability is independent of assignment provenance: future manual, generated and imported assignments may be edited. A shift that has started or ended is protected against manual removal, subject to roster cutoff. This protection rule does not change which assignments regeneration or reset preserves. Preserve the existing explicitly confirmed override when assigning an employee who has `C`, `L` or `E`; that operation removes the contradictory mark atomically and records audit history.
+- **Why:** Availability markings and manual edits must work as direct cell operations while honoring the time-based protection rule.
+- **Evidence:** Project owner's explicit confirmation of the no-confirmation mark operation, provenance distinction and shift-time protection on 2026-12-19.
+- **Source:** user · confidence high
+
+## D-076 · Roster freshness, preparation saving and reset results
+- **Status:** approved
+- **Date:** 2026-12-19
+- **Confirmed:** 2026-12-19
+- **Rule:** Validated ordinary manual edits do not stale a roster, require regeneration or prevent further editing and publication. External configuration changes require revalidation; if the roster remains valid, they do not automatically require regeneration. `Salvează marcajele` is available only during initial preparation and saves staged availability, preferences and manual shifts together. Generation saves pending preparation changes automatically. After generation and during published revisions, successful edits save automatically with concise saving, saved and error feedback. Reset clears eligible generated assignments and obsolete generation-result messages while preserving preparation inputs and assignments protected under D-071.
+- **Why:** Ordinary edits and preparation saves must not trigger the current overbroad stale-state lockout; reset must return a clean generation-ready result state.
+- **Evidence:** Project owner's explicit approval of the amended lifecycle and preparation-saving behavior on 2026-12-19.
+- **Source:** user · confidence high
+
+## D-077 · Published roster revisions
+- **Status:** approved
+- **Date:** 2026-12-19
+- **Confirmed:** 2026-12-19
+- **Rule:** For a published roster eligible for Head Nurse correction under this decision's cutoff and current-month rules, `Editează graficul` opens a separate editable revision. Employees continue seeing the published roster until republication succeeds. The revision supports the approved direct editing, saving, undo, temporary overstaffing and validation behavior. Only shifts whose start time is still in the future in Europe/Bucharest are editable, including later shifts on the current day; started and completed shifts remain protected. Recheck editability at republication. `Republică graficul` validates and atomically applies the revision with the existing publication acknowledgement and adjacent-month conflict rules. Failed republication leaves the published roster unchanged. `Renunță la modificări` discards only the revision. Do not expose generation or reset while revising a published roster. Notify affected employees only through notification infrastructure already supported by the application; do not add a notification subsystem. Preserve D-067's month ownership, cutoff, protected-assignment generation rules, boundary context and atomic adjacent-month resolution except for the published-edit workflow specified here.
+- **Why:** Published changes need an auditable, validated revision boundary while the last published roster remains visible to employees.
+- **Evidence:** Project owner's explicit approval of the published revision workflow and its shift-start protection on 2026-12-19.
 - **Source:** user · confidence high

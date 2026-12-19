@@ -29,10 +29,12 @@ final class RosterLifecycleService
         if ($roster === null) {
             return ['month' => $month, 'status' => 'empty', 'stale' => false, 'version' => 0, 'assignments' => [], 'vacancies' => [], 'monthly_scheduled_hours' => (object) [], 'vacancies_fingerprint' => null, 'warnings_fingerprint' => null, 'findings' => $this->emptyFindings(), 'provenance' => null, 'source_provenance' => null, 'context_complete' => false];
         }
-        $run = $roster->runs->first();
+        $run = $roster->generation_result_cleared ? null : $roster->runs->first();
         $validation = $this->validator->validate($this->snapshotWithAssignments($month, $roster));
-        $vacancies = $this->decorateVacancies($roster, $validation->shortages);
+        $beforeGeneration = $roster->status === 'empty' || ($roster->runs->isEmpty() && $roster->source_provenance === null);
+        $vacancies = $beforeGeneration ? [] : $this->decorateVacancies($roster, $validation->shortages);
         $findings = $this->serializeFindings($validation);
+        if ($beforeGeneration) $findings['shortages'] = [];
         $findings['audit_events'] = $roster->findings['audit_events'] ?? [];
         $hours = $this->scheduledHoursForMonth($roster, $month);
 
@@ -47,6 +49,7 @@ final class RosterLifecycleService
                 'employee_id' => $assignment->employee_id === null ? null : (int) $assignment->employee_id,
                 'source' => $assignment->source,
                 'source_label' => $assignment->source_label,
+                'is_overage' => (bool) $assignment->is_overage,
             ])->values()->all(),
             'vacancies' => $vacancies,
             'monthly_scheduled_hours' => (object) $hours,
@@ -68,6 +71,8 @@ final class RosterLifecycleService
             $roster = $this->lockRoster($month);
             abort_if($roster->status === 'published', 409, 'Un registru publicat nu poate fi regenerat.');
             $this->lockEmployees();
+            $this->reconcileOverages($roster, $actor);
+            $this->prepareOveragesForGeneration($roster, $actor);
             $now = Carbon::now('Europe/Bucharest');
             $seedAssignments = $this->allAssignments($roster);
             $preserved = $this->preservedAssignments($roster);
@@ -114,7 +119,7 @@ final class RosterLifecycleService
                 ],
             ]);
             $this->persistAssignments($roster, $result['snapshot'], $actor);
-            $roster->fill(['status' => 'draft', 'is_stale' => false, 'input_fingerprint' => $solver['input_fingerprint'], 'vacancies' => $vacancies, 'findings' => $findings, 'version' => $roster->version + 1])->save();
+            $roster->fill(['status' => 'draft', 'is_stale' => false, 'generation_result_cleared' => false, 'input_fingerprint' => $solver['input_fingerprint'], 'vacancies' => $vacancies, 'findings' => $findings, 'version' => $roster->version + 1])->save();
 
             return $this->read($month);
         }, 3);
@@ -129,6 +134,7 @@ final class RosterLifecycleService
             $roster = $this->lockRoster($month);
             $isCurrentMonth = $month === Carbon::now('Europe/Bucharest')->format('Y-m');
             abort_if(($roster->status !== 'draft' && ! ($roster->status === 'published' && $isCurrentMonth)) || $roster->is_stale, 409, 'Generați din nou registrul înainte de corectare.');
+            $beforeState = $this->manualState($roster, $month);
             $nextMonth = Carbon::createFromFormat('!Y-m', $month)->addMonth()->format('Y-m');
             abort_if(MonthlyRoster::query()->whereDate('roster_month', $nextMonth.'-01')->where('status', 'published')->exists(), 409, 'Următoarea lună publicată necesită previzualizarea și rezolvarea comună a conflictului.');
             $existing = $roster->assignments()->where('place_key', $placeId)->firstOrFail();
@@ -168,6 +174,12 @@ final class RosterLifecycleService
                 DB::table('roster_inputs')->where('employee_id', $employeeId)->whereDate('roster_date', $occurrenceDate)->delete();
             }
             $existing->fill(['employee_id' => $employeeId, 'source' => 'manual'])->save();
+            if ($employeeId === null) {
+                $this->reconcileOverages($roster, $actor);
+                $snapshot = $this->snapshotWithAssignments($month, $roster);
+                $validation = $this->validator->validate($snapshot);
+                abort_unless($validation->isValid(), 422, $this->specificValidationMessage($validation));
+            }
             DB::table('roster_assignment_history')->insert([
                 'monthly_roster_id' => $roster->id,
                 'shift_occurrence_id' => $existing->shift_occurrence_id,
@@ -201,9 +213,460 @@ final class RosterLifecycleService
                 $this->appendAuditEvent($roster, ['type' => 'planning_mark_replaced', 'employee_id' => $employeeId, 'date' => $occurrenceDate, 'mark' => $replacedMark, 'place_id' => $placeId, 'actor_id' => (int) $actor->id, 'created_at' => now()->toIso8601String()]);
             }
             $roster->increment('version');
-            $this->cutoff->invalidateFollowingDraft($month);
+            $this->recordManualAction($roster, null, $actor, $beforeState, $this->manualState($roster, $month));
 
             return $this->read($month);
+        }, 3);
+    }
+
+    /** @return array<string, mixed> */
+    public function undo(string $month, User $actor): array
+    {
+        $this->assertOpen($month);
+
+        return DB::transaction(function () use ($month, $actor): array {
+            $roster = $this->lockRoster($month);
+            abort_if($roster->status === 'published' || $roster->is_stale, 409, 'Registrul nu permite anularea modificărilor.');
+            $action = DB::table('roster_manual_actions')->where('monthly_roster_id', $roster->id)->whereNull('revision_id')->whereNull('undone_at')->orderByDesc('id')->lockForUpdate()->first();
+            abort_if($action === null, 409, 'Nu există modificări care pot fi anulate.');
+            $before = json_decode($action->before_state, true, flags: JSON_THROW_ON_ERROR);
+            $this->restoreManualState($roster, $month, $before, $actor);
+            $snapshot = $this->snapshotWithAssignments($month, $roster);
+            $validation = $this->validator->validate($snapshot);
+            abort_unless($validation->isValid(), 422, 'Anularea ar încălca regulile de planificare.');
+            DB::table('roster_manual_actions')->where('id', $action->id)->update(['undone_at' => now(), 'updated_at' => now()]);
+            $this->refreshRunFindings($roster, $validation);
+            $roster->increment('version');
+
+            return $this->read($month);
+        }, 3);
+    }
+
+    public function openRevision(string $month, User $actor): array
+    {
+        $this->assertOpen($month);
+        return DB::transaction(function () use ($month, $actor): array {
+            $roster = $this->lockRoster($month);
+            abort_unless($roster->status === 'published' && $month === Carbon::now('Europe/Bucharest')->format('Y-m'), 409, 'Graficul publicat nu este eligibil pentru revizie.');
+            $revision = DB::table('roster_revisions')->where('monthly_roster_id', $roster->id)->lockForUpdate()->first();
+            if ($revision === null) {
+                $assignments = $roster->assignments()->get()->map(fn (RosterAssignment $row): array => [
+                    'occurrence_id' => (int) $row->shift_occurrence_id, 'place_key' => $row->place_key,
+                    'employee_id' => $row->employee_id === null ? null : (int) $row->employee_id,
+                    'source' => $row->source, 'source_label' => $row->source_label, 'is_overage' => (bool) $row->is_overage,
+                    'overage_requirement_id' => $row->overage_requirement_id === null ? null : (int) $row->overage_requirement_id,
+                ])->all();
+                $inputs = $this->manualState($roster, $month)['inputs'];
+                $id = DB::table('roster_revisions')->insertGetId([
+                    'monthly_roster_id' => $roster->id, 'base_version' => (int) $roster->version,
+                    'assignments' => json_encode($assignments, JSON_THROW_ON_ERROR), 'inputs' => json_encode($inputs, JSON_THROW_ON_ERROR),
+                    'findings' => json_encode($roster->findings ?? [], JSON_THROW_ON_ERROR), 'actions' => json_encode([], JSON_THROW_ON_ERROR),
+                    'created_at' => now(), 'updated_at' => now(),
+                ]);
+                $revision = DB::table('roster_revisions')->where('id', $id)->first();
+            }
+            abort_unless((int) $revision->base_version === (int) $roster->version, 409, 'Graficul publicat s-a modificat. Reîncărcați luna înainte de a continua.');
+            return $this->revisionResponse($month, $roster, $revision, ['assignments' => json_decode($revision->assignments, true, flags: JSON_THROW_ON_ERROR), 'inputs' => json_decode($revision->inputs, true, flags: JSON_THROW_ON_ERROR)]);
+        }, 3);
+    }
+
+    public function readRevision(string $month, int $revisionId): array
+    {
+        $roster = MonthlyRoster::query()->whereDate('roster_month', $month.'-01')->firstOrFail();
+        $revision = DB::table('roster_revisions')->where('id', $revisionId)->where('monthly_roster_id', $roster->id)->firstOrFail();
+        abort_unless((int) $revision->base_version === (int) $roster->version, 409, 'Graficul publicat s-a modificat. Reîncărcați revizia.');
+        return $this->revisionResponse($month, $roster, $revision, ['assignments' => json_decode($revision->assignments, true, flags: JSON_THROW_ON_ERROR), 'inputs' => json_decode($revision->inputs, true, flags: JSON_THROW_ON_ERROR)]);
+    }
+
+    public function discardRevision(string $month, int $revisionId): void
+    {
+        $this->assertOpen($month);
+        $roster = $this->lockRoster($month);
+        abort_unless($roster->status === 'published', 409);
+        DB::table('roster_revisions')->where('id', $revisionId)->where('monthly_roster_id', $roster->id)->delete();
+    }
+
+    public function assignRevision(string $month, int $revisionId, int $occurrenceId, ?int $employeeId, bool $confirmAvailability = false, ?int $removeEmployeeId = null): array
+    {
+        $this->assertOpen($month);
+        return DB::transaction(function () use ($month, $revisionId, $occurrenceId, $employeeId, $confirmAvailability, $removeEmployeeId): array {
+            $roster = $this->lockRoster($month);
+            abort_unless($roster->status === 'published' && $month === Carbon::now('Europe/Bucharest')->format('Y-m'), 409, 'Revizia nu mai poate fi modificată.');
+            $revision = DB::table('roster_revisions')->where('id', $revisionId)->where('monthly_roster_id', $roster->id)->lockForUpdate()->firstOrFail();
+            abort_unless((int) $revision->base_version === (int) $roster->version, 409, 'Graficul publicat s-a modificat. Reîncărcați revizia.');
+            $state = ['assignments' => json_decode($revision->assignments, true, flags: JSON_THROW_ON_ERROR), 'inputs' => json_decode($revision->inputs, true, flags: JSON_THROW_ON_ERROR)];
+            $before = $state;
+            $occurrence = ShiftOccurrence::query()->with('version')->whereKey($occurrenceId)->whereBetween('roster_date', [$month.'-01', Carbon::parse($month.'-01')->endOfMonth()->toDateString()])->firstOrFail();
+            $startsAt = Carbon::createFromFormat('!Y-m-d H:i:s', $occurrence->roster_date->toDateString().' '.substr((string) $occurrence->version->starts_local, 0, 8), 'Europe/Bucharest');
+            abort_if($startsAt->lte(Carbon::now('Europe/Bucharest')), 409, 'Tura a început și nu mai poate fi modificată.');
+            if ($employeeId === null) {
+                abort_if($removeEmployeeId === null, 422, 'Selectați atribuirea care trebuie eliminată.');
+                foreach ($state['assignments'] as $index => $row) {
+                    if ((int) $row['occurrence_id'] !== $occurrenceId || (int) ($row['employee_id'] ?? 0) !== $removeEmployeeId) continue;
+                    if (! empty($row['is_overage'])) unset($state['assignments'][$index]);
+                    else { $state['assignments'][$index]['employee_id'] = null; $state['assignments'][$index]['source'] = 'generated'; }
+                }
+                $state['assignments'] = array_values($state['assignments']);
+                $state = $this->reconcileRevisionOverages($month, $state);
+                $validation = $this->validator->validate($this->snapshotForState($month, $state));
+                abort_unless($validation->isValid(), 422, $this->specificValidationMessage($validation));
+                $actions = json_decode($revision->actions, true, flags: JSON_THROW_ON_ERROR);
+                $actions[] = ['before' => $before, 'after' => $state, 'actor_id' => (int) auth()->id(), 'created_at' => now()->toIso8601String()];
+                DB::table('roster_revisions')->where('id', $revisionId)->update(['assignments' => json_encode($state['assignments'], JSON_THROW_ON_ERROR), 'actions' => json_encode($actions, JSON_THROW_ON_ERROR), 'updated_at' => now()]);
+                return $this->revisionResponse($month, $roster, $revision, $state);
+            }
+            $snapshot = $this->snapshotForState($month, $state);
+            $target = collect($snapshot['occurrences'])->firstWhere('occurrence_id', $occurrenceId);
+            $role = $this->employeeRoleCode($employeeId);
+            $eligible = collect($target['staffing_places'] ?? [])->filter(fn (array $place): bool => empty($place['replaced_by_place_id']) && in_array($role, $place['eligible_role_codes'] ?? [], true));
+            $exact = $eligible->filter(fn (array $place): bool => (string) ($place['role_code'] ?? '') === (string) $role);
+            $candidates = ($exact->isNotEmpty() ? $exact : $eligible)->values();
+            abort_if($candidates->isEmpty(), 422, 'Angajatul nu este eligibil pentru această tură.');
+            if ($state['assignments'] && collect($state['assignments'])->contains(fn (array $row): bool => (int) $row['occurrence_id'] === $occurrenceId && (int) ($row['employee_id'] ?? 0) === $employeeId)) {
+                return $this->revisionResponse($month, $roster, $revision, $state);
+            }
+            $date = $occurrence->roster_date->toDateString();
+            $mark = collect($state['inputs'])->first(fn (array $input): bool => (int) $input['employee_id'] === $employeeId && $input['date'] === $date && in_array($input['mark'], ['C', 'L', 'E'], true));
+            if ($mark !== null) {
+                abort_unless($confirmAvailability, 422, 'Confirmați că angajatul este disponibil pentru a înlocui marcajul de planificare.');
+                $state['inputs'] = array_values(array_filter($state['inputs'], fn (array $input): bool => ! ((int) $input['employee_id'] === $employeeId && $input['date'] === $date)));
+            }
+            $state['assignments'] = array_values(array_filter($state['assignments'], function (array $row) use ($employeeId, $date): bool {
+                if ((int) ($row['employee_id'] ?? 0) !== $employeeId) return true;
+                $rowOccurrence = ShiftOccurrence::query()->find($row['occurrence_id']);
+                return $rowOccurrence?->roster_date->toDateString() !== $date;
+            }));
+            $candidate = $candidates->first(fn (array $place): bool => ! collect($state['assignments'])->contains(fn (array $row): bool => $row['place_key'] === (string) $place['place_id'] && ($row['employee_id'] ?? null) !== null));
+            $isOverage = $candidate === null;
+            $candidate ??= $candidates->first();
+            $placeKey = $isOverage ? 'overage:'.Str::uuid() : (string) $candidate['place_id'];
+            $state['assignments'] = array_values(array_filter($state['assignments'], fn (array $row): bool => $row['place_key'] !== $placeKey));
+            $state['assignments'][] = [
+                'occurrence_id' => $occurrenceId, 'place_key' => $placeKey, 'employee_id' => $employeeId,
+                'source' => 'manual', 'source_label' => null, 'is_overage' => $isOverage,
+                'overage_requirement_id' => $isOverage ? (int) $candidate['requirement_id'] : null,
+            ];
+            $state = $this->reconcileRevisionOverages($month, $state);
+            $validation = $this->validator->validate($this->snapshotForState($month, $state));
+            abort_unless($validation->isValid(), 422, $this->specificValidationMessage($validation));
+            $actions = json_decode($revision->actions, true, flags: JSON_THROW_ON_ERROR);
+            $actions[] = ['before' => $before, 'after' => $state, 'actor_id' => (int) auth()->id(), 'created_at' => now()->toIso8601String()];
+            $findings = $this->serializeFindings($validation);
+            DB::table('roster_revisions')->where('id', $revisionId)->update(['assignments' => json_encode($state['assignments'], JSON_THROW_ON_ERROR), 'inputs' => json_encode($state['inputs'], JSON_THROW_ON_ERROR), 'actions' => json_encode($actions, JSON_THROW_ON_ERROR), 'findings' => json_encode($findings, JSON_THROW_ON_ERROR), 'updated_at' => now()]);
+            return $this->revisionResponse($month, $roster, $revision, $state);
+        }, 3);
+    }
+
+    public function undoRevision(string $month, int $revisionId): array
+    {
+        $this->assertOpen($month);
+        $roster = $this->lockRoster($month);
+        $revision = DB::table('roster_revisions')->where('id', $revisionId)->where('monthly_roster_id', $roster->id)->lockForUpdate()->firstOrFail();
+        $actions = json_decode($revision->actions, true, flags: JSON_THROW_ON_ERROR);
+        abort_if($actions === [], 409, 'Nu există modificări care pot fi anulate.');
+        $action = array_pop($actions);
+        $state = $action['before'];
+        $state = $this->reconcileRevisionOverages($month, $state);
+        $validation = $this->validator->validate($this->snapshotForState($month, $state));
+        abort_unless($validation->isValid(), 422, 'Anularea ar încălca regulile de planificare.');
+        $findings = $this->serializeFindings($validation);
+        DB::table('roster_revisions')->where('id', $revisionId)->update(['assignments' => json_encode($state['assignments'], JSON_THROW_ON_ERROR), 'inputs' => json_encode($state['inputs'], JSON_THROW_ON_ERROR), 'actions' => json_encode($actions, JSON_THROW_ON_ERROR), 'findings' => json_encode($findings, JSON_THROW_ON_ERROR), 'updated_at' => now()]);
+        return $this->revisionResponse($month, $roster, $revision, $state);
+    }
+
+    public function saveRevisionInputs(string $month, int $revisionId, array $entries, User $actor): array
+    {
+        $this->assertOpen($month);
+        return DB::transaction(function () use ($month, $revisionId, $entries, $actor): array {
+            $roster = $this->lockRoster($month);
+            abort_unless($roster->status === 'published' && $month === Carbon::now('Europe/Bucharest')->format('Y-m'), 409, 'Revizia nu mai poate fi modificată.');
+            $revision = DB::table('roster_revisions')->where('id', $revisionId)->where('monthly_roster_id', $roster->id)->lockForUpdate()->firstOrFail();
+            abort_unless((int) $revision->base_version === (int) $roster->version, 409, 'Graficul publicat s-a modificat. Reîncărcați revizia.');
+            $state = ['assignments' => json_decode($revision->assignments, true, flags: JSON_THROW_ON_ERROR), 'inputs' => json_decode($revision->inputs, true, flags: JSON_THROW_ON_ERROR)];
+            $before = $state;
+            $state['inputs'] = $entries;
+            $marksByEmployeeDate = collect($entries)->filter(fn (array $input): bool => in_array($input['mark'], ['C', 'L', 'E'], true))->keyBy(fn (array $input): string => $input['employee_id'].':'.$input['date']);
+            foreach ($state['assignments'] as $index => $assignment) {
+                if (($assignment['employee_id'] ?? null) === null) continue;
+                $occurrence = ShiftOccurrence::query()->with('version')->find($assignment['occurrence_id']);
+                $date = $occurrence?->roster_date->toDateString();
+                $mark = $marksByEmployeeDate->get($assignment['employee_id'].':'.$date);
+                if ($mark === null) continue;
+                $startsAt = Carbon::createFromFormat('!Y-m-d H:i:s', $date.' '.substr((string) $occurrence->version->starts_local, 0, 8), 'Europe/Bucharest');
+                abort_if($startsAt->lte(Carbon::now('Europe/Bucharest')), 409, 'Tura a început și marcajul nu poate elimina atribuirea.');
+                if (! empty($assignment['is_overage'])) {
+                    unset($state['assignments'][$index]);
+                } else {
+                    $state['assignments'][$index]['employee_id'] = null;
+                    $state['assignments'][$index]['source'] = 'generated';
+                }
+            }
+            $state['assignments'] = array_values($state['assignments']);
+            $state = $this->reconcileRevisionOverages($month, $state);
+            $validation = $this->validator->validate($this->snapshotForState($month, $state));
+            abort_unless($validation->isValid(), 422, $this->specificValidationMessage($validation));
+            $actions = json_decode($revision->actions, true, flags: JSON_THROW_ON_ERROR);
+            $actions[] = ['before' => $before, 'after' => $state, 'actor_id' => (int) $actor->id, 'created_at' => now()->toIso8601String()];
+            $findings = $this->serializeFindings($validation);
+            DB::table('roster_revisions')->where('id', $revisionId)->update(['assignments' => json_encode($state['assignments'], JSON_THROW_ON_ERROR), 'inputs' => json_encode($entries, JSON_THROW_ON_ERROR), 'actions' => json_encode($actions, JSON_THROW_ON_ERROR), 'findings' => json_encode($findings, JSON_THROW_ON_ERROR), 'updated_at' => now()]);
+            return $this->revisionResponse($month, $roster, $revision, $state);
+        }, 3);
+    }
+
+    public function republishRevision(string $month, int $revisionId, string $vacanciesFingerprint, string $warningsFingerprint, User $actor): array
+    {
+        $this->assertOpen($month);
+        return DB::transaction(function () use ($month, $revisionId, $vacanciesFingerprint, $warningsFingerprint, $actor): array {
+            $roster = $this->lockRoster($month);
+            abort_unless($roster->status === 'published' && $month === Carbon::now('Europe/Bucharest')->format('Y-m'), 409, 'Graficul nu mai poate fi republicat.');
+            $revision = DB::table('roster_revisions')->where('id', $revisionId)->where('monthly_roster_id', $roster->id)->lockForUpdate()->firstOrFail();
+            abort_unless((int) $revision->base_version === (int) $roster->version, 409, 'Graficul publicat s-a modificat. Revizia trebuie reîncărcată.');
+            $state = ['assignments' => json_decode($revision->assignments, true, flags: JSON_THROW_ON_ERROR), 'inputs' => json_decode($revision->inputs, true, flags: JSON_THROW_ON_ERROR)];
+            $currentAssignments = $roster->assignments()->with('occurrence.version')->get()->keyBy('place_key');
+            $revisionAssignments = collect($state['assignments'])->keyBy('place_key');
+            foreach ($currentAssignments as $key => $currentAssignment) {
+                $next = $revisionAssignments->get($key);
+                $changed = $next === null || (int) ($next['employee_id'] ?? 0) !== (int) ($currentAssignment->employee_id ?? 0);
+                if ($changed) abort_unless(! $this->hasStarted($currentAssignment, Carbon::now('Europe/Bucharest')), 409, 'Revizia modifică o tură care a început.');
+            }
+            foreach ($revisionAssignments as $key => $next) {
+                if ($currentAssignments->has($key) || ($next['employee_id'] ?? null) === null) continue;
+                $occurrence = ShiftOccurrence::query()->with('version')->findOrFail($next['occurrence_id']);
+                $startsAt = Carbon::createFromFormat('!Y-m-d H:i:s', $occurrence->roster_date->toDateString().' '.substr((string) $occurrence->version->starts_local, 0, 8), 'Europe/Bucharest');
+                abort_if($startsAt->lte(Carbon::now('Europe/Bucharest')), 409, 'Revizia adaugă o tură care a început.');
+            }
+            $snapshot = $this->snapshotForState($month, $state);
+            $validation = $this->validator->validate($snapshot);
+            abort_unless($validation->isValid(), 409, 'Revizia nu mai respectă regulile de planificare.');
+            abort_if(collect($validation->warnings)->contains(fn (RosterFinding $finding): bool => $finding->code === RosterRuleCode::STAFFING_OVERAGE), 409, 'Rezolvați turele cu personal excedentar înainte de republicare.');
+            $vacancies = $this->decorateVacancies($roster, $validation->shortages);
+            $actualVacancies = hash('sha256', json_encode($vacancies, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+            $warnings = $this->serializeFindings($validation)['warnings'];
+            abort_unless(hash_equals($actualVacancies, $vacanciesFingerprint), 409, 'Lista locurilor neacoperite s-a modificat. Confirmați lista actuală.');
+            abort_unless(hash_equals($this->warningsFingerprint($warnings), $warningsFingerprint), 409, 'Avertismentele registrului s-au modificat. Confirmați lista actuală.');
+            $this->restoreManualState($roster, $month, $state, $actor);
+            $this->refreshRunFindings($roster, $validation);
+            $roster->fill(['status' => 'published', 'version' => $roster->version + 1, 'published_at' => now()])->save();
+            DB::table('roster_revisions')->where('id', $revisionId)->delete();
+            return $this->read($month);
+        }, 3);
+    }
+
+    /** @return array<string, mixed> */
+    public function assignDirect(string $month, int $occurrenceId, ?int $employeeId, User $actor, bool $confirmAvailability = false, ?int $removeEmployeeId = null): array
+    {
+        $this->assertOpen($month);
+
+        return DB::transaction(function () use ($month, $occurrenceId, $employeeId, $actor, $confirmAvailability, $removeEmployeeId): array {
+            $roster = $this->lockRoster($month);
+            abort_if($roster->status === 'published' || $roster->is_stale, 409, 'Registrul nu este disponibil pentru editare.');
+            $this->lockEmployees();
+            $occurrence = ShiftOccurrence::query()->with('version')->whereKey($occurrenceId)->whereBetween('roster_date', [$month.'-01', Carbon::parse($month.'-01')->endOfMonth()->toDateString()])->firstOrFail();
+            $now = Carbon::now('Europe/Bucharest');
+            $startsAt = Carbon::createFromFormat('!Y-m-d H:i:s', $occurrence->roster_date->toDateString().' '.substr((string) $occurrence->version->starts_local, 0, 8), 'Europe/Bucharest');
+            abort_if($startsAt->lte($now), 409, 'Tura a început și nu mai poate fi modificată.');
+
+            $before = $this->manualState($roster, $month);
+            if ($employeeId === null) {
+                abort_if($removeEmployeeId === null, 422, 'Selectați atribuirea care trebuie eliminată.');
+                $rows = $roster->assignments()->where('shift_occurrence_id', $occurrenceId)->where('employee_id', $removeEmployeeId)->with('occurrence.version')->get();
+                foreach ($rows as $row) {
+                    if ($this->hasStarted($row, $now)) abort(409, 'Tura a început și nu mai poate fi modificată.');
+                    $this->recordHistory($roster, $row, null, $actor, 'Eliminare manuală');
+                    if ($row->is_overage) $row->delete(); else $row->fill(['employee_id' => null, 'source' => 'generated'])->save();
+                }
+                $this->reconcileOverages($roster, $actor);
+                $validation = $this->validator->validate($this->snapshotWithAssignments($month, $roster));
+                abort_unless($validation->isValid(), 422, $this->specificValidationMessage($validation));
+                $this->refreshRunFindings($roster, $validation);
+                $roster->increment('version');
+                $this->recordManualAction($roster, null, $actor, $before, $this->manualState($roster, $month));
+                return $this->read($month);
+            }
+            $employee = DB::table('employees')->where('id', $employeeId)->first();
+            abort_unless($employee !== null, 422, 'Angajatul selectat nu există.');
+            if ($roster->assignments()->where('shift_occurrence_id', $occurrenceId)->where('employee_id', $employeeId)->exists()) return $this->read($month);
+            $snapshot = $this->snapshotWithAssignments($month, $roster);
+            $target = collect($snapshot['occurrences'])->firstWhere('occurrence_id', $occurrenceId);
+            abort_if($target === null, 422, 'Tura selectată nu aparține registrului.');
+            $eligiblePlaces = collect($target['staffing_places'])->filter(fn (array $place): bool => empty($place['replaced_by_place_id'])
+                && in_array((string) $this->employeeRoleCode($employeeId), $place['eligible_role_codes'] ?? [], true)
+                && collect($place['required_qualification_codes'] ?? [])->every(fn (string $code): bool => $this->employeeHasQualification($employeeId, $code)));
+            $exactRolePlaces = $eligiblePlaces->filter(fn (array $place): bool => (string) ($place['role_code'] ?? '') === (string) $this->employeeRoleCode($employeeId));
+            $candidatePlaces = ($exactRolePlaces->isNotEmpty() ? $exactRolePlaces : $eligiblePlaces)->values();
+            $place = $candidatePlaces->first(fn (array $candidate): bool => ($candidate['assigned_employee_id'] ?? null) === null);
+            $overage = false;
+            if ($place === null) {
+                $place = $candidatePlaces->first();
+                abort_if($place === null, 422, 'Angajatul nu este eligibil pentru această tură.');
+                $overage = true;
+            }
+            $mark = DB::table('roster_inputs')->where('employee_id', $employeeId)->whereDate('roster_date', $occurrence->roster_date)->first();
+            if ($mark !== null && in_array($mark->mark, ['C', 'L', 'E'], true)) {
+                abort_unless($confirmAvailability, 422, 'Confirmați că angajatul este disponibil pentru a înlocui marcajul de planificare.');
+                foreach ($snapshot['employees'] as &$employeeRow) {
+                    if ((int) $employeeRow['employee_id'] === $employeeId) {
+                        $employeeRow['planning_marks'] = array_values(array_filter($employeeRow['planning_marks'], fn (array $item): bool => $item['date'] !== $occurrence->roster_date->toDateString()));
+                    }
+                }
+                unset($employeeRow);
+            }
+            $prior = $roster->assignments()->where('employee_id', $employeeId)->with('occurrence')->get()
+                ->first(fn (RosterAssignment $row): bool => $row->occurrence->roster_date->toDateString() === $occurrence->roster_date->toDateString());
+            if ($prior !== null && $prior->shift_occurrence_id !== $occurrenceId) {
+                $this->recordHistory($roster, $prior, null, $actor, 'Înlocuire directă a turei');
+                $prior->delete();
+                $priorPlace = collect($snapshot['occurrences'])->firstWhere('occurrence_id', (int) $prior->shift_occurrence_id);
+                if ($priorPlace !== null) {
+                    foreach ($snapshot['occurrences'] as &$row) {
+                        if ((int) $row['occurrence_id'] === (int) $prior->shift_occurrence_id) {
+                            foreach ($row['staffing_places'] as &$slot) {
+                                if ((string) $slot['place_id'] === $prior->place_key) $slot['assigned_employee_id'] = null;
+                            }
+                            unset($slot);
+                        }
+                    }
+                    unset($row);
+                }
+            }
+
+            if ($overage) {
+                $placeKey = 'overage:'.Str::uuid();
+                $extra = $place;
+                $extra['place_id'] = $placeKey;
+                $extra['assigned_employee_id'] = $employeeId;
+                $extra['manual_overage'] = true;
+                foreach ($snapshot['occurrences'] as &$row) {
+                    if ((int) $row['occurrence_id'] === $occurrenceId) $row['staffing_places'][] = $extra;
+                }
+                unset($row);
+                $roster->assignments()->create(['shift_occurrence_id' => $occurrenceId, 'place_key' => $placeKey, 'employee_id' => $employeeId, 'source' => 'manual', 'is_overage' => true, 'overage_requirement_id' => $place['requirement_id']]);
+            } else {
+                $placeKey = (string) $place['place_id'];
+                $this->setAssignment($snapshot, $placeKey, $employeeId);
+                $assignment = $roster->assignments()->where('place_key', $placeKey)->first();
+                if ($assignment === null) {
+                    $assignment = $roster->assignments()->create(['shift_occurrence_id' => $occurrenceId, 'place_key' => $placeKey, 'employee_id' => null, 'source' => 'generated']);
+                }
+                $this->recordHistory($roster, $assignment, $employeeId, $actor, 'Atribuire manuală');
+                $assignment->fill(['employee_id' => $employeeId, 'source' => 'manual', 'is_overage' => false])->save();
+            }
+            $validation = $this->validator->validate($snapshot);
+            abort_unless($validation->isValid(), 422, $this->specificValidationMessage($validation));
+            if ($mark !== null && in_array($mark->mark, ['C', 'L', 'E'], true)) {
+                DB::table('roster_inputs')->where('employee_id', $employeeId)->whereDate('roster_date', $occurrence->roster_date)->delete();
+                $this->appendAuditEvent($roster, ['type' => 'planning_mark_replaced', 'employee_id' => $employeeId, 'date' => $occurrence->roster_date->toDateString(), 'mark' => $mark->mark, 'place_id' => $placeKey, 'actor_id' => (int) $actor->id, 'created_at' => now()->toIso8601String()]);
+            }
+            $this->reconcileOverages($roster, $actor);
+            $snapshot = $this->snapshotWithAssignments($month, $roster);
+            if ($mark !== null && in_array($mark->mark, ['C', 'L', 'E'], true)) {
+                foreach ($snapshot['employees'] as &$employeeRow) {
+                    if ((int) $employeeRow['employee_id'] === $employeeId) $employeeRow['planning_marks'] = array_values(array_filter($employeeRow['planning_marks'], fn (array $item): bool => $item['date'] !== $occurrence->roster_date->toDateString()));
+                }
+                unset($employeeRow);
+            }
+            $validation = $this->validator->validate($snapshot);
+            abort_unless($validation->isValid(), 422, $this->specificValidationMessage($validation));
+            $this->refreshRunFindings($roster, $validation);
+            $roster->increment('version');
+            $this->recordManualAction($roster, null, $actor, $before, $this->manualState($roster, $month));
+
+            return $this->read($month);
+        }, 3);
+    }
+
+    public function savePreparation(string $month, array $entries, array $manualAssignments, User $actor): array
+    {
+        $this->assertOpen($month);
+        return DB::transaction(function () use ($month, $entries, $manualAssignments, $actor): array {
+            $roster = $this->lockRoster($month);
+            abort_unless($roster->status === 'empty' || ($roster->status === 'draft' && ! $roster->runs()->exists()), 409, 'Pregătirea nu mai este disponibilă după generare.');
+            $start = $month.'-01'; $end = Carbon::parse($start)->endOfMonth()->toDateString();
+            DB::table('roster_inputs')->whereBetween('roster_date', [$start, $end])->delete();
+            if ($entries !== []) {
+                $timestamp = now();
+                DB::table('roster_inputs')->insert(array_map(fn (array $entry): array => ['employee_id' => $entry['employee_id'], 'roster_date' => $entry['date'], 'mark' => $entry['mark'], 'created_at' => $timestamp, 'updated_at' => $timestamp], $entries));
+            }
+            $roster->assignments()->where('source', 'manual')->delete();
+            $snapshot = $this->snapshots->build($month, [], $this->boundaryContext($month));
+            $usedEmployees = [];
+            foreach ($manualAssignments as $item) {
+                $occurrenceId = (int) $item['occurrence_id']; $employeeId = (int) $item['employee_id'];
+                $occurrenceIndex = null;
+                foreach ($snapshot['occurrences'] as $index => $occurrenceRow) if ((int) $occurrenceRow['occurrence_id'] === $occurrenceId) $occurrenceIndex = $index;
+                abort_if($occurrenceIndex === null, 422, 'Tura manuală nu aparține lunii selectate.');
+                $occurrence = $snapshot['occurrences'][$occurrenceIndex];
+                $date = $occurrence['roster_date'];
+                $key = $employeeId.':'.$date;
+                abort_if(isset($usedEmployees[$key]), 422, 'Angajatul are deja o tură manuală în aceeași zi.');
+                $usedEmployees[$key] = true;
+                $hardMark = DB::table('roster_inputs')->where('employee_id', $employeeId)->whereDate('roster_date', $date)->whereIn('mark', ['C', 'L', 'E'])->first();
+                if ($hardMark !== null) {
+                    abort_unless((bool) ($item['confirm_availability'] ?? false), 422, 'Confirmați disponibilitatea angajatului pentru a înlocui marcajul de planificare.');
+                    DB::table('roster_inputs')->where('employee_id', $employeeId)->whereDate('roster_date', $date)->delete();
+                    foreach ($snapshot['employees'] as &$employeeRow) {
+                        if ((int) $employeeRow['employee_id'] === $employeeId) $employeeRow['planning_marks'] = array_values(array_filter($employeeRow['planning_marks'], fn (array $mark): bool => $mark['date'] !== $date));
+                    }
+                    unset($employeeRow);
+                    $this->appendAuditEvent($roster, ['type' => 'planning_mark_replaced', 'employee_id' => $employeeId, 'date' => $date, 'mark' => $hardMark->mark, 'actor_id' => (int) $actor->id, 'created_at' => now()->toIso8601String()]);
+                }
+                $role = $this->employeeRoleCode($employeeId);
+                $candidate = collect($occurrence['staffing_places'])->filter(fn (array $place): bool => in_array($role, $place['eligible_role_codes'] ?? [], true)
+                    && collect($place['required_qualification_codes'] ?? [])->every(fn (string $code): bool => $this->employeeHasQualification($employeeId, $code)))
+                    ->sortBy(fn (array $place): int => (string) ($place['role_code'] ?? '') === (string) $role ? 0 : 1)->first();
+                abort_if($candidate === null, 422, 'Angajatul nu este eligibil pentru tura manuală selectată.');
+                $requirementPlaces = collect($occurrence['staffing_places'])->where('requirement_id', $candidate['requirement_id']);
+                $placeKeys = $requirementPlaces->pluck('place_id')->map(fn ($id): string => (string) $id)->all();
+                $occupied = $roster->assignments()->where('shift_occurrence_id', $occurrenceId)->whereIn('place_key', $placeKeys)->whereNotNull('employee_id')->count();
+                $isOverage = $occupied >= $requirementPlaces->count();
+                if ($isOverage) {
+                    $roster->assignments()->create(['shift_occurrence_id' => $occurrenceId, 'place_key' => 'overage:'.Str::uuid(), 'employee_id' => $employeeId, 'source' => 'manual', 'is_overage' => true, 'overage_requirement_id' => $candidate['requirement_id']]);
+                } else {
+                    $place = collect($occurrence['staffing_places'])->first(fn (array $row): bool => (string) $row['requirement_id'] === (string) $candidate['requirement_id'] && ! $roster->assignments()->where('place_key', (string) $row['place_id'])->whereNotNull('employee_id')->exists());
+                    if ($place === null) $place = $candidate;
+                    $placeKey = (string) $place['place_id'];
+                    $existing = $roster->assignments()->where('place_key', $placeKey)->first();
+                    if ($existing === null) $roster->assignments()->create(['shift_occurrence_id' => $occurrenceId, 'place_key' => $placeKey, 'employee_id' => $employeeId, 'source' => 'manual']);
+                    else $existing->fill(['employee_id' => $employeeId, 'source' => 'manual', 'is_overage' => false])->save();
+                }
+            }
+            $current = $this->snapshotWithAssignments($month, $roster);
+            $validation = $this->validator->validate($current);
+            abort_unless($validation->isValid(), 422, $this->specificValidationMessage($validation));
+            $this->refreshRunFindings($roster, $validation);
+            $roster->fill(['is_stale' => false, 'version' => $roster->version + 1])->save();
+            $savedInputs = DB::table('roster_inputs')->whereBetween('roster_date', [$start, $end])->orderBy('roster_date')->orderBy('employee_id')->get()->map(fn ($row): array => ['employee_id' => (int) $row->employee_id, 'date' => $row->roster_date, 'mark' => $row->mark])->all();
+            return ['roster' => $this->read($month), 'inputs' => $savedInputs];
+        }, 3);
+    }
+
+    public function revalidateInputs(string $month, User $actor): void
+    {
+        $roster = MonthlyRoster::query()->whereDate('roster_month', $month.'-01')->first();
+        if ($roster === null || $roster->status !== 'draft') return;
+        DB::transaction(function () use ($month, $roster, $actor): void {
+            $locked = MonthlyRoster::query()->whereKey($roster->id)->lockForUpdate()->firstOrFail();
+            $this->reconcileOverages($locked, $actor);
+            $validation = $this->validator->validate($this->snapshotWithAssignments($month, $locked));
+            $this->refreshRunFindings($locked, $validation);
+            $locked->update(['is_stale' => false, 'version' => $locked->version + 1]);
+        }, 3);
+    }
+
+    public function revalidateExternalChange(string $month): void
+    {
+        $roster = MonthlyRoster::query()->whereDate('roster_month', $month.'-01')->where('status', 'draft')->first();
+        if ($roster === null) return;
+        DB::transaction(function () use ($month, $roster): void {
+            $locked = MonthlyRoster::query()->whereKey($roster->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status !== 'draft') return;
+            $snapshot = $this->snapshotWithAssignments($month, $locked);
+            $validation = $this->validator->validate($snapshot);
+            $knownPlaceIds = collect($snapshot['occurrences'])->flatMap(fn (array $occurrence): array => array_map(fn (array $place): string => (string) $place['place_id'], $occurrence['staffing_places']))->all();
+            $orphanedAssignments = $locked->assignments()->whereNotNull('employee_id')->where('is_overage', false)->get()
+                ->contains(fn (RosterAssignment $assignment): bool => ! in_array($assignment->place_key, $knownPlaceIds, true));
+            $this->refreshRunFindings($locked, $validation);
+            $locked->update(['is_stale' => ! $validation->isValid() || $orphanedAssignments, 'version' => $locked->version + 1]);
         }, 3);
     }
 
@@ -235,10 +698,7 @@ final class RosterLifecycleService
             $this->assertOpen($month);
             $snapshot = $this->snapshotWithAssignments($month, $roster);
             $this->refreshRunFindings($roster, $this->validator->validate($snapshot));
-            $roster->fill(['version' => $roster->version + 1])->save();
-            if ($cleared > 0) {
-                $this->cutoff->invalidateFollowingDraft($month);
-            }
+            $roster->fill(['generation_result_cleared' => true, 'vacancies' => [], 'version' => $roster->version + 1])->save();
 
             return $this->read($month);
         }, 3);
@@ -255,6 +715,7 @@ final class RosterLifecycleService
             $run = $roster->runs()->orderByDesc('run_number')->firstOrFail();
             $snapshot = $this->snapshotWithAssignments($month, $roster);
             $validation = $this->validator->validate($snapshot);
+            abort_if(collect($validation->warnings)->contains(fn (RosterFinding $finding): bool => $finding->code === RosterRuleCode::STAFFING_OVERAGE), 409, 'Rezolvați turele cu personal excedentar înainte de publicare.');
             $vacancies = $this->decorateVacancies($roster, $validation->shortages);
             $vacancyFingerprint = hash('sha256', json_encode($vacancies, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
             abort_unless(hash_equals($vacancyFingerprint, $confirmedVacanciesFingerprint), 409, 'Lista locurilor neacoperite s-a modificat. Confirmați lista actuală.');
@@ -412,9 +873,233 @@ final class RosterLifecycleService
     /** @return array<string, mixed> */
     private function snapshotWithAssignments(string $month, MonthlyRoster $roster): array
     {
-        $assignments = $roster->assignments()->get()->map(fn (RosterAssignment $assignment): array => ['place_id' => $assignment->place_key, 'employee_id' => $assignment->employee_id])->filter(fn (array $row): bool => $row['employee_id'] !== null)->values()->all();
+        $rows = $roster->assignments()->get();
+        $assignments = $rows->where('is_overage', false)->map(fn (RosterAssignment $assignment): array => ['place_id' => $assignment->place_key, 'employee_id' => $assignment->employee_id])->filter(fn (array $row): bool => $row['employee_id'] !== null)->values()->all();
+        $snapshot = $this->snapshots->build($month, $assignments, $this->boundaryContext($month), createMissingOccurrences: false);
+        foreach ($rows->where('is_overage', true)->whereNotNull('employee_id') as $assignment) {
+            foreach ($snapshot['occurrences'] as &$occurrence) {
+                if ((int) $occurrence['occurrence_id'] !== (int) $assignment->shift_occurrence_id) continue;
+                $template = collect($occurrence['staffing_places'])->first(fn (array $place): bool => (string) $place['requirement_id'] === (string) $this->overageRequirementId($assignment));
+                if ($template === null) continue;
+                $template['place_id'] = $assignment->place_key;
+                $template['assigned_employee_id'] = (int) $assignment->employee_id;
+                $template['manual_overage'] = true;
+                $occurrence['staffing_places'][] = $template;
+            }
+            unset($occurrence);
+        }
 
-        return $this->snapshots->build($month, $assignments, $this->boundaryContext($month), createMissingOccurrences: false);
+        return $snapshot;
+    }
+
+    private function snapshotForState(string $month, array $state): array
+    {
+        $rows = collect($state['assignments'] ?? []);
+        $configured = $rows->filter(fn (array $row): bool => empty($row['is_overage']) && ($row['employee_id'] ?? null) !== null)
+            ->map(fn (array $row): array => ['place_id' => $row['place_key'], 'employee_id' => $row['employee_id']])->values()->all();
+        $snapshot = $this->snapshots->build($month, $configured, $this->boundaryContext($month), createMissingOccurrences: false);
+        foreach ($rows->filter(fn (array $row): bool => ! empty($row['is_overage']) && ($row['employee_id'] ?? null) !== null) as $row) {
+            foreach ($snapshot['occurrences'] as &$occurrence) {
+                if ((int) $occurrence['occurrence_id'] !== (int) $row['occurrence_id']) continue;
+                $template = collect($occurrence['staffing_places'])->first(fn (array $place): bool => (string) $place['requirement_id'] === (string) ($row['overage_requirement_id'] ?? ''));
+                if ($template === null) continue;
+                $template['place_id'] = $row['place_key']; $template['assigned_employee_id'] = (int) $row['employee_id']; $template['manual_overage'] = true;
+                $occurrence['staffing_places'][] = $template;
+            }
+            unset($occurrence);
+        }
+        $marksByEmployee = collect($state['inputs'] ?? [])->groupBy(fn (array $input): string => (string) $input['employee_id']);
+        foreach ($snapshot['employees'] as &$employee) {
+            $employee['planning_marks'] = ($marksByEmployee->get((string) $employee['employee_id']) ?? collect())->map(fn (array $input): array => ['date' => $input['date'], 'mark' => $input['mark']])->values()->all();
+        }
+        unset($employee);
+        return $snapshot;
+    }
+
+    private function reconcileRevisionOverages(string $month, array $state): array
+    {
+        foreach (array_values($state['assignments']) as $overage) {
+            if (empty($overage['is_overage']) || ($overage['employee_id'] ?? null) === null) continue;
+            $snapshot = $this->snapshotForState($month, $state);
+            $occurrence = collect($snapshot['occurrences'])->firstWhere('occurrence_id', (int) $overage['occurrence_id']);
+            if ($occurrence === null) continue;
+            $place = collect($occurrence['staffing_places'])->first(fn (array $candidate): bool => empty($candidate['manual_overage']) && empty($candidate['replaced_by_place_id']) && (string) $candidate['requirement_id'] === (string) $overage['overage_requirement_id'] && ($candidate['assigned_employee_id'] ?? null) === null);
+            if ($place === null) continue;
+            $state['assignments'] = array_values(array_filter($state['assignments'], fn (array $row): bool => $row['place_key'] !== $overage['place_key'] && $row['place_key'] !== (string) $place['place_id']));
+            $state['assignments'][] = [
+                'occurrence_id' => (int) $overage['occurrence_id'], 'place_key' => (string) $place['place_id'], 'employee_id' => (int) $overage['employee_id'],
+                'source' => 'manual', 'source_label' => $overage['source_label'] ?? null, 'is_overage' => false, 'overage_requirement_id' => null,
+            ];
+        }
+        return $state;
+    }
+
+    private function revisionResponse(string $month, MonthlyRoster $roster, object $revision, array $state): array
+    {
+        $validation = $this->validator->validate($this->snapshotForState($month, $state));
+        $vacancies = $this->decorateVacancies($roster, $validation->shortages);
+        $findings = $this->serializeFindings($validation);
+        return [
+            'id' => (int) $revision->id,
+            'base_version' => (int) $revision->base_version,
+            'assignments' => $state['assignments'],
+            'inputs' => $state['inputs'],
+            'vacancies' => $vacancies,
+            'monthly_scheduled_hours' => (object) $validation->monthlyScheduledHours,
+            'vacancies_fingerprint' => hash('sha256', json_encode($vacancies, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)),
+            'warnings_fingerprint' => $this->warningsFingerprint($findings['warnings']),
+            'findings' => $findings,
+        ];
+    }
+
+    private function employeeRoleCode(int $employeeId): ?string
+    {
+        return DB::table('employees')->join('professional_roles', 'professional_roles.id', '=', 'employees.professional_role_id')->where('employees.id', $employeeId)->value('professional_roles.code');
+    }
+
+    private function employeeHasQualification(int $employeeId, string $code): bool
+    {
+        return DB::table('employee_qualifications')->join('qualifications', 'qualifications.id', '=', 'employee_qualifications.qualification_id')->where('employee_qualifications.employee_id', $employeeId)->where('qualifications.code', $code)->exists();
+    }
+
+    private function overageRequirementId(RosterAssignment $assignment): ?string
+    {
+        return $assignment->overage_requirement_id === null ? null : (string) $assignment->overage_requirement_id;
+    }
+
+    private function reconcileOverages(MonthlyRoster $roster, User $actor): void
+    {
+        $overages = $roster->assignments()->where('is_overage', true)->whereNotNull('employee_id')->with('occurrence')->orderBy('id')->get();
+        foreach ($overages as $overage) {
+            $requirementId = $this->overageRequirementId($overage);
+            $places = DB::table('shift_occurrence_places')->where('shift_occurrence_id', $overage->shift_occurrence_id)->where('shift_staffing_requirement_id', $requirementId)->orderBy('place_number')->get();
+            $target = $places->first(fn ($place): bool => ! $roster->assignments()->where('place_key', (string) $place->id)->whereNotNull('employee_id')->exists());
+            if ($target === null) continue;
+            $configured = $roster->assignments()->where('place_key', (string) $target->id)->first();
+            if ($configured === null) {
+                $configured = $roster->assignments()->create(['shift_occurrence_id' => $overage->shift_occurrence_id, 'place_key' => (string) $target->id, 'employee_id' => null, 'source' => 'generated']);
+            }
+            $this->recordHistory($roster, $configured, (int) $overage->employee_id, $actor, 'Reconciliere atribuire manuală excedentară', 'manual');
+            $configured->fill(['employee_id' => $overage->employee_id, 'source' => 'manual', 'is_overage' => false])->save();
+            $this->recordHistory($roster, $overage, null, $actor, 'Reconciliere atribuire manuală excedentară', 'manual');
+            $overage->delete();
+        }
+    }
+
+    private function prepareOveragesForGeneration(MonthlyRoster $roster, User $actor): void
+    {
+        $now = Carbon::now('Europe/Bucharest');
+        $overages = $roster->assignments()->where('is_overage', true)->whereNotNull('employee_id')->with('occurrence.version')->orderBy('id')->get();
+        foreach ($overages as $overage) {
+            $places = DB::table('shift_occurrence_places')
+                ->where('shift_occurrence_id', $overage->shift_occurrence_id)
+                ->where('shift_staffing_requirement_id', $this->overageRequirementId($overage))
+                ->orderBy('place_number')->get();
+            $target = null;
+            foreach ($places as $place) {
+                $assignment = $roster->assignments()->where('place_key', (string) $place->id)->first();
+                if ($assignment === null || $assignment->employee_id === null) {
+                    $target = $assignment ?? $roster->assignments()->create([
+                        'shift_occurrence_id' => $overage->shift_occurrence_id,
+                        'place_key' => (string) $place->id,
+                        'employee_id' => null,
+                        'source' => 'generated',
+                    ]);
+                    break;
+                }
+                if (! in_array($assignment->source, ['generated', 'preserved'], true) || $this->hasStarted($assignment->loadMissing('occurrence.version'), $now)) continue;
+                $this->recordHistory($roster, $assignment, null, $actor, 'Regenerare pentru reconcilierea atribuirii excedentare', 'generated');
+                $assignment->fill(['employee_id' => null, 'source' => 'generated'])->save();
+                $target = $assignment;
+                break;
+            }
+            abort_if($target === null, 409, 'Atribuirile protejate depășesc numărul de locuri configurat pentru această tură.');
+
+            $this->recordHistory($roster, $target, (int) $overage->employee_id, $actor, 'Reconciliere atribuire manuală excedentară', 'manual');
+            $target->fill(['employee_id' => $overage->employee_id, 'source' => 'manual', 'is_overage' => false, 'overage_requirement_id' => null])->save();
+            $this->recordHistory($roster, $overage, null, $actor, 'Reconciliere atribuire manuală excedentară', 'manual');
+            $overage->delete();
+        }
+    }
+
+    private function manualState(MonthlyRoster $roster, string $month): array
+    {
+        return [
+            'assignments' => $roster->assignments()->get()->map(fn (RosterAssignment $row): array => [
+                'occurrence_id' => (int) $row->shift_occurrence_id, 'place_key' => $row->place_key,
+                'employee_id' => $row->employee_id === null ? null : (int) $row->employee_id,
+                'source' => $row->source, 'source_label' => $row->source_label, 'is_overage' => (bool) $row->is_overage,
+                'overage_requirement_id' => $row->overage_requirement_id === null ? null : (int) $row->overage_requirement_id,
+            ])->all(),
+            'inputs' => DB::table('roster_inputs')->whereBetween('roster_date', [$month.'-01', Carbon::parse($month.'-01')->endOfMonth()->toDateString()])->get()->map(fn ($row): array => ['employee_id' => (int) $row->employee_id, 'date' => $row->roster_date, 'mark' => $row->mark])->all(),
+        ];
+    }
+
+    private function recordManualAction(MonthlyRoster $roster, ?int $revisionId, User $actor, array $before, array $after): void
+    {
+        DB::table('roster_manual_actions')->insert([
+            'monthly_roster_id' => $roster->id, 'revision_id' => $revisionId, 'actor_id' => $actor->id,
+            'before_state' => json_encode($before, JSON_THROW_ON_ERROR), 'after_state' => json_encode($after, JSON_THROW_ON_ERROR),
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+    }
+
+    private function specificValidationMessage(RosterValidationResult $validation): string
+    {
+        $code = $validation->hardViolations[0]->code ?? null;
+        return match ($code) {
+            RosterRuleCode::ROLE_MISMATCH => 'Angajatul nu este eligibil pentru această tură.',
+            RosterRuleCode::QUALIFICATION_MISSING => 'Angajatul nu deține calificarea necesară pentru această tură.',
+            RosterRuleCode::DESIGNATED_EMPLOYEE_REQUIRED => 'Tura necesită angajatul desemnat sau un înlocuitor eligibil.',
+            RosterRuleCode::HARD_MARK => 'Angajatul are un marcaj de indisponibilitate pentru această dată.',
+            RosterRuleCode::SAME_ROSTER_DATE => 'Angajatul este deja repartizat într-o altă tură în aceeași zi.',
+            RosterRuleCode::OVERLAP => 'Tura se suprapune cu o altă atribuire a angajatului.',
+            RosterRuleCode::MINIMUM_REST => 'Tura nu respectă repausul minim obligatoriu.',
+            RosterRuleCode::CONSECUTIVE_WORKDAYS, RosterRuleCode::REST_AFTER_FIFTH_DAY => 'Tura depășește limita de zile consecutive sau repausul obligatoriu.',
+            RosterRuleCode::WEEKLY_CAP, RosterRuleCode::MONTHLY_CAP => 'Tura depășește limita de ore aplicabilă angajatului.',
+            default => 'Atribuirea încalcă regulile de planificare.',
+        };
+    }
+
+    private function restoreManualState(MonthlyRoster $roster, string $month, array $state, User $actor): void
+    {
+        $existing = $roster->assignments()->get()->keyBy('place_key');
+        $desired = collect($state['assignments'] ?? [])->keyBy('place_key');
+        foreach ($existing as $key => $row) {
+            if ($desired->has($key)) continue;
+            if ($row->employee_id !== null) $this->recordHistory($roster, $row, null, $actor, 'Anulare modificare manuală', $row->source);
+            $row->delete();
+        }
+        foreach ($state['assignments'] ?? [] as $row) {
+            $values = [
+                'shift_occurrence_id' => $row['occurrence_id'], 'employee_id' => $row['employee_id'], 'source' => $row['source'],
+                'source_label' => $row['source_label'] ?? null, 'is_overage' => $row['is_overage'] ?? false,
+                'overage_requirement_id' => $row['overage_requirement_id'] ?? null,
+            ];
+            $current = $existing->get($row['place_key']);
+            if ($current !== null) {
+                if ($current->employee_id !== ($row['employee_id'] ?? null)) $this->recordHistory($roster, $current, $row['employee_id'] ?? null, $actor, 'Anulare modificare manuală', $row['source']);
+                $current->fill($values)->save();
+            } else {
+                $roster->assignments()->create($values + ['place_key' => $row['place_key']]);
+            }
+            if ($current === null && ($row['employee_id'] ?? null) !== null) {
+                DB::table('roster_assignment_history')->insert([
+                    'monthly_roster_id' => $roster->id, 'shift_occurrence_id' => $row['occurrence_id'], 'place_key' => $row['place_key'],
+                    'previous_employee_id' => null, 'current_employee_id' => $row['employee_id'], 'changed_by_user_id' => $actor->id,
+                    'source' => $row['source'], 'source_label' => $row['source_label'] ?? null, 'reason' => 'Anulare modificare manuală', 'created_at' => now(),
+                ]);
+            }
+        }
+        $start = $month.'-01';
+        $end = Carbon::parse($start)->endOfMonth()->toDateString();
+        DB::table('roster_inputs')->whereBetween('roster_date', [$start, $end])->delete();
+        if (($state['inputs'] ?? []) !== []) {
+            $timestamp = now();
+            DB::table('roster_inputs')->insert(array_map(fn (array $row): array => [
+                'employee_id' => $row['employee_id'], 'roster_date' => $row['date'], 'mark' => $row['mark'], 'created_at' => $timestamp, 'updated_at' => $timestamp,
+            ], $state['inputs']));
+        }
     }
 
     /** @param array<string, mixed> $snapshot */

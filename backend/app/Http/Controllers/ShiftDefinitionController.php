@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\ShiftDefinition;
 use App\Services\RosterCutoff;
+use App\Services\RosterLifecycleService;
 use App\Services\ShiftOccurrenceSynchronizer;
 use App\Services\StaffingRole;
 use Illuminate\Http\JsonResponse;
@@ -74,7 +75,7 @@ class ShiftDefinitionController extends Controller
         return response()->json(['data' => $result, 'meta' => ['professional_roles' => $roles->map(fn ($role): array => ['id' => $role->id, 'code' => $role->code, 'name' => $role->name])->values()->all()]]);
     }
 
-    public function update(Request $request, ShiftOccurrenceSynchronizer $synchronizer, RosterCutoff $cutoff): JsonResponse
+    public function update(Request $request, ShiftOccurrenceSynchronizer $synchronizer, RosterCutoff $cutoff, RosterLifecycleService $rosters): JsonResponse
     {
         $this->authorizeHeadNurse($request);
         if (array_diff(array_keys($request->all()), ['definitions']) !== []) {
@@ -131,8 +132,8 @@ class ShiftDefinitionController extends Controller
         }
 
         $effectiveFrom = Carbon::now('Europe/Bucharest')->addMonth()->startOfMonth()->toDateString();
-        DB::transaction(function () use ($data, $request, $effectiveFrom, $roleCodes, $synchronizer, $cutoff): void {
-            $targetMonth = substr($effectiveFrom, 0, 7);
+        $targetMonth = substr($effectiveFrom, 0, 7);
+        DB::transaction(function () use ($data, $request, $effectiveFrom, $targetMonth, $roleCodes, $synchronizer, $cutoff): void {
             $cutoff->lockMonth($targetMonth);
             $cutoff->assertUnpublished($targetMonth);
             $definitions = ShiftDefinition::query()->whereIn('code', self::CODES)->orderBy('id')->lockForUpdate()->get()->keyBy('code');
@@ -174,8 +175,9 @@ class ShiftDefinitionController extends Controller
                 $synchronizer->synchronizeDrafts($version);
             }
             $cutoff->bumpVersion($targetMonth);
-            $cutoff->invalidateDraft($targetMonth);
         });
+
+        $rosters->revalidateExternalChange($targetMonth);
 
         return $this->index($request);
     }

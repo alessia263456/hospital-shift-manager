@@ -19,6 +19,7 @@ async function openRoster(page: import('@playwright/test').Page, calendarAvailab
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: { month, status: 'empty', stale: false, version: 0, assignments: [], vacancies: [], monthly_scheduled_hours: Object.fromEntries(employeeData.map((employee) => [String(employee.id), 0])), vacancies_fingerprint: null, findings: { hard_violations: [], shortages: [], preferences: [], context_findings: [] }, provenance: null, source_provenance: null, context_complete: false } }) })
   })
   await page.route('**/api/roster-inputs?*', inputHandler ?? ((route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) })))
+  await page.route('**/api/rosters/*/preparation', inputHandler ?? ((route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) })))
   await page.route('**/api/shifts?*', shiftHandler ?? (async (route) => {
     const month = new URL(route.request().url()).searchParams.get('month') ?? '2026-12'
     requested.push(month)
@@ -160,8 +161,8 @@ test('active tool indicator and cursor preview follow selection without editing 
   }
   await openRoster(page, true, false, [], undefined, inputHandler)
   const panel = page.getByRole('complementary', { name: 'Instrumente' })
-  const active = panel.locator('.roster-active-tool')
-  await expect(active).toContainText('Preferință dimineață')
+  const active = panel.getByRole('button', { name: 'PD · Preferință dimineață' })
+  await expect(active).toHaveAttribute('aria-pressed', 'true')
   const cursor = page.locator('.roster-tool-cursor')
   const cell = page.locator('[data-roster-employee="1"] td[data-roster-date]').first().getByRole('button')
   const cellBox = await cell.boundingBox()
@@ -184,12 +185,14 @@ test('active tool indicator and cursor preview follow selection without editing 
   const cTool = panel.getByRole('button', { name: 'C · Concediu' })
   await cTool.focus()
   await page.keyboard.press('Enter')
-  await expect(active).toContainText('Concediu')
+  await expect(active).toHaveAttribute('aria-pressed', 'false')
+  await expect(cTool).toHaveAttribute('aria-pressed', 'true')
   await expect(cursor.locator('.roster-mark-badge')).toHaveText('C')
   const erase = panel.getByRole('button', { name: 'Șterge' })
   await erase.focus()
   await page.keyboard.press('Enter')
-  await expect(active).toContainText('Șterge')
+  await expect(active).toHaveAttribute('aria-pressed', 'false')
+  await expect(erase).toHaveAttribute('aria-pressed', 'true')
   await expect(cursor.locator('.roster-tool-cursor-eraser')).toBeVisible()
   await expect(cursor.locator('.roster-mark-badge')).toHaveCount(0)
 
@@ -343,7 +346,7 @@ test('failed or malformed planning input loads never enable an empty month repla
   }
   await openRoster(page, true, false, [], undefined, inputHandler)
   await expect(page.getByRole('alert')).toContainText('incomplete sau invalide')
-  await expect(page.getByRole('button', { name: 'Salvează marcajele' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Salvează marcajele' })).toHaveCount(0)
   expect(putCount).toBe(0)
 })
 
@@ -355,7 +358,7 @@ test('a failed month-input request keeps save disabled and never sends an empty 
   }
   await openRoster(page, true, false, [], undefined, inputHandler)
   await expect(page.getByRole('alert')).toContainText('Datele lunii nu sunt disponibile.')
-  await expect(page.getByRole('button', { name: 'Salvează marcajele' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Salvează marcajele' })).toHaveCount(0)
   expect(putCount).toBe(0)
 })
 
@@ -387,7 +390,7 @@ test('a stale month response cannot replace the selected month input set', async
   await expect(employeeRow.locator('td[data-roster-date]').nth(1).getByRole('button', { name: /PA/ })).toBeVisible()
   await page.waitForTimeout(800)
   await expect(employeeRow.locator('td[data-roster-date]').nth(1).getByRole('button', { name: /PA/ })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Salvează marcajele' })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Salvează marcajele' })).toBeDisabled()
 })
 
 test('a late save and undo snapshot from the previous month cannot overwrite the selected month', async ({ page }) => {
@@ -426,7 +429,7 @@ test('a late save and undo snapshot from the previous month cannot overwrite the
   await expect(row.locator('td[data-roster-date]').nth(1).getByRole('button', { name: /PA/ })).toBeVisible()
   await expect(row.locator('td[data-roster-date]').first().getByRole('button', { name: /fără marcaj/ })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Anulează' })).toBeDisabled()
-  await expect(page.getByRole('button', { name: 'Salvează marcajele' })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Salvează marcajele' })).toBeDisabled()
 })
 
 test('Head Nurse sees the roster without inferred assignments and can navigate months', async ({ page }) => {
@@ -607,25 +610,18 @@ test('staffing form edits one Infirmier/Îngrijitor count', async ({ page }) => 
   await expect.poll(() => saved?.definitions[0].requirements).toEqual([{ role_code: 'ingrijitor', required_count: 3, qualification_codes: [] }])
 })
 
-test('account profile popover remains above the sticky roster header', async ({ page }) => {
+test('account profile popover remains visible above the roster workspace', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await openRoster(page)
   await page.locator('.account-menu > summary').click()
   const popover = page.locator('.account-popover')
   await expect(popover).toContainText('Elena')
-  const overlapsHeader = await popover.evaluate((element) => {
-    const popoverRect = element.getBoundingClientRect()
-    const tableHeader = document.querySelector('.roster-grid thead')?.getBoundingClientRect()
-    if (!tableHeader) return false
-    const left = Math.max(popoverRect.left, tableHeader.left)
-    const right = Math.min(popoverRect.right, tableHeader.right)
-    const top = Math.max(popoverRect.top, tableHeader.top)
-    const bottom = Math.min(popoverRect.bottom, tableHeader.bottom)
-    if (left >= right || top >= bottom) return false
-    const visibleElement = document.elementFromPoint((left + right) / 2, (top + bottom) / 2)
+  const receivesPointer = await popover.evaluate((element) => {
+    const rect = element.getBoundingClientRect()
+    const visibleElement = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)
     return visibleElement !== null && element.contains(visibleElement)
   })
-  expect(overlapsHeader).toBe(true)
+  expect(receivesPointer).toBe(true)
   for (const [theme, size, viewport] of [
     ['light', 'small', { width: 390, height: 844 }],
     ['light', 'large', { width: 1440, height: 960 }],

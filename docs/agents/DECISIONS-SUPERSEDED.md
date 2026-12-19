@@ -23,6 +23,7 @@
 - D-019 · Unavailable dates block assignments · _superseded-by D-063_
 - D-049 · Mutually exclusive planned leave categories · _superseded-by D-061_
 - D-065 · Use qualified substitutes for unexpected post-publication Head Nurse and Registrar vacancies · _superseded-by D-073_
+- D-067 · Monthly roster ownership, cutoff and safe assignment lifecycle · _superseded-by D-077_
 
 ---
 
@@ -150,3 +151,11 @@
 - **Why:** The project owner resolved the post-publication substitute-eligibility case under Q-008.
 - **Evidence:** Project owner's answer to Q-008 and explicit approval of the D-065 proposal on 2026-12-15.
 - **Source:** project-owner-approved prototype decision; not a hospital-confirmed policy · confidence high
+
+## D-067 · Monthly roster ownership, cutoff and safe assignment lifecycle
+- **Status:** superseded-by D-077
+- **Date:** 2026-12-15
+- **Rule:** A shift belongs to the roster month containing its start date, including an overnight shift that ends in the next month. Its month is editable until 00:00 on the first day of the following month in Europe/Bucharest, after which that month's roster is permanently read-only. The Head Nurse may correct assignment-to-place relationships in a current-month roster, including a published roster, before cutoff; manual corrections do not alter shift definitions or staffing places. Historical locked assignments remain readable as scheduling context and are preserved as historical facts without retrospective validation. Only relevant assignments at the month boundary constrain target assignments; historical-only violations never block later month generation. Boundary rest, working-day streaks, night restrictions and applicable hour calculations continue across month transitions. Automatic regeneration preserves assignments for shifts already started, imported source assignments and manual corrections, including their existing acknowledged warnings; it must not add violations or extend an exception. If current-month changes invalidate a subsequent draft's context, mark that draft stale and prevent publication until regeneration. Never silently change a published subsequent month: show proposed assignment-only corrections, validate both months together, and commit explicitly and atomically; when no valid resolution exists, leave both rosters unchanged and report the conflict. If prior-month assignments are absent, disclose that boundary context is incomplete.
+- **Why:** The project owner resolved Q-003 roster ownership and specified cutoff, correction, historical context and downstream conflict behavior for safe month-to-month scheduling.
+- **Evidence:** Project-owner answers and explicit approvals recorded in the Slice 5 planning conversation on 2026-12-15.
+- **Source:** project-owner-approved prototype decision; not a hospital-confirmed payroll policy · confidence high

@@ -9,6 +9,11 @@ class RosterAssignment extends Model
 {
     protected $guarded = ['id'];
 
+    protected function casts(): array
+    {
+        return ['is_overage' => 'boolean'];
+    }
+
     public function roster(): BelongsTo
     {
         return $this->belongsTo(MonthlyRoster::class, 'monthly_roster_id');

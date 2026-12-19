@@ -69,6 +69,13 @@ final class WholeRosterValidator
 
             $fallbackTriggers = $this->validateFallbacks($occurrence, $requirements, $places, $placesById, $employees, $hard);
             $this->validateRequirementCounts($occurrence, $requirements, $places, $fallbackTriggers, $hard);
+            foreach ($requirements as $requirementId => $requirement) {
+                $configuredCount = count(array_filter($places, fn (array $place): bool => (string) ($place['requirement_id'] ?? '') === (string) $requirementId && empty($place['manual_overage']) && empty($place['replaced_by_place_id'])));
+                $assignedCount = count(array_filter($places, fn (array $place): bool => (string) ($place['requirement_id'] ?? '') === (string) $requirementId && empty($place['replaced_by_place_id']) && ($place['assigned_employee_id'] ?? null) !== null));
+                if ($assignedCount > $configuredCount) {
+                    $warnings[] = $this->finding(RosterRuleCode::STAFFING_OVERAGE, $occurrence, null, ['requirement_id' => $requirementId, 'actual' => $assignedCount, 'required' => $configuredCount]);
+                }
+            }
 
             foreach ($places as $place) {
                 if (! empty($place['replaced_by_place_id'])) {
@@ -260,6 +267,9 @@ final class WholeRosterValidator
     {
         $counts = [];
         foreach ($places as $place) {
+            if (! empty($place['manual_overage'])) {
+                continue;
+            }
             $id = (string) ($place['requirement_id'] ?? '');
             $counts[$id] = ($counts[$id] ?? 0) + 1;
         }

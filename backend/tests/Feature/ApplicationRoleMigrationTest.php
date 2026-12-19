@@ -72,6 +72,7 @@ class ApplicationRoleMigrationTest extends TestCase
         DB::table('shift_definition_versions')->delete();
         DB::table('shift_definitions')->delete();
 
+        $this->rosterEnhancementMigration()->down();
         $this->lifecycleMigration()->down();
         $this->configurationExtensionMigration()->down();
         $this->rosterInputsMigration()->down();
@@ -138,6 +139,7 @@ class ApplicationRoleMigrationTest extends TestCase
     private function removeProductSchemaAndRoleColumn(): void
     {
         if (Schema::hasTable('monthly_rosters')) {
+            $this->rosterEnhancementMigration()->down();
             $this->lifecycleMigration()->down();
         }
         foreach ([
@@ -162,5 +164,13 @@ class ApplicationRoleMigrationTest extends TestCase
         }
 
         $this->assertSame(0, DB::table('users')->count());
+    }
+
+    private function rosterEnhancementMigration(): object
+    {
+        $paths = glob(database_path('migrations/*_add_roster_overages_and_revisions.php'));
+        $this->assertNotEmpty($paths, 'The roster overage and revision migration must exist.');
+
+        return require end($paths);
     }
 }

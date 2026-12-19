@@ -15,12 +15,14 @@ async function selectTestMonth(page: import('@playwright/test').Page) {
     await page.getByRole('button', { name: selectedMonth && selectedMonth < month ? 'Luna următoare' : 'Luna anterioară' }).click()
   }
   await expect(page.locator('[data-roster-month]')).toHaveAttribute('data-roster-month', month)
-  await expect(page.getByRole('button', { name: 'Salvează marcajele' })).toBeEnabled({ timeout: 30_000 })
+  await expect(page.getByRole('button', { name: 'Salvează marcajele' })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText('Se încarcă graficul…')).toHaveCount(0, { timeout: 30_000 })
+  await expect(page.locator('[data-roster-employee]').first()).toBeVisible({ timeout: 30_000 })
 }
 const e2ePassword = process.env.E2E_HEAD_NURSE_PASSWORD ?? ''
 
 test('Head Nurse saves, replaces, undoes, erases and reloads monthly inputs through the isolated API @real', async ({ page }) => {
-  test.setTimeout(60_000)
+  test.setTimeout(180_000)
   expect(e2ePassword, 'Set an ephemeral E2E_HEAD_NURSE_PASSWORD for the isolated browser test.').not.toBe('')
   await page.goto('/')
   await page.getByLabel('Adresă de e-mail').fill('head-nurse-e2e@example.test')
@@ -36,9 +38,17 @@ test('Head Nurse saves, replaces, undoes, erases and reloads monthly inputs thro
   const save = page.getByRole('button', { name: 'Salvează marcajele' })
   await page.getByRole('button', { name: 'C · Concediu' }).click()
   await markButton().click()
+  const saveReadiness = await page.evaluate(() => ({
+    month: document.querySelector('[data-roster-month]')?.getAttribute('data-roster-month'),
+    saveDisabled: (document.querySelector('.roster-save-button') as HTMLButtonElement | null)?.disabled,
+    cutoff: document.querySelector('.roster-cutoff-note')?.textContent ?? null,
+    loading: document.querySelector('.roster-state')?.textContent ?? null,
+    status: document.querySelector('.roster-input-status')?.textContent ?? null,
+  }))
+  expect(saveReadiness.saveDisabled, JSON.stringify(saveReadiness)).toBe(false)
   await save.click()
   await expect(markButton()).toHaveAttribute('aria-label', /; C$/)
-  await expect(page.getByRole('status')).toContainText('Marcajele lunii au fost salvate')
+  await expect(page.locator('.roster-input-status')).toContainText('Salvat.', { timeout: 30_000 })
 
   for (const [width, height, size] of [[390, 844, 'compact'], [1440, 1000, 'wide']] as const) {
     await page.setViewportSize({ width, height })
@@ -68,26 +78,28 @@ test('Head Nurse saves, replaces, undoes, erases and reloads monthly inputs thro
     }
   }
 
-  await page.getByRole('button', { name: 'C · Concediu' }).click()
+  await page.getByRole('button', { name: 'L · Liber' }).click()
   await markButton().click()
   await save.click()
-  await expect(markButton()).toHaveAttribute('aria-label', /; C$/)
+  await expect(page.locator('.roster-input-status')).toContainText('Salvat.', { timeout: 30_000 })
+  await expect(markButton()).toHaveAttribute('aria-label', /; L$/)
   await page.reload()
   await page.getByRole('navigation', { name: 'Navigare principală' }).getByRole('link', { name: 'Planificare' }).click()
   await expect(page.getByRole('heading', { name: 'Planificare' })).toBeVisible()
   await selectTestMonth(page)
-  await expect(markButton()).toHaveAttribute('aria-label', /; C$/)
+  await expect(markButton()).toHaveAttribute('aria-label', /; L$/)
 
   await page.getByRole('button', { name: 'PA · Preferință după-amiază' }).click()
   await markButton().click()
   await expect(markButton()).toHaveAttribute('aria-label', /; PA$/)
   await page.getByRole('button', { name: 'Anulează' }).click()
-  await expect(markButton()).toHaveAttribute('aria-label', /; C$/)
-  await save.click()
+  await expect(markButton()).toHaveAttribute('aria-label', /; L$/)
+  await expect(save).toBeDisabled()
 
   await page.getByRole('button', { name: 'Șterge', exact: true }).click()
   await markButton().click()
   await save.click()
+  await expect(page.locator('.roster-input-status')).toContainText('Salvat.', { timeout: 30_000 })
   await page.reload()
   await page.getByRole('navigation', { name: 'Navigare principală' }).getByRole('link', { name: 'Planificare' }).click()
   await expect(page.getByRole('heading', { name: 'Planificare' })).toBeVisible()

@@ -19,7 +19,7 @@ export type RosterInputResponse = { data: RosterInput[] }
 export type RosterInputReplacement = { entries: RosterInput[] }
 export type RosterLifecycleStatus = 'empty' | 'draft' | 'published'
 export type RosterAssignmentSource = 'generated' | 'manual' | 'preserved' | 'imported'
-export type RosterAssignment = { occurrence_id: number; place_id: string; employee_id: number | null; source: RosterAssignmentSource; source_label: string | null }
+export type RosterAssignment = { occurrence_id: number; place_id: string; employee_id: number | null; source: RosterAssignmentSource; source_label: string | null; is_overage?: boolean }
 export type RosterVacancy = {
   place_id: string
   finding_code: string

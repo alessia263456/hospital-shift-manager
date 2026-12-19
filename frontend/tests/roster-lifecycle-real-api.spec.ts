@@ -91,7 +91,7 @@ test('January generation uses the exact workforce and latest December boundary w
   await page.locator(`[data-roster-employee="${nurse}"] td[data-roster-date="2027-01-02"] .roster-input-cell`).click()
   const generationSequence: string[] = []
   page.on('request', (request) => {
-    if (request.method() === 'PUT' && request.url().includes('/api/roster-inputs?month=2027-01')) generationSequence.push('save')
+    if (request.method() === 'PUT' && request.url().includes('/api/rosters/2027-01/preparation')) generationSequence.push('save')
     if (request.method() === 'POST' && request.url().includes('/api/rosters/generate')) generationSequence.push('generate')
   })
   const generationResponse = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().includes('/api/rosters/generate'))
@@ -104,11 +104,11 @@ test('January generation uses the exact workforce and latest December boundary w
   const vacancyMarker = page.locator('.roster-vacancy-marker').first()
   await expect(vacancyMarker).toBeVisible()
   await vacancyMarker.click()
-  const vacancyInspector = page.getByRole('status', { name: 'Loc neacoperit' })
+  const vacancyInspector = page.getByRole('status', { name: 'Avertismente pentru ziua selectată' })
   await expect(vacancyInspector.locator('strong')).toContainText(/\d+ ianuarie 2027 ·/)
-  await expect(vacancyInspector.locator('span')).toHaveText(/\S+/)
-  await vacancyInspector.getByRole('button', { name: 'Selectează instrumentul turei' }).click()
-  await expect(page.locator('.roster-shift-tool[aria-pressed="true"]')).toHaveCount(1)
+  await expect(vacancyInspector.locator('li').first()).toHaveText(/\S+/)
+  await expect(page.locator('.roster-shift-tool[aria-pressed="true"]')).toHaveCount(0)
+  await vacancyInspector.getByRole('button', { name: 'Închide avertismentele zilei' }).click()
   await expect(page.locator('.roster-shift-legend')).toHaveCount(0)
   await expect(page.locator('.roster-shift-tool[data-shift-code="weekend_morning"] .roster-shift-badge-segment')).toHaveText(['8', '4'])
   await expect(page.locator('.roster-grid [data-roster-hours]').first()).toBeVisible()
@@ -141,12 +141,12 @@ test('January generation uses the exact workforce and latest December boundary w
   }, { date: cellDate, shiftCode: assignmentShiftCode!, employeeId: assignedEmployeeId! })
   expect(placeToEdit).toBeTruthy()
   await page.locator('.roster-input-actions').getByRole('button', { name: 'Șterge' }).click()
-  const eraseResponse = page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().includes('/api/rosters/2027-01/assignments/'))
+  const eraseResponse = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().includes('/api/rosters/2027-01/assignments'))
   await targetInput.click()
   expect((await eraseResponse).status()).toBe(200)
   await expect(targetCell.locator('.roster-shift')).toHaveCount(0)
   await page.locator(`.roster-shift-tool[data-shift-code="${assignmentShiftCode}"]`).click()
-  const applyResponse = page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().includes('/api/rosters/2027-01/assignments/'))
+  const applyResponse = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().includes('/api/rosters/2027-01/assignments'))
   await targetInput.click()
   expect((await applyResponse).status()).toBe(200)
   await expect(page.getByRole('dialog', { name: 'Corectează atribuirea' })).toHaveCount(0)
@@ -188,7 +188,7 @@ test('generation stops when saving pending marks fails and leaves the mark visib
   await markCell.click()
   let generationRequests = 0
   page.on('request', (request) => { if (request.method() === 'POST' && request.url().includes('/api/rosters/generate')) generationRequests += 1 })
-  await page.route((url) => url.pathname === '/api/roster-inputs' && url.searchParams.get('month') === '2027-02', async (route) => {
+  await page.route((url) => url.pathname === '/api/rosters/2027-02/preparation', async (route) => {
     if (route.request().method() === 'PUT') await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'Eroare temporară de salvare.' }) })
     else await route.continue()
   })

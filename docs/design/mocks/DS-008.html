@@ -27,31 +27,34 @@
     }
     html[data-theme="dark"] { color-scheme:dark; --color-background:#171925; --color-surface:#202334; --color-surface-elevated:#292D42; --color-text-primary:#F0EFF8; --color-text-secondary:#A8ADC3; --color-border:#363B52; --color-neutral:#292D42; --color-accent-primary:#91BCE5; --color-accent-primary-text:#171925; --color-accent-hover:#AACDEE; --color-accent-active:#7CAAD6; --color-selection:#2D4058; --color-accent-lilac:#34314F; --color-brand-panel:#263D55; --color-brand-decoration:#354F6B; --color-brand-panel-text:#F0EFF8; --color-text-on-roster:#171925; }
     * { box-sizing:border-box; }
-    html,body { margin:0; width:100%; min-height:100%; }
-    body { background:var(--color-background); color:var(--color-text-primary); font:var(--type-body-size)/var(--type-body-line) var(--font-family); }
+    html,body { width:100%; height:100%; min-height:0; margin:0; }
+    body { overflow:hidden; background:var(--color-background); color:var(--color-text-primary); font:var(--type-body-size)/var(--type-body-line) var(--font-family); }
     button,select { color:inherit; font:inherit; }
+    [hidden] { display:none !important; }
     button { cursor:pointer; }
     :focus-visible { outline:var(--space-1) solid var(--color-accent-primary); outline-offset:var(--space-1); }
-    .app { display:flex; min-height:100vh; flex-direction:column; padding:var(--space-5); gap:var(--space-3); }
-    .toolbar { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:var(--space-3); }
+    .app { display:flex; width:100%; height:100%; min-height:0; flex-direction:column; overflow:hidden; padding:var(--space-3); gap:var(--space-2); }
+    .toolbar { position:sticky; z-index:6; top:0; display:grid; flex:none; grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"month controls" "lifecycle lifecycle"; align-items:center; gap:var(--space-2) var(--space-3); padding-block:var(--space-1); border-bottom:thin solid var(--color-border); background:var(--color-background); }
     .toolbar-left,.toolbar-right { display:flex; align-items:center; gap:var(--space-2); }
     .toolbar-right { justify-content:flex-end; flex-wrap:wrap; }
+    .toolbar-right { grid-area:controls; }
     .saved { color:var(--color-text-primary); font-size:var(--type-caption-size); white-space:nowrap; }
     .saved[data-status="unsaved"] { color:var(--color-accent-primary); font-weight:600; }
     .saved[data-status="saving"] { color:var(--color-text-secondary); }
     .button { min-height:var(--target-touch); display:inline-flex; align-items:center; justify-content:center; gap:var(--space-2); padding:var(--space-2) var(--space-4); border:thin solid var(--color-border); border-radius:var(--radius-control); background:var(--color-surface); font-size:var(--type-button-size); line-height:var(--type-button-line); font-weight:600; transition:background var(--motion-standard) var(--motion-easing),color var(--motion-standard) var(--motion-easing); }
-    .toolbar .button { min-height:calc(var(--space-6) + var(--space-5)); border-color:var(--color-accent-primary); color:var(--color-accent-primary); }
+    .toolbar .button { min-height:var(--target-touch); border-color:var(--color-accent-primary); color:var(--color-accent-primary); }
     .toolbar-left .button { background:var(--color-selection); }
     .button:hover { background:var(--color-selection); }
     .button:active { background:var(--color-neutral); }
-    .month { display:flex; min-width:calc(var(--space-6) * 8); align-items:center; justify-content:space-between; gap:var(--space-3); padding:var(--space-2); border:thin solid var(--color-border); border-radius:var(--radius-card); background:var(--color-surface); box-shadow:var(--shadow-elevated); }
+    .month { grid-area:month; display:flex; width:max-content; max-width:100%; min-width:calc(var(--space-6) * 8); align-items:center; justify-content:space-between; gap:var(--space-3); padding:var(--space-1) var(--space-2); border:thin solid var(--color-border); border-radius:var(--radius-card); background:var(--color-surface); box-shadow:var(--shadow-elevated); }
     .month-name { white-space:nowrap; font-size:var(--type-page-size); line-height:var(--type-page-line); font-weight:600; }
     .card { min-width:0; border:thin solid var(--color-border); border-radius:var(--radius-card); background:var(--color-surface); box-shadow:var(--shadow-elevated); }
     .icon-button { width:var(--target-touch); height:var(--target-touch); display:grid; flex:none; place-items:center; border:0; border-radius:var(--radius-control); background:transparent; color:var(--color-text-primary); font-size:var(--type-section-size); }
     .icon-button:hover { background:var(--color-selection); }
-    .workspace { display:grid; min-height:0; grid-template-columns:minmax(0,1fr) var(--tools-expanded); align-items:start; gap:var(--space-3); }
-    .roster-column { min-width:0; display:flex; flex-direction:column; gap:var(--space-2); }
-    .roster-frame { min-width:0; max-height:68vh; overflow:auto; border:thin solid var(--color-border); border-radius:var(--radius-card); background:var(--color-surface); box-shadow:var(--shadow-elevated); }
+    .workspace { flex:1; display:grid; min-height:0; grid-template-columns:minmax(0,1fr) var(--tools-expanded); align-items:stretch; gap:var(--space-3); overflow:hidden; }
+    .roster-column { min-width:0; min-height:0; display:flex; flex-direction:column; gap:var(--space-2); }
+    .roster-frame { min-width:0; min-height:0; height:100%; flex:1; overflow:auto; border:thin solid var(--color-border); border-radius:var(--radius-card); background:var(--color-surface); box-shadow:var(--shadow-elevated); }
+    .tools { min-width:0; min-height:0; max-height:100%; display:flex; flex-direction:column; gap:var(--space-1); overflow-y:auto; overscroll-behavior:contain; padding:var(--space-2); }
     .roster { width:max-content; min-width:100%; border-collapse:separate; border-spacing:0; table-layout:fixed; }
     .roster col.employee-col { width:var(--employee-column); }
     .roster col.hours-col { width:calc(var(--space-6) * 3); }
@@ -87,8 +90,9 @@
     .roster tbody tr:hover td:not(.weekend,.closure) { background:color-mix(in srgb,var(--color-selection) 30%,var(--color-surface)); }
     .roster tbody tr:hover .employee { background:var(--color-selection); }
     .roster td { padding:0; }
-    .cell-button { width:100%; height:100%; min-height:calc(var(--row-desktop) + var(--space-2)); display:grid; place-items:center; border:0; background:transparent; }
+    .cell-button { position:relative; width:100%; height:100%; min-height:calc(var(--row-desktop) + var(--space-2)); display:grid; place-items:center; border:0; background:transparent; }
     .cell-button:hover { background:var(--color-selection); }
+    .cell-button.manual-assignment::after { position:absolute; right:var(--space-1); bottom:var(--space-1); display:grid; width:var(--space-4); height:var(--space-4); place-items:center; border-radius:50%; background:var(--color-surface); color:var(--color-text-primary); content:"✎"; font-size:var(--type-caption-size); line-height:1; }
     .code { width:calc(var(--space-6) - var(--space-1)); height:calc(var(--space-6) - var(--space-1)); min-width:calc(var(--space-6) - var(--space-1)); min-height:calc(var(--space-6) - var(--space-1)); display:inline-grid; flex:none; place-items:center; padding:0; border-radius:var(--radius-control); font-size:var(--type-caption-size); line-height:1; font-weight:700; font-variant-numeric:tabular-nums; }
     .code.c,.code.e { color:color-mix(in srgb,var(--color-roster-red) 50%,#000); background:color-mix(in srgb,var(--color-roster-red) 30%,var(--color-surface)); }
     .code.l { color:color-mix(in srgb,var(--color-roster-blue) 50%,#000); background:color-mix(in srgb,var(--color-roster-blue) 30%,var(--color-surface)); }
@@ -110,37 +114,35 @@
     .roster-marking-segment.blue { background:var(--color-roster-blue); }
     .roster-marking-segment.green { background:var(--color-roster-green); }
     .roster-marking-segment.red { background:var(--color-roster-red); }
-    .active-tool { min-height:var(--target-touch); width:100%; display:flex; align-items:center; gap:var(--space-2); padding:var(--space-1) var(--space-2); border:thin solid var(--color-accent-primary); border-radius:var(--radius-control); background:var(--color-selection); color:var(--color-text-primary); font-size:var(--type-caption-size); }
-    .active-tool .code { min-width:var(--space-6); min-height:var(--space-6); }
-    .active-tool .active-marking { display:inline-flex; }
-    .active-tool .active-marking .roster-marking-segment { min-width:var(--space-6); min-height:var(--space-6); }
     .tool-feedback { margin:0; padding:var(--space-1) var(--space-2); border-inline-start:var(--space-1) solid var(--color-accent-primary); border-radius:var(--radius-control); background:var(--color-selection); color:var(--color-text-primary); font-size:var(--type-caption-size); line-height:var(--type-caption-line); }
     .tool-feedback[hidden] { display:none; }
-    .tools { min-width:0; display:flex; flex-direction:column; gap:var(--space-1); padding:var(--space-2); }
-    .tools-head { display:flex; align-items:center; justify-content:space-between; gap:var(--space-2); padding-bottom:var(--space-2); border-bottom:thin solid var(--color-border); }
-    .tools-content { display:grid; gap:var(--space-1); }
+    .tools { min-width:0; min-height:0; max-height:100%; display:flex; flex-direction:column; gap:var(--space-1); overflow:hidden; padding:var(--space-2); }
+    .tools-head { display:flex; align-items:center; justify-content:space-between; gap:var(--space-2); padding-bottom:var(--space-1); border-bottom:thin solid var(--color-border); }
+    .tools-content { min-height:0; flex:1; display:grid; align-content:start; gap:0; overflow-y:auto; overscroll-behavior:contain; }
     .tools-title { margin:0; font-size:var(--type-component-size); line-height:var(--type-component-line); font-weight:600; white-space:nowrap; }
-    .tools-list { display:grid; gap:var(--space-1); padding-block:var(--space-1); }
-    .tool-group { padding-block:var(--space-1); border-bottom:thin solid var(--color-border); }
+    .tools-list { display:grid; gap:0; padding-block:0; }
+    .tool-group { padding-block:0; border-bottom:thin solid var(--color-border); }
     .tool-group[hidden] { display:none; }
     .tool-group:last-of-type { border-bottom:0; }
     .tool-group:not(.assignment-group) .tools-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
-    .tool-group:not(.assignment-group) .tool { min-height:var(--space-6); }
-    .tool-group h3 { margin:0; padding-inline:var(--space-2); color:var(--color-text-secondary); font-size:var(--type-caption-size); line-height:var(--type-caption-line); font-weight:600; }
-    .tool-category { padding-top:var(--space-1); }
-    .tool-category-label { padding-inline:var(--space-2); color:var(--color-text-secondary); font-size:var(--type-caption-size); font-weight:600; }
+    .tool-group:not(.assignment-group) .tool { min-height:var(--space-6); align-items:center; }
+    .tool-group h3 { margin:0; padding-inline:var(--space-1); color:var(--color-text-secondary); font-size:var(--type-caption-size); line-height:var(--type-caption-line); font-weight:600; }
+    .tool-category { padding-top:0; }
+    .tool-category-label { padding-inline:var(--space-1); color:var(--color-text-secondary); font-size:var(--type-caption-size); font-weight:600; }
     .tool { min-width:0; min-height:var(--target-touch); display:flex; align-items:center; gap:var(--space-2); padding:var(--space-1) var(--space-2); border:thin solid transparent; border-radius:var(--radius-control); background:transparent; text-align:left; }
     .tool:hover { background:var(--color-neutral); }
     .tool[aria-pressed="true"] { border-color:color-mix(in srgb,var(--color-accent-primary) 42%,var(--color-border)); background:color-mix(in srgb,var(--color-selection) 72%,var(--color-surface)); }
     .tool:disabled,.tools-action:disabled { opacity:.5; cursor:not-allowed; }
-    .tool-label { white-space:nowrap; }
+    .tool-label { min-width:0; overflow-wrap:anywhere; white-space:normal; }
     .tool-group:not(.assignment-group) .tool-label { font-size:var(--type-caption-size); line-height:var(--type-caption-line); }
-    .shift-tool { min-height:calc(var(--space-6) + var(--space-2)); gap:var(--space-2); padding-inline:var(--space-2); }
+    .tool-group:not(.assignment-group) .tool { gap:var(--space-1); padding-inline:var(--space-1); }
+    .tool-group:not(.assignment-group) .code { flex:none; }
+    .shift-tool { min-height:var(--space-6); gap:var(--space-1); padding-block:0; padding-inline:var(--space-1); }
     .shift-tool .roster-marking { width:calc(var(--space-6) + var(--space-3)); }
     .shift-tool-label { min-width:0; display:flex; flex:1; align-items:center; justify-content:space-between; gap:var(--space-1); line-height:var(--type-caption-line); }
     .shift-tool-name { display:block; white-space:nowrap; }
     .shift-tool-time { color:var(--color-text-secondary); font-size:var(--type-caption-size); white-space:nowrap; }
-    .tools-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-2); padding-top:var(--space-2); border-top:thin solid var(--color-border); }
+    .tools-actions { z-index:1; flex:none; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-1); margin-top:auto; padding-top:var(--space-1); border-top:thin solid var(--color-border); background:var(--color-surface); }
     .tools-action { min-height:var(--space-6); display:flex; align-items:center; justify-content:center; gap:var(--space-1); padding:var(--space-1); font-size:var(--type-caption-size); }
     .tools-action svg { width:var(--space-4); height:var(--space-4); flex:none; }
     .tools-save { grid-column:1/-1; width:100%; min-width:0; white-space:nowrap; }
@@ -233,10 +235,17 @@
     .mock-state-select { min-height:var(--target-touch); width:100%; padding:var(--space-2); border:thin solid var(--color-text-secondary); border-radius:var(--radius-control); background:var(--color-surface); color:var(--color-text-primary); }
     .drawer-actions { position:relative; flex:none; display:flex; justify-content:flex-end; gap:var(--space-2); margin:var(--space-3) calc(-1 * var(--space-4)) calc(-1 * var(--space-4)); padding:var(--space-3) var(--space-4); border-top:thin solid var(--color-border); background:var(--color-surface); }
     .drawer-actions .primary { color:var(--color-accent-primary-text); background:var(--color-accent-primary); border-color:var(--color-accent-primary); }
-    .bottom-bar { position:sticky; z-index:5; bottom:0; display:flex; align-items:center; justify-content:space-between; gap:var(--space-3); margin-top:var(--space-2); padding-block:var(--space-2); border-top:thin solid var(--color-border); background:var(--color-background); }
+    .bottom-bar { grid-area:lifecycle; display:flex; min-width:0; align-items:center; justify-content:space-between; gap:var(--space-3); margin:0; padding-top:var(--space-1); border-top:0; background:transparent; }
     .bottom-status { flex:1; min-height:var(--space-6); display:flex; align-items:center; color:var(--color-text-secondary); font-size:var(--type-caption-size); }
-    .action-row { display:flex; flex:none; gap:var(--space-2); }
-    .primary-action { min-width:calc(var(--space-6) * 7); min-height:calc(var(--space-6) + var(--space-5)); color:var(--color-accent-primary-text); background:var(--color-accent-primary); border-color:var(--color-accent-primary); font-size:var(--type-section-size); line-height:var(--type-section-line); }
+    .action-row { min-width:0; display:flex; flex-wrap:wrap; flex:none; justify-content:flex-end; gap:var(--space-1); }
+    .action-row .button { min-height:var(--target-touch); padding:var(--space-2) var(--space-3); font-size:var(--type-button-size); line-height:var(--type-button-line); }
+    .action-row .primary-action { color:var(--color-accent-primary-text); border-color:var(--color-accent-primary); }
+    .staffing-warning { display:none; width:max-content; max-width:100%; align-items:center; gap:var(--space-2); margin:var(--space-1) auto; padding:var(--space-1) var(--space-2); border:thin solid color-mix(in srgb,var(--color-roster-red) 55%,var(--color-border)); border-radius:var(--radius-control); background:color-mix(in srgb,var(--color-roster-red) 18%,var(--color-surface)); color:var(--color-text-primary); font-size:var(--type-caption-size); font-weight:600; }
+    .staffing-warning.visible { display:flex; }
+    .staffing-warning .ratio { font-variant-numeric:tabular-nums; white-space:nowrap; }
+    .revision-note { display:none; margin:0; color:var(--color-text-secondary); font-size:var(--type-caption-size); }
+    .revision-note.visible { display:block; }
+    .primary-action { min-width:0; min-height:var(--target-touch); padding:var(--space-2) var(--space-3); color:var(--color-accent-primary-text); background:var(--color-accent-primary); border-color:var(--color-accent-primary); font-size:var(--type-button-size); line-height:var(--type-button-line); }
     .primary-action:hover { background:var(--color-accent-hover); }
     .primary-action:active { background:var(--color-accent-active); }
     .secondary-action { display:none; }
@@ -259,34 +268,30 @@
     .preview .button[aria-pressed="true"] { border-color:var(--color-accent-primary); background:var(--color-selection); }
     body[data-preview="true"] .preview { max-height:calc(100vh - var(--space-4)); overflow:auto; }
     @media (max-width:1023px) {
-      .toolbar { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
-      .toolbar-left { grid-column:1; grid-row:1; }
-      .toolbar-right { grid-column:2; grid-row:1; }
-      .month { grid-column:1 / -1; grid-row:2; min-width:0; width:100%; }
+      .toolbar { grid-template-columns:minmax(0,1fr) auto; }
       .workspace { grid-template-columns:minmax(0,1fr) minmax(17.5rem,var(--tools-expanded)); }
       .tools { padding:var(--space-2); }
       .tool-label,.tools-action-label { display:inline; }
     }
     @media (max-width:639px) {
-      .app { padding:var(--space-2); gap:var(--space-2); }
-      .toolbar { grid-template-columns:1fr auto; gap:var(--space-2); }
-      .toolbar-left { grid-column:1; grid-row:1; flex-wrap:wrap; }
-      .toolbar-right { grid-column:2; grid-row:1; }
-      .month { grid-column:1 / -1; grid-row:2; min-width:0; width:100%; }
+      body { height:auto; min-height:100%; overflow:auto; }
+      .app { height:auto; min-height:100%; overflow:visible; padding:var(--space-2); gap:var(--space-2); }
+      .toolbar { position:static; grid-template-columns:minmax(0,1fr); grid-template-areas:"month" "controls" "lifecycle"; gap:var(--space-2); }
+      .toolbar-right { grid-column:1; justify-content:flex-start; }
+      .month { grid-column:1; min-width:0; width:100%; }
       .month-name { font-size:var(--type-section-size); line-height:var(--type-section-line); }
       .saved { white-space:normal; }
       .button { padding-inline:var(--space-2); }
-      .workspace { grid-template-columns:minmax(0,1fr); gap:var(--space-2); }
+      .workspace { flex:none; grid-template-columns:minmax(0,1fr); gap:var(--space-2); overflow:visible; }
       .roster .employee-head,.roster .employee { width:var(--employee-column); }
       .roster th,.roster td { height:var(--row-touch); }
       .roster .cell-button { min-height:var(--row-touch); }
       .bottom-status { min-height:var(--space-5); }
-      .bottom-bar { position:static; align-items:stretch; flex-direction:column; gap:var(--space-1); }
+      .bottom-bar { align-items:stretch; flex-direction:column; gap:var(--space-1); }
       .action-row { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:100%; }
       .action-row .primary-action { grid-column:1/-1; width:100%; min-width:0; }
       .action-row .secondary-action { width:100%; min-width:0; white-space:normal; }
-      .primary-action { flex:1; min-width:0; font-size:var(--type-component-size); }
-      .primary-action { font-size:var(--type-component-size); line-height:var(--type-component-line); }
+      .primary-action { flex:1; min-width:0; font-size:var(--type-button-size); line-height:var(--type-button-line); }
       .closure-controls { grid-template-columns:1fr; }
       .closure-dialog-header { padding:var(--space-4) var(--space-4) var(--space-3); }
       .closure-dialog-content { padding-inline:var(--space-4); }
@@ -306,25 +311,30 @@
   <aside class="preview" aria-label="Comenzi de previzualizare">
     <label for="theme">Temă</label><select id="theme"><option value="light">Luminoasă</option><option value="dark">Întunecată</option></select>
     <div class="preview-buttons" role="group" aria-label="Alege tema"><button class="button" type="button" data-preview-theme="light" aria-pressed="true">Luminoasă</button><button class="button" type="button" data-preview-theme="dark" aria-pressed="false">Întunecată</button></div>
-    <label for="state">Stare mock</label><select id="state"><option value="inputs">Completare planificare</option><option value="review">Verificare grafic</option><option value="conflict">Verificare cu lipsuri</option><option value="clear-confirmation">Confirmare anulare generare</option></select>
-    <div class="preview-buttons" role="group" aria-label="Alege starea graficului"><button class="button" type="button" data-preview-mode="inputs" aria-pressed="true">Planificare</button><button class="button" type="button" data-preview-mode="review" aria-pressed="false">Verificare</button><button class="button" type="button" data-preview-mode="conflict" aria-pressed="false">Cu lipsuri</button><button class="button" type="button" id="preview-open-drawer">Ture</button><button class="button" type="button" id="preview-open-closures">Închideri</button></div>
+    <label for="state">Stare mock</label><select id="state"><option value="inputs">Completare planificare</option><option value="preparation-unsaved">Planificare cu modificări nesalvate</option><option value="review">Verificare grafic</option><option value="conflict">Verificare cu lipsuri</option><option value="overstaffed">Schimb cu personal 3/2</option><option value="published">Grafic publicat</option><option value="revision">Revizuire grafic publicat</option><option value="revision-overstaffed">Revizuire cu personal 3/2</option><option value="revision-started">Tura a început în timpul revizuirii</option><option value="clear-confirmation">Confirmare ștergere ture generate</option></select>
+    <div class="preview-buttons" role="group" aria-label="Alege starea graficului"><button class="button" type="button" data-preview-mode="inputs" aria-pressed="true">Planificare</button><button class="button" type="button" data-preview-mode="review" aria-pressed="false">Verificare</button><button class="button" type="button" data-preview-mode="overstaffed" aria-pressed="false">3/2</button><button class="button" type="button" data-preview-mode="published" aria-pressed="false">Publicat</button><button class="button" type="button" data-preview-mode="revision" aria-pressed="false">Revizuire</button><button class="button" type="button" data-preview-mode="revision-overstaffed" aria-pressed="false">Revizuire 3/2</button><button class="button" type="button" data-preview-mode="revision-started" aria-pressed="false">Tura începută</button><button class="button" type="button" id="preview-open-drawer">Ture</button><button class="button" type="button" id="preview-open-closures">Închideri</button></div>
     <label for="closure-state">Stare dialog și necesar</label><select class="mock-state-select" id="closure-state"><option value="default">Perioade existente</option><option value="add">Adaugă perioadă</option><option value="edit">Editează perioada</option><option value="empty">Fără perioade</option><option value="loading">Se încarcă</option><option value="validation">Interval suprapus</option><option value="invalid-order">Ordine incorectă a datelor</option><option value="warning">Avertisment · ture existente</option><option value="error">Eroare la salvare</option><option value="saving">Se salvează</option><option value="success">Salvare reușită</option><option value="delete">Confirmare ștergere</option><option value="holiday-closure">Închidere și sărbătoare</option><option value="unsaved">Modificări nesalvate</option><option value="zero">Necesar cu valori zero</option></select>
   </aside>
   <main class="app">
     <header class="toolbar">
       <div class="month" aria-label="Luna graficului"><button class="icon-button" type="button" aria-label="Luna anterioară">‹</button><span class="month-name">Decembrie 2026</span><button class="icon-button" type="button" aria-label="Luna următoare">›</button></div>
       <div class="toolbar-right"><button class="button" id="config-toggle" type="button" aria-controls="config-backdrop" aria-expanded="false">⚙ Configurează ture</button><button class="button" id="closures-toggle" type="button" aria-controls="closure-backdrop" aria-expanded="false">▣ Perioade de închidere</button></div>
+      <div class="bottom-bar" id="bottom-bar">
+        <p class="bottom-status" id="review-status" aria-live="polite">Pregătire grafic</p>
+        <div class="action-row"><button class="button primary-action" id="publish" type="button">Generează</button><button class="button secondary-action" id="regenerate" type="button">Regenerează</button><button class="button secondary-action" id="cancel-generation" type="button">Șterge turele generate</button><button class="button secondary-action" id="edit-published" type="button">Editează</button><button class="button secondary-action" id="republish" type="button">Republică</button><button class="button secondary-action" id="discard-revision" type="button">Renunță la modificări</button></div>
+      </div>
     </header>
     <section class="workspace" id="workspace" aria-label="Planificare lunară">
       <section class="roster-column" aria-label="Graficul echipei">
         <div class="roster-frame" tabindex="0" aria-label="Grafic lunar, derulează orizontal pentru toate zilele">
           <table class="roster" id="roster"><colgroup><col class="employee-col" /><col class="hours-col" /><col class="day-col" span="31" /></colgroup><thead><tr id="calendar-head"><th class="employee-head" scope="col">Angajat / calificare</th><th class="hours-head" scope="col" title="Ore programate alocate acestei luni; turele de noapte sunt împărțite la granița locală dintre luni.">Ore repartizate</th></tr></thead><tbody id="calendar-body"></tbody></table>
         </div>
+        <button class="staffing-warning" id="staffing-warning" type="button" aria-label="Detalii avertisment: tura D12 are 3 din 2 angajați"><span aria-hidden="true">!</span> <span>Tură D12</span><strong class="ratio">3/2</strong><span>Personal peste necesar · Vezi detalii</span></button>
+        <p class="revision-note" id="revision-note" role="status"></p>
         <div class="vacancy-inspector" id="vacancy-inspector" role="dialog" aria-label="Detalii loc neacoperit"><h3 id="vacancy-date">Loc neacoperit</h3><div class="vacancy-inspector-item"><span id="vacancy-shift">Tură</span><strong id="vacancy-role">Rol</strong></div><p>Selectează instrumentul turei, apoi angajatul în celula acestei zile.</p><button class="button" id="vacancy-select-shift" type="button">Selectează instrumentul turei</button><button class="button" id="vacancy-close" type="button">Închide</button></div>
       </section>
       <aside class="card tools" id="tools-panel" aria-label="Instrumente">
         <div class="tools-head"><h2 class="tools-title">Instrumente</h2></div>
-        <div class="active-tool" aria-live="polite"><span>Activ:</span><span class="code pd" id="active-code">PD</span><strong id="active-label">Preferință dimineață</strong></div>
         <p class="tool-feedback" id="tool-feedback" role="status" aria-live="polite" hidden></p>
         <div class="tools-content" aria-label="Lista instrumentelor">
         <section class="tool-group" data-tool-stage="availability" aria-labelledby="availability-tools-title"><h3 id="availability-tools-title">Disponibilitate</h3><div class="tools-list" role="group" aria-label="Marcaje de disponibilitate">
@@ -333,17 +343,17 @@
           <button class="tool" type="button" data-tool="E" title="Eveniment" aria-label="Eveniment" aria-pressed="false"><span class="code e">E</span><span class="tool-label">Eveniment</span></button>
         </div></section>
         <section class="tool-group" data-tool-stage="preferences" aria-labelledby="preference-tools-title"><h3 id="preference-tools-title">Preferințe de tură</h3><div class="tools-list" role="group" aria-label="Marcaje de preferință">
-          <button class="tool" type="button" data-tool="PD" title="Preferință dimineață" aria-label="Preferință dimineață" aria-pressed="true"><span class="code pd">PD</span><span class="tool-label">Preferință dimineață</span></button>
-          <button class="tool" type="button" data-tool="PA" title="Preferință după-amiază" aria-label="Preferință după-amiază" aria-pressed="false"><span class="code pa">PA</span><span class="tool-label">Preferință după-amiază</span></button>
-          <button class="tool" type="button" data-tool="PN" title="Preferință noapte" aria-label="Preferință noapte" aria-pressed="false"><span class="code pn">PN</span><span class="tool-label">Preferință noapte</span></button>
+          <button class="tool" type="button" data-tool="PD" title="Preferință dimineață" aria-label="Preferință dimineață" aria-pressed="true"><span class="code pd">PD</span><span class="tool-label">Dimineață</span></button>
+          <button class="tool" type="button" data-tool="PA" title="Preferință după-amiază" aria-label="Preferință după-amiază" aria-pressed="false"><span class="code pa">PA</span><span class="tool-label">După-amiază</span></button>
+          <button class="tool" type="button" data-tool="PN" title="Preferință noapte" aria-label="Preferință noapte" aria-pressed="false"><span class="code pn">PN</span><span class="tool-label">Noapte</span></button>
         </div></section>
-        <section class="tool-group assignment-group" data-tool-stage="assignments" aria-labelledby="assignment-tools-title" hidden><h3 id="assignment-tools-title">Repartizarea turelor</h3>
-          <div class="tool-category"><div class="tool-category-label">Zile lucrătoare</div><div class="tools-list" role="group" aria-label="Ture din zile lucrătoare">
+        <section class="tool-group assignment-group" data-tool-stage="assignments" aria-labelledby="assignment-tools-title"><h3 id="assignment-tools-title">Repartizarea turelor</h3>
+          <div class="tool-category"><div class="tool-category-label">Lucrătoare</div><div class="tools-list" role="group" aria-label="Ture din zile lucrătoare">
             <button class="tool shift-tool" type="button" data-shift-tool="weekdayDay" aria-label="Tură de zi, zile lucrătoare, 07:00–15:00, 8 ore" title="Tură de zi · 07:00–15:00"><span data-roster-marking="weekdayDay"></span><span class="shift-tool-label"><span class="shift-tool-name">Zi</span><span class="shift-tool-time">07–15</span></span></button>
             <button class="tool shift-tool" type="button" data-shift-tool="weekdayAfternoon" aria-label="Tură de după-amiază, zile lucrătoare, 15:00–23:00, 8 ore" title="Tură de după-amiază · 15:00–23:00"><span data-roster-marking="weekdayAfternoon"></span><span class="shift-tool-label"><span class="shift-tool-name">După-amiază</span><span class="shift-tool-time">15–23</span></span></button>
             <button class="tool shift-tool" type="button" data-shift-tool="weekdayNight" aria-label="Tură de noapte, zile lucrătoare, 23:00–07:00, 8 ore" title="Tură de noapte · 23:00–07:00"><span data-roster-marking="weekdayNight"></span><span class="shift-tool-label"><span class="shift-tool-name">Noapte</span><span class="shift-tool-time">23–07</span></span></button>
           </div></div>
-          <div class="tool-category"><div class="tool-category-label">Weekend și sărbători legale</div><div class="tools-list" role="group" aria-label="Ture de weekend și sărbători legale">
+          <div class="tool-category"><div class="tool-category-label">Weekend / sărbători</div><div class="tools-list" role="group" aria-label="Ture de weekend și sărbători legale">
             <button class="tool shift-tool" type="button" data-shift-tool="weekendDay" aria-label="Tură de zi, weekend și sărbători legale, 07:00–19:00, 12 ore" title="Tură de zi · 07:00–19:00"><span data-roster-marking="weekendDay"></span><span class="shift-tool-label"><span class="shift-tool-name">Zi</span><span class="shift-tool-time">07–19</span></span></button>
             <button class="tool shift-tool" type="button" data-shift-tool="weekendNight" aria-label="Tură de noapte, weekend și sărbători legale, 19:00–07:00, 12 ore" title="Tură de noapte · 19:00–07:00"><span data-roster-marking="weekendNight"></span><span class="shift-tool-label"><span class="shift-tool-name">Noapte</span><span class="shift-tool-time">19–07</span></span></button>
           </div></div>
@@ -352,10 +362,6 @@
         <div class="tools-actions"><button class="button tools-action" id="eraser" type="button" aria-label="Șterge marcajul"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m7 21-4-4a2 2 0 0 1 0-3l8-8 9 9-6 6Z"/><path d="m5 12 7 7M14 21h7"/></svg><span class="tools-action-label">Șterge</span></button><button class="button tools-action" id="undo" type="button" aria-label="Anulează ultima modificare" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7v6h6"/><path d="M3 13a9 9 0 1 0 2.64-6.36L3 9"/></svg><span class="tools-action-label">Anulează</span></button><button class="button primary-action tools-save" id="save" type="button">Salvează marcajele</button><p class="tools-save-status saved" id="save-status" data-status="saved" role="status" aria-live="polite">✓ Modificări salvate</p></div>
       </aside>
     </section>
-    <footer class="bottom-bar" id="bottom-bar">
-      <p class="bottom-status" id="review-status" aria-live="polite">Completează concediile, zilele libere și preferințele, apoi generează graficul.</p>
-      <div class="action-row"><button class="button primary-action" id="publish" type="button">✦ Generează grafic　→</button><button class="button secondary-action" id="regenerate" type="button">Regenerează</button><button class="button secondary-action" id="cancel-generation" type="button">Resetează</button></div>
-    </footer>
   </main>
   <span class="tool-cursor code pd" id="tool-cursor" aria-hidden="true">PD</span>
   <div class="config-backdrop" id="config-backdrop">
@@ -435,13 +441,17 @@
     </section>
   </div>
   <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"><div class="toast" id="closure-toast" role="status" hidden></div></div>
-  <div class="dialog-backdrop" id="clear-generation-dialog" role="presentation"><section class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="clear-generation-title" aria-describedby="clear-generation-copy"><h2 id="clear-generation-title">Resetezi generarea?</h2><p id="clear-generation-copy">Repartizările generate pentru această lună vor fi eliminate. Marcajele de planificare, corectările manuale, repartizările protejate și turele începute vor fi păstrate.</p><div class="dialog-actions"><button class="button" type="button">Păstrează graficul</button><button class="button" type="button">Resetează</button></div></section></div>
+  <div class="dialog-backdrop" id="clear-generation-dialog" role="presentation"><section class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="clear-generation-title" aria-describedby="clear-generation-copy"><h2 id="clear-generation-title">Ștergi turele generate?</h2><p id="clear-generation-copy">Repartizările generate eligibile vor fi eliminate. Marcajele, preferințele și repartizările manuale, importate sau protejate vor fi păstrate.</p><div class="dialog-actions"><button class="button" type="button">Păstrează graficul</button><button class="button" type="button">Șterge turele generate</button></div></section></div>
   <div class="dialog-backdrop" id="dialog" role="presentation"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><h2 id="dialog-title">Publică graficul pentru decembrie?</h2><p id="dialog-copy">Graficul verificat va deveni vizibil personalului secției.</p><div class="dialog-actions"><button class="button" id="cancel" type="button">Înapoi la verificare</button><button class="button" id="confirm" type="button">Publică graficul</button></div></section></div>
   <script>
     document.body.dataset.preview=new URLSearchParams(location.search).get('preview')==='1'?'true':'false';
     const names=[['Maria Popescu','Asistent medical'],['Andrei Ionescu','Asistent medical'],['Elena Dumitru','Asistent medical'],['Ioana Marinescu','Asistent medical'],['Radu Georgescu','Asistent medical'],['Ana Stan','Asistentă șefă'],['Mihai Pavel','Registrator'],['Alina Vasilescu','Asistent medical'],['Diana Radu','Asistent medical']];
-    const inputRows=[['PD','PA','C','C','C','','L','PD','','PD','','E','','','','PD','PD','','','','','','','ZM','','','','','','',''],['','PN','','E','','','L','','','PD','PD','','','','','','','','','','','','','','','','','','','',''],['PD','','L','L','','','PN','','C','C','C','','','','PD','','','','','','','','','','','','','','','',''],['','PD','PD','','','','','PN','','','L','','','','PN','','','','','','','','','','','','','','','',''],['E','','PN','','','','L','','','PD','','C','C','','','','','','','','','','','','','','','','','',''],['PD','L','','PD','','','E','','PD','PD','PD','','','','PD','','','','','','','','','','','','','','','',''],['','','PD','L','','','PD','','','','','PD','L','','','PN','','','','','','','','','','','','','','',''],['','','C','C','','','PD','','','L','L','','','PD','PN','L','C','C','','','','','','','','','','','','',''],['PN','','','E','','','','C','C','L','E','','PD','L','PD','','','','','','','','','','','','','','','','']];
+    const inputRows=[['PD','shift:weekdayDay','C','C','C','','L','PD','','PD','','E','','','','PD','PD','','','','','','','ZM','','','','','','',''],['','PN','','E','','','L','','','PD','PD','','','','','','','','','','','','','','','','','','','',''],['PD','','L','L','','','PN','','C','C','C','','','','PD','','','','','','','','','','','','','','','',''],['','PD','PD','','','','','PN','','','L','','','','PN','','','','','','','','','','','','','','','',''],['E','','PN','','','','L','','','PD','','C','C','','','','','','','','','','','','','','','','','',''],['PD','L','','PD','','','E','','PD','PD','PD','','','','PD','','','','','','','','','','','','','','','',''],['','','PD','L','','','PD','','','','','PD','L','','','PN','','','','','','','','','','','','','','',''],['','','C','C','','','PD','','','L','L','','','PD','PN','L','C','C','','','','','','','','','','','','',''],['PN','','','E','','','','C','C','L','E','','PD','L','PD','','','','','','','','','','','','','','','','']];
     const generatedRows=Array.from({length:9},(_,row)=>Array.from({length:31},(_,index)=>{const day=index+1;if((index+row)%2===0)return "";const weekend=[0,6].includes(new Date(2026,11,day).getDay())||day===1;return weekend?((row+index)%2?"NO":"ZM"):["ZM","SE","NO"][(row+index)%3];}));
+    const manualAssignments=new Set(['0:1','0:12']);
+    inputRows[0][12]='shift:weekendDay';
+    generatedRows[0][1]='shift:weekdayDay';
+    generatedRows[0][12]='shift:weekendDay';
     const monthHead=document.querySelector('#calendar-head'); const body=document.querySelector('#calendar-body');
     const week=['Mar','Mie','Joi','Vin','Sâm','Dum','Lun'];
     const holidayNames={1:'Ziua Națională a României'};
@@ -463,15 +473,15 @@
     function clearToolFeedback(){const feedback=document.querySelector('#tool-feedback');feedback.hidden=true;feedback.textContent='';}
     const mockHoursFromPreviousMonth=[7,0,0,0,0,0,0,0,0];
     function scheduledHoursInSelectedMonth(rowIndex,row){let total=mockHoursFromPreviousMonth[rowIndex];row.forEach((value,index)=>{const shiftId=shiftIdForValue(value,index+1);if(!shiftId)return;const shift=SHIFT_PATTERNS[shiftId];let hours=shift.hours;if(index===30&&shiftId==='weekdayNight')hours=1;if(index===30&&shiftId==='weekendNight')hours=5;total+=hours;});return total;}
-    function renderRows(){body.replaceChildren();const rows=mode==='inputs'?inputRows:generatedRows;const isReview=mode!=='inputs';names.forEach((person,r)=>{const tr=document.createElement('tr');const name=document.createElement('th');name.scope='row';name.className='employee';name.innerHTML=`<span class="employee-name">${person[0]}</span><span class="employee-qualification">${person[1]}</span>`;tr.append(name);const hours=document.createElement('td');hours.className='assigned-hours';const total=isReview?scheduledHoursInSelectedMonth(r,rows[r]):null;hours.textContent=isReview?`${total} h`:'—';hours.title=isReview?`${total} ore programate alocate lunii, inclusiv părțile turelor care traversează limita dintre luni.`:'Disponibil după generarea graficului';tr.append(hours);for(let d=0;d<31;d++){const td=document.createElement('td');const day=d+1;td.className=dayClass(day);const btn=document.createElement('button');btn.type='button';btn.className='cell-button';const shift=rows[r][d];btn.dataset.value=shift;btn.setAttribute('aria-label',cellLabel(person[0],day,shift,isReview));btn.dataset.row=r;btn.dataset.day=d;btn.innerHTML=rosterValueMarkup(shift,day);btn.addEventListener('click',()=>editCell(r,d,btn));td.append(btn);tr.append(td);}body.append(tr);});}
-    function editCell(r,d,btn){if(published)return;const feedback=document.querySelector('#tool-feedback');if(selectedShiftId){const shift=SHIFT_PATTERNS[selectedShiftId],dayIsWeekendOrHoliday=isWeekendOrHoliday(d+1),shiftIsWeekendOrHoliday=shift.category==='Weekend și sărbători legale';if(dayIsWeekendOrHoliday!==shiftIsWeekendOrHoliday){feedback.textContent=`${shift.name} se poate aplica doar ${shift.category.toLowerCase()}. Celula nu a fost modificată.`;feedback.hidden=false;return;}}feedback.hidden=true;feedback.textContent='';const rows=mode==='inputs'?inputRows:generatedRows;lastEdit={r,d,old:rows[r][d],source:mode};const value=selected==='ERASER'?'':selectedShiftId?`shift:${selectedShiftId}`:selected;rows[r][d]=value;btn.dataset.value=value;btn.innerHTML=rosterValueMarkup(value,d+1);btn.setAttribute('aria-label',cellLabel(names[r][0],d+1,value,mode!=='inputs'));document.querySelector('#undo').disabled=false;setSavedStatus('unsaved');}
-    function setActiveInstrument(label,shiftId=null,code=''){const activeCode=document.querySelector('#active-code');activeCode.innerHTML=shiftId?rosterMarkingMarkup(shiftId):code;activeCode.className=shiftId?'active-marking':`code ${codeClass(code)}`;document.querySelector('#active-label').textContent=label;}
-    function setMode(next){const wasReview=mode!=='inputs',isReview=next!=='inputs';mode=next;if(wasReview!==isReview){lastEdit=null;document.querySelector('#undo').disabled=true;if(isReview){selectedShiftId='weekdayDay';selected='shift:weekdayDay';}else{selectedShiftId=null;selected='PD';}}document.querySelectorAll('.vacancy-marker').forEach(button=>button.hidden=next!=='conflict');document.querySelector('#vacancy-inspector').classList.remove('open');document.querySelector('[data-tool-stage="preferences"]').hidden=isReview;document.querySelector('[data-tool-stage="assignments"]').hidden=!isReview;document.querySelector('#workspace').classList.toggle('review',isReview);document.querySelector('#workspace').dataset.review=String(isReview);document.querySelector('#bottom-bar').classList.toggle('review',isReview);document.querySelector('#state').value=next;document.querySelectorAll('.tool').forEach(x=>{x.disabled=published;x.setAttribute('aria-pressed',String(x.dataset.tool===selected||x.dataset.shiftTool===selectedShiftId));});document.querySelector('#publish').textContent=isReview?'Publică graficul':'✦ Generează grafic　→';document.querySelector('#regenerate').textContent='Regenerează';document.querySelector('#publish').disabled=published;document.querySelector('#review-status').textContent=next==='conflict'?'2 locuri neacoperite · consultă marcajele din datele graficului.':'Completează concediile, zilele libere și preferințele, apoi generează graficul.';document.querySelector('#dialog-copy').textContent=next==='conflict'?'Graficul are locuri neacoperite. Confirmă dacă dorești să publici cu aceste lipsuri.':'Graficul verificat va deveni vizibil personalului secției.';renderRows();if(isReview){const activeShift=SHIFT_PATTERNS[selectedShiftId];setActiveInstrument(`${activeShift.name} · ${activeShift.time}`,selectedShiftId);}else{setActiveInstrument(toolName(selected),null,selected);}updateCursor();}
+    function renderRows(){body.replaceChildren();const isPreparation=['inputs','preparation-unsaved'].includes(mode),rows=isPreparation?inputRows:generatedRows;const isReview=!isPreparation;names.forEach((person,r)=>{const tr=document.createElement('tr');const name=document.createElement('th');name.scope='row';name.className='employee';name.innerHTML=`<span class="employee-name">${person[0]}</span><span class="employee-qualification">${person[1]}</span>`;tr.append(name);const hours=document.createElement('td');hours.className='assigned-hours';const total=scheduledHoursInSelectedMonth(r,rows[r]);const hasAssignments=rows[r].some((value,index)=>Boolean(shiftIdForValue(value,index+1)));hours.textContent=isReview||hasAssignments?`${total} h`:'—';hours.title=isReview||hasAssignments?`${total} ore programate alocate lunii, inclusiv părțile turelor care traversează limita dintre luni.`:'Orele apar după ce adaugi o tură manuală.';tr.append(hours);for(let d=0;d<31;d++){const td=document.createElement('td');const day=d+1;td.className=dayClass(day);const btn=document.createElement('button');btn.type='button';btn.className='cell-button';const shift=rows[r][d];if(manualAssignments.has(`${r}:${d}`))btn.classList.add('manual-assignment');btn.dataset.value=shift;btn.setAttribute('aria-label',cellLabel(person[0],day,shift,isReview));btn.dataset.row=r;btn.dataset.day=d;btn.innerHTML=rosterValueMarkup(shift,day);btn.addEventListener('click',()=>editCell(r,d,btn));td.append(btn);tr.append(td);}body.append(tr);});}
+    function editCell(r,d,btn){if(published||mode==='published'||mode==='revision-started')return;const feedback=document.querySelector('#tool-feedback');if(selectedShiftId){const shift=SHIFT_PATTERNS[selectedShiftId],dayIsWeekendOrHoliday=isWeekendOrHoliday(d+1),shiftIsWeekendOrHoliday=shift.category==='Weekend și sărbători legale';if(dayIsWeekendOrHoliday!==shiftIsWeekendOrHoliday){feedback.textContent=`${shift.name} se poate aplica doar ${shift.category.toLowerCase()}. Celula nu a fost modificată.`;feedback.hidden=false;return;}}feedback.hidden=true;feedback.textContent='';const rows=mode==='inputs'||mode==='preparation-unsaved'?inputRows:generatedRows;lastEdit={r,d,old:rows[r][d],source:mode};const value=selected==='ERASER'?'':selectedShiftId?`shift:${selectedShiftId}`:selected;rows[r][d]=value;if(shiftIdForValue(value,d+1))manualAssignments.add(`${r}:${d}`);else manualAssignments.delete(`${r}:${d}`);btn.classList.toggle('manual-assignment',manualAssignments.has(`${r}:${d}`));btn.dataset.value=value;btn.innerHTML=rosterValueMarkup(value,d+1);btn.setAttribute('aria-label',cellLabel(names[r][0],d+1,value,mode!=='inputs'));document.querySelector('#undo').disabled=false;if(mode==='inputs'||mode==='preparation-unsaved')setSavedStatus('unsaved');}
+    function setActiveInstrument(){}
+    function setMode(next){const isPreparation=next==='inputs'||next==='preparation-unsaved',isPublished=next==='published',isRevision=next.startsWith('revision'),isOverstaffed=next==='overstaffed'||next==='revision-overstaffed',isReview=!isPreparation&&!isPublished,canEdit=isPreparation||['review','conflict','overstaffed','revision','revision-overstaffed'].includes(next);mode=next;document.body.dataset.mode=next;if(isReview){selectedShiftId='weekdayDay';selected='shift:weekdayDay';}else if(isPreparation){selectedShiftId=null;selected='PD';}document.querySelectorAll('.vacancy-marker').forEach(button=>button.hidden=next!=='conflict');document.querySelector('#vacancy-inspector').classList.remove('open');document.querySelector('#staffing-warning').classList.toggle('visible',isOverstaffed);document.querySelector('#revision-note').classList.toggle('visible',next==='revision-started');document.querySelector('#revision-note').textContent=next==='revision-started'?'O tură a început în timpul revizuirii. Republicarea va verifica din nou toate turele și nu va modifica graficul publicat dacă există un conflict.':'';document.querySelector('[data-tool-stage="preferences"]').hidden=!isPreparation;document.querySelector('[data-tool-stage="assignments"]').hidden=false;document.querySelector('#save').hidden=!isPreparation;document.querySelector('#save-status').hidden=false;document.querySelector('#workspace').classList.toggle('review',isReview);document.querySelector('#workspace').dataset.review=String(isReview);document.querySelector('#bottom-bar').classList.toggle('review',isReview||isPublished);document.querySelector('#state').value=next;document.querySelectorAll('.tool').forEach(x=>{x.disabled=!canEdit;x.setAttribute('aria-pressed',String(x.dataset.tool===selected||x.dataset.shiftTool===selectedShiftId));});document.querySelector('#publish').hidden=!(isPreparation||['review','conflict','overstaffed'].includes(next));document.querySelector('#publish').textContent=isPreparation?'Generează':'Publică';document.querySelector('#regenerate').hidden=!['review','conflict','overstaffed'].includes(next);document.querySelector('#cancel-generation').hidden=!['review','conflict','overstaffed'].includes(next);document.querySelector('#edit-published').hidden=!isPublished;document.querySelector('#republish').hidden=!isRevision;document.querySelector('#discard-revision').hidden=!isRevision;document.querySelector('#review-status').textContent=isPreparation?(next==='preparation-unsaved'?'Modificări nesalvate':'Pregătire grafic'):isPublished?'Grafic publicat · angajații văd această versiune.':isRevision?'Revizuire nepublicată · personalul vede în continuare graficul publicat.':next==='conflict'?'2 locuri neacoperite · consultă indicatorul zilei.':isOverstaffed?'Tura D12: 3/2 angajați · rezolvă diferența înainte de publicare.':'Grafic valid · modificările se salvează automat.';document.querySelector('#dialog-copy').textContent=isRevision?'Confirmă republicarea numai după verificarea stării actuale a turelor, avertismentelor și locurilor neacoperite.':next==='conflict'?'Graficul are locuri neacoperite. Confirmă dacă dorești să publici cu aceste lipsuri.':'Graficul verificat va deveni vizibil personalului secției.';document.querySelector('#dialog-title').textContent=isRevision?'Republici graficul?':'Publici graficul pentru decembrie?';document.querySelector('#confirm').textContent=isRevision?'Republică graficul':'Publică graficul';document.querySelector('#cancel').textContent=isRevision?'Continuă revizuirea':'Înapoi la verificare';renderRows();if(isReview){const activeShift=SHIFT_PATTERNS[selectedShiftId];setActiveInstrument(`${activeShift.name} · ${activeShift.time}`,selectedShiftId);}else{setActiveInstrument(toolName(selected),null,selected);}updateCursor();}
     function toolName(code){return ({C:'Concediu',L:'Liber',E:'Eveniment',PD:'Preferință dimineață',PA:'Preferință după-amiază',PN:'Preferință noapte',ERASER:'Șterge marcajul'})[code]||code;}
     paintStaticMarkings();
     renderRows();
     function updateCursor(){if(selectedShiftId){toolCursor.innerHTML=rosterMarkingMarkup(selectedShiftId);toolCursor.className='tool-cursor';return;}toolCursor.textContent=selected==='ERASER'?'⌫':selected;toolCursor.className='tool-cursor code '+(selected==='ERASER'?'l':codeClass(selected));}
-    document.querySelector('.roster-frame').addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||published||!e.target.closest('.cell-button')){toolCursor.classList.remove('visible');return;}toolCursor.style.left=`${e.clientX}px`;toolCursor.style.top=`${e.clientY}px`;toolCursor.classList.add('visible');});
+    document.querySelector('.roster-frame').addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||published||mode==='published'||mode==='revision-started'||!e.target.closest('.cell-button')){toolCursor.classList.remove('visible');return;}toolCursor.style.left=`${e.clientX}px`;toolCursor.style.top=`${e.clientY}px`;toolCursor.classList.add('visible');});
     document.querySelector('.roster-frame').addEventListener('pointerleave',()=>toolCursor.classList.remove('visible'));
     document.querySelectorAll('.tool:not(.shift-tool)').forEach(b=>b.addEventListener('click',()=>{clearToolFeedback();selected=b.dataset.tool;selectedShiftId=null;document.querySelectorAll('.tool').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));setActiveInstrument(toolName(selected),null,selected);updateCursor();}));
     document.querySelectorAll('.shift-tool').forEach(button=>button.addEventListener('click',()=>{clearToolFeedback();selectedShiftId=button.dataset.shiftTool;selected=`shift:${selectedShiftId}`;const shift=SHIFT_PATTERNS[selectedShiftId];document.querySelectorAll('.tool').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));setActiveInstrument(`${shift.name} · ${shift.time}`,selectedShiftId);updateCursor();}));
@@ -479,8 +489,9 @@
     document.querySelectorAll('[data-vacancy-day]').forEach(button=>button.addEventListener('click',()=>{const day=Number(button.dataset.vacancyDay),vacancy=mockVacancies[day],panel=document.querySelector('#vacancy-inspector');activeVacancyDay=day;document.querySelector('#vacancy-date').textContent=`${day} decembrie 2026`;document.querySelector('#vacancy-shift').textContent=vacancy.shift;document.querySelector('#vacancy-role').textContent=vacancy.role;panel.style.left=`${Math.min(button.getBoundingClientRect().left,window.innerWidth-320)}px`;panel.style.top=`${Math.min(button.getBoundingClientRect().bottom+8,window.innerHeight-230)}px`;panel.classList.add('open');}));
     document.querySelector('#vacancy-select-shift').addEventListener('click',()=>{const tool=activeVacancyDay===12?'weekendDay':'weekendNight';document.querySelector(`[data-shift-tool="${tool}"]`).click();document.querySelector('#vacancy-inspector').classList.remove('open');});
     document.querySelector('#vacancy-close').addEventListener('click',()=>document.querySelector('#vacancy-inspector').classList.remove('open'));
+    document.querySelector('#staffing-warning').addEventListener('click',()=>{const panel=document.querySelector('#vacancy-inspector'),button=document.querySelector('#staffing-warning');document.querySelector('#vacancy-date').textContent='12 decembrie 2026';document.querySelector('#vacancy-shift').textContent='Tură de zi · D12';document.querySelector('#vacancy-role').textContent='3 angajați repartizați · necesar 2';document.querySelector('.vacancy-inspector p').textContent='Avertismentul se rezolvă prin editări manuale. Graficul nu poate fi publicat până când efectivul nu revine la necesar.';panel.style.left=`${Math.min(button.getBoundingClientRect().left,window.innerWidth-320)}px`;panel.style.top=`${Math.min(button.getBoundingClientRect().top-190,window.innerHeight-230)}px`;panel.classList.add('open');});
     document.querySelector('#eraser').addEventListener('click',()=>{clearToolFeedback();selected='ERASER';selectedShiftId=null;setActiveInstrument('Șterge marcajul',null,'⌫');document.querySelectorAll('.tool').forEach(x=>x.setAttribute('aria-pressed','false'));updateCursor();});
-    document.querySelector('#undo').addEventListener('click',()=>{if(!lastEdit)return;const rows=lastEdit.source==='inputs'?inputRows:generatedRows;rows[lastEdit.r][lastEdit.d]=lastEdit.old;lastEdit=null;document.querySelector('#undo').disabled=true;renderRows();setSavedStatus('unsaved');});
+    document.querySelector('#undo').addEventListener('click',()=>{if(!lastEdit)return;const rows=['inputs','preparation-unsaved'].includes(lastEdit.source)?inputRows:generatedRows;rows[lastEdit.r][lastEdit.d]=lastEdit.old;lastEdit=null;document.querySelector('#undo').disabled=true;renderRows();if(['inputs','preparation-unsaved'].includes(mode))setSavedStatus('unsaved');});
     document.querySelector('#save').addEventListener('click',()=>{setSavedStatus('saving');setTimeout(()=>setSavedStatus('saved'),420);});
     let configSnapshot=[];
     let savedStatusBeforeConfig='saved';
@@ -514,9 +525,13 @@
     configBackdrop.addEventListener('keydown',e=>{if(e.key!=='Tab')return;const focusable=[...document.querySelectorAll('#drawer button:not(:disabled),#drawer input:not(:disabled),#drawer summary')].filter(el=>el.getClientRects().length);const first=focusable[0],last=focusable[focusable.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}});
     document.querySelectorAll('#drawer input').forEach(input=>input.addEventListener('input',()=>setSavedStatus('unsaved')));
     document.querySelector('#regenerate').addEventListener('click',()=>setMode('review'));
+    document.querySelector('#cancel-generation').addEventListener('click',()=>document.querySelector('#clear-generation-dialog').classList.add('open'));
+    document.querySelector('#edit-published').addEventListener('click',()=>{published=false;setMode('revision')});
+    document.querySelector('#republish').addEventListener('click',()=>{document.querySelector('#dialog').classList.add('open');document.querySelector('#cancel').focus();});
+    document.querySelector('#discard-revision').addEventListener('click',()=>setMode('published'));
     document.querySelector('#publish').addEventListener('click',()=>{if(mode==='inputs'){setMode('review');return;}document.querySelector('#dialog').classList.add('open');document.querySelector('#cancel').focus();});
     document.querySelector('#cancel').addEventListener('click',()=>document.querySelector('#dialog').classList.remove('open'));
-    document.querySelector('#confirm').addEventListener('click',()=>{document.querySelector('#dialog').classList.remove('open');published=true;document.querySelector('#review-status').textContent='Grafic publicat cu succes pentru decembrie 2026.';document.querySelector('#publish').textContent='Grafic publicat';document.querySelector('#publish').disabled=true;});
+    document.querySelector('#confirm').addEventListener('click',()=>{document.querySelector('#dialog').classList.remove('open');published=true;setMode('published');document.querySelector('#review-status').textContent='Grafic publicat cu succes pentru decembrie 2026.';});
     document.querySelector('#theme').addEventListener('change',e=>document.documentElement.dataset.theme=e.target.value);
     function syncThemeButtons(value){document.querySelectorAll('[data-preview-theme]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.previewTheme===value)));}
     document.querySelector('#theme').addEventListener('change',e=>syncThemeButtons(e.target.value));
@@ -618,13 +633,14 @@
     });
     function openPeriodDialogForPreview(mode){activePeriodId=null;openClosureDialog(mode);}
     renderPeriodList();refreshCalendarClosures();
-    document.querySelector('#state').addEventListener('change',e=>{const state=e.target.value;document.querySelector('#clear-generation-dialog').classList.remove('open');if(state==='clear-confirmation'){setMode('review');e.target.value=state;document.querySelector('#clear-generation-dialog').classList.add('open');}else setMode(state);document.querySelectorAll('[data-preview-mode]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.previewMode===state)));});
+    document.querySelector('#state').addEventListener('change',e=>{const state=e.target.value;document.querySelector('#clear-generation-dialog').classList.remove('open');if(state==='clear-confirmation'){setMode('review');e.target.value=state;document.querySelector('#clear-generation-dialog').classList.add('open');}else{published=state==='published';setMode(state);}document.querySelectorAll('[data-preview-mode]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.previewMode===state)));});
     document.querySelectorAll('[data-preview-mode]').forEach(button=>button.addEventListener('click',()=>{document.querySelector('#state').value=button.dataset.previewMode;document.querySelector('#state').dispatchEvent(new Event('change'));}));
     const mockParams=new URLSearchParams(location.search);
     if(mockParams.has('state'))document.querySelector('#closure-backdrop').classList.remove('open');
     if(['light','dark'].includes(mockParams.get('theme'))){document.documentElement.dataset.theme=mockParams.get('theme');document.querySelector('#theme').value=mockParams.get('theme');syncThemeButtons(mockParams.get('theme'));}
-    if(['inputs','review','conflict','clear-confirmation'].includes(mockParams.get('state'))){
+    if(['inputs','preparation-unsaved','review','conflict','overstaffed','published','revision','revision-overstaffed','revision-started','clear-confirmation'].includes(mockParams.get('state'))){
       const state=mockParams.get('state');
+      published=state==='published';
       setMode(state==='clear-confirmation'?'review':state);
       if(state==='clear-confirmation')document.querySelector('#clear-generation-dialog').classList.add('open');
     }

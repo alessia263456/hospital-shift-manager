@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
-import { CalendarClock, CalendarDays, CalendarOff, CalendarX, ChevronLeft, ChevronRight, Eraser, MousePointer2, Save, Undo2 } from 'lucide-react'
+import { CalendarClock, CalendarDays, CalendarOff, CalendarX, ChevronLeft, ChevronRight, Eraser, MousePointer2, Pencil, Save, Undo2 } from 'lucide-react'
 import type { CalendarDate, ClosurePeriod, ClosureWarning, EmployeeProfile, MonthlyRoster, RosterConflictPreview, RosterInput, RosterInputMark, RosterInputResponse, ShiftDefinition, ShiftOccurrence } from './types'
 
 type CalendarDay = CalendarDate
@@ -51,6 +51,8 @@ async function json<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 type RosterData = { employees: EmployeeProfile[]; occurrences: ShiftOccurrence[]; calendar: CalendarDay[]; inputs: RosterInput[]; lifecycle: MonthlyRoster }
+type RevisionAssignmentRow = { occurrence_id: number; place_key: string; employee_id: number | null; source: MonthlyRoster['assignments'][number]['source']; source_label?: string | null; is_overage?: boolean }
+type RevisionData = { id: number; base_version: number; assignments: RevisionAssignmentRow[]; inputs: RosterInput[]; vacancies: MonthlyRoster['vacancies']; monthly_scheduled_hours: Record<string, number>; vacancies_fingerprint: string; warnings_fingerprint: string; findings: MonthlyRoster['findings'] }
 
 const inputTools: { mark: RosterInputMark; label: string }[] = [
   { mark: 'C', label: 'Concediu' }, { mark: 'L', label: 'Liber' }, { mark: 'E', label: 'Eveniment' },
@@ -169,14 +171,14 @@ function RosterPlanning() {
   const [occurrences, setOccurrences] = useState<ShiftOccurrence[]>([])
   const [calendar, setCalendar] = useState<CalendarDay[]>([])
   const [rosterInputs, setRosterInputs] = useState<RosterInput[]>([])
+  const [preparationAssignments, setPreparationAssignments] = useState<{ occurrence_id: number; employee_id: number; confirm_availability?: boolean }[]>([])
   const [savedRosterInputs, setSavedRosterInputs] = useState<RosterInput[]>([])
   const [lifecycle, setLifecycle] = useState<MonthlyRoster | null>(null)
   const [loadedMonth, setLoadedMonth] = useState('')
   const [selectedMark, setSelectedMark] = useState<RosterInputMark | null>('PD')
   const [selectedShiftCode, setSelectedShiftCode] = useState<string | null>(null)
-  const [selectedVacancyPlaceId, setSelectedVacancyPlaceId] = useState<string | null>(null)
-  const [vacancyInspector, setVacancyInspector] = useState<MonthlyRoster['vacancies'][number] | null>(null)
-  const [lastEdit, setLastEdit] = useState<{ key: string; previous?: RosterInput } | null>(null)
+  const [dayWarningDate, setDayWarningDate] = useState<string | null>(null)
+  const [lastEdit, setLastEdit] = useState<{ key: string; previous?: RosterInput; previousAssignments?: { occurrence_id: number; employee_id: number; confirm_availability?: boolean }[] } | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [dialog, setDialog] = useState<DialogName>(null)
@@ -196,7 +198,8 @@ function RosterPlanning() {
   const [confirmingDelete, setConfirmingDelete] = useState<number | null>(null)
   const [lifecycleBusy, setLifecycleBusy] = useState(false)
   const [resetMonth, setResetMonth] = useState('')
-  const [correction, setCorrection] = useState<{ placeId: string; employeeId: number | null; confirmAvailability: boolean } | null>(null)
+  const [correction, setCorrection] = useState<{ placeId: string; employeeId: number | null; confirmAvailability: boolean; occurrenceId?: number } | null>(null)
+  const [revisionId, setRevisionId] = useState<number | null>(null)
   const [conflictPreview, setConflictPreview] = useState<RosterConflictPreview | null>(null)
   const [mutationError, setMutationError] = useState('')
   const opener = useRef<HTMLElement | null>(null)
@@ -224,7 +227,7 @@ function RosterPlanning() {
   async function loadRoster(target = month) {
     try {
       const roster = await fetchRoster(target)
-      setEmployees(roster.employees); setOccurrences(roster.occurrences); setCalendar(roster.calendar); setRosterInputs(roster.inputs); setSavedRosterInputs(roster.inputs); setLifecycle(roster.lifecycle); setLoadedMonth(target); setLastEdit(null)
+      setEmployees(roster.employees); setOccurrences(roster.occurrences); setCalendar(roster.calendar); setRosterInputs(roster.inputs); setSavedRosterInputs(roster.inputs); setLifecycle(roster.lifecycle); setLoadedMonth(target); setLastEdit(null); setPreparationAssignments([]); setRevisionId(null)
     } catch (error) {
       setEmployees([]); setOccurrences([]); setCalendar([]); setRosterInputs([]); setSavedRosterInputs([]); setLifecycle(null); setLoadedMonth(''); setLoadError(error instanceof Error ? error.message : 'Calendarul nu a putut fi încărcat.'); setLastEdit(null)
     } finally { setLoading(false) }
@@ -330,46 +333,88 @@ function RosterPlanning() {
     if (loadedMonth !== month || loading || loadError) return
     const key = `${employeeId}:${date}`
     const previous = rosterInputs.find((entry) => entry.employee_id === employeeId && entry.date === date)
-    setLastEdit({ key, previous })
-    setRosterInputs((entries) => entries.filter((entry) => `${entry.employee_id}:${entry.date}` !== key).concat(activeMark ? [{ employee_id: employeeId, date, mark: activeMark }] : []))
-    setStatus('Modificări nesalvate.')
+    const previousAssignments = preparationAssignments.filter((row) => row.employee_id === employeeId && occurrences.find((item) => item.id === row.occurrence_id)?.roster_date === date)
+    setLastEdit({ key, previous, previousAssignments })
+    const next = rosterInputs.filter((entry) => `${entry.employee_id}:${entry.date}` !== key).concat(activeMark ? [{ employee_id: employeeId, date, mark: activeMark }] : [])
+    setRosterInputs(next)
+    if (planningState && activeMark && ['C', 'L', 'E'].includes(activeMark)) {
+      setPreparationAssignments((current) => current.filter((row) => row.employee_id !== employeeId || occurrences.find((item) => item.id === row.occurrence_id)?.roster_date !== date))
+    }
+    if (planningState) setStatus('Modificări nesalvate.')
+    else void saveRosterInputs(next)
   }
-  function undoRosterInput() {
+  async function undoRosterInput() {
+    if (!planningState) {
+      setLifecycleBusy(true); setMutationError('')
+      try {
+        const path = revisionId === null ? `/api/rosters/${month}/undo` : `/api/rosters/${month}/revisions/${revisionId}/undo`
+        const result = await json<{ data: MonthlyRoster | RevisionData }>(path, { method: 'POST', body: JSON.stringify({}) })
+        if (revisionId === null) setLifecycle(result.data as MonthlyRoster)
+        else {
+          const revisionData = result.data as RevisionData
+          setLifecycle((current) => current ? { ...current, assignments: revisionData.assignments.map((row) => ({ occurrence_id: row.occurrence_id, place_id: row.place_key, employee_id: row.employee_id, source: row.source, source_label: row.source_label ?? null, is_overage: row.is_overage ?? false })), vacancies: revisionData.vacancies, monthly_scheduled_hours: revisionData.monthly_scheduled_hours, vacancies_fingerprint: revisionData.vacancies_fingerprint, warnings_fingerprint: revisionData.warnings_fingerprint, findings: revisionData.findings } : current)
+          setRosterInputs(revisionData.inputs); setSavedRosterInputs(revisionData.inputs)
+        }
+        setStatus('Modificarea a fost anulată.')
+      } catch (error) { setMutationError(error instanceof Error ? error.message : 'Modificarea nu a putut fi anulată.') }
+      finally { setLifecycleBusy(false) }
+      return
+    }
     if (!lastEdit || loadedMonth !== month || loading) return
     setRosterInputs((entries) => entries.filter((entry) => `${entry.employee_id}:${entry.date}` !== lastEdit.key).concat(lastEdit.previous ? [lastEdit.previous] : []))
+    if (lastEdit.previousAssignments) {
+      const [employeeId, date] = lastEdit.key.split(':').map(Number)
+      const previousAssignments = lastEdit.previousAssignments
+      setPreparationAssignments((current) => [...current.filter((row) => row.employee_id !== employeeId || occurrences.find((item) => item.id === row.occurrence_id)?.roster_date !== `${month}-${String(date).padStart(2, '0')}`), ...previousAssignments])
+    }
     setLastEdit(null)
     setStatus('Modificarea a fost anulată. Salvează pentru a păstra această versiune.')
   }
-  async function saveRosterInputs() {
+  async function saveRosterInputs(entries = rosterInputs, manualAssignments = preparationAssignments) {
     if (loadedMonth !== month || loading || loadError) return
     const saveMonth = month
     const saveGeneration = monthLoadGeneration.current
     setSaving(true); setLoadError(''); setStatus('')
     try {
-      const saved = await json<RosterInputResponse>(`/api/roster-inputs?month=${saveMonth}`, { method: 'PUT', body: JSON.stringify({ entries: rosterInputs }) })
+      const saved = planningState
+        ? await json<{ data: { roster: MonthlyRoster; inputs: RosterInput[] } }>(`/api/rosters/${saveMonth}/preparation`, { method: 'PUT', body: JSON.stringify({ entries, manual_assignments: manualAssignments }) })
+        : revisionId !== null
+          ? await json<{ data: RevisionData }>(`/api/rosters/${saveMonth}/revisions/${revisionId}/inputs`, { method: 'PUT', body: JSON.stringify({ entries }) })
+          : await json<RosterInputResponse>(`/api/roster-inputs?month=${saveMonth}`, { method: 'PUT', body: JSON.stringify({ entries }) })
       if (saveGeneration !== monthLoadGeneration.current || saveMonth !== month) return
-      if (!validRosterInputs(saved, saveMonth, new Set(employees.map((employee) => employee.id)))) throw new Error('Răspunsul de salvare este invalid. Reîncarcă luna înainte de a continua.')
-      setRosterInputs(saved.data); setSavedRosterInputs(saved.data); setLastEdit(null); setLoadedMonth(saveMonth); setLifecycle((current) => current?.status === 'draft' ? { ...current, stale: true } : current); setStatus('Marcajele lunii au fost salvate.')
+      const savedInputs = 'inputs' in saved.data ? saved.data.inputs : saved.data
+      if (!validRosterInputs({ data: savedInputs }, saveMonth, new Set(employees.map((employee) => employee.id)))) throw new Error('Răspunsul de salvare este invalid. Reîncarcă luna înainte de a continua.')
+      setRosterInputs(savedInputs); setSavedRosterInputs(savedInputs); setPreparationAssignments([]); setLastEdit(null); setLoadedMonth(saveMonth)
+      if ('roster' in saved.data) setLifecycle(saved.data.roster)
+      else if (revisionId !== null) setLifecycle((current) => current ? { ...current, assignments: (saved.data as RevisionData).assignments.map((row) => ({ occurrence_id: row.occurrence_id, place_id: row.place_key, employee_id: row.employee_id, source: row.source, source_label: row.source_label ?? null, is_overage: row.is_overage ?? false })), vacancies: (saved.data as RevisionData).vacancies, monthly_scheduled_hours: (saved.data as RevisionData).monthly_scheduled_hours, vacancies_fingerprint: (saved.data as RevisionData).vacancies_fingerprint, warnings_fingerprint: (saved.data as RevisionData).warnings_fingerprint, findings: (saved.data as RevisionData).findings } : current)
+      else if (!planningState) { const fresh = await fetchRoster(saveMonth); setLifecycle(fresh.lifecycle); setRosterInputs(fresh.inputs); setSavedRosterInputs(fresh.inputs) }
+      setStatus('Salvat.')
     } catch (error) {
-      if (saveGeneration === monthLoadGeneration.current && saveMonth === month) setLoadError(error instanceof Error ? error.message : 'Marcajele lunii nu au putut fi salvate.')
+      if (saveGeneration === monthLoadGeneration.current && saveMonth === month) setMutationError(error instanceof Error ? error.message : 'Modificările nu au putut fi salvate.')
     }
     finally { setSaving(false) }
   }
   const cutoffOpen = month >= currentMonth()
   const canGenerate = Boolean(lifecycle && lifecycle.status !== 'published' && cutoffOpen && !loading && !saving && !lifecycleBusy)
-  const canCorrect = Boolean(lifecycle && lifecycle.status !== 'empty' && !lifecycle.stale && cutoffOpen && (lifecycle.status === 'draft' || month === currentMonth()) && !lifecycleBusy)
+  const canCorrect = Boolean(lifecycle && lifecycle.status !== 'empty' && !lifecycle.stale && cutoffOpen && (lifecycle.status === 'draft' || (lifecycle.status === 'published' && revisionId !== null)) && !lifecycleBusy)
   const inputSignature = (entries: RosterInput[]) => entries.map((entry) => `${entry.employee_id}:${entry.date}:${entry.mark}`).sort().join('|')
   const inputsDirty = inputSignature(rosterInputs) !== inputSignature(savedRosterInputs)
   async function generateRoster() {
     setLifecycleBusy(true); setMutationError(''); setStatus('')
     try {
       const generatedMonth = month
-      if (inputsDirty) {
+      if (inputsDirty || (planningState && preparationAssignments.length > 0)) {
         setSaving(true)
         try {
-          const saved = await json<RosterInputResponse>(`/api/roster-inputs?month=${generatedMonth}`, { method: 'PUT', body: JSON.stringify({ entries: rosterInputs }) })
-          if (!validRosterInputs(saved, generatedMonth, new Set(employees.map((employee) => employee.id)))) throw new Error('Răspunsul de salvare a marcajelor este invalid.')
-          setRosterInputs(saved.data); setSavedRosterInputs(saved.data); setLastEdit(null)
+          if (planningState) {
+            const saved = await json<{ data: { roster: MonthlyRoster; inputs: RosterInput[] } }>(`/api/rosters/${generatedMonth}/preparation`, { method: 'PUT', body: JSON.stringify({ entries: rosterInputs, manual_assignments: preparationAssignments }) })
+            setLifecycle(saved.data.roster); setRosterInputs(saved.data.inputs); setSavedRosterInputs(saved.data.inputs); setPreparationAssignments([])
+          } else {
+            const saved = await json<RosterInputResponse>(`/api/roster-inputs?month=${generatedMonth}`, { method: 'PUT', body: JSON.stringify({ entries: rosterInputs }) })
+            if (!validRosterInputs(saved, generatedMonth, new Set(employees.map((employee) => employee.id)))) throw new Error('Răspunsul de salvare a marcajelor este invalid.')
+            setRosterInputs(saved.data); setSavedRosterInputs(saved.data)
+          }
+          setLastEdit(null)
         } catch (error) {
           const reason = error instanceof Error ? error.message : 'Marcajele lunii nu au putut fi salvate.'
           throw new Error(`Marcajele nu au putut fi salvate. Graficul nu a fost generat; modificările nesalvate au fost păstrate. ${reason}`)
@@ -387,51 +432,50 @@ function RosterPlanning() {
     catch (error) { setMutationError(error instanceof Error ? error.message : 'Generarea nu a putut fi resetată.') }
     finally { setLifecycleBusy(false) }
   }
-  function employeeCanFillVacancy(employee: EmployeeProfile, vacancy: MonthlyRoster['vacancies'][number]) {
-    const occurrence = occurrenceById.get(vacancy.occurrence_id)
-    const requirement = occurrence?.staffing_requirements.find((item) => item.places.some((place) => String(place.id) === vacancy.place_id)) ??
-      (vacancy.place_id.startsWith('fallback-') ? undefined : occurrence?.staffing_requirements.find((item) => item.role_code === vacancy.role_code))
-    if (!requirement && vacancy.place_id.startsWith('fallback-')) return rosterRoleGroup(employee.professional_role.code) === 'care'
-    if (!requirement || !requirement.eligible_role_codes.includes(employee.professional_role.code)) return false
-    if (!requirement.qualification_codes.every((code) => employee.qualifications.some((qualification) => qualification.code === code))) return false
-    if (requirement.substitute_role_code === employee.professional_role.code) {
-      const designated = employees.filter((person) => person.professional_role.code === requirement.designated_role_code)
-      const markedUnavailable = designated.length === 1 && rosterInputs.some((entry) => entry.employee_id === designated[0].id && entry.date === vacancy.date && ['C', 'L', 'E'].includes(entry.mark))
-      const assignedToAnotherShift = designated.length === 1 && (lifecycle?.assignments ?? []).some((assignment) => {
-        if (assignment.employee_id !== designated[0].id) return false
-        const assignedOccurrence = occurrenceById.get(assignment.occurrence_id)
-        return assignedOccurrence?.roster_date === vacancy.date && assignedOccurrence.id !== occurrence?.id && assignedOccurrence.shift_code !== occurrence?.shift_code
-      })
-      if (designated.length !== 1 || (!markedUnavailable && !assignedToAnotherShift)) return false
-      if (requirement.substitute_qualification_code && !employee.qualifications.some((qualification) => qualification.code === requirement.substitute_qualification_code)) return false
+  async function openRosterRevision() {
+    setLifecycleBusy(true); setMutationError('')
+    try {
+      const result = await json<{ data: RevisionData }>(`/api/rosters/${month}/revisions`, { method: 'POST', body: JSON.stringify({}) })
+      setRevisionId(result.data.id); setRosterInputs(result.data.inputs); setSavedRosterInputs(result.data.inputs)
+      setLifecycle((current) => current ? { ...current, assignments: result.data.assignments.map((row) => ({ occurrence_id: row.occurrence_id, place_id: row.place_key, employee_id: row.employee_id, source: row.source, source_label: row.source_label ?? null, is_overage: row.is_overage ?? false })), vacancies: result.data.vacancies, monthly_scheduled_hours: result.data.monthly_scheduled_hours, vacancies_fingerprint: result.data.vacancies_fingerprint, warnings_fingerprint: result.data.warnings_fingerprint, findings: result.data.findings } : current)
+      setStatus('Revizia este salvată automat.')
+    } catch (error) { setMutationError(error instanceof Error ? error.message : 'Revizia nu a putut fi deschisă.') }
+    finally { setLifecycleBusy(false) }
+  }
+  async function discardRosterRevision() {
+    if (revisionId === null) return
+    setLifecycleBusy(true); setMutationError('')
+    try { await json(`/api/rosters/${month}/revisions/${revisionId}`, { method: 'DELETE' }); setRevisionId(null); await refreshRoster(month); setStatus('Modificările reviziei au fost abandonate.') }
+    catch (error) { setMutationError(error instanceof Error ? error.message : 'Revizia nu a putut fi abandonată.') }
+    finally { setLifecycleBusy(false) }
+  }
+  async function clickRosterCell(employee: EmployeeProfile, date: string) {
+    if (!selectedShiftCode || !lifecycle || (!canCorrect && !planningState)) return
+    let matchingOccurrence = occurrences.find((occurrence) => occurrence.roster_date === date && occurrence.shift_code === selectedShiftCode)
+    if (!matchingOccurrence && planningState) {
+      setSaving(true); setMutationError('')
+      try {
+        const created = await json<{ data: ShiftOccurrence }>('/api/shifts', { method: 'POST', body: JSON.stringify({ date, shift_code: selectedShiftCode }) })
+        matchingOccurrence = created.data
+        setOccurrences((current) => [...current, created.data].sort((a, b) => a.roster_date.localeCompare(b.roster_date) || a.id - b.id))
+      } catch (error) {
+        setMutationError(error instanceof Error ? error.message : 'Tura nu a putut fi pregătită pentru repartizare.')
+        return
+      } finally { setSaving(false) }
     }
-    return true
-  }
-  function selectVacancy(vacancy: MonthlyRoster['vacancies'][number]) {
-    setVacancyInspector(vacancy)
-    setSelectedVacancyPlaceId(vacancy.place_id)
-  }
-  function clickRosterCell(employee: EmployeeProfile, date: string) {
-    if (!selectedShiftCode || !lifecycle || !canCorrect) return
-    const matchingOccurrence = occurrences.find((occurrence) => occurrence.roster_date === date && occurrence.shift_code === selectedShiftCode)
     if (!matchingOccurrence) {
       setMutationError('Nu există o tură de acest tip în data selectată.')
       return
     }
-    const selectedVacancy = selectedVacancyPlaceId ? lifecycle.vacancies.find((item) => item.place_id === selectedVacancyPlaceId) : undefined
-    if (selectedVacancy && (selectedVacancy.occurrence_id !== matchingOccurrence.id || selectedVacancy.date !== date || selectedVacancy.shift_code !== selectedShiftCode)) {
-      setMutationError('Selectează un angajat în aceeași dată și tură ca locul neacoperit ales.')
-      return
-    }
-    const vacancy = (lifecycle.vacancies ?? []).find((item) => item.occurrence_id === matchingOccurrence.id && (!selectedVacancyPlaceId || item.place_id === selectedVacancyPlaceId) && employeeCanFillVacancy(employee, item))
-    if (vacancy) {
+    if (planningState) {
       const unavailableMark = rosterInputs.find((entry) => entry.employee_id === employee.id && entry.date === date && ['C', 'L', 'E'].includes(entry.mark))
       if (unavailableMark) {
-        setCorrection({ placeId: vacancy.place_id, employeeId: employee.id, confirmAvailability: false })
+        setCorrection({ placeId: '', occurrenceId: matchingOccurrence.id, employeeId: employee.id, confirmAvailability: false })
         setMutationError(''); setStatus(''); setConflictPreview(null); setDialog('correct')
-      } else {
-        void saveAssignment(vacancy.place_id, employee.id)
+        return
       }
+      setPreparationAssignments((current) => [...current.filter((row) => row.employee_id !== employee.id || occurrences.find((item) => item.id === row.occurrence_id)?.roster_date !== date), { occurrence_id: matchingOccurrence.id, employee_id: employee.id }])
+      setStatus('Modificări nesalvate.')
       return
     }
     const assigned = byCell(employee.id, date).find(({ occurrence }) => occurrence.id === matchingOccurrence.id)
@@ -439,10 +483,16 @@ function RosterPlanning() {
       setStatus('Angajatul este deja repartizat pe această tură.')
       return
     }
-    setMutationError('Angajatul nu este eligibil pentru un loc liber în această tură sau data are deja necesarul acoperit.')
+    const unavailableMark = rosterInputs.find((entry) => entry.employee_id === employee.id && entry.date === date && ['C', 'L', 'E'].includes(entry.mark))
+    if (unavailableMark) {
+      setCorrection({ placeId: '', occurrenceId: matchingOccurrence.id, employeeId: employee.id, confirmAvailability: false })
+      setMutationError(''); setStatus(''); setConflictPreview(null); setDialog('correct')
+      return
+    }
+    void saveDirectAssignment(matchingOccurrence.id, employee.id)
   }
   const correctionAssignment = lifecycle?.assignments.find((assignment) => assignment.place_id === correction?.placeId)
-  const correctionOccurrence = occurrences.find((occurrence) => occurrence.id === correctionAssignment?.occurrence_id)
+  const correctionOccurrence = occurrences.find((occurrence) => occurrence.id === (correction?.occurrenceId ?? correctionAssignment?.occurrence_id))
   const correctionMark = correction && correctionOccurrence ? rosterInputs.find((entry) => entry.employee_id === correction.employeeId && entry.date === correctionOccurrence.roster_date && ['C', 'L', 'E'].includes(entry.mark))?.mark : undefined
   async function saveAssignment(placeId: string, employeeId: number | null, confirmAvailability = false) {
     setLifecycleBusy(true); setMutationError('')
@@ -459,19 +509,48 @@ function RosterPlanning() {
     } catch (error) { setMutationError(error instanceof Error ? error.message : 'Corectarea nu a putut fi salvată.') }
     finally { setLifecycleBusy(false) }
   }
+  async function saveDirectAssignment(occurrenceId: number, employeeId: number | null, confirmAvailability = false, removeEmployeeId?: number) {
+    setLifecycleBusy(true); setMutationError('')
+    try {
+      const path = revisionId === null ? `/api/rosters/${month}/assignments` : `/api/rosters/${month}/revisions/${revisionId}/assignments`
+      const result = await json<{ data: MonthlyRoster | RevisionData }>(path, { method: 'POST', body: JSON.stringify({ occurrence_id: occurrenceId, employee_id: employeeId, ...(removeEmployeeId ? { remove_employee_id: removeEmployeeId } : {}), ...(confirmAvailability ? { confirm_availability: true } : {}) }) })
+      if (revisionId === null) setLifecycle(result.data as MonthlyRoster)
+      else { const revisionData = result.data as RevisionData; setLifecycle((current) => current ? { ...current, assignments: revisionData.assignments.map((row) => ({ occurrence_id: row.occurrence_id, place_id: row.place_key, employee_id: row.employee_id, source: row.source, source_label: row.source_label ?? null, is_overage: row.is_overage ?? false })), vacancies: revisionData.vacancies, monthly_scheduled_hours: revisionData.monthly_scheduled_hours, vacancies_fingerprint: revisionData.vacancies_fingerprint, warnings_fingerprint: revisionData.warnings_fingerprint, findings: revisionData.findings } : current) }
+      setDialog(null); setCorrection(null); setStatus('Modificarea a fost salvată.')
+    } catch (error) { setMutationError(error instanceof Error ? error.message : 'Modificarea nu a putut fi salvată.') }
+    finally { setLifecycleBusy(false) }
+  }
   async function saveCorrection(event: React.FormEvent) {
     event.preventDefault()
     if (!correction) return
+    if (planningState && correction.occurrenceId !== undefined && correction.employeeId !== null) {
+      if (!correction.confirmAvailability) return
+      const occurrenceId = correction.occurrenceId
+      const employeeId = correction.employeeId
+      const date = occurrenceById.get(occurrenceId)?.roster_date
+      if (date) setRosterInputs((entries) => entries.filter((entry) => !(entry.employee_id === employeeId && entry.date === date)))
+      setPreparationAssignments((current) => [...current.filter((row) => row.employee_id !== employeeId || occurrences.find((item) => item.id === row.occurrence_id)?.roster_date !== date), { occurrence_id: occurrenceId, employee_id: employeeId, confirm_availability: true }])
+      setDialog(null); setCorrection(null); setStatus('Modificări nesalvate.')
+      return
+    }
+    if (correction.occurrenceId !== undefined && correction.employeeId !== null) {
+      await saveDirectAssignment(correction.occurrenceId, correction.employeeId, correction.confirmAvailability)
+      return
+    }
     await saveAssignment(correction.placeId, correction.employeeId, correction.confirmAvailability)
   }
   async function eraseAssignment(employeeId: number, date: string) {
     const assigned = byCell(employeeId, date)
+    if (planningState) {
+      setPreparationAssignments((current) => current.filter((row) => row.employee_id !== employeeId || occurrences.find((item) => item.id === row.occurrence_id)?.roster_date !== date))
+      return
+    }
     if (assigned.length === 0) return
     if (assigned.length > 1) {
       setMutationError('Celula conține mai multe atribuiri. Selectează instrumentul turei pentru a o modifica pe cea dorită.')
       return
     }
-    await saveAssignment(assigned[0].assignment.place_id, null)
+    await saveDirectAssignment(assigned[0].occurrence.id, null, false, employeeId)
   }
   function editGridCell(employeeId: number, date: string) {
     if (selectedShiftCode) {
@@ -498,8 +577,10 @@ function RosterPlanning() {
     if (!lifecycle?.vacancies_fingerprint || !lifecycle.warnings_fingerprint) return
     setLifecycleBusy(true); setMutationError('')
     try {
-      const result = await json<{ data: MonthlyRoster }>('/api/rosters/publish', { method: 'POST', body: JSON.stringify({ month, confirmed_vacancies_fingerprint: lifecycle.vacancies_fingerprint, confirmed_warnings_fingerprint: lifecycle.warnings_fingerprint }) })
-      setLifecycle(result.data); setDialog(null); setStatus('Registrul a fost publicat.')
+      const url = revisionId === null ? '/api/rosters/publish' : `/api/rosters/${month}/revisions/${revisionId}/republish`
+      const payload = { ...(revisionId === null ? { month } : {}), confirmed_vacancies_fingerprint: lifecycle.vacancies_fingerprint, confirmed_warnings_fingerprint: lifecycle.warnings_fingerprint }
+      const result = await json<{ data: MonthlyRoster }>(url, { method: 'POST', body: JSON.stringify(payload) })
+      setLifecycle(result.data); setRevisionId(null); setDialog(null); setStatus(revisionId === null ? 'Registrul a fost publicat.' : 'Revizia a fost publicată.')
     } catch (error) { setMutationError(error instanceof Error ? error.message : 'Registrul nu a putut fi publicat.') }
     finally { setLifecycleBusy(false) }
   }
@@ -517,7 +598,8 @@ function RosterPlanning() {
   const occurrenceById = useMemo(() => new Map(occurrences.map((occurrence) => [occurrence.id, occurrence])), [occurrences])
   const assignmentsByCell = useMemo(() => {
     const grouped = new Map<string, { assignment: MonthlyRoster['assignments'][number]; occurrence: ShiftOccurrence }[]>()
-    for (const assignment of lifecycle?.assignments ?? []) {
+    const staged = planningState ? preparationAssignments.map((row) => ({ occurrence_id: row.occurrence_id, place_id: `preparation:${row.occurrence_id}:${row.employee_id}`, employee_id: row.employee_id, source: 'manual' as const, source_label: null, is_overage: false })) : []
+    for (const assignment of [...(lifecycle?.assignments ?? []), ...staged]) {
       if (assignment.employee_id === null) continue
       const occurrence = occurrenceById.get(assignment.occurrence_id)
       if (!occurrence) continue
@@ -525,13 +607,8 @@ function RosterPlanning() {
       grouped.set(key, [...(grouped.get(key) ?? []), { assignment, occurrence }])
     }
     return grouped
-  }, [lifecycle, occurrenceById])
+  }, [lifecycle, occurrenceById, preparationAssignments, planningState])
   const byCell = (employeeId: number, date: string) => assignmentsByCell.get(`${employeeId}:${date}`) ?? []
-  const vacanciesByDate = useMemo(() => {
-    const groups = new Map<string, MonthlyRoster['vacancies']>()
-    for (const vacancy of lifecycle?.vacancies ?? []) groups.set(vacancy.date, [...(groups.get(vacancy.date) ?? []), vacancy])
-    return groups
-  }, [lifecycle?.vacancies])
   const vacancySummaries = useMemo(() => {
     const groups = new Map<string, { date: string; shift_name: string; role_name: string; count: number }>()
     for (const vacancy of lifecycle?.vacancies ?? []) {
@@ -541,13 +618,24 @@ function RosterPlanning() {
     }
     return [...groups.values()]
   }, [lifecycle?.vacancies])
+  const dayAlerts = useMemo(() => {
+    const groups = new Map<string, { vacancies: MonthlyRoster['vacancies']; overages: MonthlyRoster['findings']['warnings'] }>()
+    for (const vacancy of lifecycle?.vacancies ?? []) groups.set(vacancy.date, { ...(groups.get(vacancy.date) ?? { vacancies: [], overages: [] }), vacancies: [...(groups.get(vacancy.date)?.vacancies ?? []), vacancy] })
+    for (const warning of lifecycle?.findings.warnings ?? []) {
+      if (warning.code !== 'coverage.staffing_overage' || warning.occurrence_id === null) continue
+      const date = occurrenceById.get(warning.occurrence_id)?.roster_date
+      if (!date) continue
+      groups.set(date, { ...(groups.get(date) ?? { vacancies: [], overages: [] }), overages: [...(groups.get(date)?.overages ?? []), warning] })
+    }
+    return groups
+  }, [lifecycle?.vacancies, lifecycle?.findings.warnings, occurrenceById])
   return <section className="roster-workspace" aria-labelledby="roster-title">
     <header className="roster-heading"><div><p className="roster-eyebrow">Program lunar</p><h1 id="roster-title">Planificare</h1></div></header>
     <div className="roster-calendar-shell"><div className="roster-toolbar">
       <div className="roster-monthbar" aria-label="Luna graficului"><button className="roster-nav-button" type="button" aria-label="Luna anterioară" onClick={() => moveMonth(-1)}><ChevronLeft aria-hidden="true" size={18}/></button><h2 data-roster-month={month}>{monthTitle(month)}</h2><button className="roster-nav-button" type="button" aria-label="Luna următoare" onClick={() => moveMonth(1)}><ChevronRight aria-hidden="true" size={18}/></button><button className="staff-button staff-button-quiet roster-today" type="button" onClick={() => showMonth(currentMonth())}>Luna curentă</button></div>
       <div className="roster-tools"><button className="staff-button staff-button-secondary" type="button" onClick={(event) => void openDialog('shifts', event.currentTarget)}><CalendarClock aria-hidden="true" size={16}/>Necesar de personal</button><button className="staff-button staff-button-secondary" type="button" onClick={(event) => void openDialog('closures', event.currentTarget)}><CalendarOff aria-hidden="true" size={16}/>Perioade de închidere</button></div>
     </div>
-    <div className="roster-month-status" aria-busy={loading || lifecycleBusy}>
+      <div className="roster-month-status" aria-busy={loading || lifecycleBusy}>
       {loading ? <p role="status">Se încarcă starea registrului…</p> : lifecycle && <>
         {lifecycle.status === 'published' && <strong>Registru publicat</strong>}
         {lifecycle.stale && <p className="roster-lifecycle-alert" role="alert">Datele lunii s-au schimbat. Regenerează registrul înainte de publicare sau corectare.</p>}
@@ -558,43 +646,46 @@ function RosterPlanning() {
         {!planningState && lifecycle.findings.hard_violations.length > 0 && <span className="roster-lifecycle-alert" role="alert">Registrul necesită verificări suplimentare.</span>}
         {!planningState && lifecycle.findings.preferences.length > 0 && <span>{lifecycle.findings.preferences.length} preferințe de tură neîndeplinite</span>}
         {mutationError && <p className="roster-lifecycle-alert" role="alert">{mutationError}</p>}
+        <div className="roster-lifecycle-actions">
+          {planningState && <button className="staff-button staff-button-primary" type="button" disabled={!canGenerate} onClick={() => void generateRoster()}>{lifecycleBusy ? 'Se generează…' : 'Generează grafic'}</button>}
+          {!planningState && lifecycle.status === 'draft' && <><button className="staff-button staff-button-primary" type="button" disabled={!canGenerate} onClick={() => void generateRoster()}>{lifecycleBusy ? 'Se generează…' : 'Regenerează'}</button><button className="staff-button staff-button-secondary" type="button" disabled={!canClear} onClick={() => { setStatus(''); setDialog('clear') }}>Șterge turele generate</button>{!lifecycle.stale && <button className="staff-button staff-button-secondary" type="button" disabled={lifecycle.findings.warnings.some((finding) => finding.code === 'coverage.staffing_overage')} onClick={() => setDialog('publish')}>Publică graficul</button>}</>}
+          {!planningState && lifecycle.status === 'published' && revisionId === null && <button className="staff-button staff-button-primary" type="button" disabled={!cutoffOpen || lifecycleBusy} onClick={() => void openRosterRevision()}>Editează graficul</button>}
+          {!planningState && lifecycle.status === 'published' && revisionId !== null && <><button className="staff-button staff-button-primary" type="button" disabled={lifecycleBusy} onClick={() => setDialog('publish')}>Republică graficul</button><button className="staff-button staff-button-secondary" type="button" disabled={lifecycleBusy} onClick={() => void discardRosterRevision()}>Renunță la modificări</button></>}
+        </div>
       </>}
     </div>
     <aside className="roster-input-toolbar" aria-label="Instrumente">
       <h2 className="roster-input-heading">Instrumente</h2>
-      <div className="roster-active-tool" aria-live="polite"><span className="roster-active-tool-label">Activ:</span>{selectedShiftCode ? <><RosterShiftBadge shiftCode={selectedShiftCode}/><strong>{shiftInstruments.find((item) => item.code === selectedShiftCode)?.name}</strong></> : activeMark ? <><RosterMarkBadge mark={activeMark}/><strong>{inputTools.find((tool) => tool.mark === activeMark)?.label}</strong></> : <><Eraser aria-hidden="true" size={16}/><strong>Șterge</strong></>}</div>
-      <div className="roster-mark-groups">
+      <div className="roster-instrument-list"><div className="roster-mark-groups">
         {inputToolGroups.filter(({ id }) => id === 'availability' || planningState).map(({ id, title, marks }) => <section key={id} className="roster-mark-group" aria-labelledby={`roster-mark-group-${id}`}>
           <h3 id={`roster-mark-group-${id}`}>{title}</h3>
           <div className="roster-mark-list" role="group" aria-label={title}>
             {marks.map((mark) => {
               const { label } = inputTools.find((tool) => tool.mark === mark)!
-              return <button key={mark} className="roster-mark-tool" type="button" aria-label={`${mark} · ${label}`} aria-pressed={activeMark === mark} onClick={() => { setSelectedMark(mark); setSelectedShiftCode(null); setSelectedVacancyPlaceId(null); setVacancyInspector(null) }}><RosterMarkBadge mark={mark}/><span className="roster-mark-label">{label}</span></button>
+              return <button key={mark} className="roster-mark-tool" type="button" aria-label={`${mark} · ${label}`} aria-pressed={activeMark === mark} onClick={() => { setSelectedMark(mark); setSelectedShiftCode(null);  }}><RosterMarkBadge mark={mark}/><span className="roster-mark-label">{label}</span></button>
             })}
           </div>
         </section>)}
       </div>
-      {!planningState && canCorrect && <div className="roster-shift-tools">
+      {(planningState || canCorrect) && <div className="roster-shift-tools">
         {['Zile lucrătoare', 'Weekend și sărbători legale'].map((category) => <section key={category} className="roster-mark-group" aria-label={category}>
           <h3>{category}</h3>
           <div className="roster-shift-tool-list" role="group" aria-label={category}>
-            {shiftInstruments.filter((instrument) => instrument.category === category).map((instrument) => <button key={instrument.code} className="roster-shift-tool" data-shift-code={instrument.code} type="button" aria-pressed={selectedShiftCode === instrument.code} onClick={() => { setSelectedShiftCode(instrument.code); setSelectedMark(null); setSelectedVacancyPlaceId(null); setVacancyInspector(null); setMutationError('') }}>
+            {shiftInstruments.filter((instrument) => instrument.category === category).map((instrument) => <button key={instrument.code} className="roster-shift-tool" data-shift-code={instrument.code} type="button" aria-pressed={selectedShiftCode === instrument.code} onClick={() => { setSelectedShiftCode(instrument.code); setSelectedMark(null); setMutationError('') }}>
               <RosterShiftBadge shiftCode={instrument.code}/><span><strong>{instrument.name}</strong><small>{instrument.time}</small></span>
             </button>)}
           </div>
         </section>)}
         <p>Marcajele duble reprezintă 12 ore: 8 + 4.</p>
-      </div>}
+      </div>}</div>
       <div className="roster-input-actions">
-        <button className="roster-input-secondary" type="button" aria-pressed={activeMark === null && !selectedShiftCode} onClick={() => { setSelectedMark(null); setSelectedShiftCode(null); setSelectedVacancyPlaceId(null); setVacancyInspector(null) }}><Eraser aria-hidden="true" size={16}/>Șterge</button>
-        <button className="roster-input-secondary" type="button" disabled={!lastEdit || !canSaveInputs} onClick={undoRosterInput}><Undo2 aria-hidden="true" size={16}/>Anulează</button>
+        <button className="roster-input-secondary" type="button" aria-pressed={activeMark === null && !selectedShiftCode} onClick={() => { setSelectedMark(null); setSelectedShiftCode(null);  }}><Eraser aria-hidden="true" size={16}/>Șterge</button>
+        <button className="roster-input-secondary" type="button" disabled={planningState ? (!lastEdit && preparationAssignments.length === 0) || !canSaveInputs : !canCorrect || lifecycleBusy} onClick={() => void undoRosterInput()}><Undo2 aria-hidden="true" size={16}/>Anulează</button>
       </div>
-      <div className="roster-save-area">
-        <button className="staff-button staff-button-primary roster-save-button" type="button" disabled={!canSaveInputs} onClick={() => void saveRosterInputs()}><Save aria-hidden="true" size={16}/>{saving ? 'Se salvează…' : 'Salvează marcajele'}</button>
-        {status && <span className="roster-input-status" role="status">{status}</span>}
-      </div>
+      {planningState && <div className="roster-save-area"><button className="staff-button staff-button-primary roster-save-button" type="button" disabled={!canSaveInputs || (!inputsDirty && preparationAssignments.length === 0)} onClick={() => void saveRosterInputs()}><Save aria-hidden="true" size={16}/>{saving ? 'Se salvează…' : 'Salvează marcajele'}</button></div>}
+      {status && <span className="roster-input-status" role="status">{status}</span>}
     </aside>
-    {loading ? <div className="roster-state" role="status">Se încarcă graficul…</div> : loadError ? <div className="roster-state roster-error" role="alert"><p>{loadError}</p><button className="staff-button staff-button-primary" type="button" onClick={() => void refreshRoster()}>Încearcă din nou</button></div> : rosterEmployees.length === 0 ? <div className="roster-state">Nu există angajați în director.</div> : <div className="roster-calendar" onPointerMove={moveToolCursor} onPointerLeave={hideToolCursor}><div className="roster-grid-wrap" tabIndex={0} role="region" aria-label={`Graficul lunar, ${monthTitle(month)}`}><table className="roster-grid" style={{ width: `${320 + days.length * 46}px` }}><colgroup><col className="roster-employee-col"/><col className="roster-hours-col"/><col className="roster-day-col" span={days.length}/></colgroup><thead><tr><th scope="col">Personal</th><th className="roster-hours-heading" scope="col">Ore repartizate</th>{days.map(({ day, dateMeta }) => <th key={day} scope="col" data-roster-date={day} data-calendar-class={dateMeta?.classification} className={dateMeta?.classification === 'hospital_closure' ? 'roster-closure' : dateMeta?.is_public_holiday ? 'roster-holiday' : dateMeta?.classification === 'weekend_holiday' || dateMeta?.classification === 'weekend' ? 'roster-weekend' : ''}><strong>{day.slice(-2)}</strong><span className="roster-weekday">{new Date(`${day}T12:00:00`).toLocaleDateString('ro-RO', { weekday: 'short', timeZone: 'Europe/Bucharest' }).replace(/\.$/, '')}</span><span className="roster-day-markers">{dateMeta?.is_public_holiday && <span className="roster-holiday-marker" tabIndex={0} title={`Sărbătoare legală: ${dateMeta.public_holiday_name ?? 'sărbătoare legală'}`} aria-label={`Sărbătoare legală: ${dateMeta.public_holiday_name ?? 'sărbătoare legală'}`}>★</span>}{dateMeta?.classification === 'hospital_closure' && <span className="roster-closure-marker" tabIndex={0} title={closureLabel(dateMeta)} aria-label={closureLabel(dateMeta)}><CalendarX aria-hidden="true" size={14}/></span>}{(vacanciesByDate.get(day) ?? []).filter((vacancy, index, list) => list.findIndex((item) => item.occurrence_id === vacancy.occurrence_id && item.role_code === vacancy.role_code) === index).map((vacancy) => { const count = (vacanciesByDate.get(day) ?? []).filter((item) => item.occurrence_id === vacancy.occurrence_id && item.role_code === vacancy.role_code).length; return <button key={`${vacancy.occurrence_id}:${vacancy.role_code}`} className="roster-vacancy-marker" type="button" aria-label={`${dateLabel(day)} · ${vacancy.shift_name} · ${vacancy.role_name} · ${count} ${count === 1 ? 'loc neacoperit' : 'locuri neacoperite'}`} title={`${vacancy.shift_name} · ${vacancy.role_name}`} onClick={() => selectVacancy(vacancy)}>!</button> })}</span></th>)}</tr></thead><tbody>{rosterEmployees.map((employee, employeeIndex) => <Fragment key={employee.id}>{employeeIndex > 0 && rosterRoleGroup(rosterEmployees[employeeIndex - 1].professional_role.code) !== rosterRoleGroup(employee.professional_role.code) && <tr aria-hidden="true" className="roster-role-separator"><td colSpan={days.length + 2}/></tr>}<tr data-roster-employee={employee.id} data-professional-role={employee.professional_role.code}><th scope="row" title={`${employee.name}, ${employee.professional_role.name}`}><strong>{employee.name}</strong><span>{employee.professional_role.name}</span></th><td className="roster-hours-cell" data-roster-hours={employee.id}>{(lifecycle?.monthly_scheduled_hours[employee.id] ?? 0).toLocaleString('ro-RO', { maximumFractionDigits: 2 })}</td>{days.map(({ day, dateMeta }) => {
+    {loading ? <div className="roster-state" role="status">Se încarcă graficul…</div> : loadError ? <div className="roster-state roster-error" role="alert"><p>{loadError}</p><button className="staff-button staff-button-primary" type="button" onClick={() => void refreshRoster()}>Încearcă din nou</button></div> : rosterEmployees.length === 0 ? <div className="roster-state">Nu există angajați în director.</div> : <div className="roster-calendar" onPointerMove={moveToolCursor} onPointerLeave={hideToolCursor}><div className="roster-grid-wrap" tabIndex={0} role="region" aria-label={`Graficul lunar, ${monthTitle(month)}`}><table className="roster-grid" style={{ width: `${320 + days.length * 46}px` }}><colgroup><col className="roster-employee-col"/><col className="roster-hours-col"/><col className="roster-day-col" span={days.length}/></colgroup><thead><tr><th scope="col">Personal</th><th className="roster-hours-heading" scope="col">Ore repartizate</th>{days.map(({ day, dateMeta }) => <th key={day} scope="col" data-roster-date={day} data-calendar-class={dateMeta?.classification} className={dateMeta?.classification === 'hospital_closure' ? 'roster-closure' : dateMeta?.is_public_holiday ? 'roster-holiday' : dateMeta?.classification === 'weekend_holiday' || dateMeta?.classification === 'weekend' ? 'roster-weekend' : ''}><strong>{day.slice(-2)}</strong><span className="roster-weekday">{new Date(`${day}T12:00:00`).toLocaleDateString('ro-RO', { weekday: 'short', timeZone: 'Europe/Bucharest' }).replace(/\.$/, '')}</span><span className="roster-day-markers">{dateMeta?.is_public_holiday && <span className="roster-holiday-marker" tabIndex={0} title={`Sărbătoare legală: ${dateMeta.public_holiday_name ?? 'sărbătoare legală'}`} aria-label={`Sărbătoare legală: ${dateMeta.public_holiday_name ?? 'sărbătoare legală'}`}>★</span>}{dateMeta?.classification === 'hospital_closure' && <span className="roster-closure-marker" tabIndex={0} title={closureLabel(dateMeta)} aria-label={closureLabel(dateMeta)}><CalendarX aria-hidden="true" size={14}/></span>}{dayAlerts.has(day) && <button className="roster-vacancy-marker" type="button" aria-label={`${dateLabel(day)} · avertismente de personal`} title="Detalii privind personalul" onClick={() => { setDayWarningDate(day);  }}>!</button>}</span></th>)}</tr></thead><tbody>{rosterEmployees.map((employee, employeeIndex) => <Fragment key={employee.id}>{employeeIndex > 0 && rosterRoleGroup(rosterEmployees[employeeIndex - 1].professional_role.code) !== rosterRoleGroup(employee.professional_role.code) && <tr aria-hidden="true" className="roster-role-separator"><td colSpan={days.length + 2}/></tr>}<tr data-roster-employee={employee.id} data-professional-role={employee.professional_role.code}><th scope="row" title={`${employee.name}, ${employee.professional_role.name}`}><strong>{employee.name}</strong><span>{employee.professional_role.name}</span></th><td className="roster-hours-cell" data-roster-hours={employee.id}>{(lifecycle?.monthly_scheduled_hours[employee.id] ?? 0).toLocaleString('ro-RO', { maximumFractionDigits: 2 })}</td>{days.map(({ day, dateMeta }) => {
       const assigned = byCell(employee.id, day)
       const mark = assigned.length === 0 ? cellMark(employee.id, day) : undefined
       const cellLabel = assigned.length > 0
@@ -607,7 +698,7 @@ function RosterPlanning() {
           : activeMark
             ? `Marchează ${activeMark}`
             : 'Șterge marcajul'
-      const disabled = selectedShiftCode || (!planningState && activeMark === null) ? !canCorrect : !canSaveInputs
+      const disabled = planningState ? !canSaveInputs : !canCorrect
       return <td key={day} data-roster-date={day} data-calendar-class={dateMeta?.classification} className={`roster-input-cell-container ${dateMeta?.classification === 'hospital_closure' ? 'roster-closure' : dateMeta?.is_public_holiday ? 'roster-holiday' : dateMeta?.classification === 'weekend_holiday' || dateMeta?.classification === 'weekend' ? 'roster-weekend' : ''}`}>
         <button className={`roster-input-cell${selectedShiftCode ? ' roster-assignment-target' : ''}${!planningState && activeMark === null ? ' roster-erase-target' : ''}`} type="button" disabled={disabled} aria-label={`${employee.name}, ${dateLabel(day)}: ${toolLabel}; ${cellLabel}`} onClick={() => editGridCell(employee.id, day)}>
           {assigned.map(({ occurrence }) => {
@@ -615,22 +706,15 @@ function RosterPlanning() {
             const content = occurrence.shift_code.startsWith('weekend_')
               ? <span className="roster-shift-segments" aria-hidden="true"><i>8</i><i>4</i></span>
               : <b aria-hidden="true">8</b>
-            return <span className={`roster-shift roster-${occurrence.shift_code}`} key={occurrence.id} title={`${shiftLabel}, ${occurrence.starts_local}–${occurrence.ends_local}`}>{content}</span>
+            const manual = assigned.find((item) => item.occurrence.id === occurrence.id)?.assignment.source === 'manual'
+            return <span className={`roster-shift roster-${occurrence.shift_code}${manual ? ' roster-shift-manual' : ''}`} key={occurrence.id} title={`${shiftLabel}, ${occurrence.starts_local}–${occurrence.ends_local}${manual ? ' · atribuire manuală' : ''}`}>{content}{manual && <Pencil aria-label="Atribuire manuală" size={10}/>}</span>
           })}
           {assigned.length === 0 && mark ? <RosterMarkBadge mark={mark}/> : null}
         </button>
       </td>
-    })}</tr></Fragment>)}</tbody></table></div>{vacancyInspector && <aside className="roster-vacancy-inspector" role="status" aria-label="Loc neacoperit"><strong>{dateLabel(vacancyInspector.date)} · {vacancyInspector.shift_name}</strong><span>{vacancyInspector.role_name}</span><button type="button" className="staff-button staff-button-secondary" disabled={!canCorrect} onClick={() => { setSelectedShiftCode(vacancyInspector.shift_code); setSelectedVacancyPlaceId(vacancyInspector.place_id); setSelectedMark(null); setVacancyInspector(null) }}>Selectează instrumentul turei</button><button type="button" className="roster-vacancy-dismiss" aria-label="Închide detaliile locului neacoperit" onClick={() => setVacancyInspector(null)}>×</button></aside>}</div>}
+    })}</tr></Fragment>)}</tbody></table></div>{dayWarningDate && dayAlerts.get(dayWarningDate) && <aside className="roster-vacancy-inspector" role="status" aria-label="Avertismente pentru ziua selectată"><strong>{dateLabel(dayWarningDate)} · Personal</strong><ul>{dayAlerts.get(dayWarningDate)!.vacancies.map((vacancy) => <li key={vacancy.place_id}>{vacancy.shift_name} · {vacancy.role_name}: loc neacoperit</li>)}{dayAlerts.get(dayWarningDate)!.overages.map((warning, index) => <li key={`${warning.occurrence_id}:${index}`}>{occurrenceById.get(warning.occurrence_id ?? -1)?.shift_code}: {String(warning.details.actual ?? 0)}/{String(warning.details.required ?? 0)} angajați</li>)}</ul><button type="button" className="roster-vacancy-dismiss" aria-label="Închide avertismentele zilei" onClick={() => setDayWarningDate(null)}>×</button></aside>}</div>}
     {employees.length > 0 && !loading && !loadError && <span ref={toolCursorRef} aria-hidden="true" className="roster-tool-cursor" style={{ visibility: 'hidden' }}><MousePointer2 className="roster-tool-cursor-pointer" size={16}/>{selectedShiftCode ? <RosterShiftBadge shiftCode={selectedShiftCode}/> : activeMark ? <RosterMarkBadge mark={activeMark}/> : <span className="roster-tool-cursor-eraser"><Eraser aria-hidden="true" size={16}/></span>}</span>}
     </div>
-    {!loading && !loadError && lifecycle && <div className="roster-action-row">
-      {planningState && <button className="staff-button staff-button-primary" type="button" disabled={!canGenerate} onClick={() => void generateRoster()}>{lifecycleBusy ? 'Se generează…' : 'Generează grafic'}</button>}
-      {!planningState && lifecycle.status === 'draft' && <>
-        <button className="staff-button staff-button-primary" type="button" disabled={!canGenerate} onClick={() => void generateRoster()}>{lifecycleBusy ? 'Se generează…' : 'Regenerează'}</button>
-        <button className="staff-button staff-button-secondary" type="button" disabled={!canClear} onClick={() => { setStatus(''); setDialog('clear') }}>Resetează</button>
-        {!lifecycle.stale && <button className="staff-button staff-button-secondary" type="button" onClick={() => setDialog('publish')}>Publică graficul</button>}
-      </>}
-    </div>}
     {dialog && <div className="staff-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving && !lifecycleBusy) setDialog(null) }}><div ref={dialogRef} className="staff-dialog roster-dialog" role="dialog" aria-modal="true" aria-label={dialog === 'shifts' ? 'Necesar de personal' : dialog === 'closures' ? 'Perioade de închidere' : dialog === 'clear' ? 'Resetează generarea?' : dialog === 'correct' ? 'Corectare manuală' : dialog === 'conflict' ? 'Rezolvare conflict lunar' : 'Confirmă publicarea'}><header className="staff-dialog-header"><div><h2>{dialog === 'shifts' ? 'Necesar de personal' : dialog === 'closures' ? 'Perioade de închidere' : dialog === 'clear' ? 'Resetezi generarea?' : dialog === 'correct' ? 'Corectează atribuirea' : dialog === 'conflict' ? 'Rezolvare conflict lunar' : 'Confirmi publicarea registrului?'}</h2><p className="staff-muted">{dialog === 'clear' ? `Atribuirile generate pentru ${monthTitle(month)} vor fi eliminate.` : dialog === 'conflict' ? `Modificările pentru ${monthTitle(month)} și luna următoare vor fi validate și salvate împreună.` : dialog === 'publish' ? 'Verifică registrul și confirmă publicarea pentru luna selectată.' : dialog === 'shifts' ? 'Tipurile și orele turelor sunt fixe.' : dialog === 'closures' ? 'Datele de început și sfârșit sunt incluse.' : ''}</p></div><button className="staff-close" type="button" aria-label="Închide" onClick={() => setDialog(null)}>×</button></header>
       {dialogError && <p className="roster-dialog-alert" role="alert">{dialogError}</p>}{status && <p className="roster-dialog-status" role="status">{status}</p>}
       {dialog === 'shifts' ? <form onSubmit={saveDefinitions}><div className="roster-dialog-body">{definitions.map((definition) => <fieldset className="roster-definition" key={definition.code}><legend>{definition.name || shiftLabels[definition.code] || definition.code} · {definition.starts_local.slice(0, 5)}–{definition.ends_local.slice(0, 5)}</legend>{roles.map((role) => { const requirement = definition.requirements.find((item) => item.role_code === role.code); if (!requirement) return null; const label = requirement.role_name; return <div className="roster-requirement" key={role.code}><label>{label}<input aria-label={`${definition.code}: ${label}`} type="number" min="0" max={['asistenta-sefa', 'registrator'].includes(role.code) ? 1 : undefined} value={requirement.required_count} onChange={(event) => setDefinitions((current) => current.map((item) => item.code !== definition.code ? item : { ...item, requirements: item.requirements.map((entry) => entry.role_code === role.code ? { ...entry, required_count: Number(event.target.value) } : entry) }))}/></label></div> })}</fieldset>)}</div><footer className="staff-dialog-footer"><button className="staff-button staff-button-primary" type="submit" disabled={saving || definitions.length !== 5}>{saving ? 'Se salvează…' : 'Salvează configurația'}</button></footer></form> : dialog === 'closures' ? <><form className="roster-dialog-body" onSubmit={saveClosure}><label>Data de început<span className="roster-date-field"><input aria-label="Data de început" type="text" inputMode="numeric" placeholder="dd/mm/yyyy" required value={closureText.start_date} onChange={(event) => { setClosureText({ ...closureText, start_date: formatClosureInput(event.target.value) }); setClosureForm({ ...closureForm, start_date: closureDateIso(formatClosureInput(event.target.value)) }) }}/><button className="roster-date-picker-button" type="button" aria-label="Alege data de început din calendar" onClick={() => startPickerRef.current?.showPicker()}><CalendarDays aria-hidden="true" size={18}/></button><input ref={startPickerRef} className="roster-native-date-picker" type="date" aria-label="Calendar pentru data de început" value={closureForm.start_date} onChange={(event) => { setClosureForm({ ...closureForm, start_date: event.target.value }); setClosureText({ ...closureText, start_date: event.target.value ? closureDateLabel(event.target.value) : '' }) }}/></span></label><label>Data de sfârșit<span className="roster-date-field"><input aria-label="Data de sfârșit" type="text" inputMode="numeric" placeholder="dd/mm/yyyy" required value={closureText.end_date} onChange={(event) => { setClosureText({ ...closureText, end_date: formatClosureInput(event.target.value) }); setClosureForm({ ...closureForm, end_date: closureDateIso(formatClosureInput(event.target.value)) }) }}/><button className="roster-date-picker-button" type="button" aria-label="Alege data de sfârșit din calendar" onClick={() => endPickerRef.current?.showPicker()}><CalendarDays aria-hidden="true" size={18}/></button><input ref={endPickerRef} className="roster-native-date-picker" type="date" aria-label="Calendar pentru data de sfârșit" min={closureForm.start_date} value={closureForm.end_date} onChange={(event) => { setClosureForm({ ...closureForm, end_date: event.target.value }); setClosureText({ ...closureText, end_date: event.target.value ? closureDateLabel(event.target.value) : '' }) }}/></span></label><button className="staff-button staff-button-primary" type="submit" disabled={saving}>{editingClosure ? 'Salvează modificările' : 'Adaugă perioada'}</button></form><ul className="roster-closure-list">{closures.map((period) => <li key={period.id}><span>{closureDateLabel(period.start_date)} – {closureDateLabel(period.end_date)}</span><button className="staff-button staff-button-quiet" type="button" onClick={() => { setEditingClosure(period.id); setClosureForm({ start_date: period.start_date, end_date: period.end_date }); setClosureText({ start_date: closureDateLabel(period.start_date), end_date: closureDateLabel(period.end_date) }) }}>Editează</button>{confirmingDelete === period.id ? <><span role="alert">Elimini această perioadă?</span><button className="staff-button staff-button-quiet" type="button" onClick={() => setConfirmingDelete(null)}>Păstrează</button><button className="staff-button staff-button-quiet" type="button" disabled={saving} onClick={() => void removeClosure(period.id)}>Confirmă eliminarea</button></> : <button className="staff-button staff-button-quiet" type="button" disabled={saving} onClick={() => setConfirmingDelete(period.id)}>Elimină</button>}</li>)}</ul></> : dialog === 'clear' ? <div className="roster-confirm-body"><p>Marcajele de planificare, atribuirile protejate și necesarul de personal vor fi păstrate.</p><div className="staff-dialog-footer"><button className="staff-button staff-button-quiet" type="button" onClick={() => setDialog(null)}>Păstrează registrul</button><button className="staff-button staff-button-primary" type="button" disabled={lifecycleBusy} onClick={() => void clearGenerated()}>{lifecycleBusy ? 'Se resetează…' : 'Confirmă resetarea'}</button></div></div> : dialog === 'correct' ? <form className="roster-dialog-body" onSubmit={saveCorrection}><label>Angajat<select aria-label="Angajat" value={correction?.employeeId ?? ''} onChange={(event) => setCorrection((value) => value ? { ...value, employeeId: event.target.value ? Number(event.target.value) : null, confirmAvailability: false } : value)}><option value="">Loc neacoperit</option>{employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name} · {employee.professional_role.name}</option>)}</select></label>{correctionMark ? <label className="roster-availability-confirm"><input type="checkbox" checked={correction?.confirmAvailability ?? false} onChange={(event) => setCorrection((value) => value ? { ...value, confirmAvailability: event.target.checked } : value)}/>Confirm că angajatul este disponibil și înlocuiesc marcajul {correctionMark}.</label> : null}<div className="staff-dialog-footer"><button className="staff-button staff-button-quiet" type="button" onClick={() => setDialog(null)}>Anulează</button><button className="staff-button staff-button-primary" type="submit" disabled={lifecycleBusy || Boolean(correctionMark && !correction?.confirmAvailability)}>{lifecycleBusy ? 'Se validează…' : 'Salvează corectarea'}</button></div></form> : dialog === 'conflict' && conflictPreview ? <div className="roster-confirm-body"><p>Rezolvarea va actualiza luna selectată și registrul publicat pentru {monthTitle(conflictPreview.following_month)} într-o singură operație.</p><p>{conflictPreview.following_assignment_changes.length} atribuiri propuse pentru luna următoare.</p><ul>{conflictPreview.following_assignment_changes.map((change) => <li key={change.place_id}>{change.place_id}: {change.employee_id ? employees.find((employee) => employee.id === change.employee_id)?.name ?? `Angajat #${change.employee_id}` : 'Loc neacoperit'}</li>)}</ul><div className="staff-dialog-footer"><button className="staff-button staff-button-quiet" type="button" onClick={() => { setDialog('correct'); setConflictPreview(null) }}>Înapoi la corectare</button><button className="staff-button staff-button-primary" type="button" disabled={lifecycleBusy} onClick={() => void resolveConflict()}>{lifecycleBusy ? 'Se salvează…' : 'Confirmă rezolvarea'}</button></div></div> : <div className="roster-confirm-body"><p>{lifecycle?.vacancies.length ? 'Registrul conține locuri neacoperite. Confirmarea publică registrul cu aceste lipsuri afișate.' : 'Publicarea blochează planificarea pentru acest registru.'}</p>{lifecycle?.vacancies.length ? <ul className="roster-vacancy-list">{vacancySummaries.map((vacancy) => <li key={`${vacancy.date}:${vacancy.shift_name}:${vacancy.role_name}`}><strong>{dateLabel(vacancy.date)} · {vacancy.shift_name}</strong><span>{vacancy.role_name} · {vacancy.count} {vacancy.count === 1 ? 'loc' : 'locuri'}</span></li>)}</ul> : null}{lifecycle?.findings.warnings.length ? <section className="roster-publication-warnings" aria-labelledby="roster-warning-title"><h3 id="roster-warning-title">Avertismente pentru publicare</h3><ul>{lifecycle.findings.warnings.map((warning, index) => { const occurrence = occurrences.find((item) => item.id === warning.occurrence_id); const employee = employees.find((item) => item.id === warning.employee_id); return <li key={`${warning.code}:${warning.occurrence_id}:${warning.employee_id}:${index}`}><strong>{employee?.name ?? 'Angajat'}</strong><span>{occurrence ? dateLabel(occurrence.roster_date) : 'Data turei indisponibilă'} · {warningLabels[warning.code]?.(warning.details) ?? 'Abatere de planificare permisă prin corectare manuală.'}</span></li> })}</ul><p>Confirm că am verificat avertismentele și public registrul în această formă.</p></section> : null}<div className="staff-dialog-footer"><button className="staff-button staff-button-quiet" type="button" onClick={() => setDialog(null)}>Revino la registru</button><button className="staff-button staff-button-primary" type="button" disabled={lifecycleBusy} onClick={() => void publishRoster()}>{lifecycleBusy ? 'Se publică…' : lifecycle?.vacancies.length ? 'Confirmă publicarea cu lipsuri' : 'Confirmă publicarea'}</button></div></div>}

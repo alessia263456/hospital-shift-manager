@@ -30,7 +30,17 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::put('/roster-inputs', [RosterInputController::class, 'replace']);
     Route::get('/rosters', [RosterLifecycleController::class, 'show']);
     Route::post('/rosters/generate', [RosterLifecycleController::class, 'generate']);
+    Route::put('/rosters/{month}/preparation', [RosterLifecycleController::class, 'savePreparation']);
     Route::post('/rosters/{month}/clear-generated', [RosterLifecycleController::class, 'clearGenerated']);
+    Route::post('/rosters/{month}/assignments', [RosterLifecycleController::class, 'assignDirect']);
+    Route::post('/rosters/{month}/undo', [RosterLifecycleController::class, 'undo']);
+    Route::post('/rosters/{month}/revisions', [RosterLifecycleController::class, 'openRevision']);
+    Route::get('/rosters/{month}/revisions/{revision}', [RosterLifecycleController::class, 'showRevision']);
+    Route::post('/rosters/{month}/revisions/{revision}/assignments', [RosterLifecycleController::class, 'assignRevision']);
+    Route::post('/rosters/{month}/revisions/{revision}/undo', [RosterLifecycleController::class, 'undoRevision']);
+    Route::put('/rosters/{month}/revisions/{revision}/inputs', [RosterLifecycleController::class, 'saveRevisionInputs']);
+    Route::delete('/rosters/{month}/revisions/{revision}', [RosterLifecycleController::class, 'discardRevision']);
+    Route::post('/rosters/{month}/revisions/{revision}/republish', [RosterLifecycleController::class, 'republishRevision']);
     Route::post('/rosters/{month}/conflicts/preview', [RosterLifecycleController::class, 'previewConflict']);
     Route::post('/rosters/{month}/conflicts/resolve', [RosterLifecycleController::class, 'resolveConflict']);
     Route::patch('/rosters/{month}/assignments/{place}', [RosterLifecycleController::class, 'correct']);

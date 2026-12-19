@@ -22,11 +22,13 @@
 - C-011 · Hospital Shift Manager API with shift configuration, closures and calendar classification · provided · _superseded-by C-013_
 - C-013 · Hospital Shift Manager API with roster staffing exclusions · provided · _superseded-by C-014_
 - C-014 · Hospital Shift Manager API with shared care staffing · provided
-- C-015 · Monthly roster planning inputs · provided
+- C-015 · Monthly roster planning inputs · provided · _superseded-by C-020_
 - C-016 · OR-Tools solver service boundary · provided
 - C-017 · Monthly roster generation and lifecycle API · provided · _superseded-by C-018_
 - C-018 · Monthly roster lifecycle details and scheduled hours · provided · _superseded-by C-019_
-- C-019 · Monthly roster lifecycle details and same-date substitutions · provided
+- C-019 · Monthly roster lifecycle details and same-date substitutions · provided · _superseded-by C-021_
+- C-020 · Atomic preparation inputs and manual assignments · provided
+- C-021 · Roster editing, temporary overages and published revisions · provided
 - C-012 · Nager.Date v4 Romanian public-holiday source · external
 
 ## Provided
@@ -208,8 +210,7 @@
 - **Source:** user · confidence high
 
 ### C-015 · Monthly roster planning inputs
-- **Status:** approved
-- **Confirmed:** 2026-12-18
+- **Status:** superseded-by C-020
 - **Interface:** Laravel REST API under `/api`, using same-origin Sanctum session authentication.
 - **Consumers:** Head Nurse roster workspace in `frontend/`; Laravel employee roster-input storage and future Slice 5 validator/generator.
 - **Shape:** Preserve C-014 and all unrelated API behavior. Document endpoints in `docs/API.md`; maintain handwritten TypeScript types and verify success/error response structures with PHPUnit. Do not add generated API tooling.
@@ -262,9 +263,8 @@
 - **Source:** project-owner-approved prototype contract · confidence high
 
 ### C-019 · Monthly roster lifecycle details and same-date substitutions
-- **Status:** approved
+- **Status:** superseded-by C-021
 - **Date:** 2026-12-19
-- **Confirmed:** 2026-12-19
 - **Interface:** Laravel REST API under `/api`, using same-origin Sanctum session authentication; handwritten TypeScript types and PHPUnit response contract tests remain required.
 - **Consumers:** Head Nurse DS-008 workspace, Laravel generation/validator/lifecycle services, persisted monthly roster and downstream month invalidation.
 - **Shape:** Preserve C-018 in full except for the substitution activation clarification below.
@@ -274,6 +274,39 @@
 - **Eligibility:** Apply D-072 consistently to occurrence construction, PHP validation, OR-Tools generation, manual correction and vacancy calculation. A Head Nurse covering a regular assistant place covers that place without creating an additional vacancy. Preserve C-017 authorization, manual-exception, cutoff, audit and lifecycle behavior.
 - **Evidence:** Project owner's same-date substitution clarification and Dec 11 Head Nurse coverage confirmation on 2026-12-19.
 - **Source:** project-owner-approved prototype contract · confidence high
+
+### C-020 · Atomic preparation inputs and manual assignments
+- **Status:** approved
+- **Date:** 2026-12-19
+- **Confirmed:** 2026-12-19
+- **Interface:** Laravel REST API under `/api`, using same-origin Sanctum session authentication; maintain handwritten TypeScript types and PHPUnit response contract tests.
+- **Consumers:** Head Nurse DS-008 workspace, Laravel planning-input and roster lifecycle services, monthly roster/preparation persistence, and generation.
+- **Shape:** Preserve C-014 and all unrelated API behavior. This contract succeeds C-015. Only `head_nurse` may read or change planning inputs and preparation assignments.
+- **Preparation save:** `PUT /api/rosters/{month}/preparation` atomically saves the complete staged set of monthly marks and manual assignments, including any manual overage assignments. Validate the complete candidate state before replacing saved preparation data. A failure leaves prior inputs and assignments unchanged. The Head Nurse's **Salvează marcajele** action uses this endpoint. Generation first invokes the same save semantics when preparation changes are pending; it does not call the solver if save fails.
+- **Mark integrity and semantics:** Keep one mark per employee/date from C/L/E/PD/PA/PN under D-061/D-062. C/L/E remain hard restrictions for automatic generation. Applying C/L/E to a future assignment removes that assignment and saves the mark atomically without a confirmation dialog; the operation supports undo. Do not remove a shift that has started or ended. Assigning an employee who has C/L/E still requires the existing explicit availability confirmation and atomically removes the contradictory mark. PD/PA/PN remain soft preferences and are retained for regeneration after their tools are hidden.
+- **Manual assignment shape:** Manual assignments identify an employee and dated shift occurrence, use configured staffing places when an eligible place is available, and may be represented as temporary manual overages when all applicable places are occupied. Overage rows are not configured staffing places. They count toward hours and manual validation and retain stable audit identity; do not expose the internal overage distinction in the user-facing interface.
+- **Saving after generation:** Successful availability-mark and assignment changes save automatically and return refreshed hours and validation. Successful edits in a published revision also save automatically to the revision only; live published data remains unchanged until republication.
+- **Load safety and failures:** Preserve C-015's full-month load safety, uniqueness validation, Romanian field errors, 401/403 authorization behavior, cutoff enforcement and all-or-nothing persistence. Keep external configuration changes subject to revalidation, without requiring regeneration if the current roster remains valid.
+- **Evidence:** Project owner's explicit approval of the integrated preparation save, assignment-mark behavior, and post-generation saving on 2026-12-19.
+- **Source:** user · confidence high
+
+### C-021 · Roster editing, temporary overages and published revisions
+- **Status:** approved
+- **Date:** 2026-12-19
+- **Confirmed:** 2026-12-19
+- **Interface:** Laravel REST API under `/api`, using same-origin Sanctum session authentication; handwritten TypeScript types and PHPUnit response contract tests remain required.
+- **Consumers:** Head Nurse DS-008 workspace, employee/Head Doctor published-roster reads, Laravel generation/validator/lifecycle/revision services, and monthly roster persistence.
+- **Shape:** Preserve C-019 in full except for the approved lifecycle and editing amendments in this contract. Only `head_nurse` may mutate drafts, clear generated assignments, create/edit/discard a published revision, or publish/re-publish. Existing read authorization remains unchanged.
+- **Assignment representation:** Keep configured staffing places unchanged. Store an additional manual overage assignment against its shift occurrence with a stable identity separate from configured places. It counts toward scheduled hours and employee-level hard constraints, but does not cover a configured place unless it is reconciled into an eligible vacant place. When a matching place becomes vacant, reconcile an eligible overage assignment automatically, preserving manual provenance and audit history. Do not return simultaneous vacancy and overage findings when reconciliation satisfies the target.
+- **Manual draft editing:** Configured counts are targets during manual draft and revision editing. Permit temporary overages without automatic displacement, delete-first operations, or additional confirmation. Responses expose current staffing counts and overage findings. A valid manual edit persists atomically, refreshes hours/findings, and does not stale the roster. Hard employee eligibility, rest, overlap, night and scheduled-hour rules remain enforced. Publication and republication reject any unresolved over-capacity condition.
+- **Generation and reset:** Automatic generation remains strict about configured capacity and all approved constraints. Reconciliation promotes eligible protected manual overages into places before solving. Regeneration may reconsider eligible generated assignments but never discards manual, imported or otherwise protected assignments. Block generation only if protected assignments alone exceed their eligible configured capacity. Reset clears eligible generated assignments and active generation-result warnings while preserving preparation inputs and assignments protected under D-071. Ordinary edits do not require regeneration; external configuration changes require revalidation and require regeneration only if the resulting roster is invalid or its assignment structure cannot be reconciled.
+- **Undo and audit:** Persist one grouped action record for each successful manual operation, including assignment and mark changes. `POST /api/rosters/{month}/undo` reverses the latest applicable manual action only when the inverse still validates; failed undo leaves state unchanged. Record assignment source transitions, actor, time, mark changes, overage reconciliation and revision actions in append-only audit history.
+- **Published revision:** `POST /api/rosters/{month}/revisions` opens one separate revision for a published roster eligible for current-month correction under D-077 and before cutoff. A revision has a base published version, its own assignments/inputs, findings and action history. Head Nurse revision reads may include revision data; employee and ordinary published reads continue to return only the live published roster. Revision edits save automatically. `DELETE /api/rosters/{month}/revisions/{id}` discards the revision without changing published data. Do not expose generation or reset within a revision.
+- **Shift editability:** Manual removal or change is permitted for future, not-yet-started shifts irrespective of assignment source. Compare the shift start instant in `Europe/Bucharest` with current time; upcoming shifts later today remain editable. Started and completed shifts are protected. Recheck all changed shifts at each mutation and again at republication.
+- **Republication:** `POST /api/rosters/{month}/revisions/{id}/republish` validates current revision, configured capacity, hard constraints, cutoff, base published version, latest warning/vacancy fingerprints, and shift editability. Preserve D-014 acknowledgements. Preserve adjacent-month preview and explicit atomic resolution behavior under D-067/D-077. Apply the accepted revision and any approved following-month resolution in one transaction. Any validation, time, version, or conflict failure leaves the live published roster unchanged and retains the revision. Employees see the previous published roster until success. Notify affected employees only through notification infrastructure already supported; do not add a notification subsystem.
+- **Concurrency and errors:** Serialize changes by roster/revision version and revalidate under transaction locks. Return specific Romanian validation errors. Validation/cutoff/version conflicts return 409; malformed fields return 422; unauthenticated/forbidden requests return 401/403.
+- **Evidence:** Project owner's explicit approval of D-074–D-077 and the C-020/C-021 successor contracts on 2026-12-19.
+- **Source:** user · confidence high
 
 ## External
 
