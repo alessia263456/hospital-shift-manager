@@ -339,6 +339,8 @@ class RosterLifecycleTest extends TestCase
         Http::fake(function ($request) {
             $payload = $request->data();
             $assignments = $payload['preserved_assignments'] ?? [];
+            $jsonPayload = json_decode($request->body());
+            $this->assertIsObject($jsonPayload->preserved_assignments[0]->weekly_exception_hours);
             $assignedPlaces = array_fill_keys(array_map(fn (array $row): string => (string) $row['place_id'], $assignments), true);
             $vacancies = [];
             foreach ($payload['occurrences'] as $row) foreach ($row['staffing_places'] as $place) {
@@ -350,6 +352,22 @@ class RosterLifecycleTest extends TestCase
         $this->assertSame(200, $generated->status(), $generated->getContent());
         $this->assertSame($employee->id, collect($generated->json('data.assignments'))->first(fn (array $row): bool => $row['place_id'] === $manual['place_id'])['employee_id']);
         $this->assertDatabaseHas('roster_inputs', ['employee_id' => $otherEmployee->id, 'roster_date' => '2026-12-18', 'mark' => 'C']);
+
+        $this->postJson('/api/rosters/2026-12/clear-generated')->assertOk()->assertJsonPath('data.generation_result_cleared', true);
+        $this->putJson('/api/rosters/2026-12/preparation', [
+            'entries' => [
+                ['employee_id' => $employee->id, 'date' => '2026-12-18', 'mark' => 'PA'],
+                ['employee_id' => $otherEmployee->id, 'date' => '2026-12-18', 'mark' => 'C'],
+            ],
+            'manual_assignments' => [['occurrence_id' => $occurrence['id'], 'employee_id' => $employee->id]],
+        ])->assertOk()->assertJsonPath('data.roster.generation_result_cleared', true);
+        $this->assertDatabaseHas('roster_assignments', ['monthly_roster_id' => DB::table('monthly_rosters')->whereDate('roster_month', '2026-12-01')->value('id'), 'employee_id' => $employee->id, 'source' => 'manual']);
+        $this->assertDatabaseHas('roster_inputs', ['employee_id' => $otherEmployee->id, 'roster_date' => '2026-12-18', 'mark' => 'C']);
+
+        MonthlyRoster::query()->whereDate('roster_month', '2026-12-01')->update(['is_stale' => true]);
+        $recovered = $this->postJson('/api/rosters/generate', ['month' => '2026-12'])->assertOk()->json('data');
+        $this->assertFalse($recovered['stale']);
+        $this->assertSame($employee->id, collect($recovered['assignments'])->firstWhere('place_id', $manual['place_id'])['employee_id']);
     }
 
     public function test_published_revision_is_isolated_undoable_and_republished_atomically(): void

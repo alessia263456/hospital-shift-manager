@@ -27,9 +27,19 @@ final class RosterLifecycleService
     {
         $roster = MonthlyRoster::query()->whereDate('roster_month', $month.'-01')->with(['runs' => fn ($q) => $q->orderByDesc('run_number'), 'assignments'])->first();
         if ($roster === null) {
-            return ['month' => $month, 'status' => 'empty', 'stale' => false, 'version' => 0, 'assignments' => [], 'vacancies' => [], 'monthly_scheduled_hours' => (object) [], 'vacancies_fingerprint' => null, 'warnings_fingerprint' => null, 'findings' => $this->emptyFindings(), 'provenance' => null, 'source_provenance' => null, 'context_complete' => false];
+            return ['month' => $month, 'status' => 'empty', 'stale' => false, 'generation_result_cleared' => false, 'version' => 0, 'assignments' => [], 'vacancies' => [], 'monthly_scheduled_hours' => (object) [], 'vacancies_fingerprint' => null, 'warnings_fingerprint' => null, 'findings' => $this->emptyFindings(), 'provenance' => null, 'source_provenance' => null, 'context_complete' => false];
         }
         $run = $roster->generation_result_cleared ? null : $roster->runs->first();
+        $provenance = $run?->provenance ?? ($run === null ? $roster->source_provenance : [
+            'run_number' => (int) $run->run_number,
+            'created_at' => $run->created_at?->toIso8601String() ?? now()->toIso8601String(),
+            'created_by_user_id' => (int) $run->created_by_user_id,
+            'input_fingerprint' => (string) $run->input_fingerprint,
+            'solver_identity' => (string) $run->solver_identity,
+            'solver_status' => (string) $run->solver_status,
+            'optimality_proven' => (bool) $run->optimality_proven,
+            'elapsed_ms' => (int) $run->elapsed_ms,
+        ]);
         $validation = $this->validator->validate($this->snapshotWithAssignments($month, $roster));
         $beforeGeneration = $roster->status === 'empty' || ($roster->runs->isEmpty() && $roster->source_provenance === null);
         $vacancies = $beforeGeneration ? [] : $this->decorateVacancies($roster, $validation->shortages);
@@ -42,6 +52,7 @@ final class RosterLifecycleService
             'month' => $month,
             'status' => $roster->status,
             'stale' => $roster->is_stale,
+            'generation_result_cleared' => (bool) $roster->generation_result_cleared,
             'version' => (int) $roster->version,
             'assignments' => $roster->assignments->sortBy('place_key')->map(fn (RosterAssignment $assignment): array => [
                 'occurrence_id' => (int) $assignment->shift_occurrence_id,
@@ -56,7 +67,7 @@ final class RosterLifecycleService
             'vacancies_fingerprint' => $run === null ? null : hash('sha256', json_encode($vacancies, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)),
             'warnings_fingerprint' => $this->warningsFingerprint($roster->findings['warnings'] ?? []),
             'findings' => $findings,
-            'provenance' => $run?->provenance ?? $roster->source_provenance,
+            'provenance' => $provenance,
             'source_provenance' => $roster->source_provenance,
             'context_complete' => $run?->context_complete ?? false,
         ];
@@ -580,7 +591,7 @@ final class RosterLifecycleService
         $this->assertOpen($month);
         return DB::transaction(function () use ($month, $entries, $manualAssignments, $actor): array {
             $roster = $this->lockRoster($month);
-            abort_unless($roster->status === 'empty' || ($roster->status === 'draft' && ! $roster->runs()->exists()), 409, 'Pregătirea nu mai este disponibilă după generare.');
+            abort_unless($roster->status === 'empty' || ($roster->status === 'draft' && ($roster->generation_result_cleared || ! $roster->runs()->exists())), 409, 'Pregătirea nu mai este disponibilă după generare.');
             $start = $month.'-01'; $end = Carbon::parse($start)->endOfMonth()->toDateString();
             DB::table('roster_inputs')->whereBetween('roster_date', [$start, $end])->delete();
             if ($entries !== []) {
@@ -1186,7 +1197,9 @@ final class RosterLifecycleService
                     'employee_id' => (int) $assignment->employee_id,
                     'roster_date' => $assignment->occurrence->roster_date->toDateString(),
                     'manual_exception_codes' => $manual ? array_values(array_unique(array_column($assignmentWarnings, 'code'))) : [],
-                    'weekly_exception_hours' => $weekHours,
+                    // This is a JSON object keyed by week. PHP encodes an empty
+                    // array as [], which the solver cannot read as a mapping.
+                    'weekly_exception_hours' => (object) $weekHours,
                 ];
             })
             ->values()->all();

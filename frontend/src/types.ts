@@ -70,6 +70,7 @@ export type MonthlyRoster = {
   month: string
   status: RosterLifecycleStatus
   stale: boolean
+  generation_result_cleared?: boolean
   version: number
   assignments: RosterAssignment[]
   vacancies: RosterVacancy[]
@@ -113,7 +114,7 @@ export type ShiftOccurrence = {
   status: string
   starts_local: string
   ends_local: string
-  staffing_requirements: { role_code: string; role_name: string; eligible_role_codes: string[]; designated_role_code: string | null; substitute_role_code: string | null; substitute_qualification_code: string | null; required_count: number; qualification_codes: string[]; places: ShiftPlace[] }[]
+  staffing_requirements: { id: number; role_code: string; role_name: string; eligible_role_codes: string[]; designated_role_code: string | null; substitute_role_code: string | null; substitute_qualification_code: string | null; required_count: number; qualification_codes: string[]; places: ShiftPlace[] }[]
   calendar: Omit<CalendarDate, 'date'>
 }
 export type ShiftRequirement = { id: number; role_code: string; role_name: string; eligible_role_codes: string[]; required_count: number; qualifications: Qualification[] }
