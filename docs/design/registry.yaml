@@ -42,12 +42,12 @@
 # DS-010 is approved in designs below; frontend implementation is not implied.
 # - id: DS-011
 #   kind: screen
-#   name: Attendance management
+#   name: Prezență
 #   scope: Desktop-first, responsive Head Nurse review and correction of attendance.
 #   mock: docs/design/mocks/DS-011.html
 # - id: DS-012
 #   kind: screen
-#   name: Payroll report
+#   name: Pontaj lunar
 #   scope: Shared Head Nurse and Head Doctor layout with role-specific export and
 #     approval actions; desktop-first and responsive.
 #   mock: docs/design/mocks/DS-012.html
@@ -94,7 +94,13 @@ designs:
     status: draft
     mock: docs/design/mocks/DS-011.html
     notes: >-
-      Interactive desktop-first responsive Head Nurse attendance review. Monthly compact employee table and individual chronological records; no 31-day grid. Includes search, verification filters, estimated and incomplete records, overnight correction preview, preserved correction history, month recalculation, CO and CM separation, and roster-based shift premium eligibility. Uses the approved Powder Blue & Deep Blue visual identity and existing shift colors/icons. Q-006 remains investigating pending hospital confirmation; Q-014 accounting and reconciliation remain unresolved. Mock only; production implementation is not approved.
+      Interactive desktop-first responsive Head Nurse attendance review. Monthly compact employee table and individual chronological records; no 31-day grid. Includes search, verification filters, estimated and incomplete records, overnight correction preview, preserved correction history, month recalculation, CO and CM separation, and roster-based shift premium eligibility. Page title: Prezență. Uses the approved Powder Blue & Deep Blue visual identity and existing shift colors/icons. Q-006 remains investigating pending hospital confirmation; Q-014 accounting and reconciliation remain unresolved. Mock only; production implementation is not approved.
+  - id: DS-012
+    kind: screen
+    status: draft
+    mock: docs/design/mocks/DS-012.html
+    notes: >-
+      Desktop-first responsive, document-oriented monthly timesheet report for Head Nurse export/submission and Head Doctor review, approval or return, using one shared layout with role-specific actions. Includes month selection, report status, grouped daily timesheet table, identified estimated hours with a link to DS-011 for corrections, and print styling for PDF. The submit/review/return/correction/resubmit lifecycle is approved in D-077. Exact export columns, approval eligibility for unresolved attendance and reconciliation remain open under Q-014. Mock only; production implementation is not approved.
   - id: DS-010
     kind: screen
     status: approved

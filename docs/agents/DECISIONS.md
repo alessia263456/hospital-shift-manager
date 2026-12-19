@@ -69,6 +69,7 @@
 - D-074 · Responses to approved exchanges that later become invalid
 - D-075 · Estimated attendance records and correction history
 - D-076 · Attendance export and 12-hour payroll reporting
+- D-077 · Monthly timesheet review and resubmission lifecycle
 
 ## D-001 · Standalone frontend and REST backend
 - **Status:** approved
@@ -627,4 +628,13 @@
 - **Rule:** Record a scheduled 12-hour shift as 12 hours in attendance and shift information prepared for accounting. Retain the roster's 8+4 representation for planning; it does not mean four hours of overtime in payroll reporting. Grafic Smart prepares and exports attendance and shift information for accounting; it does not calculate salaries, financial compensation, deductions or compensatory-time balances. This does not claim that full reconciliation with the hospital timesheet has been completed.
 - **Why:** The hospital timesheet records scheduled 12-hour shifts as 12 hours, while the roster's 8+4 marking is a planning representation; financial calculations remain outside Grafic Smart.
 - **Evidence:** Project owner's inspection of the hospital timesheet and explicit clarification on 2026-12-19. The confidential timesheet is not stored in the repository.
+- **Source:** user · confidence high
+
+## D-077 · Monthly timesheet review and resubmission lifecycle
+- **Status:** approved
+- **Date:** 2026-12-19
+- **Confirmed:** 2026-12-19
+- **Rule:** The monthly report lifecycle uses `În pregătire`, `Trimis spre aprobare`, `Returnat pentru corectare`, `Retrimis spre aprobare`, and `Aprobat`. The Head Nurse submits a report for review and may export its PDF. The Head Doctor reviews a submitted or resubmitted report and either approves it or returns it for correction. A returned report goes back to the Head Nurse, who corrects attendance through DS-011 and resubmits it as `Retrimis spre aprobare`; it then returns to Head Doctor review and may be approved or returned again. Approval completes the review lifecycle. DS-012 remains a read-only report; attendance corrections happen in DS-011. This lifecycle does not define whether estimated or incomplete attendance, or reported differences, block submission or approval; those conditions remain unresolved under Q-014. Approval does not calculate pay or claim full reconciliation with the hospital timesheet.
+- **Why:** The monthly report needs a clear owner handoff, review outcome, correction path and resubmission state while unresolved accounting and approval-eligibility rules remain open.
+- **Evidence:** Project owner's explicit approval of the DS-012 workflow and D-077 on 2026-12-19.
 - **Source:** user · confidence high

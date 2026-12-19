@@ -159,7 +159,7 @@
 - **Who answers:** Project owner with hospital staff
 - **Evidence:** The project owner has inspected the hospital timesheet, but its confidential contents are not stored in this repository. Full reconciliation has not been completed.
 - **Project-owner clarification (2026-12-19; D-076):** A scheduled 12-hour shift is recorded as 12 hours. The roster's 8+4 representation is for planning and does not imply four hours of overtime in payroll reporting. Grafic Smart prepares and exports attendance and shift information for accounting; it does not calculate salaries, financial compensation, deductions or compensatory-time balances.
-- **Still open:** Remaining unverified reporting conventions and reconciliation of the exported attendance and shift information against the hospital's actual timesheet. Do not claim full reconciliation or add the confidential source timesheet to the repository.
+- **Still open:** Remaining unverified reporting conventions and reconciliation of the exported attendance and shift information against the hospital's actual timesheet. Whether estimated or incomplete attendance, or reported differences, block report submission or approval is also unresolved; do not infer a blocking rule. Do not claim full reconciliation or add the confidential source timesheet to the repository. The role handoff and return/resubmission lifecycle is approved in D-077.
 
 ## Q-015 · Who must consent to a three-person chain and who receives warnings if an approved exchange later becomes invalid?
 - **Status:** answered 2026-12-19
