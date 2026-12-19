@@ -65,6 +65,8 @@
 - D-063 · Hard planning restrictions and partial roster generation
 - D-064 · Isolate and verify automated test databases
 - D-065 · Use qualified substitutes for unexpected post-publication Head Nurse and Registrar vacancies
+- D-073 · Range-based absences and bulk replacement searches
+- D-074 · Responses to approved exchanges that later become invalid
 
 ## D-001 · Standalone frontend and REST backend
 - **Status:** approved
@@ -285,8 +287,8 @@
 ## D-023 · Shared marketplace for swaps and illness transfers
 - **Status:** approved
 - **Date:** 2026-12-07
-- **Confirmed:** 2026-12-15
-- **Rule:** Employees may submit a named-colleague swap or publish an open swap offer. An open transfer without a reciprocal shift is permitted only for illness. Eligible colleagues may view open offers and submit proposals in real time. Automatically validate every proposal against current scheduling rules and require one approval from the Head Nurse. Use one marketplace for swaps and transfers. Preserve approval deadlines, assignment history, concurrency protection and chain-swap functionality; unresolved deadline and chain details remain under Q-012 and Q-015.
+- **Confirmed:** 2026-12-19
+- **Rule:** Employees may submit a named-colleague swap or publish an open swap offer. An open transfer without a reciprocal shift is permitted only for illness. Eligible colleagues may view open offers and submit proposals in real time. Automatically validate every proposal against current scheduling rules and require one approval from the Head Nurse. Use one marketplace for swaps and transfers. Preserve approval deadlines, assignment history, concurrency protection and chain-swap functionality. Deadline behavior follows D-025 and D-041; chain consent and later invalidation behavior follow D-025 and D-074.
 - **Why:** The shared marketplace supports P47's open-offer requirements while retaining the hospital's named-swap practice and illness-only transfer exception.
 - **Evidence:** Project owner's answer to Q-010 on 2026-12-07 and role-mapping clarification on 2026-12-08.
 - **Source:** user · confidence high
@@ -588,3 +590,21 @@
 - **Why:** The project owner resolved the post-publication substitute-eligibility case under Q-008.
 - **Evidence:** Project owner's answer to Q-008 and explicit approval of the D-065 proposal on 2026-12-15.
 - **Source:** project-owner-approved prototype decision; not a hospital-confirmed policy · confidence high
+
+## D-073 · Range-based absences and bulk replacement searches
+- **Status:** approved
+- **Date:** 2026-12-19
+- **Confirmed:** 2026-12-19
+- **Rule:** The Head Nurse may record an employee absence for a date range, including one day. Before confirmation, P47 identifies and displays all affected published shift assignments; one save records those assignments together and groups them under the same absence. Employees cannot record their own absences. Recording an absence never starts replacement searches automatically. The Head Nurse may select multiple affected shifts, review and reorder an independent eligible candidate list for each shift before launching all selected searches in one action. Each list starts in ascending order of scheduled monthly hours under the existing candidate-order rule. Each shift retains an independent emergency replacement chain; the Head Nurse monitors the chains together under the absence and approves each accepted replacement individually. Concurrent chains recheck current eligibility and scheduling constraints. Preserve the 10-minute offer window, shift-start cutoff and existing declined, expired, invalid and unfilled behavior (D-025, D-041, D-065).
+- **Why:** The Head Nurse needs to record the full absence before deciding which affected shifts require replacement searches, while each shift remains independently eligible and approvable.
+- **Evidence:** Project owner's explicit approval of the DS-010 absence-recording and bulk-replacement decisions on 2026-12-19.
+- **Source:** user · confidence high
+
+## D-074 · Responses to approved exchanges that later become invalid
+- **Status:** approved
+- **Date:** 2026-12-19
+- **Confirmed:** 2026-12-19
+- **Rule:** If an approved exchange later becomes invalid, notify every original exchange participant and the Head Nurse. Preserve the approved exchange and its assignment history; never automatically reverse it or silently override scheduling constraints. If subsequent illness affects an approved assignment, treat it as a new absence and use the standard emergency replacement workflow. Unaffected original participants keep their assignments and do not need to consent again. The replacement candidate must accept, and the Head Nurse must approve the replacement individually. If no replacement is found, preserve the existing unfilled-chain behavior and notify the Head Nurse. A fresh chain exchange may be explored separately, subject to normal scheduling validation, fresh consent from every participant and Head Nurse approval; never start it automatically. If a later invalidation is caused by another scheduling conflict, notify the same recipients and flag the issue for authorized review without inventing an automatic resolution procedure.
+- **Why:** An already approved exchange must retain its history and assignments while a later illness or conflict is handled explicitly without bypassing consent or scheduling validation.
+- **Evidence:** Project owner's Q-015 resolution and explicit DS-010 approval on 2026-12-19.
+- **Source:** user · confidence high

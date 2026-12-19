@@ -23,7 +23,7 @@
 - Q-012 · What deadline and expiry behavior apply to Head Nurse shift-change approvals? · _answered_
 - Q-013 · Which QR or code procedure verifies clock-in and clock-out?
 - Q-014 · What contract hours, overtime treatment and manual payroll benchmark will the Head Doctor validate?
-- Q-015 · Who must consent to a three-person chain and who receives warnings if an approved exchange later becomes invalid?
+- Q-015 · Who must consent to a three-person chain and who receives warnings if an approved exchange later becomes invalid? · _answered_
 - Q-016 · Who receives roster-publication notices, and what should each notice contain?
 - Q-017 · What real evidence and permission cover interviews, live trials and public release of exact shift patterns?
 - Q-018 · How should one Infirmier/Îngrijitor staffing count map to the existing role-specific API requirements? · _answered_
@@ -165,11 +165,12 @@
 - **Still open:** Payroll treatment of 12-hour shifts, discrepancy treatment, compensatory-time and overtime rules, and a sufficient manual payroll benchmark for the real-month reconciliation. D-069 does not settle payroll accounting.
 
 ## Q-015 · Who must consent to a three-person chain and who receives warnings if an approved exchange later becomes invalid?
-- **Status:** open
-- **Blocks:** The short-chain search and later detection are mandatory. The hospital workflow remains open.
+- **Status:** answered 2026-12-19
+- **Blocks:** —
 - **Who answers:** Project owner with hospital staff
 - **Interview evidence:** The Head Doctor requires agreement from everyone involved before approval. If someone withdraws, or becomes ill after approval, the manager says to find a replacement (`INTERVIEW.md:160-170`; participant consent is recorded in D-011). The manager also welcomes automatic chain proposals (`INTERVIEW.md:172-174`).
-- **Still open:** Who receives warnings when an approved exchange later becomes invalid, and whether a replacement after approval requires renewed consent and Head Nurse approval.
+- **Answer (project-owner decision):** Every participant in a proposed chain must consent before Head Nurse approval. If an approved exchange later becomes invalid, notify all original participants and the Head Nurse and preserve the approved exchange and its assignment history. Subsequent illness affecting an approved assignment is a new absence handled through the standard emergency replacement workflow. Unaffected original participants retain their assignments and do not need to consent again; the replacement must accept and the Head Nurse must approve. If no replacement is found, preserve the existing unfilled-chain behavior and notify the Head Nurse. A fresh chain may be explored separately with normal validation, fresh consent from all participants and Head Nurse approval; do not initiate it automatically or reverse the original exchange. For another scheduling conflict, notify the same recipients and flag the issue for authorized review; do not invent an automatic resolution. Never silently override scheduling constraints. See D-025 and D-074.
+- **Evidence:** Project owner's explicit Q-015 resolution on 2026-12-19.
 
 ## Q-016 · Who receives roster-publication notices, and what should each notice contain?
 - **Status:** open
