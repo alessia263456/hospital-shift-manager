@@ -136,6 +136,44 @@ class ShiftOccurrenceTest extends TestCase
         $this->assertContains('2027-02-28', array_column($snapshot['calendar'], 'local_date'));
     }
 
+    public function test_occurrence_and_solver_snapshot_apply_head_nurse_eligibility_to_exact_five_patterns(): void
+    {
+        $headNurse = $this->user('head_nurse');
+        $patterns = [
+            'S1' => ['2026-12-14', 'weekday_morning', ['asistent-medical']],
+            'S2' => ['2026-12-14', 'weekday_afternoon', ['asistent-medical', 'asistenta-sefa']],
+            'S3' => ['2026-12-14', 'weekday_night', ['asistent-medical', 'asistenta-sefa']],
+            'D12' => ['2026-12-12', 'weekend_morning', ['asistent-medical', 'asistenta-sefa']],
+            'N12' => ['2026-12-12', 'weekend_night', ['asistent-medical', 'asistenta-sefa']],
+        ];
+        foreach ($patterns as [$date, $code]) {
+            $this->actingAs($headNurse)->postJson('/api/shifts', ['date' => $date, 'shift_code' => $code])->assertCreated();
+        }
+
+        $headNurseEmployee = $this->employeeWithRole('asistenta-sefa');
+        $registrarEmployee = $this->employeeWithRole('registrator');
+        $occurrences = collect($this->actingAs($headNurse)->getJson('/api/shifts?month=2026-12')->assertOk()->json('data'))->keyBy('shift_code');
+        $snapshot = app(RosterSnapshotBuilder::class)->build('2026-12', createMissingOccurrences: false);
+        $snapshotOccurrences = collect($snapshot['occurrences'])->keyBy('shift_code');
+
+        foreach ($patterns as $label => [$date, $code, $expected]) {
+            $assistantRequirement = collect($occurrences->get($code)['staffing_requirements'])->firstWhere('role_code', 'asistent-medical');
+            $this->assertSame($expected, $assistantRequirement['eligible_role_codes'], $label.' occurrence API');
+            $snapshotRequirement = collect($snapshotOccurrences->get($code)['staffing_requirements'])->firstWhere('role_code', 'asistent-medical');
+            $this->assertSame($expected, $snapshotRequirement['eligible_role_codes'], $label.' solver snapshot');
+        }
+
+        $weekdayMorning = $snapshotOccurrences->get('weekday_morning');
+        $headNurseRequirement = collect($weekdayMorning['staffing_requirements'])->firstWhere('role_code', 'asistenta-sefa');
+        $registrarRequirement = collect($weekdayMorning['staffing_requirements'])->firstWhere('role_code', 'registrator');
+        $this->assertSame((int) $headNurseEmployee->id, $headNurseRequirement['designated_employee_id']);
+        $this->assertSame('asistent-medical', $headNurseRequirement['substitute_role_code']);
+        $this->assertSame('head_nurse_substitute', $headNurseRequirement['substitute_qualification_code']);
+        $this->assertSame((int) $registrarEmployee->id, $registrarRequirement['designated_employee_id']);
+        $this->assertSame('asistent-medical', $registrarRequirement['substitute_role_code']);
+        $this->assertSame('registrar_substitute', $registrarRequirement['substitute_qualification_code']);
+    }
+
     public function test_snapshot_builder_normalizes_a_preserved_brancardier_concediu_fallback(): void
     {
         $this->actingAs($this->user('head_nurse'))->postJson('/api/shifts', [
@@ -164,6 +202,14 @@ class ShiftOccurrenceTest extends TestCase
         $this->assertSame((int) $employee->id, $source['assigned_employee_id']);
         $this->assertSame([], $snapshot['preserved_assignments']);
         $this->assertSame([], app(WholeRosterValidator::class)->validate($snapshot)->hardViolations);
+    }
+
+    private function employeeWithRole(string $roleCode): Employee
+    {
+        return Employee::query()->create([
+            'user_id' => $this->user('employee')->id,
+            'professional_role_id' => DB::table('professional_roles')->where('code', $roleCode)->value('id'),
+        ]);
     }
 
     public function test_snapshot_builder_marks_shared_care_places_eligible_for_both_roles(): void

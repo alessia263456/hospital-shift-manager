@@ -64,6 +64,15 @@ class RosterInputE2eSeeder extends Seeder
             $mapping[$label] = ['employee_id' => (int) $sourceEmployee->id, 'professional_role_code' => $role];
         }
 
+        foreach (['Asistent 3' => 'head_nurse_substitute', 'Asistent 6' => 'registrar_substitute'] as $label => $qualificationCode) {
+            DB::table('employee_qualifications')->insert([
+                'employee_id' => $mapping[$label]['employee_id'],
+                'qualification_id' => DB::table('qualifications')->where('code', $qualificationCode)->value('id'),
+                'assigned_by_user_id' => $headNurse->id,
+                'assigned_at' => now(),
+            ]);
+        }
+
         app(December2026RosterSeeder::class)->seed($mapping);
     }
 }

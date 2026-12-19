@@ -39,6 +39,20 @@ final class RosterSnapshotBuilder
             ->with(['definition', 'version.requirements.professionalRole', 'version.requirements.qualifications', 'places.requirement.professionalRole', 'places.requirement.qualifications'])
             ->whereBetween('roster_date', [$start->toDateString(), $end->toDateString()])
             ->orderBy('roster_date')->orderBy('id')->get();
+        $shiftAssignmentsByEmployeeDate = [];
+        foreach ($occurrences as $scheduledOccurrence) {
+            foreach ($scheduledOccurrence->places as $scheduledPlace) {
+                $assignment = $locksByPlace->get((string) $scheduledPlace->id);
+                if ($assignment === null || ($assignment['employee_id'] ?? null) === null) {
+                    continue;
+                }
+                $shiftAssignmentsByEmployeeDate[(string) $assignment['employee_id']][$scheduledOccurrence->roster_date->toDateString()][] = [
+                    'occurrence_id' => (string) $scheduledOccurrence->id,
+                    'shift_code' => $scheduledOccurrence->definition->code,
+                ];
+            }
+        }
+        $normalizedPlaceByPersistedPlace = [];
 
         $calendarMonths = [$month => true];
         foreach ($occurrences as $occurrence) {
@@ -72,10 +86,16 @@ final class RosterSnapshotBuilder
                 'date' => $input->roster_date->toDateString(), 'mark' => $input->mark,
             ])->values()->all(),
         ])->all();
+        $employeesByProfessionalRole = $employees->map(fn (Employee $employee): array => [
+            'employee_id' => (int) $employee->id,
+            'professional_role_code' => $employee->professionalRole->code,
+        ])->all();
 
         $occurrenceRows = [];
         foreach ($occurrences as $occurrence) {
             $version = $occurrence->version;
+            $shiftCode = $occurrence->definition->code;
+            $shiftName = $occurrence->definition->name;
             $rosterDate = $occurrence->roster_date->toDateString();
             $startLocal = Carbon::createFromFormat('!Y-m-d H:i:s', $rosterDate.' '.substr((string) $version->starts_local, 0, 8), 'Europe/Bucharest');
             $endDate = $version->ends_next_day ? $startLocal->copy()->addDay()->toDateString() : $rosterDate;
@@ -86,36 +106,139 @@ final class RosterSnapshotBuilder
             $careRequirementId = $careRequirement?->id;
             foreach ($version->requirements->sortBy('id') as $requirement) {
                 $roleCode = $requirement->professionalRole->code;
+                $substituteQualificationCode = StaffingRole::substituteQualification($roleCode);
                 $row = [
                     'requirement_id' => (int) $requirement->id,
+                    'role_code' => $roleCode,
+                    'role_name' => StaffingRole::label($roleCode, $requirement->professionalRole->name),
                     'required_count' => (int) $requirement->required_count,
-                    'eligible_role_codes' => StaffingRole::eligibleCodes($roleCode),
+                    'eligible_role_codes' => StaffingRole::eligibleCodes($roleCode, $shiftCode),
                     'required_qualification_codes' => $requirement->qualifications->pluck('code')->sort()->values()->all(),
-                    'designated_employee_id' => $requirement->designated_employee_id === null ? null : (int) $requirement->designated_employee_id,
-                    'substitute_qualification_code' => $this->substituteQualification($roleCode),
+                    'designated_role_code' => $substituteQualificationCode === null ? null : $roleCode,
+                    'designated_employee_id' => $requirement->designated_employee_id === null
+                        ? ($substituteQualificationCode === null ? null : StaffingRole::designatedEmployeeId($roleCode, $employeesByProfessionalRole))
+                        : (int) $requirement->designated_employee_id,
+                    'substitute_role_code' => StaffingRole::substituteRoleCode($roleCode),
+                    'substitute_qualification_code' => $substituteQualificationCode,
                 ];
                 $requirements[] = $row;
             }
 
             $places = [];
-            foreach ($occurrence->places->sortBy('id') as $place) {
-                $requirement = $place->requirement;
-                $requirementId = (string) $requirement->id;
-                $row = [
-                    'place_id' => (int) $place->id,
-                    'requirement_id' => (int) $requirement->id,
-                    'eligible_role_codes' => StaffingRole::eligibleCodes($requirement->professionalRole->code),
-                    'required_qualification_codes' => $requirement->qualifications->pluck('code')->sort()->values()->all(),
-                    'designated_employee_id' => $requirement->designated_employee_id === null ? null : (int) $requirement->designated_employee_id,
-                    'substitute_qualification_code' => $this->substituteQualification($requirement->professionalRole->code),
-                    'assigned_employee_id' => $locksByPlace->has((string) $place->id) ? (int) $locksByPlace->get((string) $place->id)['employee_id'] : null,
-                    'replaced_by_place_id' => null,
-                    'fallback_kind' => null,
-                    'fallback_source_requirement_id' => null,
-                    'fallback_source_place_id' => null,
-                ];
-                $places[] = $row;
+            $placesByRequirement = $occurrence->places
+                ->sortBy(fn ($place): string => sprintf('%010d:%010d', (int) $place->place_number, (int) $place->id))
+                ->groupBy(fn ($place): string => (string) $place->shift_staffing_requirement_id);
+            foreach ($version->requirements->sortBy('id') as $requirement) {
+                $requirementPlaces = $placesByRequirement->get((string) $requirement->id, collect());
+                $assignedPlaces = $requirementPlaces->filter(fn ($place): bool => $locksByPlace->has((string) $place->id)
+                    && ($locksByPlace->get((string) $place->id)['employee_id'] ?? null) !== null);
+                $unassignedPlaces = $requirementPlaces->reject(fn ($place): bool => $assignedPlaces->contains('id', $place->id));
+                $activePlaces = $assignedPlaces->concat($unassignedPlaces->take(max(0, (int) $requirement->required_count - $assignedPlaces->count())))
+                    ->sortBy(fn ($place): string => sprintf('%010d:%010d', (int) $place->place_number, (int) $place->id));
+
+                foreach ($activePlaces as $place) {
+                    $requirement = $place->requirement;
+                    $roleCode = $requirement->professionalRole->code;
+                    $substituteQualificationCode = StaffingRole::substituteQualification($roleCode);
+                    $row = [
+                        'place_id' => (int) $place->id,
+                        'requirement_id' => (int) $requirement->id,
+                        'role_code' => $roleCode,
+                        'role_name' => StaffingRole::label($roleCode, $requirement->professionalRole->name),
+                        'required_count' => (int) $requirement->required_count,
+                        'eligible_role_codes' => StaffingRole::eligibleCodes($roleCode, $shiftCode),
+                        'required_qualification_codes' => $requirement->qualifications->pluck('code')->sort()->values()->all(),
+                        'designated_role_code' => $substituteQualificationCode === null ? null : $roleCode,
+                        'designated_employee_id' => $requirement->designated_employee_id === null
+                            ? ($substituteQualificationCode === null ? null : StaffingRole::designatedEmployeeId($roleCode, $employeesByProfessionalRole))
+                            : (int) $requirement->designated_employee_id,
+                        'substitute_role_code' => StaffingRole::substituteRoleCode($roleCode),
+                        'substitute_qualification_code' => $substituteQualificationCode,
+                        'assigned_employee_id' => $locksByPlace->has((string) $place->id) ? (int) $locksByPlace->get((string) $place->id)['employee_id'] : null,
+                        'replaced_by_place_id' => null,
+                        'fallback_kind' => null,
+                        'fallback_source_requirement_id' => null,
+                        'fallback_source_place_id' => null,
+                    ];
+                    $places[] = $row;
+                }
             }
+
+            // Older imported rosters stored a qualified substitute against a
+            // regular assistant place. Interpret that existing assignment as
+            // the designated place when its role holder is unavailable, while
+            // leaving the saved employee/date/shift assignment untouched.
+            foreach ($places as $designatedIndex => $designatedPlace) {
+                $substituteRoleCode = $designatedPlace['substitute_role_code'] ?? null;
+                $substituteQualificationCode = $designatedPlace['substitute_qualification_code'] ?? null;
+                $designatedEmployeeId = $designatedPlace['designated_employee_id'] ?? null;
+                if ($substituteRoleCode === null || $substituteQualificationCode === null || $designatedEmployeeId === null
+                    || $designatedPlace['assigned_employee_id'] !== null) {
+                    continue;
+                }
+
+                $designatedEmployee = $employeesById->get((string) $designatedEmployeeId);
+                $isUnavailable = $designatedEmployee !== null && $marks->get($designatedEmployee->id, collect())
+                    ->contains(fn (RosterInput $input): bool => $input->roster_date->toDateString() === $rosterDate && in_array($input->mark, ['C', 'L', 'E'], true));
+                if (! $isUnavailable) {
+                    foreach ($shiftAssignmentsByEmployeeDate[(string) $designatedEmployeeId][$rosterDate] ?? [] as $scheduledShift) {
+                        if ($scheduledShift['occurrence_id'] !== (string) $occurrence->id && $scheduledShift['shift_code'] !== $shiftCode) {
+                            $isUnavailable = true;
+                            break;
+                        }
+                    }
+                }
+                if (! $isUnavailable) {
+                    continue;
+                }
+
+                $candidateIndexes = [];
+                foreach ($places as $sourceIndex => $sourcePlace) {
+                    if ($sourceIndex === $designatedIndex || $sourcePlace['assigned_employee_id'] === null
+                        || $sourcePlace['role_code'] !== 'asistent-medical') {
+                        continue;
+                    }
+                    $candidate = $employeesById->get((string) $sourcePlace['assigned_employee_id']);
+                    if ($candidate !== null && $candidate->professionalRole->code === $substituteRoleCode
+                        && $candidate->qualifications->contains('code', $substituteQualificationCode)
+                        && in_array($substituteRoleCode, $sourcePlace['eligible_role_codes'], true)) {
+                        $candidateIndexes[] = $sourceIndex;
+                    }
+                }
+
+                if (count($candidateIndexes) !== 1) {
+                    continue;
+                }
+
+                $sourceIndex = $candidateIndexes[0];
+                $places[$designatedIndex]['assigned_employee_id'] = $places[$sourceIndex]['assigned_employee_id'];
+                $places[$sourceIndex]['assigned_employee_id'] = null;
+            }
+
+            // Existing rosters can store a Head Nurse on a zero-count dedicated
+            // place for S2, S3, D12 or N12. Preserve the stored assignment but
+            // recognize it against the regular assistant place in this snapshot.
+            foreach ($places as $headNurseIndex => $headNursePlace) {
+                if ($headNursePlace['role_code'] !== 'asistenta-sefa' || $headNursePlace['assigned_employee_id'] === null
+                    || (int) $headNursePlace['required_count'] !== 0 || $shiftCode === 'weekday_morning') {
+                    continue;
+                }
+                $headNurse = $employeesById->get((string) $headNursePlace['assigned_employee_id']);
+                if ($headNurse?->professionalRole->code !== 'asistenta-sefa') {
+                    continue;
+                }
+                foreach ($places as $assistantIndex => $assistantPlace) {
+                    if ($assistantPlace['role_code'] !== 'asistent-medical' || $assistantPlace['assigned_employee_id'] !== null
+                        || ! in_array('asistenta-sefa', $assistantPlace['eligible_role_codes'], true)) {
+                        continue;
+                    }
+                    $places[$assistantIndex]['assigned_employee_id'] = $headNursePlace['assigned_employee_id'];
+                    $normalizedPlaceByPersistedPlace[(string) $headNursePlace['place_id']] = (string) $assistantPlace['place_id'];
+                    unset($places[$headNurseIndex]);
+                    break;
+                }
+            }
+            $places = array_values($places);
 
             foreach ($places as &$place) {
                 if (! in_array('brancardier', $place['eligible_role_codes'], true) || $place['assigned_employee_id'] === null) {
@@ -159,7 +282,11 @@ final class RosterSnapshotBuilder
 
             $occurrenceRows[] = [
                 'occurrence_id' => (int) $occurrence->id,
+                'shift_code' => $shiftCode,
+                'shift_name' => $shiftName,
                 'roster_date' => $rosterDate,
+                'starts_local_time' => substr((string) $version->starts_local, 0, 8),
+                'ends_local_time' => substr((string) $version->ends_local, 0, 8),
                 'starts_at' => $startLocal->toIso8601String(),
                 'ends_at' => $endLocal->toIso8601String(),
                 'scheduled_start_local' => $startLocal->format('Y-m-d\TH:i:s'),
@@ -187,7 +314,7 @@ final class RosterSnapshotBuilder
         $employeeIds = $employees->pluck('id')->map(fn ($id): string => (string) $id)->all();
         $solverLocks = [];
         foreach ($preservedAssignments as $assignment) {
-            $placeId = (string) $assignment['place_id'];
+            $placeId = $normalizedPlaceByPersistedPlace[(string) $assignment['place_id']] ?? (string) $assignment['place_id'];
             if (! array_key_exists($placeId, $knownPlaces) || ! in_array((string) $assignment['employee_id'], $employeeIds, true)) {
                 throw new InvalidArgumentException('A preserved roster assignment references an unknown place or employee.');
             }
@@ -207,12 +334,4 @@ final class RosterSnapshotBuilder
         ];
     }
 
-    private function substituteQualification(string $roleCode): ?string
-    {
-        return match ($roleCode) {
-            'asistenta-sefa' => 'head_nurse_substitute',
-            'registrator' => 'registrar_substitute',
-            default => null,
-        };
-    }
 }

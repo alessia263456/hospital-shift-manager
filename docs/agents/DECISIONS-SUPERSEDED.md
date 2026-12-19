@@ -22,6 +22,7 @@
 - D-018 · Monthly date-specific availability · _superseded-by D-062_
 - D-019 · Unavailable dates block assignments · _superseded-by D-063_
 - D-049 · Mutually exclusive planned leave categories · _superseded-by D-061_
+- D-065 · Use qualified substitutes for unexpected post-publication Head Nurse and Registrar vacancies · _superseded-by D-073_
 
 ---
 
@@ -141,3 +142,11 @@
 - **Why:** The project owner clarified the relationship between the three planned leave categories while approving the relational schema.
 - **Evidence:** Project-owner clarification recorded under Q-008 on 2026-12-09 and explicit approval of the schema and D-049 proposal on 2026-12-09.
 - **Source:** user · confidence high
+
+## D-065 · Use qualified substitutes for unexpected post-publication Head Nurse and Registrar vacancies
+- **Status:** superseded-by D-073
+- **Date:** 2026-12-15
+- **Rule:** When the designated Head Nurse or Registrar has an unexpected absence from an assignment on the published roster, the Head Nurse may start the existing emergency replacement chain. An employee with the matching fixed substitute qualification (`head_nurse_substitute` or `registrar_substitute`) may fill that place through the chain. Preserve D-025's offer order, eligibility validation, assignment history and final Head Nurse approval. Revalidate all approved scheduling constraints before approval. This rule applies only to unexpected post-publication absences; it does not change the pre-generation substitution trigger, which still requires recorded unavailability, and being unassigned is not an activation condition.
+- **Why:** The project owner resolved the post-publication substitute-eligibility case under Q-008.
+- **Evidence:** Project owner's answer to Q-008 and explicit approval of the D-065 proposal on 2026-12-15.
+- **Source:** project-owner-approved prototype decision; not a hospital-confirmed policy · confidence high

@@ -114,6 +114,73 @@ class SolverTests(unittest.TestCase):
         result = solve(request([shift], [designated, substitute]))
         self.assertEqual([{"place_id": "p1", "employee_id": 7}], result["assignments"])
 
+    def test_head_nurse_regular_assistant_eligibility_matches_all_five_shift_patterns(self):
+        patterns = {
+            "S1": ("weekday_morning", ["asistent-medical"]),
+            "S2": ("weekday_afternoon", ["asistent-medical", "asistenta-sefa"]),
+            "S3": ("weekday_night", ["asistent-medical", "asistenta-sefa"]),
+            "D12": ("weekend_morning", ["asistent-medical", "asistenta-sefa"]),
+            "N12": ("weekend_night", ["asistent-medical", "asistenta-sefa"]),
+        }
+        for label, (code, eligible_roles) in patterns.items():
+            with self.subTest(pattern=label):
+                shift = occurrence("a", "2027-01-04", f"{label}-place")
+                shift["shift_code"] = code
+                shift["staffing_requirements"][0]["eligible_role_codes"] = eligible_roles
+                shift["staffing_places"][0]["eligible_role_codes"] = eligible_roles
+                head_nurse = {"employee_id": 70, "professional_role_code": "asistenta-sefa", "qualification_codes": [], "planning_marks": []}
+                result = solve(request([shift], [head_nurse]))
+                if label == "S1":
+                    self.assertEqual([], result["assignments"])
+                    self.assertEqual([f"{label}-place"], [item["place_id"] for item in result["unfilled_places"]])
+                else:
+                    self.assertEqual([{"place_id": f"{label}-place", "employee_id": 70}], result["assignments"])
+                    self.assertEqual([], result["unfilled_places"])
+
+    def test_substitute_role_requires_designated_role_unavailability_and_matching_qualification(self):
+        for designated_role, qualification in (("asistenta-sefa", "head_nurse_substitute"), ("registrator", "registrar_substitute")):
+            for mark in (None, "C"):
+                with self.subTest(role=designated_role, mark=mark):
+                    shift = occurrence("a", "2027-01-04", "p1")
+                    roles = [designated_role, "asistent-medical"]
+                    for target in (shift["staffing_requirements"][0], shift["staffing_places"][0]):
+                        target["eligible_role_codes"] = roles
+                        target["designated_employee_id"] = 8
+                        target["substitute_role_code"] = "asistent-medical"
+                        target["substitute_qualification_code"] = qualification
+                    designated = {"employee_id": 8, "professional_role_code": designated_role, "qualification_codes": [], "planning_marks": ([{"date": "2027-01-04", "mark": mark}] if mark else [])}
+                    substitute = {"employee_id": 7, "professional_role_code": "asistent-medical", "qualification_codes": [qualification], "planning_marks": []}
+                    result = solve(request([shift], [designated, substitute]))
+                    if mark is None:
+                        self.assertEqual([{"place_id": "p1", "employee_id": 8}], result["assignments"])
+                    else:
+                        self.assertEqual([{"place_id": "p1", "employee_id": 7}], result["assignments"])
+
+            shift = occurrence("a", "2027-01-04", "p1")
+            for target in (shift["staffing_requirements"][0], shift["staffing_places"][0]):
+                target.update({"eligible_role_codes": [designated_role, "asistent-medical"], "designated_employee_id": 8, "substitute_role_code": "asistent-medical", "substitute_qualification_code": qualification})
+            designated = {"employee_id": 8, "professional_role_code": designated_role, "qualification_codes": [], "planning_marks": [{"date": "2027-01-04", "mark": "L"}]}
+            unqualified = {"employee_id": 7, "professional_role_code": "asistent-medical", "qualification_codes": [], "planning_marks": []}
+            result = solve(request([shift], [designated, unqualified]))
+            self.assertEqual([], result["assignments"], designated_role)
+
+    def test_substitute_role_activates_when_designated_employee_is_scheduled_on_another_same_date_shift(self):
+        for designated_role, qualification in (("asistenta-sefa", "head_nurse_substitute"), ("registrator", "registrar_substitute")):
+            target = occurrence("target", "2027-01-04", "target-place", start="07:00:00", end="15:00:00")
+            other = occurrence("other", "2027-01-04", "other-place", start="15:00:00", end="23:00:00", period="afternoon")
+            for requirement, place in ((target["staffing_requirements"][0], target["staffing_places"][0]),):
+                requirement.update({"eligible_role_codes": [designated_role, "asistent-medical"], "designated_employee_id": 8, "substitute_role_code": "asistent-medical", "substitute_qualification_code": qualification})
+                place.update({"eligible_role_codes": [designated_role, "asistent-medical"], "designated_employee_id": 8, "substitute_role_code": "asistent-medical", "substitute_qualification_code": qualification})
+            for requirement, place in ((other["staffing_requirements"][0], other["staffing_places"][0]),):
+                requirement["eligible_role_codes"] = [designated_role]
+                place["eligible_role_codes"] = [designated_role]
+            designated = {"employee_id": 8, "professional_role_code": designated_role, "qualification_codes": [], "planning_marks": []}
+            substitute = {"employee_id": 7, "professional_role_code": "asistent-medical", "qualification_codes": [qualification], "planning_marks": []}
+
+            result = solve(request([target, other], [designated, substitute]))
+
+            self.assertEqual({("target-place", 7), ("other-place", 8)}, {(item["place_id"], item["employee_id"]) for item in result["assignments"]}, designated_role)
+
     def test_eight_hour_shifts_need_twenty_four_hours_between_starts(self):
         first = occurrence("a", "2027-01-04", "p1", start="07:00:00", end="15:00:00")
         second = occurrence("b", "2027-01-05", "p2", start="06:59:00", end="14:59:00")

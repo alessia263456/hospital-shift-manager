@@ -61,7 +61,7 @@ class ShiftDefinitionController extends Controller
                     'id' => $requirement->id,
                     'role_code' => in_array($requirement->professionalRole->code, StaffingRole::CARE_ROLES, true) ? StaffingRole::CARE_ROLE : $requirement->professionalRole->code,
                     'role_name' => StaffingRole::label($requirement->professionalRole->code, $requirement->professionalRole->name),
-                    'eligible_role_codes' => StaffingRole::eligibleCodes($requirement->professionalRole->code),
+                    'eligible_role_codes' => StaffingRole::eligibleCodes($requirement->professionalRole->code, $code),
                     'required_count' => in_array($requirement->professionalRole->code, StaffingRole::CARE_ROLES, true) ? (int) $careCount : (int) $requirement->required_count,
                     'qualifications' => $requirement->qualifications->map(fn ($qualification): array => ['id' => $qualification->id, 'code' => $qualification->code, 'name' => $qualification->name])->values()->all(),
                     'places' => (in_array($requirement->professionalRole->code, StaffingRole::CARE_ROLES, true) ? (int) $careCount : (int) $requirement->required_count) === 0

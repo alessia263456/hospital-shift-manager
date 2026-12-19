@@ -16,7 +16,7 @@ async function openRoster(page: import('@playwright/test').Page, calendarAvailab
   await page.route('**/api/employees', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: employeeData }) }))
   await page.route('**/api/rosters?*', (route) => {
     const month = new URL(route.request().url()).searchParams.get('month') ?? '2026-12'
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: { month, status: 'empty', stale: false, version: 0, assignments: [], vacancies: [], vacancies_fingerprint: null, findings: { hard_violations: [], shortages: [], preferences: [], context_findings: [] }, provenance: null, source_provenance: null, context_complete: false } }) })
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: { month, status: 'empty', stale: false, version: 0, assignments: [], vacancies: [], monthly_scheduled_hours: Object.fromEntries(employeeData.map((employee) => [String(employee.id), 0])), vacancies_fingerprint: null, findings: { hard_violations: [], shortages: [], preferences: [], context_findings: [] }, provenance: null, source_provenance: null, context_complete: false } }) })
   })
   await page.route('**/api/roster-inputs?*', inputHandler ?? ((route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) })))
   await page.route('**/api/shifts?*', shiftHandler ?? (async (route) => {
@@ -39,7 +39,7 @@ test('planning marks replace, erase, undo and save the complete month', async ({
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: stored }) })
   }
   await openRoster(page, true, false, [], undefined, inputHandler)
-  const firstCell = page.locator('[data-roster-employee="1"] td').first()
+  const firstCell = page.locator('[data-roster-employee="1"] td[data-roster-date]').first()
   await expect(firstCell.getByRole('button', { name: /PN/ })).toBeVisible()
   await page.getByRole('button', { name: 'PA · Preferință după-amiază' }).click()
   await firstCell.getByRole('button', { name: /PN/ }).click()
@@ -135,11 +135,11 @@ test('planning tools use accessible shared mark badges and a full-width save act
   await expect(cTool).toHaveAttribute('aria-pressed', 'true')
   const toolBadgeAfterFocus = await toolBadge.boundingBox()
   expect(toolBadgeAfterFocus).toEqual(toolBadgeBeforeFocus)
-  const cell = page.locator('[data-roster-employee="1"] td').first().getByRole('button')
+  const cell = page.locator('[data-roster-employee="1"] td[data-roster-date]').first().getByRole('button')
   await cell.click()
   const calendarBadge = cell.locator('.roster-mark-badge')
   await expect(calendarBadge).toHaveClass(/roster-mark-badge--red/)
-  const [cellBox, calendarBadgeBox] = await Promise.all([page.locator('[data-roster-employee="1"] td').first().boundingBox(), calendarBadge.boundingBox()])
+  const [cellBox, calendarBadgeBox] = await Promise.all([page.locator('[data-roster-employee="1"] td[data-roster-date]').first().boundingBox(), calendarBadge.boundingBox()])
   expect(cellBox).not.toBeNull()
   expect(calendarBadgeBox).not.toBeNull()
   expect(Math.abs(calendarBadgeBox!.x + calendarBadgeBox!.width / 2 - (cellBox!.x + cellBox!.width / 2))).toBeLessThanOrEqual(1)
@@ -163,7 +163,7 @@ test('active tool indicator and cursor preview follow selection without editing 
   const active = panel.locator('.roster-active-tool')
   await expect(active).toContainText('Preferință dimineață')
   const cursor = page.locator('.roster-tool-cursor')
-  const cell = page.locator('[data-roster-employee="1"] td').first().getByRole('button')
+  const cell = page.locator('[data-roster-employee="1"] td[data-roster-date]').first().getByRole('button')
   const cellBox = await cell.boundingBox()
   expect(cellBox).not.toBeNull()
   await page.mouse.move(cellBox!.x + cellBox!.width / 2, cellBox!.y + cellBox!.height / 2)
@@ -208,7 +208,7 @@ test('all planning badges are centered on their full calendar cells in both them
     ['C', 'Concediu'], ['L', 'Liber'], ['E', 'Eveniment'],
     ['PD', 'Preferință dimineață'], ['PA', 'Preferință după-amiază'], ['PN', 'Preferință noapte'],
   ] as const
-  const cell = page.locator('[data-roster-employee="1"] td').first().getByRole('button')
+  const cell = page.locator('[data-roster-employee="1"] td[data-roster-date]').first().getByRole('button')
   for (const theme of ['light', 'dark'] as const) {
     await page.evaluate((value) => { document.documentElement.dataset.theme = value }, theme)
     for (const [mark, label] of marks) {
@@ -282,7 +282,7 @@ test('calendar groups professional roles in Romanian name order with full-width 
   await expect(page.locator('.roster-grid tbody tr').last()).not.toHaveClass(/roster-role-separator/)
 
   for (const [employeeId, mark] of [[12, 'C'], [21, 'PA'], [31, 'L'], [40, 'PN']] as const) {
-    await expect(page.locator(`[data-roster-employee="${employeeId}"] td`).first().getByRole('button')).toHaveAttribute('aria-label', new RegExp(`: ${mark}$`))
+    await expect(page.locator(`[data-roster-employee="${employeeId}"] td[data-roster-date]`).first().getByRole('button')).toHaveAttribute('aria-label', new RegExp(`; ${mark}$`))
   }
 
   const separatorColors: string[] = []
@@ -292,7 +292,7 @@ test('calendar groups professional roles in Romanian name order with full-width 
       await page.evaluate((value) => { document.documentElement.dataset.theme = value }, theme)
       await expect(rows.locator('th[scope="row"] strong')).toHaveText(expectedNames)
       for (const [employeeId, mark] of [[12, 'C'], [21, 'PA'], [31, 'L'], [40, 'PN']] as const) {
-        await expect(page.locator(`[data-roster-employee="${employeeId}"] td`).first().getByRole('button')).toHaveAttribute('aria-label', new RegExp(`: ${mark}$`))
+        await expect(page.locator(`[data-roster-employee="${employeeId}"] td[data-roster-date]`).first().getByRole('button')).toHaveAttribute('aria-label', new RegExp(`; ${mark}$`))
       }
       const table = page.locator('.roster-grid')
       const separators = page.locator('.roster-role-separator')
@@ -301,7 +301,7 @@ test('calendar groups professional roles in Romanian name order with full-width 
         const cell = separator.locator('td')
         await expect(cell).toHaveText('')
         await expect(cell.locator('button, a, input, select')).toHaveCount(0)
-        await expect(cell).toHaveAttribute('colspan', String(new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate() + 1))
+        await expect(cell).toHaveAttribute('colspan', String(new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate() + 2))
         const metrics = await cell.evaluate((element) => {
           const rect = element.getBoundingClientRect()
           const style = getComputedStyle(element)
@@ -384,9 +384,9 @@ test('a stale month response cannot replace the selected month input set', async
   await page.getByRole('button', { name: 'Luna următoare' }).click()
   await expect(page.locator('.roster-monthbar h2')).toHaveText(nextTitle)
   const employeeRow = page.locator('[data-roster-employee="1"]')
-  await expect(employeeRow.locator('td').nth(1).getByRole('button', { name: /PA/ })).toBeVisible()
+  await expect(employeeRow.locator('td[data-roster-date]').nth(1).getByRole('button', { name: /PA/ })).toBeVisible()
   await page.waitForTimeout(800)
-  await expect(employeeRow.locator('td').nth(1).getByRole('button', { name: /PA/ })).toBeVisible()
+  await expect(employeeRow.locator('td[data-roster-date]').nth(1).getByRole('button', { name: /PA/ })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Salvează marcajele' })).toBeEnabled()
 })
 
@@ -413,7 +413,7 @@ test('a late save and undo snapshot from the previous month cannot overwrite the
   }
   await openRoster(page, true, false, [], shiftHandler, inputHandler)
   const row = page.locator('[data-roster-employee="1"]')
-  const firstMonthCell = row.locator('td').first().getByRole('button')
+  const firstMonthCell = row.locator('td[data-roster-date]').first().getByRole('button')
   await expect(firstMonthCell).toBeEnabled()
   await page.getByRole('button', { name: 'C · Concediu' }).click()
   await firstMonthCell.click()
@@ -421,10 +421,10 @@ test('a late save and undo snapshot from the previous month cannot overwrite the
   await page.getByRole('button', { name: 'Salvează marcajele' }).click()
   await page.getByRole('button', { name: 'Luna următoare' }).click()
   await expect(page.locator('.roster-monthbar h2')).toHaveText(nextTitle)
-  await expect(row.locator('td').nth(1).getByRole('button', { name: /PA/ })).toBeVisible()
+  await expect(row.locator('td[data-roster-date]').nth(1).getByRole('button', { name: /PA/ })).toBeVisible()
   await page.waitForTimeout(800)
-  await expect(row.locator('td').nth(1).getByRole('button', { name: /PA/ })).toBeVisible()
-  await expect(row.locator('td').first().getByRole('button', { name: /fără marcaj/ })).toBeVisible()
+  await expect(row.locator('td[data-roster-date]').nth(1).getByRole('button', { name: /PA/ })).toBeVisible()
+  await expect(row.locator('td[data-roster-date]').first().getByRole('button', { name: /fără marcaj/ })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Anulează' })).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Salvează marcajele' })).toBeEnabled()
 })
@@ -451,7 +451,7 @@ test('compact planning toolbar save remains unobscured and clickable after scrol
   await openRoster(page, true, false, [], undefined, inputHandler)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.getByRole('button', { name: 'C · Concediu' }).click()
-  const firstCell = page.locator('[data-roster-employee="1"] td').first().getByRole('button')
+  const firstCell = page.locator('[data-roster-employee="1"] td[data-roster-date]').first().getByRole('button')
   await firstCell.click()
   const save = page.getByRole('button', { name: 'Salvează marcajele' })
   for (const control of await page.locator('.roster-input-toolbar button').all()) {
@@ -513,13 +513,13 @@ test('calendar metadata styles holidays and closures and keeps both labels when 
   await expect(overlap.locator('.roster-closure-marker svg')).toHaveAttribute('width', '14')
   await expect(overlap.locator('[aria-label="Sărbătoare legală: Sărbătoare de iarnă"]')).toHaveCount(1)
   await expect(overlap.locator('.roster-day-markers > span')).toHaveCount(2)
-  const widths = await page.locator('.roster-grid thead th').evaluateAll((headers) => headers.slice(1).map((header) => Math.round(header.getBoundingClientRect().width)))
+  const widths = await page.locator('.roster-grid thead th').evaluateAll((headers) => headers.slice(2).map((header) => Math.round(header.getBoundingClientRect().width)))
   expect(new Set(widths).size).toBe(1)
   expect(widths[0]).toBeGreaterThanOrEqual(44)
   expect(widths[0]).toBeLessThanOrEqual(48)
   await expect(page.getByLabel('Legendă calendar')).toHaveCount(0)
   await expect(overlap.locator('[aria-label^="Perioadă de închidere"]')).toHaveAttribute('title', 'Perioadă de închidere: 26 decembrie 2026 – 26 decembrie 2026')
-  await expect(page.locator('.roster-grid thead th').nth(1).locator('.roster-weekday')).not.toContainText('.')
+  await expect(page.locator('.roster-grid thead th').nth(2).locator('.roster-weekday')).not.toContainText('.')
   await expect(page.locator('.roster-calendar-shell .roster-toolbar')).toBeVisible()
 })
 

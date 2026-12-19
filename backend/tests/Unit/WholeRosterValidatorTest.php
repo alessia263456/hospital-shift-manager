@@ -120,6 +120,103 @@ class WholeRosterValidatorTest extends TestCase
         }
     }
 
+    public function test_head_nurse_can_cover_regular_assistant_places_on_every_pattern_except_s1(): void
+    {
+        $patterns = [
+            'S1' => ['weekday_morning', ['asistent-medical']],
+            'S2' => ['weekday_afternoon', ['asistent-medical', 'asistenta-sefa']],
+            'S3' => ['weekday_night', ['asistent-medical', 'asistenta-sefa']],
+            'D12' => ['weekend_morning', ['asistent-medical', 'asistenta-sefa']],
+            'N12' => ['weekend_night', ['asistent-medical', 'asistenta-sefa']],
+        ];
+
+        foreach ($patterns as $label => [$code, $eligible]) {
+            $occurrence = Fixtures::occurrence();
+            $occurrence['shift_code'] = $code;
+            $occurrence['staffing_requirements'][0]['eligible_role_codes'] = $eligible;
+            $occurrence['staffing_places'][0]['eligible_role_codes'] = $eligible;
+            $occurrence['staffing_places'][0]['assigned_employee_id'] = 1;
+            $result = (new WholeRosterValidator)->validate(Fixtures::snapshot([Fixtures::employee(1, 'asistenta-sefa')], [$occurrence]));
+
+            if ($label === 'S1') {
+                $this->assertContains('assignment.role_mismatch', $this->codes($result->hardViolations), $label);
+                $this->assertSame([], $result->shortages, 'Assigned but ineligible fixture should not be misreported as an unfilled place.');
+            } else {
+                $this->assertSame([], $result->hardViolations, $label);
+                $this->assertSame([], $result->shortages, $label);
+            }
+        }
+    }
+
+    public function test_pre_generation_substitution_requires_the_designated_role_mark_and_matching_qualification(): void
+    {
+        foreach ([['asistenta-sefa', 'head_nurse_substitute'], ['registrator', 'registrar_substitute']] as [$role, $qualification]) {
+            $occurrence = Fixtures::occurrence();
+            $occurrence['staffing_requirements'][0]['eligible_role_codes'] = [$role, 'asistent-medical'];
+            $occurrence['staffing_requirements'][0]['designated_role_code'] = $role;
+            $occurrence['staffing_requirements'][0]['substitute_role_code'] = 'asistent-medical';
+            $occurrence['staffing_requirements'][0]['substitute_qualification_code'] = $qualification;
+            $occurrence['staffing_requirements'][0]['designated_employee_id'] = null;
+            $occurrence['staffing_places'][0]['eligible_role_codes'] = [$role, 'asistent-medical'];
+            $occurrence['staffing_places'][0]['designated_role_code'] = $role;
+            $occurrence['staffing_places'][0]['substitute_role_code'] = 'asistent-medical';
+            $occurrence['staffing_places'][0]['substitute_qualification_code'] = $qualification;
+            $occurrence['staffing_places'][0]['designated_employee_id'] = null;
+            $occurrence['staffing_places'][0]['assigned_employee_id'] = 2;
+
+            $withoutMark = Fixtures::snapshot([Fixtures::employee(1, $role), Fixtures::employee(2, 'asistent-medical', [$qualification])], [$occurrence]);
+            $this->assertContains('assignment.designated_employee_required', $this->codes((new WholeRosterValidator)->validate($withoutMark)->hardViolations), $role);
+
+            $withMark = Fixtures::snapshot([Fixtures::employee(1, $role, [], ['C']), Fixtures::employee(2, 'asistent-medical', [$qualification])], [$occurrence]);
+            $this->assertSame([], (new WholeRosterValidator)->validate($withMark)->hardViolations, $role);
+
+            $withoutQualification = Fixtures::snapshot([Fixtures::employee(1, $role, [], ['C']), Fixtures::employee(2, 'asistent-medical')], [$occurrence]);
+            $this->assertContains('assignment.qualification_missing', $this->codes((new WholeRosterValidator)->validate($withoutQualification)->hardViolations), $role);
+        }
+    }
+
+    public function test_designated_employee_scheduled_for_a_different_same_date_shift_activates_qualified_substitution(): void
+    {
+        foreach ([['asistenta-sefa', 'head_nurse_substitute'], ['registrator', 'registrar_substitute']] as [$role, $qualification]) {
+            $target = Fixtures::occurrence();
+            $target['staffing_requirements'][0] = array_replace($target['staffing_requirements'][0], [
+                'eligible_role_codes' => [$role, 'asistent-medical'],
+                'designated_role_code' => $role,
+                'designated_employee_id' => 1,
+                'substitute_role_code' => 'asistent-medical',
+                'substitute_qualification_code' => $qualification,
+            ]);
+            $target['staffing_places'][0] = array_replace($target['staffing_places'][0], [
+                'eligible_role_codes' => [$role, 'asistent-medical'],
+                'designated_role_code' => $role,
+                'designated_employee_id' => 1,
+                'substitute_role_code' => 'asistent-medical',
+                'substitute_qualification_code' => $qualification,
+                'assigned_employee_id' => 2,
+            ]);
+            $otherShift = Fixtures::occurrence([
+                'occurrence_id' => 'occ-other',
+                'shift_code' => 'weekday_night',
+                'shift_period' => 'night',
+                'is_night' => true,
+                'scheduled_start_local' => '2027-01-04T23:00:00',
+                'scheduled_end_local' => '2027-01-05T07:00:00',
+                'starts_at' => '2027-01-04T23:00:00+02:00',
+                'ends_at' => '2027-01-05T07:00:00+02:00',
+            ]);
+            $otherShift['staffing_places'][0]['assigned_employee_id'] = 1;
+
+            $snapshot = Fixtures::snapshot([
+                Fixtures::employee(1, $role),
+                Fixtures::employee(2, 'asistent-medical', [$qualification]),
+            ], [$target, $otherShift]);
+            $codes = $this->codes((new WholeRosterValidator)->validate($snapshot)->hardViolations);
+
+            $this->assertNotContains('assignment.designated_employee_required', $codes, $role);
+            $this->assertNotContains('assignment.qualification_missing', $codes, $role);
+        }
+    }
+
     public function test_unassigned_place_is_a_shortage_and_not_a_fallback_trigger(): void
     {
         $occurrence = Fixtures::brancardierOccurrence(false, false);
@@ -362,6 +459,39 @@ class WholeRosterValidatorTest extends TestCase
 
         $this->assertFalse($result->contextComplete);
         $this->assertContains('context.boundary_unavailable', $this->codes($result->contextFindings));
+    }
+
+    public function test_monthly_scheduled_hours_include_cross_month_portions_from_both_sides(): void
+    {
+        $target = Fixtures::occurrence([
+            'roster_date' => '2027-01-31',
+            'starts_at' => '2027-01-31T19:00:00+02:00',
+            'ends_at' => '2027-02-01T07:00:00+02:00',
+            'scheduled_start_local' => '2027-01-31T19:00:00',
+            'scheduled_end_local' => '2027-02-01T07:00:00',
+            'configured_duration_hours' => 12,
+            'day_class' => 'weekend_holiday',
+            'shift_period' => 'night',
+            'is_night' => true,
+        ]);
+        $snapshot = Fixtures::snapshot([Fixtures::employee()], [$target]);
+        $snapshot['boundary_context']['before'] = ['state' => 'complete', 'assignments' => [[
+            'employee_id' => 1,
+            'occurrence_id' => 'previous-month',
+            'roster_date' => '2026-12-31',
+            'starts_at' => '2026-12-31T19:00:00+02:00',
+            'ends_at' => '2027-01-01T07:00:00+02:00',
+            'scheduled_start_local' => '2026-12-31T19:00:00',
+            'scheduled_end_local' => '2027-01-01T07:00:00',
+            'configured_duration_hours' => 12,
+            'is_night' => true,
+            'place_id' => 'previous-place',
+        ]]];
+        $snapshot['boundary_context']['after'] = ['state' => 'complete', 'assignments' => []];
+
+        $result = (new WholeRosterValidator)->validate($snapshot);
+
+        $this->assertSame([1 => 12.0], $result->monthlyScheduledHours);
     }
 
     #[DataProvider('hardMarks')]

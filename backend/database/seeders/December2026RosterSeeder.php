@@ -218,7 +218,7 @@ final class December2026RosterSeeder
                 throw new InvalidArgumentException('Each source roster label must map to a distinct existing employee.');
             }
             $employeeIds[$entry['employee_id']] = true;
-            $employee = Employee::query()->with('professionalRole')->find($entry['employee_id']);
+            $employee = Employee::query()->with(['professionalRole', 'qualifications'])->find($entry['employee_id']);
             if ($employee === null || $employee->professionalRole->code !== $entry['professional_role_code']) {
                 throw new InvalidArgumentException('A mapping employee is missing or its professional role does not match the mapping.');
             }
@@ -302,7 +302,7 @@ final class December2026RosterSeeder
     private function expandAssignments(array $source, array $employees, array $occurrences): array
     {
         $rows = [];
-        $groups = [];
+        $rowsByOccurrence = [];
         foreach ($source['employees'] as $label => $codes) {
             $employee = $employees[$label];
             foreach ($codes as $index => $code) {
@@ -311,12 +311,21 @@ final class December2026RosterSeeder
                 }
                 $date = '2026-12-'.str_pad((string) ($index + 1), 2, '0', STR_PAD_LEFT);
                 $key = $date.':'.self::SHIFTS[$code];
-                $requirementCode = $employee->professionalRole->code;
+                $rowsByOccurrence[$key][] = ['occurrence' => $occurrences[$key], 'employee' => $employee, 'label' => $label, 'employee_role' => $employee->professionalRole->code];
+            }
+        }
+
+        $groups = [];
+        foreach ($rowsByOccurrence as $sourceRows) {
+            $occurrence = $sourceRows[0]['occurrence'];
+            $substituteRoles = $this->substituteRolesForOccurrence($source, $employees, $occurrence, $sourceRows);
+            foreach ($sourceRows as $row) {
+                $requirementCode = $substituteRoles[(int) $row['employee']->id] ?? $row['employee_role'];
                 if (in_array($requirementCode, ['infirmier', 'ingrijitor'], true)) {
                     $requirementCode = 'ingrijitor';
                 }
-                $groupKey = $key.':'.$requirementCode;
-                $groups[$groupKey][] = ['occurrence' => $occurrences[$key], 'employee' => $employee, 'label' => $label, 'employee_role' => $employee->professionalRole->code, 'requirement_code' => $requirementCode];
+                $groupKey = $occurrence->id.':'.$requirementCode;
+                $groups[$groupKey][] = $row + ['requirement_code' => $requirementCode];
             }
         }
 
@@ -341,6 +350,57 @@ final class December2026RosterSeeder
         }
 
         return $rows;
+    }
+
+    /** @param array<string, Employee> $employees
+     *  @param array<int, array{occurrence: ShiftOccurrence, employee: Employee, label: string, employee_role: string}> $sourceRows
+     * @return array<int, string> employee ID to designated staffing role code
+     */
+    private function substituteRolesForOccurrence(array $source, array $employees, ShiftOccurrence $occurrence, array $sourceRows): array
+    {
+        $dayIndex = (int) substr($occurrence->roster_date->toDateString(), -2) - 1;
+        $substitutions = [];
+        foreach ([
+            'asistenta-sefa' => 'head_nurse_substitute',
+            'registrator' => 'registrar_substitute',
+        ] as $designatedRole => $qualificationCode) {
+            $requirement = $occurrence->version->requirements->first(fn ($row): bool => $row->professionalRole->code === $designatedRole);
+            if ($requirement === null || (int) $requirement->required_count < 1) {
+                continue;
+            }
+            $designatedEmployeeId = $requirement->designated_employee_id;
+            if ($designatedEmployeeId === null) {
+                $designatedEmployees = array_filter($employees, fn (Employee $employee): bool => $employee->professionalRole->code === $designatedRole);
+                if (count($designatedEmployees) !== 1) {
+                    continue;
+                }
+                $designatedEmployeeId = (int) array_values($designatedEmployees)[0]->id;
+            }
+            $designatedLabel = array_search((int) $designatedEmployeeId, array_map(fn (Employee $employee): int => (int) $employee->id, $employees), true);
+            $designatedMark = $designatedLabel === false ? null : ($source['employees'][$designatedLabel][$dayIndex] ?? null);
+            $scheduledShiftCode = self::SHIFTS[$designatedMark] ?? null;
+            $isUnavailable = in_array($designatedMark, ['C', 'L', 'E'], true)
+                || ($scheduledShiftCode !== null && $scheduledShiftCode !== $occurrence->definition->code);
+            if (! $isUnavailable) {
+                continue;
+            }
+
+            $candidates = array_values(array_filter($sourceRows, fn (array $row): bool => $row['employee_role'] === 'asistent-medical'
+                && $row['employee']->qualifications->contains('code', $qualificationCode)));
+            if (count($candidates) > 1) {
+                throw new RuntimeException('The source shift has multiple qualified substitutes for one unavailable designated role; refusing to guess the place mapping.');
+            }
+            if ($candidates === []) {
+                continue;
+            }
+            $employeeId = (int) $candidates[0]['employee']->id;
+            if (isset($substitutions[$employeeId])) {
+                throw new RuntimeException('One source assignment qualifies for multiple unavailable designated roles; refusing to guess the place mapping.');
+            }
+            $substitutions[$employeeId] = $designatedRole;
+        }
+
+        return $substitutions;
     }
 
     /** @param array<int, array{occurrence: ShiftOccurrence, employee: Employee, place: ShiftOccurrencePlace, label: string, employee_role: string, requirement_code: string}> $rows */

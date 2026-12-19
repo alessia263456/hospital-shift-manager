@@ -6,6 +6,7 @@ use App\Models\MonthlyRoster;
 use App\Models\RosterAssignment;
 use App\Models\RosterGenerationRun;
 use App\Models\ShiftOccurrence;
+use App\Models\ShiftOccurrencePlace;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -18,6 +19,7 @@ final class RosterLifecycleService
         private readonly RosterSnapshotBuilder $snapshots,
         private readonly RosterOptimizationService $optimization,
         private readonly WholeRosterValidator $validator,
+        private readonly ScheduledHourAllocator $hourAllocator,
     ) {}
 
     /** @return array<string, mixed> */
@@ -25,9 +27,14 @@ final class RosterLifecycleService
     {
         $roster = MonthlyRoster::query()->whereDate('roster_month', $month.'-01')->with(['runs' => fn ($q) => $q->orderByDesc('run_number'), 'assignments'])->first();
         if ($roster === null) {
-            return ['month' => $month, 'status' => 'empty', 'stale' => false, 'version' => 0, 'assignments' => [], 'vacancies' => [], 'vacancies_fingerprint' => null, 'warnings_fingerprint' => null, 'findings' => $this->emptyFindings(), 'provenance' => null, 'source_provenance' => null, 'context_complete' => false];
+            return ['month' => $month, 'status' => 'empty', 'stale' => false, 'version' => 0, 'assignments' => [], 'vacancies' => [], 'monthly_scheduled_hours' => (object) [], 'vacancies_fingerprint' => null, 'warnings_fingerprint' => null, 'findings' => $this->emptyFindings(), 'provenance' => null, 'source_provenance' => null, 'context_complete' => false];
         }
         $run = $roster->runs->first();
+        $validation = $this->validator->validate($this->snapshotWithAssignments($month, $roster));
+        $vacancies = $this->decorateVacancies($roster, $validation->shortages);
+        $findings = $this->serializeFindings($validation);
+        $findings['audit_events'] = $roster->findings['audit_events'] ?? [];
+        $hours = $this->scheduledHoursForMonth($roster, $month);
 
         return [
             'month' => $month,
@@ -41,10 +48,11 @@ final class RosterLifecycleService
                 'source' => $assignment->source,
                 'source_label' => $assignment->source_label,
             ])->values()->all(),
-            'vacancies' => $roster->vacancies ?? [],
-            'vacancies_fingerprint' => $run === null ? null : hash('sha256', json_encode($roster->vacancies, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)),
+            'vacancies' => $vacancies,
+            'monthly_scheduled_hours' => (object) $hours,
+            'vacancies_fingerprint' => $run === null ? null : hash('sha256', json_encode($vacancies, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)),
             'warnings_fingerprint' => $this->warningsFingerprint($roster->findings['warnings'] ?? []),
-            'findings' => $roster->findings ?: $this->emptyFindings(),
+            'findings' => $findings,
             'provenance' => $run?->provenance ?? $roster->source_provenance,
             'source_provenance' => $roster->source_provenance,
             'context_complete' => $run?->context_complete ?? false,
@@ -174,11 +182,13 @@ final class RosterLifecycleService
             $run = $roster->runs()->orderByDesc('run_number')->first();
             if ($run !== null) {
                 $oldVacancies = collect($run->vacancies)->keyBy('place_id');
-                $run->vacancies = array_map(fn (RosterFinding $finding): array => [
+                $vacancies = array_map(fn (RosterFinding $finding): array => [
                     'place_id' => $finding->placeId,
                     'finding_code' => $finding->code,
                     'explanation' => $oldVacancies->get($finding->placeId)['explanation'] ?? 'Locul de personal nu este acoperit.',
                 ], $validation->shortages);
+                $run->vacancies = $vacancies;
+                $roster->vacancies = $vacancies;
                 $run->findings = $this->serializeFindings($validation);
                 $run->save();
             }
@@ -243,10 +253,11 @@ final class RosterLifecycleService
             $roster = $this->lockRoster($month);
             abort_if($roster->status !== 'draft' || $roster->is_stale, 409, 'Registrul trebuie generat din nou înainte de publicare.');
             $run = $roster->runs()->orderByDesc('run_number')->firstOrFail();
-            $vacancyFingerprint = hash('sha256', json_encode($roster->vacancies, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
-            abort_unless(hash_equals($vacancyFingerprint, $confirmedVacanciesFingerprint), 409, 'Lista locurilor neacoperite s-a modificat. Confirmați lista actuală.');
             $snapshot = $this->snapshotWithAssignments($month, $roster);
             $validation = $this->validator->validate($snapshot);
+            $vacancies = $this->decorateVacancies($roster, $validation->shortages);
+            $vacancyFingerprint = hash('sha256', json_encode($vacancies, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+            abort_unless(hash_equals($vacancyFingerprint, $confirmedVacanciesFingerprint), 409, 'Lista locurilor neacoperite s-a modificat. Confirmați lista actuală.');
             abort_unless($validation->isValid(), 409, 'Registrul nu mai respectă regulile de planificare.');
             $warnings = $this->serializeFindings($validation)['warnings'];
             $warningsFingerprint = $this->warningsFingerprint($warnings);
@@ -402,17 +413,8 @@ final class RosterLifecycleService
     private function snapshotWithAssignments(string $month, MonthlyRoster $roster): array
     {
         $assignments = $roster->assignments()->get()->map(fn (RosterAssignment $assignment): array => ['place_id' => $assignment->place_key, 'employee_id' => $assignment->employee_id])->filter(fn (array $row): bool => $row['employee_id'] !== null)->values()->all();
-        $snapshot = $this->snapshots->build($month, $assignments, $this->boundaryContext($month), createMissingOccurrences: false);
-        $all = $roster->assignments()->get()->keyBy('place_key');
-        foreach ($snapshot['occurrences'] as &$occurrence) {
-            foreach ($occurrence['staffing_places'] as &$place) {
-                $place['assigned_employee_id'] = $all->get((string) $place['place_id'])?->employee_id;
-            }
-            unset($place);
-        }
-        unset($occurrence);
 
-        return $snapshot;
+        return $this->snapshots->build($month, $assignments, $this->boundaryContext($month), createMissingOccurrences: false);
     }
 
     /** @param array<string, mixed> $snapshot */
@@ -554,6 +556,84 @@ final class RosterLifecycleService
         return [
             'before' => $this->boundarySide($beforeMonth),
             'after' => $this->boundarySide($afterMonth),
+        ];
+    }
+
+    /** @return array<int, float> */
+    private function scheduledHoursForMonth(MonthlyRoster $roster, string $month): array
+    {
+        $roster->loadMissing('assignments.occurrence.version');
+        $assignments = $roster->assignments
+            ->filter(fn (RosterAssignment $assignment): bool => $assignment->employee_id !== null)
+            ->map(fn (RosterAssignment $assignment): array => $this->scheduledAssignment($assignment))
+            ->values()->all();
+        $boundary = $this->boundaryContext($month);
+        foreach (['before', 'after'] as $side) {
+            array_push($assignments, ...($boundary[$side]['assignments'] ?? []));
+        }
+
+        return $this->hourAllocator->monthlyTotals($assignments, $month);
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    private function decorateVacancies(MonthlyRoster $roster, ?array $shortages = null): array
+    {
+        $roster->loadMissing('assignments.occurrence.definition', 'assignments.occurrence.version', 'assignments.occurrence.places.requirement.professionalRole');
+        $assignments = $roster->assignments->keyBy('place_key');
+        $storedVacancies = collect($roster->vacancies ?? [])->keyBy('place_id');
+        $vacancies = $shortages === null ? ($roster->vacancies ?? []) : array_map(fn (RosterFinding $finding): array => [
+            'place_id' => $finding->placeId,
+            'finding_code' => $finding->code,
+            'explanation' => $storedVacancies->get($finding->placeId)['explanation'] ?? 'Locul de personal nu este acoperit.',
+        ], $shortages);
+
+        return array_map(function (array $vacancy) use ($assignments): array {
+            $placeKey = (string) ($vacancy['place_id'] ?? '');
+            $assignment = $assignments->get($placeKey);
+            $fallback = preg_match('/^fallback-(\d+)$/', $placeKey, $fallbackMatch) === 1;
+            $placeId = $fallback ? $fallbackMatch[1] : $placeKey;
+            $place = $assignment?->occurrence?->places->first(fn ($item): bool => (string) $item->id === $placeId);
+            if ($place === null && ctype_digit($placeId)) {
+                $place = ShiftOccurrencePlace::query()->with(['occurrence.definition', 'occurrence.version', 'requirement.professionalRole'])->find((int) $placeId);
+            }
+            $occurrence = $assignment?->occurrence ?? $place?->occurrence;
+            if ($occurrence === null) {
+                return $vacancy;
+            }
+            $roleCode = $fallback ? StaffingRole::CARE_ROLE : $place?->requirement?->professionalRole?->code;
+            $roleName = $fallback
+                ? StaffingRole::label(StaffingRole::CARE_ROLE, 'Infirmier')
+                : ($place?->requirement?->professionalRole?->name);
+            $version = $occurrence->version;
+
+            return array_merge($vacancy, [
+                'occurrence_id' => (int) $occurrence->id,
+                'date' => $occurrence->roster_date->toDateString(),
+                'shift_code' => $occurrence->definition->code,
+                'shift_name' => $occurrence->definition->name ?: $occurrence->definition->code,
+                'starts_local' => substr((string) $version->starts_local, 0, 8),
+                'ends_local' => substr((string) $version->ends_local, 0, 8),
+                'role_code' => $roleCode,
+                'role_name' => $roleName === null ? null : StaffingRole::label((string) $roleCode, $roleName),
+            ]);
+        }, $vacancies);
+    }
+
+    /** @return array<string, mixed> */
+    private function scheduledAssignment(RosterAssignment $assignment): array
+    {
+        $occurrence = $assignment->occurrence;
+        $version = $occurrence->version;
+        $date = $occurrence->roster_date->toDateString();
+        $start = Carbon::createFromFormat('!Y-m-d H:i:s', $date.' '.substr((string) $version->starts_local, 0, 8), 'Europe/Bucharest');
+        $endDate = $version->ends_next_day ? $start->copy()->addDay()->toDateString() : $date;
+        $end = Carbon::createFromFormat('!Y-m-d H:i:s', $endDate.' '.substr((string) $version->ends_local, 0, 8), 'Europe/Bucharest');
+
+        return [
+            'employee_id' => (int) $assignment->employee_id,
+            'scheduled_start_local' => $start->format('Y-m-d\TH:i:s'),
+            'scheduled_end_local' => $end->format('Y-m-d\TH:i:s'),
+            'configured_duration_hours' => $version->day_class === 'weekday' ? 8 : 12,
         ];
     }
 

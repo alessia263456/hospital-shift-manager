@@ -155,7 +155,10 @@ class ShiftOccurrenceController extends Controller
                 'id' => $requirement->id,
                 'role_code' => $requirement->professionalRole->code,
                 'role_name' => StaffingRole::label($requirement->professionalRole->code, $requirement->professionalRole->name),
-                'eligible_role_codes' => StaffingRole::eligibleCodes($requirement->professionalRole->code),
+                'eligible_role_codes' => StaffingRole::eligibleCodes($requirement->professionalRole->code, $occurrence->definition->code),
+                'designated_role_code' => StaffingRole::substituteQualification($requirement->professionalRole->code) === null ? null : $requirement->professionalRole->code,
+                'substitute_role_code' => StaffingRole::substituteRoleCode($requirement->professionalRole->code),
+                'substitute_qualification_code' => StaffingRole::substituteQualification($requirement->professionalRole->code),
                 'required_count' => (int) $requirement->required_count,
                 'qualification_codes' => $requirement->qualifications->pluck('code')->all(),
                 'places' => $occurrence->places->where('shift_staffing_requirement_id', $requirement->id)->map(fn ($place): array => [

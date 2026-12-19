@@ -24,7 +24,9 @@
 - C-014 · Hospital Shift Manager API with shared care staffing · provided
 - C-015 · Monthly roster planning inputs · provided
 - C-016 · OR-Tools solver service boundary · provided
-- C-017 · Monthly roster generation and lifecycle API · provided
+- C-017 · Monthly roster generation and lifecycle API · provided · _superseded-by C-018_
+- C-018 · Monthly roster lifecycle details and scheduled hours · provided · _superseded-by C-019_
+- C-019 · Monthly roster lifecycle details and same-date substitutions · provided
 - C-012 · Nager.Date v4 Romanian public-holiday source · external
 
 ## Provided
@@ -234,8 +236,7 @@
 - **Source:** project-owner-approved architecture · confidence high
 
 ### C-017 · Monthly roster generation and lifecycle API
-- **Status:** approved
-- **Confirmed:** 2026-12-18
+- **Status:** superseded-by C-018
 - **Interface:** Laravel REST API under `/api`, using existing same-origin Sanctum session authentication; handwritten TypeScript types and PHPUnit response contract tests remain required.
 - **Consumers:** Head Nurse DS-008 workspace, Laravel generation/validator/lifecycle services, persisted monthly roster and downstream month invalidation.
 - **Authorization:** Only `head_nurse` may read planning inputs, generate/regenerate, manually correct assignments, clear generated assignments from an eligible draft, publish, or resolve the specified published-next-month conflict. Preserve existing role access for other roster endpoints.
@@ -247,6 +248,31 @@
 - **Roster seed:** A dedicated backend seed command imports the December 2026 source in `ROSTER.md` using an explicit complete mapping of source labels to existing employee IDs with matching professional roles. It never creates users or employees. It imports the original shift assignments and `C`, `L`, and `E` planning inputs, records each imported assignment source label plus source-document and mapping fingerprints, and reports validator findings without silently changing the source data. Repeated execution is safe: it creates no duplicates and does not overwrite subsequent manual corrections. Seed and clear operations on one month do not mutate another month.
 - **Clear action:** `POST /api/rosters/{month}/clear-generated` is Head Nurse-only and accepts no assignment payload. It clears eligible generated assignment holders for the selected unpublished, editable draft while retaining the protected assignments and inputs above, returns the updated roster, vacancies and findings, increments the roster version, and appends audit records for each holder it clears. A stale/non-draft/published roster or a request at/after cutoff returns `409`; auth errors remain `401`/`403`.
 - **Evidence:** Project owner's approval of the lifecycle and Slice 5 plan, including the normalized fallback-place representation amendment, on 2026-12-15; seed and clear amendments approved 2026-12-17.
+- **Source:** project-owner-approved prototype contract · confidence high
+
+### C-018 · Monthly roster lifecycle details and scheduled hours
+- **Status:** superseded-by C-019
+- **Interface:** Laravel REST API under `/api`, using same-origin Sanctum session authentication; handwritten TypeScript types and PHPUnit response contract tests remain required.
+- **Consumers:** Head Nurse DS-008 workspace, Laravel generation/validator/lifecycle services, persisted monthly roster and downstream month invalidation.
+- **Shape:** Preserve C-017 in full except for the response additions below.
+- **Vacancies:** Every uncovered place returned by `GET /api/rosters?month=YYYY-MM` and lifecycle mutations includes its stable `place_id`, `finding_code` and Romanian `explanation`, plus the associated occurrence ID, local date, shift code and required professional role code. Include the role's Romanian display name and shift time range when available from that occurrence. These fields identify each actual vacancy in the selected month; aggregate vacancy counts may remain summary metadata but do not replace the per-place details.
+- **Scheduled hours:** Each roster response includes `monthly_scheduled_hours`, keyed by employee ID, for the selected roster month. Compute it from assignments using exactly the configured scheduled-hour allocation used by the shared validator, including incoming and outgoing shift portions at local month boundaries in `Europe/Bucharest`; daylight-saving changes do not alter configured shift duration (D-069). Recompute after generation, manual correction and clearing. Empty months return an empty collection. Do not infer missing boundary assignments or change `context_complete` behavior.
+- **Eligibility:** Apply D-072 consistently to occurrence construction, PHP validation, OR-Tools generation, manual correction and vacancy calculation. A Head Nurse covering a regular assistant place covers that place without creating an additional vacancy. Preserve C-017 substitution activation, qualification, availability, manual-exception, authorization, cutoff, audit and lifecycle behavior.
+- **Evidence:** Project owner's approval of the C-017 → C-018 amendment on 2026-12-18.
+- **Source:** project-owner-approved prototype contract · confidence high
+
+### C-019 · Monthly roster lifecycle details and same-date substitutions
+- **Status:** approved
+- **Date:** 2026-12-19
+- **Confirmed:** 2026-12-19
+- **Interface:** Laravel REST API under `/api`, using same-origin Sanctum session authentication; handwritten TypeScript types and PHPUnit response contract tests remain required.
+- **Consumers:** Head Nurse DS-008 workspace, Laravel generation/validator/lifecycle services, persisted monthly roster and downstream month invalidation.
+- **Shape:** Preserve C-018 in full except for the substitution activation clarification below.
+- **Substitution activation:** For pre-generation substitution and whole-roster validation, the designated Head Nurse or Registrar is unavailable for a target occurrence when either C/L/E is recorded for the roster date or that employee is assigned to a different shift-pattern occurrence on the same roster date. A same-date assignment only activates substitution for a different occurrence/shift; merely being unassigned does not. The substitute must hold the matching fixed qualification, be available, and satisfy all other approved scheduling constraints. Apply this across selected months and preserve post-publication emergency replacement behavior under D-065/D-073.
+- **Vacancies:** Every uncovered place returned by `GET /api/rosters?month=YYYY-MM` and lifecycle mutations includes its stable `place_id`, `finding_code` and Romanian `explanation`, plus the associated occurrence ID, local date, shift code and required professional role code. Include the role's Romanian display name and shift time range when available from that occurrence. These fields identify each actual vacancy in the selected month; aggregate vacancy counts may remain summary metadata but do not replace the per-place details.
+- **Scheduled hours:** Each roster response includes `monthly_scheduled_hours`, keyed by employee ID, for the selected roster month. Compute it from assignments using exactly the configured scheduled-hour allocation used by the shared validator, including incoming and outgoing shift portions at local month boundaries in `Europe/Bucharest`; daylight-saving changes do not alter configured shift duration (D-069). Recompute after generation, manual correction and clearing. Empty months return an empty collection. Do not infer missing boundary assignments or change `context_complete` behavior.
+- **Eligibility:** Apply D-072 consistently to occurrence construction, PHP validation, OR-Tools generation, manual correction and vacancy calculation. A Head Nurse covering a regular assistant place covers that place without creating an additional vacancy. Preserve C-017 authorization, manual-exception, cutoff, audit and lifecycle behavior.
+- **Evidence:** Project owner's same-date substitution clarification and Dec 11 Head Nurse coverage confirmation on 2026-12-19.
 - **Source:** project-owner-approved prototype contract · confidence high
 
 ## External

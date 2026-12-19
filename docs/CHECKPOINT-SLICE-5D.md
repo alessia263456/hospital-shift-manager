@@ -51,3 +51,19 @@ Before describing all 25 as genuine roster shortages, compare the source assignm
 3. Keep the existing branch and local backup. Preserve December source data. Do not merge, push or deploy.
 
 No implementation or database changes were made while recording this checkpoint.
+
+## Follow-up verification — 2026-12-19
+
+The owner clarified that an employee assigned to a different shift-pattern occurrence on the same roster date is unavailable for the target shift, so a qualified Head Nurse or Registrar substitute may cover it. The Head Nurse assigned on Dec 11 S3 must also count toward the regular assistant requirement without a false vacancy. D-073 and C-019 record this rule; C-018 and D-065 remain in the superseded ledgers.
+
+Root causes found in the complete flow:
+
+- The December source importer and snapshot builder activated pre-generation substitutions only for C/L/E marks. They did not interpret the designated employee's different same-date shift as unavailability.
+- Existing non-S1 Head Nurse assignments were persisted on surplus zero-count dedicated Head Nurse place rows. The lifecycle snapshot kept that row and left the regular assistant place vacant, so the validator reported the false Dec 11 night shortage.
+- Frontend manual vacancy eligibility duplicated the old C/L/E-only condition and now recognizes same-date assignments to another shift pattern.
+
+Fixes normalize imported assignments for validation and vacancy reporting without changing stored roster assignments or `ROSTER.md`; solver locks are translated to the normalized place where needed. Source qualifications used in E2E are the two owner-confirmed fixed substitute qualifications.
+
+Verification: backend full suite **137 tests / 1,310 assertions passed**; focused validator/import regression rerun **74 tests / 651 assertions passed**; solver suite **29 tests passed**; frontend typecheck, lint and build passed; targeted sequential real-API Chromium roster suite **4/4 passed**. It confirms the Dec 11 response and grid show neither an uncovered Head Nurse nor the false S3 regular nurse vacancy. The full sequential Chromium suite produced **47 passed, 4 skipped, 1 failed**: the roster-input reload test timed out after reload while clicking the Planificare link; rerunning that test alone passed (**1/1 in 48.6 seconds**). The solver's large-month performance probe measured about 11.7 seconds end-to-end / 10.0 seconds CP-SAT against its 10-second target. Ledger lint and `git diff --check` passed. The wide light DS-008 roster repair screenshot was inspected.
+
+The local development December database, original source roster, and persisted December assignments were not modified. Rebuild/restart the local backend before checking the UI against the development API. No branch change, merge, push or deployment was performed.

@@ -145,6 +145,178 @@ class December2026RosterSeederTest extends TestCase
         ]);
     }
 
+    public function test_seed_maps_qualified_assistant_shifts_into_unavailable_designated_roles(): void
+    {
+        $mapping = $this->employeeMapping();
+        $headNurse = $this->user('head_nurse');
+        foreach ([
+            'Asistent 3' => 'head_nurse_substitute',
+            'Asistent 6' => 'registrar_substitute',
+        ] as $label => $qualificationCode) {
+            DB::table('employee_qualifications')->insert([
+                'employee_id' => $mapping[$label]['employee_id'],
+                'qualification_id' => DB::table('qualifications')->where('code', $qualificationCode)->value('id'),
+                'assigned_by_user_id' => $headNurse->id,
+                'assigned_at' => now(),
+            ]);
+        }
+
+        $this->artisan('roster:seed-december-2026', ['mapping' => $this->writeMapping($mapping)])->assertExitCode(0);
+
+        foreach ([
+            ['2026-12-28', 'weekday_morning', 'Asistent 3', 'asistenta-sefa'],
+            ['2026-12-22', 'weekday_morning', 'Asistent 6', 'registrator'],
+        ] as [$date, $shiftCode, $label, $targetRole]) {
+            $occurrenceId = DB::table('shift_occurrences as o')
+                ->join('shift_definitions as d', 'd.id', '=', 'o.shift_definition_id')
+                ->whereDate('o.roster_date', $date)->where('d.code', $shiftCode)->value('o.id');
+            $placeId = DB::table('shift_occurrence_places as p')
+                ->join('shift_staffing_requirements as r', 'r.id', '=', 'p.shift_staffing_requirement_id')
+                ->join('professional_roles as role', 'role.id', '=', 'r.professional_role_id')
+                ->where('p.shift_occurrence_id', $occurrenceId)->where('role.code', $targetRole)->value('p.id');
+            $assignment = DB::table('roster_assignments')->where('shift_occurrence_id', $occurrenceId)->where('place_key', (string) $placeId)->first();
+            $designatedLabel = $targetRole === 'asistenta-sefa' ? 'Asistent 1' : 'Registrator';
+            $expectedMark = $this->sourceData()['employees'][$designatedLabel][(int) substr($date, -2) - 1];
+
+            $this->assertNotNull($assignment, "{$label} should occupy the designated {$targetRole} place on {$date}.");
+            $this->assertSame($mapping[$label]['employee_id'], (int) $assignment->employee_id);
+            $this->assertDatabaseHas('roster_inputs', [
+                'employee_id' => $mapping[$designatedLabel]['employee_id'],
+                'roster_date' => $date,
+                'mark' => $expectedMark,
+            ]);
+
+            $this->assertTrue(DB::table('roster_assignments as a')
+                ->join('shift_occurrences as o', 'o.id', '=', 'a.shift_occurrence_id')
+                ->join('shift_definitions as d', 'd.id', '=', 'o.shift_definition_id')
+                ->where('a.employee_id', $mapping[$label]['employee_id'])
+                ->whereDate('o.roster_date', $date)->where('d.code', $shiftCode)->exists(),
+                'Substitution recognition must preserve the employee and source shift.');
+
+            $findings = app(\App\Services\RosterLifecycleService::class)->read('2026-12')['findings']['hard_violations'];
+            $this->assertFalse(collect($findings)->contains(fn (array $finding): bool => $finding['occurrence_id'] === (string) $occurrenceId
+                && $finding['place_id'] === (string) $placeId
+                && in_array($finding['code'], ['assignment.designated_employee_required', 'assignment.qualification_missing'], true)));
+        }
+    }
+
+    public function test_existing_imported_substitute_assignments_are_recognized_without_rewriting_them(): void
+    {
+        $mapping = $this->employeeMapping();
+        $this->artisan('roster:seed-december-2026', ['mapping' => $this->writeMapping($mapping)])->assertExitCode(0);
+
+        foreach ([
+            ['2026-12-28', 'weekday_morning', 'Asistent 3', 'Asistent 1', 'asistenta-sefa', 'head_nurse_substitute'],
+            ['2026-12-22', 'weekday_morning', 'Asistent 6', 'Registrator', 'registrator', 'registrar_substitute'],
+        ] as [$date, $shiftCode, $substituteLabel, $designatedLabel, $targetRole, $qualificationCode]) {
+            $employeeId = $mapping[$substituteLabel]['employee_id'];
+            $employeeShift = DB::table('roster_assignments as a')
+                ->join('shift_occurrences as o', 'o.id', '=', 'a.shift_occurrence_id')
+                ->join('shift_definitions as d', 'd.id', '=', 'o.shift_definition_id')
+                ->where('a.employee_id', $employeeId)->whereDate('o.roster_date', $date)->where('d.code', $shiftCode)
+                ->first(['a.place_key', 'o.id as occurrence_id']);
+            $this->assertNotNull($employeeShift);
+            $originalPlace = (string) $employeeShift->place_key;
+
+            DB::table('employee_qualifications')->insert([
+                'employee_id' => $employeeId,
+                'qualification_id' => DB::table('qualifications')->where('code', $qualificationCode)->value('id'),
+                'assigned_by_user_id' => $this->user('head_nurse')->id,
+                'assigned_at' => now(),
+            ]);
+
+            $data = app(\App\Services\RosterLifecycleService::class)->read('2026-12');
+            $designatedPlaceId = (string) DB::table('shift_occurrence_places as p')
+                ->join('shift_staffing_requirements as r', 'r.id', '=', 'p.shift_staffing_requirement_id')
+                ->join('professional_roles as role', 'role.id', '=', 'r.professional_role_id')
+                ->where('p.shift_occurrence_id', $employeeShift->occurrence_id)->where('role.code', $targetRole)->value('p.id');
+
+            $this->assertNotContains($designatedPlaceId, array_column($data['vacancies'], 'place_id'), "The existing qualified substitute should cover {$targetRole} on {$date}. Vacancies: ".json_encode(array_values(array_filter($data['vacancies'], fn (array $vacancy): bool => (string) $vacancy['occurrence_id'] === (string) $employeeShift->occurrence_id)), JSON_THROW_ON_ERROR));
+            $this->assertDatabaseHas('roster_assignments', [
+                'employee_id' => $employeeId,
+                'shift_occurrence_id' => $employeeShift->occurrence_id,
+                'place_key' => $originalPlace,
+            ]);
+            $this->assertTrue(collect($data['findings']['hard_violations'])->every(fn (array $finding): bool => ! (
+                $finding['occurrence_id'] === (string) $employeeShift->occurrence_id
+                && $finding['place_id'] === $designatedPlaceId
+                && in_array($finding['code'], ['assignment.designated_employee_required', 'assignment.qualification_missing'], true)
+            )));
+        }
+    }
+
+    public function test_december_eleven_recognizes_same_date_head_nurse_substitution_and_head_nurse_night_coverage(): void
+    {
+        $mapping = $this->employeeMapping();
+        $headNurse = $this->user('head_nurse');
+        DB::table('employee_qualifications')->insert([
+            'employee_id' => $mapping['Asistent 3']['employee_id'],
+            'qualification_id' => DB::table('qualifications')->where('code', 'head_nurse_substitute')->value('id'),
+            'assigned_by_user_id' => $headNurse->id,
+            'assigned_at' => now(),
+        ]);
+        $this->artisan('roster:seed-december-2026', ['mapping' => $this->writeMapping($mapping)])->assertExitCode(0);
+
+        $data = app(\App\Services\RosterLifecycleService::class)->read('2026-12');
+        $morning = DB::table('shift_occurrences as o')->join('shift_definitions as d', 'd.id', '=', 'o.shift_definition_id')
+            ->whereDate('o.roster_date', '2026-12-11')->where('d.code', 'weekday_morning')->value('o.id');
+        $night = DB::table('shift_occurrences as o')->join('shift_definitions as d', 'd.id', '=', 'o.shift_definition_id')
+            ->whereDate('o.roster_date', '2026-12-11')->where('d.code', 'weekday_night')->value('o.id');
+        $headNursePlace = (string) DB::table('shift_occurrence_places as p')
+            ->join('shift_staffing_requirements as r', 'r.id', '=', 'p.shift_staffing_requirement_id')
+            ->join('professional_roles as role', 'role.id', '=', 'r.professional_role_id')
+            ->where('p.shift_occurrence_id', $morning)->where('role.code', 'asistenta-sefa')->value('p.id');
+        $nightNursePlace = (string) DB::table('shift_occurrence_places as p')
+            ->join('shift_staffing_requirements as r', 'r.id', '=', 'p.shift_staffing_requirement_id')
+            ->join('professional_roles as role', 'role.id', '=', 'r.professional_role_id')
+            ->where('p.shift_occurrence_id', $night)->where('role.code', 'asistent-medical')->value('p.id');
+
+        $this->assertNotContains($headNursePlace, array_column($data['vacancies'], 'place_id'), 'Asistent 3 should substitute for the Head Nurse on S1 when the Head Nurse is assigned to S3 on that date.');
+        $this->assertNotContains($nightNursePlace, array_column($data['vacancies'], 'place_id'), 'The Head Nurse assigned on S3 must cover the regular assistant staffing place without an artificial vacancy.');
+        $this->assertDatabaseHas('roster_assignments', [
+            'shift_occurrence_id' => $night,
+            'employee_id' => $mapping['Asistent 1']['employee_id'],
+        ]);
+    }
+
+    public function test_existing_roster_read_ignores_only_unassigned_places_above_the_configured_shared_care_count(): void
+    {
+        $mapping = $this->employeeMapping();
+        $this->artisan('roster:seed-december-2026', ['mapping' => $this->writeMapping($mapping)])->assertExitCode(0);
+
+        $occurrenceId = DB::table('shift_occurrences as o')
+            ->join('shift_definitions as d', 'd.id', '=', 'o.shift_definition_id')
+            ->whereDate('o.roster_date', '2026-12-12')->where('d.code', 'weekend_morning')->value('o.id');
+        $requirement = DB::table('shift_staffing_requirements as r')
+            ->join('professional_roles as role', 'role.id', '=', 'r.professional_role_id')
+            ->where('r.shift_definition_version_id', DB::table('shift_occurrences')->where('id', $occurrenceId)->value('shift_definition_version_id'))
+            ->where('role.code', 'ingrijitor')->first(['r.id', 'r.professional_role_id', 'r.required_count']);
+        $this->assertSame(1, (int) $requirement->required_count);
+        $extra = DB::table('shift_occurrence_places')->insertGetId([
+            'shift_occurrence_id' => $occurrenceId,
+            'shift_staffing_requirement_id' => $requirement->id,
+            'professional_role_id' => $requirement->professional_role_id,
+            'place_number' => 2,
+        ]);
+        $rosterId = DB::table('monthly_rosters')->whereDate('roster_month', '2026-12-01')->value('id');
+        DB::table('monthly_rosters')->where('id', $rosterId)->update(['vacancies' => json_encode([
+            ['place_id' => (string) $extra, 'finding_code' => 'coverage.place_unfilled', 'explanation' => 'Locul de personal nu este acoperit.'],
+        ], JSON_THROW_ON_ERROR)]);
+
+        $data = app(\App\Services\RosterLifecycleService::class)->read('2026-12');
+
+        $this->assertNotContains((string) $extra, array_column($data['vacancies'], 'place_id'));
+        $configuredCarePlaceId = (string) DB::table('shift_occurrence_places')
+            ->where('shift_occurrence_id', $occurrenceId)->where('shift_staffing_requirement_id', $requirement->id)
+            ->where('id', '<>', $extra)->value('id');
+        $this->assertDatabaseHas('roster_assignments', [
+            'shift_occurrence_id' => $occurrenceId,
+            'place_key' => $configuredCarePlaceId,
+            'employee_id' => $mapping['Îngrijitor 2']['employee_id'],
+        ]);
+        $this->assertFalse(collect($data['findings']['hard_violations'])->contains(fn (array $finding): bool => $finding['code'] === 'coverage.place_count_mismatch' && $finding['occurrence_id'] === $occurrenceId));
+    }
+
     public function test_explicit_imported_source_replacement_reconciles_to_the_current_roster_source(): void
     {
         $mapping = $this->employeeMapping();

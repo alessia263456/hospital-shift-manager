@@ -142,11 +142,12 @@ def _eligible(employee: dict, place: dict, requirement: dict, occurrence: dict, 
     if mark in ("C", "L", "E"):
         return False
     designated = place.get("designated_employee_id", requirement.get("designated_employee_id"))
+    designated_role = place.get("designated_role_code", requirement.get("designated_role_code"))
     substitute = place.get("substitute_qualification_code", requirement.get("substitute_qualification_code"))
+    if designated_role is not None and role != designated_role and designated is None:
+        return False
     if designated is not None and str(employee["employee_id"]) != str(designated):
-        designated_employee = employees.get(str(designated))
-        activated = designated_employee is not None and _mark(designated_employee, occurrence["roster_date"]) in ("C", "L", "E")
-        if not activated or substitute not in employee.get("qualification_codes", []):
+        if substitute not in employee.get("qualification_codes", []):
             return False
     return True
 
@@ -183,10 +184,13 @@ def solve(data: dict) -> dict:
     place_occurrence: dict[str, dict] = {}
     place_data: dict[str, dict] = {}
     by_employee: dict[str, list[tuple[str, cp_model.IntVar, dict]]] = {}
+    variables_by_employee_occurrence: dict[tuple[str, str], list[cp_model.IntVar]] = {}
+    occurrences_by_date: dict[str, list[dict]] = {}
     all_vars = []
     decision_order = []
 
     for occurrence in occurrences:
+        occurrences_by_date.setdefault(occurrence["roster_date"], []).append(occurrence)
         requirements = {str(item["requirement_id"]): item for item in occurrence["staffing_requirements"]}
         for place in sorted(occurrence["staffing_places"], key=lambda item: str(item["place_id"])):
             place_id = str(place["place_id"])
@@ -203,11 +207,37 @@ def solve(data: dict) -> dict:
                 variables[(place_id, employee_id)] = variable
                 choices.append((employee_id, variable, _preference_matches(employee, occurrence)))
                 by_employee.setdefault(employee_id, []).append((place_id, variable, occurrence))
+                variables_by_employee_occurrence.setdefault((employee_id, str(occurrence["occurrence_id"])), []).append(variable)
                 all_vars.append(variable)
             if choices:
                 choices.sort(key=lambda choice: (not choice[2], choice[0]))
                 model.add_at_most_one([variable for _, variable, _ in choices])
                 decision_order.extend(variable for _, variable, _ in choices)
+
+    fixed_employee_date_occurrences = set()
+    for item in data["preserved_assignments"]:
+        locked_occurrence = place_occurrence.get(str(item["place_id"]))
+        if locked_occurrence is not None:
+            fixed_employee_date_occurrences.add((str(item["employee_id"]), locked_occurrence["roster_date"], str(locked_occurrence["occurrence_id"])))
+    for (place_id, employee_id), variable in variables.items():
+        place = place_data[place_id]
+        occurrence = place_occurrence[place_id]
+        designated = place.get("designated_employee_id")
+        substitute = place.get("substitute_qualification_code")
+        if designated is None or substitute is None or employee_id == str(designated):
+            continue
+        designated_employee = employees.get(str(designated))
+        if designated_employee is None or _mark(designated_employee, occurrence["roster_date"]) in ("C", "L", "E"):
+            continue
+        if any((str(designated), occurrence["roster_date"], str(other_occurrence["occurrence_id"])) in fixed_employee_date_occurrences
+               for other_occurrence in occurrences_by_date.get(occurrence["roster_date"], [])
+               if str(other_occurrence["occurrence_id"]) != str(occurrence["occurrence_id"])):
+            continue
+        triggers = [candidate
+                    for other_occurrence in occurrences_by_date.get(occurrence["roster_date"], [])
+                    if str(other_occurrence["occurrence_id"]) != str(occurrence["occurrence_id"])
+                    for candidate in variables_by_employee_occurrence.get((str(designated), str(other_occurrence["occurrence_id"])), [])]
+        model.add(variable <= sum(triggers))
 
     for locked in data["preserved_assignments"]:
         key = (str(locked["place_id"]), str(locked["employee_id"]))

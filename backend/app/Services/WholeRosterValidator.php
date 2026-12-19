@@ -15,6 +15,8 @@ final class WholeRosterValidator
 
     private const PREFERENCE_MARKS = ['PD', 'PA', 'PN'];
 
+    public function __construct(private readonly ScheduledHourAllocator $hourAllocator = new ScheduledHourAllocator) {}
+
     /** @param array<string, mixed> $snapshot */
     public function validate(array $snapshot): RosterValidationResult
     {
@@ -34,6 +36,19 @@ final class WholeRosterValidator
         }
 
         $assignments = [];
+        $shiftAssignmentsByEmployeeDate = [];
+        foreach ($snapshot['occurrences'] ?? [] as $scheduledOccurrence) {
+            foreach ($scheduledOccurrence['staffing_places'] ?? [] as $scheduledPlace) {
+                $scheduledEmployeeId = $scheduledPlace['assigned_employee_id'] ?? null;
+                if ($scheduledEmployeeId === null || ! empty($scheduledPlace['replaced_by_place_id'])) {
+                    continue;
+                }
+                $shiftAssignmentsByEmployeeDate[(string) $scheduledEmployeeId][(string) $scheduledOccurrence['roster_date']][] = [
+                    'occurrence_id' => (string) ($scheduledOccurrence['occurrence_id'] ?? ''),
+                    'shift_code' => (string) ($scheduledOccurrence['shift_code'] ?? ''),
+                ];
+            }
+        }
         $allPlaceIds = [];
         foreach ($snapshot['occurrences'] ?? [] as $occurrence) {
             $this->checkShiftPattern($occurrence, $hard);
@@ -76,10 +91,17 @@ final class WholeRosterValidator
                         $hard[] = $this->finding(RosterRuleCode::QUALIFICATION_MISSING, $occurrence, $place, ['qualification_code' => $qualification]);
                     }
                 }
+                $designatedRole = $place['designated_role_code'] ?? $requirement['designated_role_code'] ?? null;
                 $designatedId = $place['designated_employee_id'] ?? $requirement['designated_employee_id'] ?? null;
-                if ($designatedId !== null && (string) $assignedId !== (string) $designatedId) {
-                    $designated = $employees[(string) $designatedId] ?? null;
-                    $trigger = $designated !== null && $this->hasHardMark($designated, $occurrence['roster_date']);
+                if ($designatedId === null && $designatedRole !== null) {
+                    $designatedId = $this->employeeIdForRole($employees, (string) $designatedRole);
+                }
+                $substituteRole = $place['substitute_role_code'] ?? $requirement['substitute_role_code'] ?? null;
+                $isSubstitute = $substituteRole !== null && ($employee['professional_role_code'] ?? null) === $substituteRole;
+                if ($isSubstitute || ($designatedId !== null && (string) $assignedId !== (string) $designatedId)) {
+                    $designated = $designatedId === null ? null : ($employees[(string) $designatedId] ?? null);
+                    $trigger = $designated !== null && ($this->hasHardMark($designated, $occurrence['roster_date'])
+                        || $this->hasOtherSameDateShiftAssignment($shiftAssignmentsByEmployeeDate[(string) $designatedId][(string) $occurrence['roster_date']] ?? [], $occurrence));
                     $substituteCode = $place['substitute_qualification_code'] ?? $requirement['substitute_qualification_code'] ?? null;
                     if (! $trigger) {
                         $hard[] = $this->finding(RosterRuleCode::DESIGNATED_EMPLOYEE_REQUIRED, $occurrence, $place, ['designated_employee_id' => $designatedId]);
@@ -119,7 +141,7 @@ final class WholeRosterValidator
 
         $this->validateAssignmentConflicts($assignments, $hard, $warnings);
         $this->validateNightLimits($assignments, $snapshot['target_month'] ?? '', $hard);
-        $this->validateHourCaps($assignments, $calendar, $snapshot['target_month'] ?? '', $hard, $warnings);
+        $monthlyScheduledHours = $this->validateHourCaps($assignments, $calendar, $snapshot['target_month'] ?? '', $hard, $warnings);
 
         return new RosterValidationResult(
             $this->ordered($hard),
@@ -128,6 +150,7 @@ final class WholeRosterValidator
             $this->ordered($preferences),
             $boundaryComplete,
             $this->ordered($contextFindings),
+            $monthlyScheduledHours,
         );
     }
 
@@ -279,6 +302,19 @@ final class WholeRosterValidator
         return in_array($this->markFor($employee, $date), self::HARD_MARKS, true);
     }
 
+    /** @param array<int, array{occurrence_id: string, shift_code: string}> $assignments */
+    private function hasOtherSameDateShiftAssignment(array $assignments, array $occurrence): bool
+    {
+        foreach ($assignments as $assignment) {
+            if ($assignment['occurrence_id'] !== (string) ($occurrence['occurrence_id'] ?? '')
+                && $assignment['shift_code'] !== (string) ($occurrence['shift_code'] ?? '')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private function markFor(array $employee, string $date): ?string
     {
         foreach ($employee['planning_marks'] ?? [] as $mark) {
@@ -288,6 +324,14 @@ final class WholeRosterValidator
         }
 
         return null;
+    }
+
+    /** @param array<string, array<string, mixed>> $employees */
+    private function employeeIdForRole(array $employees, string $roleCode): ?int
+    {
+        $matches = array_values(array_filter($employees, fn (array $employee): bool => ($employee['professional_role_code'] ?? null) === $roleCode));
+
+        return count($matches) === 1 ? (int) $matches[0]['employee_id'] : null;
     }
 
     private function assignment(array $occurrence, array $place, array $employee): array
@@ -446,28 +490,20 @@ final class WholeRosterValidator
         }
     }
 
-    private function validateHourCaps(array $assignments, array $calendar, string $targetMonth, array &$hard, array &$warnings): void
+    private function validateHourCaps(array $assignments, array $calendar, string $targetMonth, array &$hard, array &$warnings): array
     {
         $weekly = [];
         $monthly = [];
         foreach ($assignments as $assignment) {
-            $start = new DateTimeImmutable($assignment['scheduled_start_local'], new DateTimeZone('UTC'));
-            $end = new DateTimeImmutable($assignment['scheduled_end_local'], new DateTimeZone('UTC'));
-            $wallSeconds = max(1, $end->getTimestamp() - $start->getTimestamp());
-            $cursor = $start;
-            while ($cursor < $end) {
-                $midnight = $cursor->setTime(0, 0)->modify('+1 day');
-                $segmentEnd = $end < $midnight ? $end : $midnight;
-                $hours = (float) $assignment['configured_duration_hours'] * (($segmentEnd->getTimestamp() - $cursor->getTimestamp()) / $wallSeconds);
-                $month = $cursor->format('Y-m');
-                $week = $cursor->format('o-W');
+            foreach ($this->hourAllocator->parts($assignment) as $part) {
+                $month = $part['month'];
+                $week = $part['week'];
                 $key = (string) $assignment['employee_id'];
-                $entry = ['hours' => $hours, 'assignment' => $assignment, 'target_month_part' => $month === $targetMonth];
+                $entry = ['hours' => $part['hours'], 'assignment' => $assignment, 'target_month_part' => $month === $targetMonth];
                 $weekly[$key][$week][] = $entry;
                 if ($targetMonth === '' || $month === $targetMonth || ($assignment['is_target'] ?? false)) {
                     $monthly[$key][$month][] = $entry;
                 }
-                $cursor = $segmentEnd;
             }
         }
         foreach ($weekly as $employeeId => $weeks) {
@@ -510,6 +546,8 @@ final class WholeRosterValidator
                 }
             }
         }
+
+        return $this->hourAllocator->monthlyTotals($assignments, $targetMonth);
     }
 
     private function finding(string $code, array $occurrence, ?array $place = null, array $details = []): RosterFinding

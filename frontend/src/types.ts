@@ -20,7 +20,19 @@ export type RosterInputReplacement = { entries: RosterInput[] }
 export type RosterLifecycleStatus = 'empty' | 'draft' | 'published'
 export type RosterAssignmentSource = 'generated' | 'manual' | 'preserved' | 'imported'
 export type RosterAssignment = { occurrence_id: number; place_id: string; employee_id: number | null; source: RosterAssignmentSource; source_label: string | null }
-export type RosterVacancy = { place_id: string; finding_code: string; explanation: string }
+export type RosterVacancy = {
+  place_id: string
+  finding_code: string
+  explanation: string
+  occurrence_id: number
+  date: string
+  shift_code: string
+  shift_name: string
+  starts_local: string
+  ends_local: string
+  role_code: string
+  role_name: string
+}
 export type RosterFinding = {
   code: string
   occurrence_id: number | null
@@ -61,6 +73,7 @@ export type MonthlyRoster = {
   version: number
   assignments: RosterAssignment[]
   vacancies: RosterVacancy[]
+  monthly_scheduled_hours: Record<string, number>
   vacancies_fingerprint: string | null
   warnings_fingerprint: string | null
   findings: RosterValidationFindings
@@ -100,7 +113,7 @@ export type ShiftOccurrence = {
   status: string
   starts_local: string
   ends_local: string
-  staffing_requirements: { role_code: string; role_name: string; eligible_role_codes: string[]; required_count: number; qualification_codes: string[]; places: ShiftPlace[] }[]
+  staffing_requirements: { role_code: string; role_name: string; eligible_role_codes: string[]; designated_role_code: string | null; substitute_role_code: string | null; substitute_qualification_code: string | null; required_count: number; qualification_codes: string[]; places: ShiftPlace[] }[]
   calendar: Omit<CalendarDate, 'date'>
 }
 export type ShiftRequirement = { id: number; role_code: string; role_name: string; eligible_role_codes: string[]; required_count: number; qualifications: Qualification[] }

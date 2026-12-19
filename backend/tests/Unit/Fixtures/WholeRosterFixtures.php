@@ -18,6 +18,7 @@ final class WholeRosterFixtures
     {
         return array_replace_recursive([
             'occurrence_id' => 'occ-1',
+            'shift_code' => 'weekday_morning',
             'roster_date' => '2027-01-04',
             'starts_at' => '2027-01-04T07:00:00+02:00',
             'ends_at' => '2027-01-04T15:00:00+02:00',

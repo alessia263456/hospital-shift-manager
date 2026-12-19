@@ -100,6 +100,17 @@ class RosterLifecycleTest extends TestCase
         $this->assertDatabaseHas('monthly_rosters', ['roster_month' => '2027-01-01', 'status' => 'draft', 'is_stale' => false]);
         $this->assertDatabaseHas('roster_generation_runs', ['run_number' => 1, 'solver_status' => 'OPTIMAL', 'context_complete' => false]);
         $this->assertGreaterThan(0, $response->json('data.vacancies.0.place_id'));
+        $this->assertSame('2027-01-01', $response->json('data.vacancies.0.date'));
+        $this->assertSame('weekday_morning', $response->json('data.vacancies.0.shift_code'));
+        $this->assertSame('asistenta-sefa', $response->json('data.vacancies.0.role_code'));
+        $this->assertNotSame('', $response->json('data.vacancies.0.role_name'));
+
+        $placeId = (string) $response->json('data.vacancies.0.place_id');
+        MonthlyRoster::query()->whereDate('roster_month', '2027-01-01')->firstOrFail()->assignments()->where('place_key', $placeId)->delete();
+        $this->getJson('/api/rosters?month=2027-01')->assertOk()
+            ->assertJsonPath('data.vacancies.0.date', '2027-01-01')
+            ->assertJsonPath('data.vacancies.0.shift_code', 'weekday_morning')
+            ->assertJsonPath('data.vacancies.0.role_code', 'asistenta-sefa');
     }
 
     public function test_solver_failure_leaves_no_month_or_generation_run(): void
@@ -123,7 +134,7 @@ class RosterLifecycleTest extends TestCase
             if ($assignments === []) {
                 foreach ($payload['occurrences'] as $occurrence) {
                     foreach ($occurrence['staffing_places'] as $place) {
-                        if (empty($place['replaced_by_place_id']) && in_array('asistent-medical', $place['eligible_role_codes'], true)) {
+                        if (empty($place['replaced_by_place_id']) && ($place['role_code'] ?? null) === 'asistent-medical') {
                             $assignments[] = ['place_id' => $place['place_id'], 'employee_id' => $payload['employees'][0]['employee_id']];
                             break 2;
                         }
@@ -159,13 +170,26 @@ class RosterLifecycleTest extends TestCase
         $assignment = collect($assignments)->first(fn (array $row): bool => $row['employee_id'] !== null);
         $this->assertNotNull($assignment);
         $this->assertSame($firstEmployee->id, $assignment['employee_id']);
+        $initialHours = $this->getJson('/api/rosters?month=2027-01')->assertOk()->json('data.monthly_scheduled_hours');
+        $this->assertEquals(8, $initialHours[(string) $firstEmployee->id]);
 
-        $corrected = $this->patchJson("/api/rosters/2027-01/assignments/{$assignment['place_id']}", [
+        // Simulate a stale stored vacancy for a place that already has an employee.
+        // Corrections must reconcile the roster response with validated assignments.
+        $rosterModel = MonthlyRoster::query()->whereDate('roster_month', '2027-01-01')->firstOrFail();
+        $rosterModel->vacancies = [['place_id' => $assignment['place_id'], 'finding_code' => 'coverage.place_unfilled', 'explanation' => 'Locul de personal nu este acoperit.']];
+        $rosterModel->save();
+
+        $correctedResponse = $this->patchJson("/api/rosters/2027-01/assignments/{$assignment['place_id']}", [
             'employee_id' => $secondEmployee->id,
-        ])->assertOk()->json('data.assignments');
+        ])->assertOk()->json('data');
+        $this->assertNotContains($assignment['place_id'], array_column($correctedResponse['vacancies'], 'place_id'));
+        $corrected = $correctedResponse['assignments'];
         $correctedAssignment = collect($corrected)->firstWhere('place_id', $assignment['place_id']);
         $this->assertSame($secondEmployee->id, $correctedAssignment['employee_id']);
         $this->assertSame('manual', $correctedAssignment['source']);
+        $correctedHours = $this->getJson('/api/rosters?month=2027-01')->assertOk()->json('data.monthly_scheduled_hours');
+        $this->assertArrayNotHasKey((string) $firstEmployee->id, $correctedHours);
+        $this->assertEquals(8, $correctedHours[(string) $secondEmployee->id]);
         $this->assertDatabaseHas('roster_assignment_history', [
             'place_key' => $assignment['place_id'],
             'previous_employee_id' => $firstEmployee->id,
@@ -196,7 +220,7 @@ class RosterLifecycleTest extends TestCase
                 foreach ($payload['occurrences'] as $occurrence) {
                     if ($occurrence['roster_date'] !== $date || $occurrence['shift_period'] !== 'morning') continue;
                     foreach ($occurrence['staffing_places'] as $place) {
-                        if (empty($place['replaced_by_place_id']) && in_array('asistent-medical', $place['eligible_role_codes'], true)) {
+                        if (empty($place['replaced_by_place_id']) && ($place['role_code'] ?? null) === 'asistent-medical') {
                             $assignments[] = ['place_id' => $place['place_id'], 'employee_id' => $employee->id];
                             break 2;
                         }
@@ -275,7 +299,7 @@ class RosterLifecycleTest extends TestCase
         $this->assertNotNull($morning);
         $roster = $this->getJson('/api/rosters?month=2027-01')->assertOk()->json('data');
         $eligiblePlaceIds = collect($morning['staffing_requirements'])
-            ->filter(fn (array $requirement): bool => in_array('asistent-medical', $requirement['eligible_role_codes'], true))
+            ->filter(fn (array $requirement): bool => $requirement['role_code'] === 'asistent-medical')
             ->flatMap(fn (array $requirement): array => array_column($requirement['places'], 'id'))->all();
         $vacancy = collect($roster['assignments'])->first(fn (array $assignment): bool => $assignment['occurrence_id'] === $morning['id'] && $assignment['employee_id'] === null && in_array($assignment['place_id'], array_map('strval', $eligiblePlaceIds), true));
         $this->assertNotNull($vacancy);
