@@ -67,6 +67,8 @@
 - D-065 · Use qualified substitutes for unexpected post-publication Head Nurse and Registrar vacancies
 - D-073 · Range-based absences and bulk replacement searches
 - D-074 · Responses to approved exchanges that later become invalid
+- D-075 · Estimated attendance records and correction history
+- D-076 · Attendance export and 12-hour payroll reporting
 
 ## D-001 · Standalone frontend and REST backend
 - **Status:** approved
@@ -324,7 +326,7 @@
 - **Status:** approved
 - **Date:** 2026-12-08
 - **Confirmed:** 2026-12-15
-- **Rule:** The `head_nurse` application role may correct attendance records, including estimated clock-outs. This establishes the application's role permission only. The exact missed-clock-out estimate, audit details, reason requirement, approval workflow and payroll-export behavior remain pending hospital confirmation under Q-006.
+- **Rule:** The `head_nurse` application role may correct attendance records, including estimated clock-outs. This establishes the application's role permission only. Hospital staff later confirmed the scheduled-shift-end estimate, review flag and audit-preserving correction under Q-006 and D-075. Other correction-preview and reason details remain project-approved prototype behavior; accounting reconciliation remains open under Q-014.
 - **Why:** The project owner selected the Head Nurse as the role responsible for attendance corrections, consistent with the hospital-specific operational role mapping.
 - **Evidence:** Project owner's answer A to question 96 on 2026-12-08.
 - **Source:** user · confidence high
@@ -607,4 +609,22 @@
 - **Rule:** If an approved exchange later becomes invalid, notify every original exchange participant and the Head Nurse. Preserve the approved exchange and its assignment history; never automatically reverse it or silently override scheduling constraints. If subsequent illness affects an approved assignment, treat it as a new absence and use the standard emergency replacement workflow. Unaffected original participants keep their assignments and do not need to consent again. The replacement candidate must accept, and the Head Nurse must approve the replacement individually. If no replacement is found, preserve the existing unfilled-chain behavior and notify the Head Nurse. A fresh chain exchange may be explored separately, subject to normal scheduling validation, fresh consent from every participant and Head Nurse approval; never start it automatically. If a later invalidation is caused by another scheduling conflict, notify the same recipients and flag the issue for authorized review without inventing an automatic resolution procedure.
 - **Why:** An already approved exchange must retain its history and assignments while a later illness or conflict is handled explicitly without bypassing consent or scheduling validation.
 - **Evidence:** Project owner's Q-015 resolution and explicit DS-010 approval on 2026-12-19.
+- **Source:** user · confidence high
+
+
+## D-075 · Estimated attendance records and correction history
+- **Status:** approved
+- **Date:** 2026-12-19
+- **Rule:** When clock-out is missing, estimate it at the scheduled shift end and flag the record for review. The Head Nurse may correct clock-in and clock-out, preserving the original timestamps and correction audit history. Hospital staff confirmed the estimate, review flag and audit-preserving Head Nurse correction. Additional project-approved prototype details are to distinguish estimated from confirmed hours, preview elapsed worked duration before saving, support overnight intervals, recalculate monthly totals after a correction, and not require a correction reason. Compare planned and worked hours over the same elapsed period. Do not treat incomplete records as zero, classify differences automatically as payable overtime or deductions, classify future shifts as missing attendance, or combine CO and CM with worked hours. Shift premium eligibility is based on the published roster and documented rules. Payroll reporting conventions and reconciliation remain unresolved under Q-014.
+- **Why:** The attendance review needs transparent estimated records and auditable corrections while payroll treatment remains unresolved.
+- **Evidence:** Project owner's DS-011 requirements on 2026-12-19 and confirmation with hospital staff on 2026-12-19 that missing clock-outs use the scheduled shift end, are flagged for review, and may be corrected by the Head Nurse with audit history preserved.
+- **Source:** user-confirmed hospital behavior for the estimate, review flag and correction audit; other listed details are project-approved prototype behavior · confidence high
+
+
+## D-076 · Attendance export and 12-hour payroll reporting
+- **Status:** approved
+- **Date:** 2026-12-19
+- **Rule:** Record a scheduled 12-hour shift as 12 hours in attendance and shift information prepared for accounting. Retain the roster's 8+4 representation for planning; it does not mean four hours of overtime in payroll reporting. Grafic Smart prepares and exports attendance and shift information for accounting; it does not calculate salaries, financial compensation, deductions or compensatory-time balances. This does not claim that full reconciliation with the hospital timesheet has been completed.
+- **Why:** The hospital timesheet records scheduled 12-hour shifts as 12 hours, while the roster's 8+4 marking is a planning representation; financial calculations remain outside Grafic Smart.
+- **Evidence:** Project owner's inspection of the hospital timesheet and explicit clarification on 2026-12-19. The confidential timesheet is not stored in the repository.
 - **Source:** user · confidence high

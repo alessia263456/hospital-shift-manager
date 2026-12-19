@@ -14,7 +14,7 @@
 - Q-003 · Which month publishes an overnight shift that crosses a month boundary? · _answered_
 - Q-004 · How long does each emergency replacement offer remain open? · _answered_
 - Q-005 · Which fields and layout does payroll require on the printed PDF? · _answered_
-- Q-006 · How should P47 handle a missing clock-out? · _investigating_
+- Q-006 · How should P47 handle a missing clock-out? · _answered_
 - Q-007 · What happens if shortages change while publication confirmation is open? · _answered_
 - Q-008 · Which availability, leave and scheduling constraints does the department use? · _answered_
 - Q-009 · Which additional deliverables and acceptance criteria do the project brief and laboratory instructions require? · _answered_
@@ -22,7 +22,7 @@
 - Q-011 · Which additional permissions remain for the hospital-specific application roles?
 - Q-012 · What deadline and expiry behavior apply to Head Nurse shift-change approvals? · _answered_
 - Q-013 · Which QR or code procedure verifies clock-in and clock-out?
-- Q-014 · What contract hours, overtime treatment and manual payroll benchmark will the Head Doctor validate?
+- Q-014 · Which reporting conventions and reconciliation checks must match the hospital timesheet?
 - Q-015 · Who must consent to a three-person chain and who receives warnings if an approved exchange later becomes invalid? · _answered_
 - Q-016 · Who receives roster-publication notices, and what should each notice contain?
 - Q-017 · What real evidence and permission cover interviews, live trials and public release of exact shift patterns?
@@ -62,9 +62,10 @@
 - **Who answers:** Hospital staff
 
 ## Q-006 · How should P47 handle a missing clock-out?
-- **Status:** investigating
-- **Proposed answer (project owner, 2026-12-07; pending hospital confirmation):** If an employee forgets to clock out, use the scheduled shift end as an estimate and mark it as automatically estimated. The Head Nurse (`head_nurse`) may manually correct attendance, including the estimated clock-out (D-028). Record the correction in the existing audit history without requiring a reason. Do not add a separate correction request, additional approval workflow, or payroll export block. The correction permission is confirmed by the project owner; the procedure and its details remain pending hospital confirmation.
-- **Blocks:** Determining payroll hours for an incomplete attendance record
+- **Status:** answered 2026-12-19
+- **Answer:** Estimate a missing clock-out at the scheduled shift end, flag the record for review, and allow the Head Nurse to correct it while preserving audit history (D-075). Keep estimated hours identifiable in attendance review.
+- **Evidence:** Project owner confirmed with hospital staff on 2026-12-19 that the clock-out estimate uses the scheduled shift end, the record is flagged for review, and Head Nurse correction preserves audit history. Additional correction-preview and monthly-recalculation details remain project-approved prototype behavior, not hospital-confirmed policy.
+- **Blocks:** —
 - **Who answers:** Project owner with hospital staff
 
 ## Q-007 · What happens if shortages change while publication confirmation is open?
@@ -118,7 +119,7 @@
 - **Project-owner answer to question 93 (2026-12-07):** Admin may create employee accounts (D-026).
 - **Project-owner answer to question 94 (2026-12-07):** Admin may reset standard employee account passwords (D-027).
 - **Project-owner answer to question 95 (2026-12-08):** The Head Nurse manages emergency replacement chains, including shift approvals and replacement actions (D-025).
-- **Project-owner answer to question 96 (2026-12-08):** The Head Nurse may correct attendance records, including estimated clock-outs (D-028). The precise missed-clock-out procedure remains pending hospital confirmation under Q-006.
+- **Project-owner answer to question 96 (2026-12-08):** The Head Nurse may correct attendance records, including estimated clock-outs (D-028). The hospital-confirmed missed-clock-out procedure is recorded under answered Q-006 and D-075.
 - **Project-owner answer to question 97 (2026-12-08):** The Head Nurse records a reported absence against the employee's shift assignment for attendance and payroll reporting (D-029). This does not start the replacement chain automatically; the Head Nurse starts it separately under D-025.
 - **Project-owner answer to question 98 (2026-12-08):** Admin may maintain employee qualification records (D-030). This does not decide who maintains the shared qualification list or shift qualification requirements.
 - **Project-owner answer to question 99 (2026-12-08):** Admin may maintain the shared department qualification list (D-031). This does not decide who maintains the qualification requirements for individual shifts.
@@ -150,19 +151,15 @@
 - **Interview evidence:** The Head Doctor says QR or numeric-code attendance would be permitted, although no such system is in place. Employee views vary; two employees describe it as a way to record presence rather than calculate hours, and another is unconvinced (`INTERVIEW.md:233-235,377-379,497-499,622-624`).
 - **Project-owner answer to question 110 (2026-12-08):** Use numeric-code entry to record clock-in and clock-out (D-042; approved by the project owner on 2026-12-08). This is the selected project behavior, not confirmation of current hospital policy.
 - **Project-owner answer to question 111 (2026-12-08):** Use one shared department code, entered by signed-in employees (D-043; approved by the project owner on 2026-12-08). This is a prototype decision, not a confirmed hospital procedure.
-- **Still open:** Hospital confirmation of this workflow and how a missed punch is handled (Q-006). The code's implementation details can be settled during the attendance feature work without resuming the interview.
+- **Still open:** Hospital confirmation of numeric-code attendance capture remains open. Missed-clock-out handling is answered under Q-006. The code's implementation details can be settled during attendance feature work without resuming the interview.
 
-## Q-014 · What contract hours, overtime treatment and manual payroll benchmark will the Head Doctor validate?
+## Q-014 · Which reporting conventions and reconciliation checks must match the hospital timesheet?
 - **Status:** open
-- **Blocks:** Worked-versus-planned reporting and reconciliation on the real month.
+- **Blocks:** Finalizing attendance and shift export conventions and verifying the report against the hospital's actual timesheet.
 - **Who answers:** Project owner with hospital staff
-- **Interview evidence:** The manager reports a monthly shift premium with a 5 morning / 5 afternoon / 5 night minimum, reduced to 4 / 4 / 4 when leave reaches at least five days in the calendar-month payroll period; the premium is described as optional (`INTERVIEW.md:266-268`). The project owner confirmed the calendar-month period and exact five-day threshold on 2026-12-07.
-- **Project-owner answer (2026-12-07):** Calculate planned hours from the published roster, actual hours from clock-in/out records, and show both plus their differences in the payroll report. Calculate premiums from the roster. Do not automatically convert differences into additional pay or deductions. See D-021.
-- **Project-owner answer to question 88 (2026-12-07):** Leave the payroll treatment of a 12-hour shift unresolved pending confirmation from the Head Doctor or payroll staff.
-- **Project-owner answer (2026-12-08):** The project owner has a private calculation for the real roster month, but it records hours worked only and does not provide the required planned-versus-actual, overtime or premium reconciliation. The project owner will check again with the hospital. Treat the manual payroll benchmark and its interpretation as unanswered; do not copy private payroll data into this repository.
-- **Project-owner clarification (2026-12-09; recorded in D-050):** The Brancardier and registrar have 40-hour weekly contracts. Store these as employee contract hours, separately from D-044's maximum of 48 scheduled hours per week. This does not resolve other employees' contract hours, overtime, 12-hour shift treatment or payroll reconciliation.
-- **Project-owner confirmation with hospital staff (2026-12-15; D-069):** Daylight-saving changes do not affect scheduling-hour caps. Configured 8-hour and 12-hour shifts count as 8 and 12 scheduled hours even when actual elapsed time differs. This resolves scheduling-cap duration only; actual elapsed time still governs rest and overlap.
-- **Still open:** Payroll treatment of 12-hour shifts, discrepancy treatment, compensatory-time and overtime rules, and a sufficient manual payroll benchmark for the real-month reconciliation. D-069 does not settle payroll accounting.
+- **Evidence:** The project owner has inspected the hospital timesheet, but its confidential contents are not stored in this repository. Full reconciliation has not been completed.
+- **Project-owner clarification (2026-12-19; D-076):** A scheduled 12-hour shift is recorded as 12 hours. The roster's 8+4 representation is for planning and does not imply four hours of overtime in payroll reporting. Grafic Smart prepares and exports attendance and shift information for accounting; it does not calculate salaries, financial compensation, deductions or compensatory-time balances.
+- **Still open:** Remaining unverified reporting conventions and reconciliation of the exported attendance and shift information against the hospital's actual timesheet. Do not claim full reconciliation or add the confidential source timesheet to the repository.
 
 ## Q-015 · Who must consent to a three-person chain and who receives warnings if an approved exchange later becomes invalid?
 - **Status:** answered 2026-12-19
