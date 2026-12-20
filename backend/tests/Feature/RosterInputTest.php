@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Employee;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -122,14 +123,14 @@ class RosterInputTest extends TestCase
         try {
             DB::transaction(fn () => DB::table('roster_inputs')->insert($base + ['mark' => 'I']));
             $this->fail('The employee/date unique constraint should reject a second mark.');
-        } catch (\Illuminate\Database\QueryException) {
+        } catch (QueryException) {
             $this->assertSame(1, DB::table('roster_inputs')->where('employee_id', $employee->id)->count());
         }
 
         try {
             DB::transaction(fn () => DB::table('roster_inputs')->insert(['employee_id' => $employee->id, 'roster_date' => '2027-01-13', 'mark' => 'I', 'created_at' => now(), 'updated_at' => now()]));
             $this->fail('The allowed mark check should reject I.');
-        } catch (\Illuminate\Database\QueryException) {
+        } catch (QueryException) {
             $this->assertSame(1, DB::table('roster_inputs')->where('employee_id', $employee->id)->count());
         }
 
@@ -149,6 +150,7 @@ class RosterInputTest extends TestCase
     private function employee(): Employee
     {
         $user = $this->user('employee');
+
         return Employee::query()->create([
             'user_id' => $user->id,
             'professional_role_id' => DB::table('professional_roles')->where('code', 'asistent-medical')->value('id'),
@@ -160,6 +162,7 @@ class RosterInputTest extends TestCase
         $user = User::factory()->make(['email' => fake()->unique()->safeEmail()]);
         $user->application_role = $role;
         $user->save();
+
         return $user;
     }
 }

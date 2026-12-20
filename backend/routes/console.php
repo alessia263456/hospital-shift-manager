@@ -58,7 +58,9 @@ Artisan::command('roster:seed-december-2026 {mapping} {--replace-generated-draft
                 throw new InvalidArgumentException('Provide a readable previous source mirror with --replace-imported-source.');
             }
             $previousSource = json_decode(File::get($this->option('previous-source')), true, flags: JSON_THROW_ON_ERROR);
-            if (! is_array($previousSource)) throw new InvalidArgumentException('Previous source JSON must be an object.');
+            if (! is_array($previousSource)) {
+                throw new InvalidArgumentException('Previous source JSON must be an object.');
+            }
         }
         $result = $seeder->seed($mapping, (bool) $this->option('replace-generated-draft'), (bool) $this->option('replace-imported-source'), $previousSource);
     } catch (JsonException|InvalidArgumentException|RuntimeException $exception) {

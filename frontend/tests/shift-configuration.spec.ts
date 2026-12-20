@@ -124,10 +124,10 @@ test('planning tools use accessible shared mark badges and a full-width save act
     expect(badgeStyles.C.tint).toBeGreaterThan(badgeStyles.PA.tint)
   }
   const save = panel.getByRole('button', { name: 'Salvează marcajele' })
-  const [panelBox, saveBox] = await Promise.all([panel.boundingBox(), save.boundingBox()])
-  expect(panelBox).not.toBeNull()
+  const [saveAreaBox, saveBox] = await Promise.all([panel.locator('.roster-save-area').boundingBox(), save.boundingBox()])
+  expect(saveAreaBox).not.toBeNull()
   expect(saveBox).not.toBeNull()
-  expect(Math.abs(saveBox!.width - (panelBox!.width - 24))).toBeLessThanOrEqual(2)
+  expect(Math.abs(saveBox!.width - saveAreaBox!.width)).toBeLessThanOrEqual(1)
   const cTool = panel.getByRole('button', { name: 'C · Concediu' })
   const toolBadge = cTool.locator('.roster-mark-badge')
   const toolBadgeBeforeFocus = await toolBadge.boundingBox()

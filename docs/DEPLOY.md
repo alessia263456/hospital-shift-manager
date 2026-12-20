@@ -56,14 +56,16 @@ scope; the M2 login and authenticated smoke checks are intentionally pending.
 
 ## Release flow
 
-Pull requests run the existing backend, frontend and ledger checks but do not
-publish images or connect to Lightsail. A push to `main` publishes these private
-images, each tagged with that exact 40-character commit SHA:
+Pull requests run five CI jobs: `backend`, `frontend`, `solver`,
+`solver-integration`, and `ledger`. They do not publish images or connect to
+Lightsail. After all five jobs pass, a push to `main` publishes these three
+private images, each tagged with that exact 40-character commit SHA:
 
 - `ghcr.io/alessia263456/hospital-shift-manager-backend:<sha>`
 - `ghcr.io/alessia263456/hospital-shift-manager-frontend:<sha>`
+- `ghcr.io/alessia263456/hospital-shift-manager-solver:<sha>`
 
-The deploy job starts only after all three CI jobs and image publication succeed.
+The deploy job starts only after all five CI jobs and image publication succeed.
 It targets the GitHub `production` Environment, which is restricted to `main` but
 has no required reviewer. The workflow therefore deploys automatically after
 successful publication. GitHub concurrency serializes production deployments.
@@ -194,25 +196,34 @@ operational user data and are not initialized by default.
 
 ### Temporary production acceptance accounts
 
-After an approved deployment, use the four existing interactive
-`acceptance:provision-*` commands above with fictional `.invalid` email
-addresses and unique password-manager-generated passwords. The commands create
-login rows only; they do not create employees or schedule data. Run
+The four production acceptance accounts are intentionally retained during
+prototype testing so the owner can manually exercise all four fixed application
+roles. They are login-only accounts; they do not create employee or schedule
+records. The four role-specific commands are intentionally separate, and each
+asks for its password through a hidden prompt. The application stores only the
+Argon2id password hash. No account password belongs in this repository, command
+arguments, shell history, logs, GitHub Actions secrets, or pull-request workflows.
+
+Use the four existing accounts for manual role checks. The interactive
+`acceptance:provision-*` commands are for an explicitly authorized new account
+only; use fictional `.invalid` email addresses and unique password-manager
+passwords if such provisioning is approved. The commands create login rows only;
+they do not create employees or schedule data. Run
 `frontend/tests/production-acceptance.spec.ts` locally from a trusted
-workstation with the temporary values in environment variables. Do not place
+workstation with the values in environment variables. Do not place
 production credentials in GitHub repository/organization secrets or expose them
 to pull-request workflows. The Head Nurse case reads shift definitions, the
 current roster and closure periods, and opens the staffing and closure dialogs;
 it does not submit forms or make state-changing API calls. The roster read may
-populate the normal year-based holiday cache.
+populate the normal year-based holiday cache. Do not provision replacement
+accounts during prototype testing.
 
-The four temporary production acceptance accounts remain present. Their cleanup
-is **not complete**. The owner will remove them through the account-management
-interface once that functionality is implemented; this is tracked as a
-security-related follow-up in the account-management slice (see the roadmap and
-Day 21). Do not provision replacement accounts for this acceptance run. The
-temporary passwords should be removed from the password manager after account
-cleanup; never place them in commands, shell history, files, logs, or Git.
+Keep the four existing accounts available for manual prototype testing. Do not
+delete, disable, or reprovision them during prototype verification. Before actual
+hospital use, remove or convert them through the authorized account-management
+procedure and verify the prototype credentials no longer grant access. This is a
+handover prerequisite, not a pre-deployment requirement. Keep the corresponding
+passwords in the owner's password manager only; do not record values here.
 
 ## AWS Lightsail setup
 
@@ -390,7 +401,7 @@ This paragraph records the predeployment state at the time of this preparation
 inspection. It was superseded by the successful activation recorded at the top
 of this document; the M0 welcome page is no longer the active route.
 
-## First application deployment sequence · procedure used for initial release
+## Current application deployment sequence
 
 The deployment command uses
 `/home/ubuntu/hospital-shift-manager/m1-prepared/docker-compose.prod.yml`, matching
@@ -398,9 +409,9 @@ the files installed during server preparation. The prepared Compose file resolve
 its Caddyfile and role-init bind mounts relative to `m1-prepared/`; the active M0
 Compose file and welcome Caddyfile remain untouched until the activation step.
 
-1. A merge to `main` runs backend, frontend and ledger CI. Only after all three
-pass does `publish` build and push both private GHCR images tagged with that
-merge commit's exact `GITHUB_SHA`.
+1. A push to `main` runs the five CI jobs listed above. Only after all five pass
+does `publish` build and push the backend, frontend, and solver images tagged
+with that commit's exact `GITHUB_SHA`.
 2. `deploy` needs successful publication and targets the `production` Environment.
 The `production` Environment is restricted to `main` and has no required reviewer;
 eligible deployments proceed without a manual Environment approval. At this point
@@ -409,15 +420,16 @@ images are published, but no SSH connection or server deployment has run.
 the GHCR username/token over SSH standard input, validates the prepared Compose
 model, and confirms the existing PostgreSQL service is healthy and accepts
 connections.
-4. It pulls only the backend and frontend images tagged with that SHA. It runs
-`php artisan migrate --force` as a one-off backend container before starting the
-long-running application containers. A migration failure exits while the M0
-Caddy welcome page is still serving.
-5. It starts backend and frontend without starting or replacing Caddy. Compose
-health checks wait for the backend's database-aware `/health` route and the
-frontend's HTTP response. The deployment command also checks the backend health
-JSON and frontend HTML/assets directly inside their containers.
-6. Only after both app services are healthy does it run
+4. It pulls all three images tagged with that SHA. It runs `php artisan migrate
+--force` as a one-off backend container before starting the long-running
+application containers. Migrations run in place against the existing persistent
+PostgreSQL volume. The deployment command does not reset or seed the database.
+5. It starts the solver, backend, and frontend without starting or replacing
+Caddy. Compose health checks wait for all three services, including the
+database-aware backend `/health` route and frontend HTTP response. The deployment
+command also checks backend health JSON and frontend HTML/assets directly inside
+their containers.
+6. Only after the application services are healthy does it run
 `compose up -d --no-deps caddy`. Caddy then uses the prepared M1 Caddyfile and
 the existing external certificate/config volumes. The deployment command has
 already checked both services explicitly; the Compose file also declares their
@@ -427,6 +439,12 @@ health dependencies for a full-stack start.
 Reverb WSS origin), and the `www` to apex HTTP 301 redirect. The workflow then
 runs `scripts/smoke.sh` externally for a second homepage and database-health
 check.
+
+The published December 2026 roster remains a separate data-initialization task.
+Do not run a roster seed as part of application deployment. When that transfer is
+approved, prepare an explicit source-label-to-existing-employee mapping and run
+`roster:seed-december-2026 <mapping.json>` as a separate, reviewed operation.
+The production account and roster mapping details are not part of this release.
 
 For the first activation, the deployment command recognizes the existing M0
 Caddy mount and retains the verified backup directory

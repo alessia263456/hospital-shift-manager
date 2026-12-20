@@ -342,5 +342,4 @@ final class RosterSnapshotBuilder
             'preserved_assignments' => $solverLocks,
         ];
     }
-
 }

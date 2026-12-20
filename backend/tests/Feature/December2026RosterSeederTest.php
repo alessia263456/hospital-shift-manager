@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\Employee;
+use App\Models\MonthlyRoster;
 use App\Models\User;
 use App\Services\CalendarClassificationProvider;
+use App\Services\RosterLifecycleService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -193,7 +195,7 @@ class December2026RosterSeederTest extends TestCase
                 ->whereDate('o.roster_date', $date)->where('d.code', $shiftCode)->exists(),
                 'Substitution recognition must preserve the employee and source shift.');
 
-            $findings = app(\App\Services\RosterLifecycleService::class)->read('2026-12')['findings']['hard_violations'];
+            $findings = app(RosterLifecycleService::class)->read('2026-12')['findings']['hard_violations'];
             $this->assertFalse(collect($findings)->contains(fn (array $finding): bool => $finding['occurrence_id'] === (string) $occurrenceId
                 && $finding['place_id'] === (string) $placeId
                 && in_array($finding['code'], ['assignment.designated_employee_required', 'assignment.qualification_missing'], true)));
@@ -225,7 +227,7 @@ class December2026RosterSeederTest extends TestCase
                 'assigned_at' => now(),
             ]);
 
-            $data = app(\App\Services\RosterLifecycleService::class)->read('2026-12');
+            $data = app(RosterLifecycleService::class)->read('2026-12');
             $designatedPlaceId = (string) DB::table('shift_occurrence_places as p')
                 ->join('shift_staffing_requirements as r', 'r.id', '=', 'p.shift_staffing_requirement_id')
                 ->join('professional_roles as role', 'role.id', '=', 'r.professional_role_id')
@@ -276,7 +278,7 @@ class December2026RosterSeederTest extends TestCase
         ]);
         $this->artisan('roster:seed-december-2026', ['mapping' => $this->writeMapping($mapping)])->assertExitCode(0);
 
-        $data = app(\App\Services\RosterLifecycleService::class)->read('2026-12');
+        $data = app(RosterLifecycleService::class)->read('2026-12');
         $morning = DB::table('shift_occurrences as o')->join('shift_definitions as d', 'd.id', '=', 'o.shift_definition_id')
             ->whereDate('o.roster_date', '2026-12-11')->where('d.code', 'weekday_morning')->value('o.id');
         $night = DB::table('shift_occurrences as o')->join('shift_definitions as d', 'd.id', '=', 'o.shift_definition_id')
@@ -324,7 +326,7 @@ class December2026RosterSeederTest extends TestCase
             ['place_id' => (string) $extra, 'finding_code' => 'coverage.place_unfilled', 'explanation' => 'Locul de personal nu este acoperit.'],
         ], JSON_THROW_ON_ERROR)]);
 
-        $data = app(\App\Services\RosterLifecycleService::class)->read('2026-12');
+        $data = app(RosterLifecycleService::class)->read('2026-12');
 
         $this->assertNotContains((string) $extra, array_column($data['vacancies'], 'place_id'));
         $configuredCarePlaceId = (string) DB::table('shift_occurrence_places')
@@ -346,7 +348,7 @@ class December2026RosterSeederTest extends TestCase
         $previous = $this->sourceData();
         $previous['employees']['Îngrijitor 1'][29] = 'S1';
         $previous['source_fingerprint'] = str_repeat('8', 64);
-        $roster = \App\Models\MonthlyRoster::query()->firstOrFail();
+        $roster = MonthlyRoster::query()->firstOrFail();
         $roster->update(['source_provenance' => array_replace($roster->source_provenance, ['source_fingerprint' => $previous['source_fingerprint']])]);
         DB::table('roster_inputs')->where('employee_id', $mapping['Îngrijitor 1']['employee_id'])->whereDate('roster_date', '2026-12-30')->delete();
         $this->artisan('roster:seed-december-2026', ['mapping' => $mappingPath, '--replace-imported-source' => true])->assertExitCode(1);

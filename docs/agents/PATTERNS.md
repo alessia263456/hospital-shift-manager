@@ -18,6 +18,7 @@
 - PATTERN-010 · Canonicalize and fingerprint solver inputs · candidate
 - PATTERN-011 · Serialize roster mutations through the month row · candidate
 - PATTERN-012 · Verify the previous source before replacing imported planning marks · candidate
+- PATTERN-013 · Serialize browser tests sharing an isolated database · candidate
 
 ## Patterns
 
@@ -142,3 +143,13 @@
 - **Why:** Comparing saved marks with the new source would reject legitimate source corrections. Comparing with the previous source protects independently edited marks.
 - **Evidence:** `December2026RosterSeederTest::test_replacing_source_with_a_changed_mark_requires_matching_previous_source` and the successful local December 2026 replacement.
 - **Source:** agent · confidence medium
+
+### PATTERN-013 · Serialize browser tests sharing an isolated database
+- **Status:** candidate
+- **Date:** 2026-12-20
+- **Rule:** When browser tests mutate one shared isolated PostgreSQL database, run the browser suite with one worker and disable full parallel execution.
+- **How:** Set `workers: 1` and `fullyParallel: false` in the Playwright configuration. Keep the existing guarded test database and seed flow unchanged.
+- **Example:** `frontend/playwright.config.ts` runs the real-API roster scenarios sequentially against the single Compose test database.
+- **Why:** Parallel browser scenarios can overwrite each other's roster and planning state and produce misleading authorization, timeout, and API failures.
+- **Evidence:** The 2026-12-20 four-worker suite produced four shared-database failures; the correctly configured sequential rerun passed those scenarios and the final full suite.
+- **Source:** agent · confidence high

@@ -285,7 +285,7 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 - [ ] **Coding agent:** plan/approval, then implement Admin creation of standard employee accounts and password reset for employee/Head Nurse/Head Doctor. Keep first Head Doctor and Admin recovery server-admin-only; preserve no-forced-password-change rules.
 - [ ] **Owner:** review account provisioning within DS-007 and verify role-specific boundaries.
 - [ ] **Coding agent:** test hashing, authorization, rate limit and first/next sign-in behavior; Playwright Admin creates and resets an account, then the employee signs in. Review, commit and CI.
-- [ ] **Owner — security follow-up:** after the account-management interface is implemented, remove the four existing temporary production acceptance accounts through that interface and verify their access is revoked. Keep this pending until the owner reports completion.
+- [ ] **Owner — before actual hospital use:** remove or convert the four retained prototype acceptance accounts through the authorized account-management procedure and verify their prototype credentials no longer grant access. Keep all four available for manual testing throughout prototype use; this is not a pre-deployment task.
 
 **Owner time budget:** 1–3h. This slice is scheduled after generation/publication so account administration does not delay them.
 
@@ -433,6 +433,14 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 - [ ] **Owner:** rehearse the independent demonstration and small surprise change with AI tools off, as required by the course.
 
 **Owner time budget:** 1–3h. This day follows submission; it is not a substitute for the Jan 10 package.
+
+## Progress update — 2026-12-20 · pre-deployment fixes
+
+- Added a forward-only idempotent migration that reruns the existing reference-data initializer for upgraded databases. It restores missing catalogue and shift references while leaving existing role names, shift versions, staffing, employees and occurrences intact. The guarded migration-cycle check passed the fresh and legacy-upgrade paths.
+- Updated locked PHP dependencies within their current major constraints. Composer audit reports no advisories.
+- Classified the previous Chromium failures: real-API races came from parallel workers sharing one isolated test database; role labels and the panel-width assertion were obsolete expectations. Playwright now runs sequentially and the assertions match the current approved navigation and footer layout. No roster or mock implementation changed.
+- Verification: backend feature suite 143 passed (1,444 assertions); migration cycle passed; Chromium 50 passed and 4 production-only cases skipped; production backend image build passed; Composer audit passed; ledger lint passed.
+- Deployment docs now describe five CI jobs and three production images. The four production acceptance accounts remain available for prototype role testing; cleanup is required before actual hospital use. December roster transfer remains a separate explicit mapping task.
 
 ## Adaptive rules
 

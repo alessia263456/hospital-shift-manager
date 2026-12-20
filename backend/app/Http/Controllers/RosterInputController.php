@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\RosterInput;
 use App\Services\RosterCutoff;
+use App\Services\RosterLifecycleService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -24,7 +25,7 @@ class RosterInputController extends Controller
         return response()->json(['data' => $inputs->map(fn (RosterInput $input): array => $this->serialize($input))->values()->all()]);
     }
 
-    public function replace(Request $request, RosterCutoff $cutoff, \App\Services\RosterLifecycleService $rosters): JsonResponse
+    public function replace(Request $request, RosterCutoff $cutoff, RosterLifecycleService $rosters): JsonResponse
     {
         $this->authorizeHeadNurse($request);
         $query = $request->query();
@@ -75,13 +76,18 @@ class RosterInputController extends Controller
             }
             if ($roster !== null && $roster->status === 'draft') {
                 foreach ($data['entries'] as $entry) {
-                    if (! in_array($entry['mark'], ['C', 'L', 'E'], true)) continue;
+                    if (! in_array($entry['mark'], ['C', 'L', 'E'], true)) {
+                        continue;
+                    }
                     foreach (DB::table('roster_assignments as a')->join('shift_occurrences as o', 'o.id', '=', 'a.shift_occurrence_id')->join('shift_definition_versions as v', 'v.id', '=', 'o.shift_definition_version_id')->where('a.monthly_roster_id', $roster->id)->where('a.employee_id', $entry['employee_id'])->whereDate('o.roster_date', $entry['date'])->select('a.*', 'o.roster_date', 'v.starts_local')->get() as $assignment) {
                         $startsAt = Carbon::createFromFormat('!Y-m-d H:i:s', $assignment->roster_date.' '.substr((string) $assignment->starts_local, 0, 8), 'Europe/Bucharest');
                         abort_if($startsAt->lte(Carbon::now('Europe/Bucharest')), 409, 'Tura a început și marcajul nu poate elimina atribuirea.');
                         DB::table('roster_assignment_history')->insert(['monthly_roster_id' => $roster->id, 'shift_occurrence_id' => $assignment->shift_occurrence_id, 'place_key' => $assignment->place_key, 'previous_employee_id' => $assignment->employee_id, 'current_employee_id' => null, 'changed_by_user_id' => $request->user()->id, 'source' => 'manual', 'reason' => 'Marcaj de disponibilitate aplicat', 'created_at' => now()]);
-                        if (($assignment->is_overage ?? false)) DB::table('roster_assignments')->where('id', $assignment->id)->delete();
-                        else DB::table('roster_assignments')->where('id', $assignment->id)->update(['employee_id' => null, 'source' => 'generated', 'updated_at' => now()]);
+                        if (($assignment->is_overage ?? false)) {
+                            DB::table('roster_assignments')->where('id', $assignment->id)->delete();
+                        } else {
+                            DB::table('roster_assignments')->where('id', $assignment->id)->update(['employee_id' => null, 'source' => 'generated', 'updated_at' => now()]);
+                        }
                     }
                 }
             }

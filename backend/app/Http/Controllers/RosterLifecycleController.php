@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Services\RosterLifecycleService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
@@ -46,7 +48,7 @@ class RosterLifecycleController extends Controller
             'entries.*' => ['required', 'array:employee_id,date,mark'],
             'entries.*.employee_id' => ['required', 'integer', 'exists:employees,id'],
             'entries.*.date' => ['required', 'date_format:Y-m-d'],
-            'entries.*.mark' => ['required', 'string', \Illuminate\Validation\Rule::in(['C', 'L', 'E', 'PD', 'PA', 'PN'])],
+            'entries.*.mark' => ['required', 'string', Rule::in(['C', 'L', 'E', 'PD', 'PA', 'PN'])],
             // An empty array is the normal case when preparation contains no
             // manually assigned shifts. Laravel's `required` rejects it.
             'manual_assignments' => ['present', 'array'],
@@ -55,10 +57,14 @@ class RosterLifecycleController extends Controller
             'manual_assignments.*.employee_id' => ['required', 'integer', 'exists:employees,id'],
             'manual_assignments.*.confirm_availability' => ['sometimes', 'boolean'],
         ]);
-        $start = $month.'-01'; $end = \Illuminate\Support\Carbon::parse($start)->endOfMonth()->toDateString();
+        $start = $month.'-01';
+        $end = Carbon::parse($start)->endOfMonth()->toDateString();
         foreach ($data['entries'] as $index => $entry) {
-            if ($entry['date'] < $start || $entry['date'] > $end) throw ValidationException::withMessages(["entries.{$index}.date" => ['Data trebuie să fie în luna selectată.']]);
+            if ($entry['date'] < $start || $entry['date'] > $end) {
+                throw ValidationException::withMessages(["entries.{$index}.date" => ['Data trebuie să fie în luna selectată.']]);
+            }
         }
+
         return response()->json(['data' => $rosters->savePreparation($month, $data['entries'], $data['manual_assignments'], $request->user())]);
     }
 
@@ -108,12 +114,14 @@ class RosterLifecycleController extends Controller
     public function openRevision(Request $request, string $month, RosterLifecycleService $rosters): JsonResponse
     {
         $this->authorizeHeadNurse($request);
+
         return response()->json(['data' => $rosters->openRevision($this->validateMonth($month), $request->user())]);
     }
 
     public function showRevision(Request $request, string $month, int $revision, RosterLifecycleService $rosters): JsonResponse
     {
         $this->authorizeHeadNurse($request);
+
         return response()->json(['data' => $rosters->readRevision($this->validateMonth($month), $revision)]);
     }
 
@@ -122,12 +130,14 @@ class RosterLifecycleController extends Controller
         $this->authorizeHeadNurse($request);
         $month = $this->validateMonth($month);
         $data = $request->validate(['occurrence_id' => ['required', 'integer', 'exists:shift_occurrences,id'], 'employee_id' => ['present', 'nullable', 'integer', 'exists:employees,id'], 'remove_employee_id' => ['sometimes', 'integer', 'exists:employees,id'], 'confirm_availability' => ['sometimes', 'boolean']]);
+
         return response()->json(['data' => $rosters->assignRevision($month, $revision, $data['occurrence_id'], $data['employee_id'], (bool) ($data['confirm_availability'] ?? false), $data['remove_employee_id'] ?? null)]);
     }
 
     public function undoRevision(Request $request, string $month, int $revision, RosterLifecycleService $rosters): JsonResponse
     {
         $this->authorizeHeadNurse($request);
+
         return response()->json(['data' => $rosters->undoRevision($this->validateMonth($month), $revision)]);
     }
 
@@ -140,16 +150,22 @@ class RosterLifecycleController extends Controller
             'entries.*' => ['required', 'array:employee_id,date,mark'],
             'entries.*.employee_id' => ['required', 'integer', 'exists:employees,id'],
             'entries.*.date' => ['required', 'date_format:Y-m-d'],
-            'entries.*.mark' => ['required', 'string', \Illuminate\Validation\Rule::in(['C', 'L', 'E', 'PD', 'PA', 'PN'])],
+            'entries.*.mark' => ['required', 'string', Rule::in(['C', 'L', 'E', 'PD', 'PA', 'PN'])],
         ]);
-        $start = $month.'-01'; $end = \Illuminate\Support\Carbon::parse($start)->endOfMonth()->toDateString();
+        $start = $month.'-01';
+        $end = Carbon::parse($start)->endOfMonth()->toDateString();
         $seen = [];
         foreach ($data['entries'] as $index => $entry) {
-            if ($entry['date'] < $start || $entry['date'] > $end) throw ValidationException::withMessages(["entries.{$index}.date" => ['Data trebuie să fie în luna selectată.']]);
+            if ($entry['date'] < $start || $entry['date'] > $end) {
+                throw ValidationException::withMessages(["entries.{$index}.date" => ['Data trebuie să fie în luna selectată.']]);
+            }
             $key = $entry['employee_id'].':'.$entry['date'];
-            if (isset($seen[$key])) throw ValidationException::withMessages(["entries.{$index}.date" => ['Există mai multe marcaje pentru același angajat și aceeași dată.']]);
+            if (isset($seen[$key])) {
+                throw ValidationException::withMessages(["entries.{$index}.date" => ['Există mai multe marcaje pentru același angajat și aceeași dată.']]);
+            }
             $seen[$key] = true;
         }
+
         return response()->json(['data' => $rosters->saveRevisionInputs($month, $revision, $data['entries'], $request->user())]);
     }
 
@@ -157,6 +173,7 @@ class RosterLifecycleController extends Controller
     {
         $this->authorizeHeadNurse($request);
         $rosters->discardRevision($this->validateMonth($month), $revision);
+
         return response()->json(['data' => ['discarded' => true]]);
     }
 
@@ -165,6 +182,7 @@ class RosterLifecycleController extends Controller
         $this->authorizeHeadNurse($request);
         $month = $this->validateMonth($month);
         $data = $request->validate(['confirmed_vacancies_fingerprint' => ['required', 'string', 'size:64'], 'confirmed_warnings_fingerprint' => ['required', 'string', 'size:64']]);
+
         return response()->json(['data' => $rosters->republishRevision($month, $revision, $data['confirmed_vacancies_fingerprint'], $data['confirmed_warnings_fingerprint'], $request->user())]);
     }
 

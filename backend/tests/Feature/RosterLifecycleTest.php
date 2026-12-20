@@ -218,7 +218,9 @@ class RosterLifecycleTest extends TestCase
             $targetDates = ['2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07', '2027-01-08'];
             foreach ($targetDates as $date) {
                 foreach ($payload['occurrences'] as $occurrence) {
-                    if ($occurrence['roster_date'] !== $date || $occurrence['shift_period'] !== 'morning') continue;
+                    if ($occurrence['roster_date'] !== $date || $occurrence['shift_period'] !== 'morning') {
+                        continue;
+                    }
                     foreach ($occurrence['staffing_places'] as $place) {
                         if (empty($place['replaced_by_place_id']) && ($place['role_code'] ?? null) === 'asistent-medical') {
                             $assignments[] = ['place_id' => $place['place_id'], 'employee_id' => $employee->id];
@@ -288,9 +290,14 @@ class RosterLifecycleTest extends TestCase
             $assignments = collect($payload['preserved_assignments'])->map(fn (array $row): array => ['place_id' => $row['place_id'], 'employee_id' => $row['employee_id']])->all();
             $covered = array_column($assignments, 'place_id');
             $vacancies = [];
-            foreach ($payload['occurrences'] as $occurrence) foreach ($occurrence['staffing_places'] as $place) {
-                if (empty($place['replaced_by_place_id']) && ! in_array($place['place_id'], $covered)) $vacancies[] = ['place_id' => $place['place_id'], 'finding_code' => 'coverage.place_unfilled', 'explanation' => 'Locul de personal nu este acoperit.'];
+            foreach ($payload['occurrences'] as $occurrence) {
+                foreach ($occurrence['staffing_places'] as $place) {
+                    if (empty($place['replaced_by_place_id']) && ! in_array($place['place_id'], $covered)) {
+                        $vacancies[] = ['place_id' => $place['place_id'], 'finding_code' => 'coverage.place_unfilled', 'explanation' => 'Locul de personal nu este acoperit.'];
+                    }
+                }
             }
+
             return Http::response(['schema_version' => 2, 'input_fingerprint' => $payload['input_fingerprint'], 'status' => 'OPTIMAL', 'optimality_proven' => true, 'context_complete' => false, 'solver_identity' => 'python3.12.16+ortools9.15.6755', 'elapsed_ms' => 1, 'assignments' => $assignments, 'unfilled_places' => $vacancies]);
         });
         $this->actingAs($headNurse)->postJson('/api/rosters/generate', ['month' => '2027-01'])->assertOk();
@@ -331,9 +338,14 @@ class RosterLifecycleTest extends TestCase
         Http::fake(function ($request) {
             $payload = $request->data();
             $vacancies = [];
-            foreach ($payload['occurrences'] as $occurrence) foreach ($occurrence['staffing_places'] as $place) {
-                if (empty($place['replaced_by_place_id'])) $vacancies[] = ['place_id' => $place['place_id'], 'finding_code' => 'coverage.place_unfilled', 'explanation' => 'Locul de personal nu este acoperit.'];
+            foreach ($payload['occurrences'] as $occurrence) {
+                foreach ($occurrence['staffing_places'] as $place) {
+                    if (empty($place['replaced_by_place_id'])) {
+                        $vacancies[] = ['place_id' => $place['place_id'], 'finding_code' => 'coverage.place_unfilled', 'explanation' => 'Locul de personal nu este acoperit.'];
+                    }
+                }
             }
+
             return Http::response(['schema_version' => 2, 'input_fingerprint' => $payload['input_fingerprint'], 'status' => 'OPTIMAL', 'optimality_proven' => true, 'context_complete' => false, 'solver_identity' => 'python3.12.16+ortools9.15.6755', 'elapsed_ms' => 1, 'assignments' => [], 'unfilled_places' => $vacancies]);
         });
         $this->actingAs($headNurse)->postJson('/api/rosters/generate', ['month' => '2027-01'])->assertOk();
@@ -370,9 +382,14 @@ class RosterLifecycleTest extends TestCase
         Http::fake(function ($request) {
             $payload = $request->data();
             $vacancies = [];
-            foreach ($payload['occurrences'] as $occurrence) foreach ($occurrence['staffing_places'] as $place) {
-                if (empty($place['replaced_by_place_id'])) $vacancies[] = ['place_id' => $place['place_id'], 'finding_code' => 'coverage.place_unfilled', 'explanation' => 'Locul de personal nu este acoperit.'];
+            foreach ($payload['occurrences'] as $occurrence) {
+                foreach ($occurrence['staffing_places'] as $place) {
+                    if (empty($place['replaced_by_place_id'])) {
+                        $vacancies[] = ['place_id' => $place['place_id'], 'finding_code' => 'coverage.place_unfilled', 'explanation' => 'Locul de personal nu este acoperit.'];
+                    }
+                }
             }
+
             return Http::response(['schema_version' => 2, 'input_fingerprint' => $payload['input_fingerprint'], 'status' => 'OPTIMAL', 'optimality_proven' => true, 'context_complete' => false, 'solver_identity' => 'python3.12.16+ortools9.15.6755', 'elapsed_ms' => 1, 'assignments' => [], 'unfilled_places' => $vacancies]);
         });
         $this->actingAs($headNurse)->postJson('/api/rosters/generate', ['month' => '2027-01'])->assertOk();
@@ -448,9 +465,14 @@ class RosterLifecycleTest extends TestCase
             $this->assertIsObject($jsonPayload->preserved_assignments[0]->weekly_exception_hours);
             $assignedPlaces = array_fill_keys(array_map(fn (array $row): string => (string) $row['place_id'], $assignments), true);
             $vacancies = [];
-            foreach ($payload['occurrences'] as $row) foreach ($row['staffing_places'] as $place) {
-                if (empty($place['replaced_by_place_id']) && ! isset($assignedPlaces[(string) $place['place_id']])) $vacancies[] = ['place_id' => $place['place_id'], 'finding_code' => 'coverage.place_unfilled', 'explanation' => 'Locul de personal nu este acoperit.'];
+            foreach ($payload['occurrences'] as $row) {
+                foreach ($row['staffing_places'] as $place) {
+                    if (empty($place['replaced_by_place_id']) && ! isset($assignedPlaces[(string) $place['place_id']])) {
+                        $vacancies[] = ['place_id' => $place['place_id'], 'finding_code' => 'coverage.place_unfilled', 'explanation' => 'Locul de personal nu este acoperit.'];
+                    }
+                }
             }
+
             return Http::response(['schema_version' => 2, 'input_fingerprint' => $payload['input_fingerprint'], 'status' => 'OPTIMAL', 'optimality_proven' => true, 'context_complete' => false, 'solver_identity' => 'python3.12.16+ortools9.15.6755', 'elapsed_ms' => 1, 'assignments' => $assignments, 'unfilled_places' => $vacancies]);
         });
         $generated = $this->postJson('/api/rosters/generate', ['month' => '2026-12']);
@@ -482,9 +504,14 @@ class RosterLifecycleTest extends TestCase
         Http::fake(function ($request) {
             $payload = $request->data();
             $vacancies = [];
-            foreach ($payload['occurrences'] as $occurrence) foreach ($occurrence['staffing_places'] as $place) {
-                if (empty($place['replaced_by_place_id'])) $vacancies[] = ['place_id' => $place['place_id'], 'finding_code' => 'coverage.place_unfilled', 'explanation' => 'Locul de personal nu este acoperit.'];
+            foreach ($payload['occurrences'] as $occurrence) {
+                foreach ($occurrence['staffing_places'] as $place) {
+                    if (empty($place['replaced_by_place_id'])) {
+                        $vacancies[] = ['place_id' => $place['place_id'], 'finding_code' => 'coverage.place_unfilled', 'explanation' => 'Locul de personal nu este acoperit.'];
+                    }
+                }
             }
+
             return Http::response(['schema_version' => 2, 'input_fingerprint' => $payload['input_fingerprint'], 'status' => 'OPTIMAL', 'optimality_proven' => true, 'context_complete' => false, 'solver_identity' => 'python3.12.16+ortools9.15.6755', 'elapsed_ms' => 1, 'assignments' => [], 'unfilled_places' => $vacancies]);
         });
         $this->actingAs($headNurse);

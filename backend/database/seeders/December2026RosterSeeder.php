@@ -156,7 +156,7 @@ final class December2026RosterSeeder
     }
 
     /** @param array<string, array<int, string|null>> $source
-     *  @param array<string, Employee> $employees
+     * @param  array<string, Employee>  $employees
      */
     private function assertReplaceableImportedSource(MonthlyRoster $roster, string $month, array $source, array $employees): void
     {
@@ -358,7 +358,7 @@ final class December2026RosterSeeder
     }
 
     /** @param array<string, Employee> $employees
-     *  @param array<int, array{occurrence: ShiftOccurrence, employee: Employee, label: string, employee_role: string}> $sourceRows
+     * @param  array<int, array{occurrence: ShiftOccurrence, employee: Employee, label: string, employee_role: string}>  $sourceRows
      * @return array<int, string> employee ID to designated staffing role code
      */
     private function substituteRolesForOccurrence(array $source, array $employees, ShiftOccurrence $occurrence, array $sourceRows): array
