@@ -12,6 +12,13 @@ The separate design interview is complete. The project owner confirmed the appro
 
 The interview questionnaire remains paused at answer 111. Resolve open questions only as the relevant slice approaches. Do not infer hospital policy. Preserve approved decisions and never mark a requirement complete without code, named tests and applicable live evidence.
 
+## Delivery state update — 2026-12-20
+
+- Slice 5A–5D assisted roster implementation, validation, lifecycle, frontend integration and owner manual acceptance are complete. The corrected DS-008 interface is deployed at commit `65ad4a5d4e414ab235cda9410e7f05341d1c0be0`; main workflow [50675949462](https://github.com/alessia263456/hospital-shift-manager/actions/runs/50675949462) passed all five CI jobs, SHA-tagged backend/frontend/solver publication, deployment and smoke step. The sequential isolated browser suite passed 50 with 4 production-only cases skipped.
+- Slice 8 manual draft editing and DS-008 publication/revision behavior from Slice 10 are implemented within the Slice 5C/5D lifecycle. The owner reports the December roster is published in the local development database. This does not complete Slice 9's separate production transfer under D-046/DOD-03; explicit production mapping and verification remain pending.
+- DS-003–DS-006 and DS-009–DS-010 are approved mocks but remain mock-only for separate frontend implementation. DS-011 and DS-012 remain drafts. DS-008 remains implemented; responsive Chromium checks cover 390px, 768px and 1920px. Do not treat mock approval as implementation acceptance.
+- Migration initialization, PHP dependency updates, test-database isolation and e2e runtime setup were verified through guarded migration-cycle checks and CI. The current workflow run completed successfully. Head Doctor rule validation, live human swap trials, unresolved hospital confirmations and the production roster transfer remain outstanding.
+
 ## Evidence-based starting point
 
 The working tree was clean before this plan file was created. `git fetch --all --prune` succeeded. The branch has no upstream, so plain `git pull --ff-only` could not select a target; `git pull --ff-only origin main` reported “Already up to date.”
@@ -38,7 +45,7 @@ The Day 1 planning deliverable is complete: the approved Slice 1 plan is recorde
 4. **Publish a minimal roster and give employees calendar access before opening assignment exchange.** This provides a real published assignment foundation for swaps.
 5. Add security, integration tests, concurrency tests, dependency auditing, human validation and evidence as continuous work, not final cleanup.
 
-The design interview and inventory confirmation are complete. Each slice below references its approved workflow screen, reusing a screen across independently testable implementation slices. Mocks are still pending; no registry entry becomes active until its mock exists and is approved.
+The design interview and inventory confirmation are complete. Each slice below references its approved workflow screen, reusing a screen across independently testable implementation slices. At the 2026-12-08 planning baseline, remaining mocks were pending. Current mock and integration status is recorded in the 2026-12-20 delivery update and `docs/design/registry.yaml`.
 
 ## Major milestones and independently deliverable slices
 
@@ -142,6 +149,8 @@ Additional remaining owner effort is separate and estimated at **19–35 hours**
 
 #### Slice 8 — Manual draft edits reuse the validator · 2–3h
 
+**Delivery status (2026-12-20): complete within Slice 5C/5D.** Manual staffing-place edits use the same whole-roster validator as generation, persist the monthly lifecycle and are covered by backend and real-API browser tests. Owner manual roster acceptance is complete.
+
 - **Outcome / dependencies:** Head Nurse can assign/unassign a staffing place manually and sees whole-roster validation before save. Slice 5A validator and Slice 5C lifecycle/API.
 - **Database/backend:** atomic assignment update, optimistic version or row lock as needed; call the exact validator used by generation. Record assignment history/reason for every change.
 - **API contract:** assignment edit endpoint with current-version check and 409 validation-conflict response.
@@ -153,6 +162,8 @@ Additional remaining owner effort is separate and estimated at **19–35 hours**
 
 #### Slice 9 — Production roster seed and DS-008 refinement · 2–3h
 
+**Delivery status (2026-12-20): partial.** The explicit-mapping seed command is implemented, the owner reports the December roster published in the local development database, and DS-008 refinement/regression work is complete. Production transfer and DOD-03 evidence remain outstanding; do not infer them from local data or application deployment.
+
 - **Outcome / dependencies:** load the approved anonymized December 2026 roster into production for DOD-03, then verify its representation in the roster-planning workflow. Slices 2–8 establish the matching staff, shifts, availability model and validation behavior. Permission and anonymization are confirmed.
 - **Database/backend:** use a dedicated seed script for production demo-data initialization, following the approved data in `ROSTER.md`; do not log personal data. This does not add a user-facing import screen, upload flow or import API.
 - **Contract:** no import API is introduced. Document only the seed procedure and its verification as part of implementation planning when this slice begins.
@@ -163,6 +174,8 @@ Additional remaining owner effort is separate and estimated at **19–35 hours**
 - **Effort:** 2–3h, retained from the former import slice and redirected to seed verification, tests and refinement.
 
 #### Slice 10 — Minimal publication, employee calendar and current shift · 3–4h
+
+**Delivery status (2026-12-20): partial.** DS-008 month publication, shortage confirmation/reconfirmation and revision are implemented and owner-accepted within Slice 5C/5D. Employee-facing calendar/current-shift integration for DS-009/DS-003 remains outstanding. General publication-notice recipients/content stay open under Q-016.
 
 - **Outcome / dependencies:** Head Nurse publishes one month; employees can view published department/personal calendars and who is currently on shift. This precedes assignment exchange. Slices 5–9 and the rules needed for publication.
 - **Database/backend:** atomic month publication; shortages list and explicit confirmation; confirmation invalidation if shortage list changes (D-014); department visibility; compute current shift in Europe/Bucharest including midnight and DST.

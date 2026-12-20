@@ -225,6 +225,21 @@ procedure and verify the prototype credentials no longer grant access. This is a
 handover prerequisite, not a pre-deployment requirement. Keep the corresponding
 passwords in the owner's password manager only; do not record values here.
 
+## Automatic deployment verification · 2026-12-20
+
+Main commit `65ad4a5d4e414ab235cda9410e7f05341d1c0be0` deployed successfully in
+workflow [50675949462](https://github.com/alessia263456/hospital-shift-manager/actions/runs/50675949462).
+The `backend`, `frontend`, `solver`, `solver-integration` and `ledger` CI jobs
+passed. The workflow then published the backend, frontend and solver images with
+the exact commit SHA tag. The `deploy` job and its “Deploy exact commit image and
+smoke check” step completed successfully.
+
+This release includes the responsive DS-008 planning layout correction. It does
+not include a December roster seed: production roster transfer remains a separate
+D-046/DOD-03 operation requiring an explicit source-label-to-existing-employee
+mapping. The December roster being published in the local development database
+is not production-transfer evidence.
+
 ## AWS Lightsail setup
 
 ### Setup status · 2026-12-06

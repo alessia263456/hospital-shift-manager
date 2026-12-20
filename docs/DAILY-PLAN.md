@@ -168,7 +168,7 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 - [x] **Owner (2026-12-15):** confirmed functional behavior and visually reviewed the final frontend; requested Slice 4 closeout. Role access, mark replacement, erase, undo and reload are covered by the accepted implementation and browser tests.
 - [x] **Owner (2026-12-15):** wrote a genuine AI_LOG entry; the coding agent did not author or edit it.
 
-**Completed:** Slice 4 implementation and owner review are complete. The owner reports the AI_LOG entry is written; the coding agent did not author or edit it. Slice 5 generation, enforcement and regeneration remain deferred.
+**Completed at Slice 4 closeout (2026-12-15):** implementation and owner review were complete; Slice 5 generation, enforcement and regeneration were then deferred. Slice 5 was completed on 2026-12-20 as recorded in the current progress update.
 
 **Owner time budget:** 1–3h. **Browser acceptance:** monthly inputs persist and are visible to the Head Nurse; owner accepted the final frontend on 2026-12-15.
 
@@ -176,9 +176,9 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 
 **Slice / requirements:** Slice 5, FUN-06, TECH-01/02, TW-02/07, DOD-05, HOSP-04, COM-07/08/14/22.
 
-- [ ] **Coding agent:** write `/plan` for the first assisted-generation MVP and shared pure whole-roster validator. Define request/response fields and stable rule findings before independent UI/backend work.
-- [ ] **Owner:** approve/adjust the plan and extend DS-008 with generation and result states. This remains the same monthly roster-planning screen.
-- [ ] **Coding agent:** write hand-built tests first for professional-role match, required qualifications, coverage, unavailable dates and one shift per roster date; proceed only after plan approval.
+- [x] **Coding agent:** approved Slice 5 master plan and separate 5A/5B plans define the shared whole-roster validator, stable findings, solver contract and hard-rule tests; see `docs/plans/slice-5-master-plan.md` and the linked 5A/5B plans.
+- [x] **Owner:** approved the DS-008 generation and result states within the existing monthly workspace.
+- [x] **Coding agent:** hand-built validator and solver cases cover approved role/qualification eligibility, coverage, hard planning restrictions, rest/night/hour boundaries and partial valid coverage; Slice 5 plans and test suites record the evidence.
 
 **Owner time budget:** 1–3h. **Parallel work:** validator/API and tests proceed while the mock is prepared. **Browser outcome:** none until Day 12.
 
@@ -186,9 +186,9 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 
 **Slice / requirements:** Slice 5, FUN-06, TECH-01/02, TW-02/07, DOD-05, HOSP-04, COM-07/08/14/22.
 
-- [ ] **Coding agent:** implement the generator and approved UI with suggested assignments, reasons and unfilled places; use actual API data.
-- [ ] **Coding agent:** run rule tests, PHPUnit and Playwright; verify whole-roster response; review/commit; green CI before merge and verify deployment after authorized merge.
-- [ ] **Owner:** test in the browser: enter a small staff/shift set, make an employee unavailable, generate, inspect suggestions/vacancies, update availability and rerun.
+- [x] **Coding agent:** implemented CP-SAT assisted generation and the approved real-API DS-008 workflow, with validation findings and unfilled-place explanations.
+- [x] **Coding agent:** Slice 5 backend, solver and browser verification passed; the deployment commit and current release evidence are recorded in the progress update above.
+- [x] **Owner:** completed manual acceptance of the assisted roster flow. This records product acceptance, not Head Doctor validation of hospital rules.
 - [ ] **Owner:** write the actual result and any limitation in AI_LOG/requirements evidence.
 
 **Owner time budget:** 2–4h. **Target:** complete the MVP before Dec 20 so it can be demonstrated to the Head Doctor. Apply the confirmed 48-hour cap per Monday–Sunday calendar week in Europe/Bucharest (D-044).
@@ -199,8 +199,9 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 
 - [ ] **Owner:** demonstrate the working generator to the Head Doctor; ask for validation of the implemented rules and record feedback in `INTERVIEW.md` without resuming the requirements questionnaire.
 - [ ] **Owner:** log feedback and any proposed changes as evidence; unresolved policy becomes a Q-entry only if needed.
-- [ ] **Coding agent:** write `/plan` for the rest, consecutive-work and night-shift rule extension; owner reviews/approves.
-- [ ] **Owner:** extend DS-008 with validator findings while backend work is planned.
+- [x] **Coding agent:** the approved hard rest, consecutive-work and night rules were implemented and tested in Slice 5A/5B; Slice 6 work was retired into those slices.
+- [x] **Owner:** the DS-008 validator findings states were approved within the roster screen.
+- [ ] **Owner:** demonstrate the implemented rules to the Head Doctor, obtain rule validation and record feedback. Keep DOD-09 open until this occurs.
 
 **Owner time budget:** 2–4h. **Browser acceptance:** live/demonstrable generator flow; retain feedback evidence by the course demo-feedback gate.
 
@@ -208,9 +209,9 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 
 **Slice / requirements:** Slice 6, FUN-06/07, TECH-01/02, TW-02/03/07, DOD-05, COM-07/08/22.
 
-- [ ] **Coding agent:** implement Europe/Bucharest-aware 8-hour/12-hour rest, max five consecutive workdays followed by 48 hours, max three consecutive nights and five night assignments/month; count overnight on start date and enforce across week/month boundaries.
-- [ ] **Coding agent:** run named boundary PHPUnit tests and Playwright showing excluded assignment plus explanation; review/commit/CI.
-- [ ] **Owner:** approve the DS-008 findings state and verify a rest/night conflict in the browser.
+- [x] **Coding agent:** Slice 5A/5B implements the approved rest, consecutive-work and night limits, including Europe/Bucharest and month/week boundary cases.
+- [x] **Coding agent:** named backend/solver cases and sequential browser acceptance passed; current aggregate results are in the 2026-12-20 progress update.
+- [x] **Owner:** accepted the DS-008 roster behavior manually; Head Doctor rule validation remains a separate pending action under Day 13.
 
 **Owner time budget:** 1–3h. Do not change D-017/D-044 behavior.
 
@@ -239,10 +240,10 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 
 **Slice / requirements:** Slice 8, FUN-07/14, TECH-01/02/04, DOD-05, COM-07/08/22.
 
-- [ ] **Coding agent:** plan/approval, then build atomic manual staffing-place edits using the same validator as generation. Preserve assignment history; use a 409 conflict and protect against stale concurrent edits.
-- [ ] **Owner:** approve the DS-008 edit/conflict state before frontend work.
-- [ ] **Coding agent:** PHPUnit for valid edit, conflict, stale version and unchanged assignments; Playwright for valid save and rejected invalid edit. Review, commit and CI.
-- [ ] **Owner:** verify both browser scenarios and leave reason-policy questions open rather than inventing required text.
+- [x] **Coding agent:** manual staffing-place edits use the shared validator and monthly lifecycle, preserve assignment history and reject invalid/stale changes.
+- [x] **Owner:** approved DS-008 editing and conflict states within the roster mock.
+- [x] **Coding agent:** backend and sequential real-API browser coverage passed as part of the completed Slice 5 lifecycle integration.
+- [x] **Owner:** manual roster acceptance completed; no new correction-reason policy was introduced.
 
 **Owner time budget:** 1–3h.
 
@@ -250,10 +251,10 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 
 **Slice / requirements:** Slice 9, DOD-03, FUN-05/06, TECH-01/02, COM-03/04/07/08/22.
 
-- [ ] **Coding agent:** write and obtain approval for a focused seed-script plan; initialize the production demo database from the permitted anonymized roster using a dedicated seed script. No user-facing import screen, upload flow or import API.
-- [ ] **Owner:** review seed mapping against `ROSTER.md`; no new mock is needed because this data is initialized, not imported by users.
-- [ ] **Coding agent:** verify seeded data against the source, then spend the removed import UI/API effort on DS-008 roster validation/generation regression tests and responsive refinement. Keep seed and roster-workspace checks independently verifiable.
-- [ ] **Owner:** verify the December roster is present in production and record DOD-03 evidence.
+- [x] **Coding agent:** implemented the dedicated, explicit-mapping December roster seed command; it does not add a user-facing import UI/API.
+- [x] **Owner:** reviewed the anonymized source roster mapping for the local seed and reports the December roster published in the local development database.
+- [x] **Coding agent:** completed DS-008 lifecycle/validation regressions and responsive refinement; current layout verification is 390px, 768px and 1920px.
+- [ ] **Owner + coding agent:** production transfer remains separate. Obtain/verify the production source-label mapping and record production evidence for DOD-03; local publication does not satisfy this task.
 
 **Owner time budget:** 1–3h. Do not add import UI/API or invent seed behavior; resolve technical details in the slice plan.
 
@@ -261,8 +262,8 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 
 **Slice / requirements:** Slice 10, FUN-08/20/21/22/23, TECH-01/02, DOD-03/05, HOSP-02, LIVE-07, COM-06/08/14/22.
 
-- [ ] **Coding agent:** plan atomic whole-month publication, shortage confirmation/reconfirmation, employee-visible published calendar, personal calendar and current-shift API. Owner approves before build.
-- [ ] **Owner:** prepare the DS-008 publication state and DS-009 employee calendar and DS-003 current-shift states; these remain workflow states of their owning screens.
+- [x] **Coding agent:** completed the approved DS-008 monthly publication, revision and shortage-confirmation lifecycle as part of Slice 5C/5D.
+- [x] **Owner:** DS-008 publication states are implemented and accepted. DS-003 and DS-009 remain approved mock designs; their separate employee current-shift/calendar integration is still outstanding.
 - [ ] **Coding agent:** start backend authorization/time-boundary tests while owner works on mocks.
 
 **Owner time budget:** 1–3h.
@@ -271,9 +272,9 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 
 **Slice / requirements:** Slice 10, FUN-08/20/21/22/23, LIVE-07, COM-06/08/14/22.
 
-- [ ] **Coding agent:** after mock approval, implement the DS-008 publication workflow and DS-009 employee calendar / DS-003 current-shift workflows against the real API. Employees see published shifts/colleagues, not drafts or vacancies.
-- [ ] **Coding agent:** test atomicity, month isolation, shortage cancel/confirm/reconfirm, access control and Europe/Bucharest midnight/DST; Playwright covers the flow.
-- [ ] **Owner:** cancel a shortage confirmation, then confirm; sign in as employee and verify calendar/current-shift visibility. Review, commit and CI.
+- [x] **Coding agent:** DS-008 publication and revision workflow is implemented against the real API; DS-003 current-shift and DS-009 employee calendar integration remain outstanding.
+- [x] **Coding agent:** lifecycle atomicity, month scope, stale shortage confirmation, access and relevant date boundaries are covered by the completed backend/browser suite.
+- [x] **Owner:** accepted the local DS-008 publication workflow. Employee-facing calendar/current-shift acceptance is still outstanding.
 - [ ] **Owner:** keep Q-016 publication-notice recipients/content open; implement only confirmed notifications.
 
 **Owner time budget:** 1–3h. **Ordering:** publication/calendar is complete before employees exchange published assignments.
@@ -434,13 +435,16 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 
 **Owner time budget:** 1–3h. This day follows submission; it is not a substitute for the Jan 10 package.
 
-## Progress update — 2026-12-20 · pre-deployment fixes
+## Progress update — 2026-12-20 · roster closeout and release
 
-- Added a forward-only idempotent migration that reruns the existing reference-data initializer for upgraded databases. It restores missing catalogue and shift references while leaving existing role names, shift versions, staffing, employees and occurrences intact. The guarded migration-cycle check passed the fresh and legacy-upgrade paths.
-- Updated locked PHP dependencies within their current major constraints. Composer audit reports no advisories.
-- Classified the previous Chromium failures: real-API races came from parallel workers sharing one isolated test database; role labels and the panel-width assertion were obsolete expectations. Playwright now runs sequentially and the assertions match the current approved navigation and footer layout. No roster or mock implementation changed.
-- Verification: backend feature suite 143 passed (1,444 assertions); migration cycle passed; Chromium 50 passed and 4 production-only cases skipped; production backend image build passed; Composer audit passed; ledger lint passed.
-- Deployment docs now describe five CI jobs and three production images. The four production acceptance accounts remain available for prototype role testing; cleanup is required before actual hospital use. December roster transfer remains a separate explicit mapping task.
+- **Assisted roster and acceptance:** Slice 5A–5D is implemented in the DS-008 workspace. The shared whole-roster validator, CP-SAT generation, persisted monthly lifecycle, manual assignment correction, validation findings, publication/revision flow and real-API frontend integration are complete. The owner completed manual acceptance of the roster flow. This does not constitute Head Doctor validation of all hospital rules; DOD-09 and the related human-validation action remain pending.
+- **Lifecycle and local roster:** corrected lifecycle/validation integration, assignment normalization, source-roster rendering and month-boundary behavior are covered by the Slice 5D follow-up. The owner reports the December 2026 roster is published in the local development database. This local state is not production evidence and does not complete the separate D-046 production transfer: explicit source-label-to-existing-employee mapping and production verification remain outstanding.
+- **Design:** DS-003–DS-006 and DS-009–DS-010 have approved repository mocks. DS-008 is implemented and accepted. DS-003–DS-006 and DS-009–DS-010 remain mock-only pending their separately scoped implementation plans/approval; DS-011 and DS-012 remain drafts. Approval of a mock does not mark its app integration complete.
+- **Migration, dependencies and CI isolation:** the forward-only reference-data migration passed guarded fresh-install and legacy-upgrade migration-cycle checks. PHP dependencies were updated within current major constraints; Composer audit reports no advisories. Chromium now runs sequentially against the shared isolated PostgreSQL e2e database; CI builds the e2e dependencies before isolated runtime checks and supplies an ephemeral Laravel key. These changes address the recorded setup/race failures without changing roster rules or weakening assertions.
+- **Responsive DS-008 correction:** the roster now uses the available workspace width at tablet sizes, keeps month navigation in one row, contains horizontal table scrolling, stacks instruments below the table at narrow widths, and leaves room for vertical scrolling and bottom navigation. Layout checks and light/dark screenshots cover 390px, 768px and 1920px. Desktop roster layout and scheduling behavior are preserved.
+- **Verification:** isolated backend feature suite **143 passed / 1,444 assertions**; guarded migration cycle **passed**; sequential Chromium **50 passed / 4 production-only cases skipped**; frontend typecheck, lint and build **passed**; production backend image build, Composer audit and ledger lint **passed**. Responsive browser assertions passed at 390px, 768px and 1920px.
+- **Production release:** commit `65ad4a5d4e414ab235cda9410e7f05341d1c0be0` is deployed. Main workflow [50675949462](https://github.com/alessia263456/hospital-shift-manager/actions/runs/50675949462) completed successfully, including all five CI jobs, SHA-tagged backend/frontend/solver image publication, deployment and deployment smoke step.
+- **Still outstanding:** production December roster transfer under D-046/DOD-03; Head Doctor rule validation and live human swap trials; unresolved hospital-confirmation and payroll requirements; marketplace, replacement-chain, attendance and payroll implementation; and removal/conversion of prototype acceptance accounts before actual hospital use.
 
 ## Adaptive rules
 

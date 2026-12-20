@@ -63,3 +63,9 @@ Unealta: Codex (comanda: /plan, apoi /build).
 Ce am cerut (pe scurt): Implementarea ecranului pentru planificare, după mock-ul aprobat anterior.
 Ce am primit: Un ecran funcțional, unde asistentul șef poate marca preferințe de tură, concedii, evenimente pentru angajați.
 Ce am făcut cu ea: Am verificat local implementarea, am testat manual funcționalitățile implementate și am cerut unele îmbunătățiri la interfață, legate de culori.
+
+## 2026-12-20 · Finalizare planificare asistată și deployment
+Unealta: Codex (comanda: /plan, apoi /build).
+Ce am cerut (pe scurt): Finalizarea fluxului de planificare asistată, corectarea problemelor identificate la testarea manuală, îmbunătățirea interfeței și rezolvarea problemelor de CI/CD.
+Ce am primit: Un modul de planificare, care permite introducerea manuală a turelor, generarea graficului, corectarea, publicarea și modificarea ulterioară a acestuia.
+Ce am făcut cu ea: Am testat manual fluxul de planificare, am identificat probleme de funcționalitate și interfață, am stabilit comportamentul dorit și am verificat corecțiile. Am aprobat implementarea finală și deployment.
