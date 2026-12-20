@@ -425,6 +425,16 @@ class SolverTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "no feasible"):
             solve(payload)
 
+    def test_empty_legacy_weekly_exception_list_is_treated_as_no_exceptions(self):
+        payload = request([occurrence("a", "2027-01-04", "p1")])
+        payload["preserved_assignments"] = [{
+            "place_id": "p1", "employee_id": 7, "weekly_exception_hours": [],
+        }]
+
+        result = solve(payload)
+
+        self.assertEqual([{"place_id": "p1", "employee_id": 7}], result["assignments"])
+
     def test_six_consecutive_workdays_leave_one_place_unfilled(self):
         shifts = [occurrence(str(day), f"2027-01-0{day}", f"p{day}") for day in range(4, 10)]
         result = solve(request(shifts))

@@ -344,9 +344,17 @@ def solve(data: dict) -> dict:
             terms = [variable * hours for _, variable, occurrence in entries for _, hours, part_year, part_week in hour_parts[id(occurrence)] if (part_year, part_week) == (year, week)]
             fixed_hours = sum(hours for fixed in fixed_entries for _, hours, part_year, part_week in hour_parts[id(fixed)] if (part_year, part_week) == (year, week))
             if terms:
-                exception_cap = max((int(round(float(item.get("weekly_exception_hours", {}).get(f"{year}-{week:02d}", 48))))
-                                     for item in data["preserved_assignments"]
-                                     if str(item["employee_id"]) == employee_id), default=48)
+                exception_caps = []
+                for item in data["preserved_assignments"]:
+                    if str(item["employee_id"]) != employee_id:
+                        continue
+                    weekly_exception_hours = item.get("weekly_exception_hours", {})
+                    if weekly_exception_hours == []:
+                        weekly_exception_hours = {}
+                    if not isinstance(weekly_exception_hours, dict):
+                        raise ValueError("weekly_exception_hours must be an object")
+                    exception_caps.append(int(round(float(weekly_exception_hours.get(f"{year}-{week:02d}", 48)))))
+                exception_cap = max(exception_caps, default=48)
                 model.add(sum(terms) + fixed_hours <= max(48, exception_cap))
 
         # Monthly cap uses workdays excluding weekends and legal holidays.

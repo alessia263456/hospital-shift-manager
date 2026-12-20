@@ -162,7 +162,7 @@ services:
     build:
       context: ./backend
     working_dir: /var/www/html
-    command: sh -c 'php artisan config:clear --ansi && php tests/assert-test-database-safe.php && php artisan migrate:fresh --seed --force && php artisan db:seed --class=RosterInputE2eSeeder --force && cd public && exec php -S 0.0.0.0:8000 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php'
+    command: sh -c 'composer install --no-interaction --prefer-dist && php artisan config:clear --ansi && php tests/assert-test-database-safe.php && php artisan migrate:fresh --seed --force && php artisan db:seed --class=RosterInputE2eSeeder --force && cd public && exec php -S 0.0.0.0:8000 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php'
     volumes:
       - ./backend:/var/www/html
     environment:
