@@ -63,6 +63,10 @@ jobs:
 
   frontend:
     runs-on: ubuntu-latest
+    env:
+      # The Compose model requires this even though frontend-e2e only starts
+      # isolated test services and never starts the local development database.
+      POSTGRES_PASSWORD: ci-unused-local-placeholder
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -89,8 +93,7 @@ jobs:
         working-directory: frontend
         run: npx playwright install --with-deps chromium
       - name: Run Chromium browser acceptance
-        working-directory: frontend
-        run: npm run test:e2e
+        run: E2E_HEAD_NURSE_PASSWORD="$(openssl rand -base64 32)" docker compose -p p47-frontend-e2e run --build --rm frontend-e2e
 
   solver:
     runs-on: ubuntu-latest
@@ -103,6 +106,10 @@ jobs:
 
   solver-integration:
     runs-on: ubuntu-latest
+    env:
+      # Satisfy Compose interpolation; the integration service uses its own
+      # isolated PostgreSQL password and does not start the local postgres service.
+      POSTGRES_PASSWORD: ci-unused-local-placeholder
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
