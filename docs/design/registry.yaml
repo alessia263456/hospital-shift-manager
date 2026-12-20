@@ -113,6 +113,18 @@ designs:
     source: frontend/src/App.tsx
     mock: docs/design/mocks/DS-013.html
     notes: Shared role-directed application shell with responsive desktop/mobile layouts, theme control, fixed-height desktop sidebar, double-chevron collapse control and clear logout icon. Admin navigation goes to Personal for employee qualification editing. Chromium light/dark compact/wide evidence is under docs/design/screens/implementation/. Approved mock confirmed 2026-12-09.
+  - id: DS-009
+    kind: screen
+    status: approved
+    mock: docs/design/mocks/DS-009.html
+    notes: >-
+      Approved by the project owner on 2026-12-18. Compact colored-circle personal
+      calendar with selected-day details; read-only department calendar uses a
+      Monday–Sunday week strip and staffing grouped by role and approved DS-008 shifts.
+      Reuses DS-013 shell and tokens, DS-008 classifications, staff ordering and roster
+      markings. Includes month/week navigation, public holidays, empty and unpublished
+      states, read-only colleague details and the existing own-shift entry point to
+      DS-010. Review screenshots are under docs/design/screens/DS-009.draft.*.
   - id: DS-007
     kind: screen
     status: implemented
