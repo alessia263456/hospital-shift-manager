@@ -77,7 +77,7 @@ jobs:
         shell: bash
         run: |
           set +e
-          E2E_HEAD_NURSE_PASSWORD="$(openssl rand -base64 32)" docker compose -p p47-frontend-e2e up --build --abort-on-container-exit --exit-code-from frontend-e2e --attach-dependencies frontend-e2e
+          APP_KEY="base64:$(openssl rand -base64 32)" E2E_HEAD_NURSE_PASSWORD="$(openssl rand -base64 32)" docker compose -p p47-frontend-e2e up --build --abort-on-container-exit --exit-code-from frontend-e2e --attach-dependencies frontend-e2e
           e2e_status=$?
           if [ "$e2e_status" -ne 0 ]; then
             echo "::group::E2E Compose container status"
