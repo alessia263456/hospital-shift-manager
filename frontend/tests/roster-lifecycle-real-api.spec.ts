@@ -331,9 +331,27 @@ test('January generation uses the exact workforce and latest December boundary w
   expect(january.data.findings.hard_violations).toEqual([])
   await expect(page.locator('.roster-month-status')).not.toContainText(/OPTIMAL|FEASIBLE|solver|run number/i)
   await page.locator('.roster-grid-wrap').evaluate((element) => { element.scrollLeft = 0; element.scrollTop = 0 })
-  for (const [width, height, size] of [[390, 844, 'compact'], [1440, 960, 'wide']] as const) {
+  for (const [width, height, size] of [[390, 844, 'compact'], [768, 960, 'medium'], [1920, 1080, 'wide']] as const) {
     await page.setViewportSize({ width, height })
     await page.evaluate(() => window.scrollTo(0, 0))
+    await expect(page.locator('.roster-monthbar')).toHaveCSS('flex-wrap', 'nowrap')
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    const responsiveLayout = await page.evaluate(() => {
+      const calendar = document.querySelector('.roster-calendar')!.getBoundingClientRect()
+      const tools = document.querySelector('.roster-input-toolbar')?.getBoundingClientRect()
+      const table = document.querySelector('.roster-grid-wrap')!
+      return {
+        toolsBelowTable: tools ? tools.top >= calendar.bottom : true,
+        toolsBesideTable: tools ? tools.left >= calendar.right : false,
+        tableScrollContained: table.scrollWidth > table.clientWidth && table.parentElement!.scrollWidth <= table.parentElement!.clientWidth,
+      }
+    })
+    if (width <= 1023) {
+      expect(responsiveLayout.toolsBelowTable).toBe(true)
+      expect(responsiveLayout.tableScrollContained).toBe(true)
+    } else {
+      expect(responsiveLayout.toolsBesideTable).toBe(true)
+    }
     for (const theme of ['light', 'dark'] as const) {
       await page.evaluate((value) => { localStorage.setItem('theme', value); document.documentElement.dataset.theme = value }, theme)
       await page.evaluate(() => window.scrollTo(0, 0))
