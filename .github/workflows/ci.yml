@@ -10,30 +10,12 @@ permissions:
 jobs:
   backend:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:18-alpine
-        env:
-          POSTGRES_DB: shift_manager_test
-          POSTGRES_USER: shift_manager_test
-          POSTGRES_PASSWORD: local-test-password
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U shift_manager_test -d shift_manager_test"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     env:
       APP_ENV: testing
-      DB_CONNECTION: pgsql
-      DB_HOST: 127.0.0.1
-      DB_PORT: 5432
-      DB_DATABASE: shift_manager_test
-      DB_USERNAME: shift_manager_test
-      DB_PASSWORD: local-test-password
       HASH_DRIVER: argon2id
-      MIGRATION_CYCLE_DISPOSABLE: "1"
+      # Required by Compose interpolation; backend-test uses the isolated
+      # postgres-test service and never starts the local development database.
+      POSTGRES_PASSWORD: ci-unused-local-placeholder
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
@@ -56,10 +38,9 @@ jobs:
       - name: Check PHP formatting
         run: composer --working-dir=backend run lint
       - name: Run PHPUnit
-        run: composer --working-dir=backend run test
+        run: docker compose -p p47-backend-ci run --build --rm -e APP_ENV=testing backend-test composer run test
       - name: Verify migration rollback and reapplication on disposable PostgreSQL
-        working-directory: backend
-        run: sh tests/migration-cycle.sh
+        run: docker compose -p p47-backend-ci run --rm -e APP_ENV=testing -e MIGRATION_CYCLE_DISPOSABLE=1 backend-test sh tests/migration-cycle.sh
 
   frontend:
     runs-on: ubuntu-latest
