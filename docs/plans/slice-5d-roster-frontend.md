@@ -2,7 +2,7 @@
 
 ## Status
 
-General plan and DS-008 mock approved by the project owner on 2026-12-17. Frontend implementation is authorized. On 2026-12-18 the owner approved the validator, solver, lifecycle and UI amendments for strict generation, permitted manual warnings, historical month boundaries and reason-free audit. December 2026 and January 2027 remain regression fixtures only. Implementation and sequential real-browser verification are complete; the owner review is pending and the local database backup remains retained.
+General plan and DS-008 mock approved by the project owner on 2026-12-17. Frontend implementation is authorized. On 2026-12-18 the owner approved the validator, solver, lifecycle and UI amendments for strict generation, permitted manual warnings, historical month boundaries and reason-free audit. December 2026 and January 2027 remain regression fixtures only. Implementation and sequential real-browser verification are complete. Project-owner manual acceptance was confirmed on 2026-12-20. The local database backup remains retained.
 
 ## Size
 
@@ -136,3 +136,6 @@ Approved mock: (1) map the screen to the existing C-017 API and handwritten type
 
 - Demonstration fixtures may use December 2026 and January 2027, but API calls, labels, state transitions and cutoff handling are parameterized by the selected month.
 - The implemented 5C API is the source of truth. If its behavior or response fields differ from C-017, surface the precise contract gap for review rather than inventing UI behavior.
+
+
+**Final acceptance (2026-12-20):** project owner manually tested the application and approved the completed assisted roster planning functionality, including publication/republication warning acknowledgment, incomplete adjacent-month context, published revision controls and direct manual corrections. The owner explicitly retained hospital confirmation requirements; Q-014 payroll treatment and Q-016 publication-notice recipients/content remain open. The local December imported demonstration roster was published only in the verified development database by a one-time transaction; its 253 assignments and `ROSTER.md` provenance were preserved, 30 warnings were recorded, 81 occurrences were published, employee-facing roster access was verified, and a 253-assignment revision opened. No generation run was fabricated.

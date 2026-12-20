@@ -30,7 +30,7 @@ Artisan::command('demo:seed-employees', function (LocalDemoEmployeeSeeder $seede
     return Command::SUCCESS;
 })->purpose('Seed fictional DS-007 employees for local design review');
 
-Artisan::command('roster:seed-december-2026 {mapping} {--replace-generated-draft} {--replace-imported-source}', function (December2026RosterSeeder $seeder): int {
+Artisan::command('roster:seed-december-2026 {mapping} {--replace-generated-draft} {--replace-imported-source} {--previous-source=}', function (December2026RosterSeeder $seeder): int {
     $mappingPath = $this->argument('mapping');
     if (! is_string($mappingPath) || ! File::isFile($mappingPath)) {
         $this->error('Provide a readable JSON file with the explicit source-label-to-employee mapping.');
@@ -52,7 +52,15 @@ Artisan::command('roster:seed-december-2026 {mapping} {--replace-generated-draft
         if ($this->option('replace-imported-source') && ! app()->environment('local') && ! $isolatedTestDatabase) {
             throw new RuntimeException('Imported-source replacement is restricted to the local development environment.');
         }
-        $result = $seeder->seed($mapping, (bool) $this->option('replace-generated-draft'), (bool) $this->option('replace-imported-source'));
+        $previousSource = null;
+        if ($this->option('previous-source') !== null) {
+            if (! $this->option('replace-imported-source') || ! File::isFile($this->option('previous-source'))) {
+                throw new InvalidArgumentException('Provide a readable previous source mirror with --replace-imported-source.');
+            }
+            $previousSource = json_decode(File::get($this->option('previous-source')), true, flags: JSON_THROW_ON_ERROR);
+            if (! is_array($previousSource)) throw new InvalidArgumentException('Previous source JSON must be an object.');
+        }
+        $result = $seeder->seed($mapping, (bool) $this->option('replace-generated-draft'), (bool) $this->option('replace-imported-source'), $previousSource);
     } catch (JsonException|InvalidArgumentException|RuntimeException $exception) {
         $this->error($exception->getMessage());
 

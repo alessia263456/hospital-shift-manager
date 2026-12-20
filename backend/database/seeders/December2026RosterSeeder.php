@@ -36,12 +36,12 @@ final class December2026RosterSeeder
     /** @param array<string, array{employee_id: int, professional_role_code: string}> $mapping
      * @return array{source_assignments: int, imported_assignments: int, planning_inputs: int, validation_findings: int, findings: array<string, array<int, array<string, mixed>>>}
      */
-    public function seed(array $mapping, bool $replaceGeneratedDraft = false, bool $replaceImportedSource = false): array
+    public function seed(array $mapping, bool $replaceGeneratedDraft = false, bool $replaceImportedSource = false, ?array $previousSource = null): array
     {
         $source = $this->sourceData();
         $employees = $this->validateMapping($mapping, $source['employees']);
 
-        return DB::transaction(function () use ($mapping, $employees, $source, $replaceGeneratedDraft, $replaceImportedSource): array {
+        return DB::transaction(function () use ($mapping, $employees, $source, $replaceGeneratedDraft, $replaceImportedSource, $previousSource): array {
             $month = $source['month'];
             $obsoleteImportedOccurrenceIds = [];
             $roster = MonthlyRoster::query()->whereDate('roster_month', $month.'-01')->lockForUpdate()->first();
@@ -56,7 +56,12 @@ final class December2026RosterSeeder
                 $roster->runs()->delete();
                 DB::table('roster_inputs')->whereBetween('roster_date', [$month.'-01', $month.'-31'])->delete();
             } elseif ($roster !== null && $replaceImportedSource) {
-                $this->assertReplaceableImportedSource($roster, $month, $source, $employees);
+                if ($previousSource !== null && (($previousSource['source_fingerprint'] ?? null) !== ($roster->source_provenance['source_fingerprint'] ?? null)
+                    || ($previousSource['month'] ?? null) !== $month || ($previousSource['source'] ?? null) !== 'ROSTER.md'
+                    || ! is_array($previousSource['employees'] ?? null) || array_diff_key($source['employees'], $previousSource['employees']) !== [] || array_diff_key($previousSource['employees'], $source['employees']) !== [])) {
+                    throw new RuntimeException('The previous source must match the imported roster provenance.');
+                }
+                $this->assertReplaceableImportedSource($roster, $month, $previousSource ?? $source, $employees);
                 $obsoleteImportedOccurrenceIds = $roster->assignments()->where('source', 'imported')->pluck('shift_occurrence_id')->map(fn ($id): int => (int) $id)->all();
                 DB::table('roster_assignment_history')->where('monthly_roster_id', $roster->id)->where('source', 'imported')->delete();
                 $roster->assignments()->where('source', 'imported')->delete();

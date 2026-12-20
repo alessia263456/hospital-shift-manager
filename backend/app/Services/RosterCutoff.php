@@ -19,16 +19,16 @@ final class RosterCutoff
 
     public function lockMonth(string $month): void
     {
-        abort_unless($this->isOpen($month), 409, 'Perioada de modificare a registrului s-a încheiat.');
+        abort_unless($this->isOpen($month), 409, 'Perioada de modificare a graficului s-a încheiat.');
         $date = $month.'-01';
         DB::table('monthly_rosters')->insertOrIgnore(['roster_month' => $date, 'status' => 'empty', 'version' => 0, 'is_stale' => false, 'created_at' => now(), 'updated_at' => now()]);
         DB::table('monthly_rosters')->whereDate('roster_month', $date)->lockForUpdate()->first();
-        abort_unless($this->isOpen($month), 409, 'Perioada de modificare a registrului s-a încheiat.');
+        abort_unless($this->isOpen($month), 409, 'Perioada de modificare a graficului s-a încheiat.');
     }
 
     public function assertUnpublished(string $month): void
     {
-        abort_unless(! DB::table('monthly_rosters')->whereDate('roster_month', $month.'-01')->where('status', 'published')->exists(), 409, 'Un registru publicat poate fi modificat doar prin corectarea atribuirilor.');
+        abort_unless(! DB::table('monthly_rosters')->whereDate('roster_month', $month.'-01')->where('status', 'published')->exists(), 409, 'Un grafic publicat poate fi modificat doar prin corectarea atribuirilor.');
     }
 
     public function bumpVersion(string $month): void

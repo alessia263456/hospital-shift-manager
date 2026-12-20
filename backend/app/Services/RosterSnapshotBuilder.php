@@ -20,7 +20,7 @@ final class RosterSnapshotBuilder
      * @param  array<int, array{place_id: int|string, employee_id: int|string}>|null  $seedAssignments
      * @return array<string, mixed>
      */
-    public function build(string $month, array $preservedAssignments = [], array $boundaryContext = [], ?array $seedAssignments = null, bool $createMissingOccurrences = true): array
+    public function build(string $month, array $preservedAssignments = [], array $boundaryContext = [], ?array $seedAssignments = null, bool $createMissingOccurrences = true, ?array $planningInputs = null): array
     {
         if (! preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month)) {
             throw new InvalidArgumentException('Month must use YYYY-MM format.');
@@ -33,6 +33,9 @@ final class RosterSnapshotBuilder
         $employees = Employee::query()->with(['professionalRole', 'qualifications'])->orderBy('id')->get();
         $marks = RosterInput::query()->whereBetween('roster_date', [$start->toDateString(), $end->toDateString()])
             ->orderBy('employee_id')->orderBy('roster_date')->get()->groupBy('employee_id');
+        if ($planningInputs !== null) {
+            $marks = collect($planningInputs)->map(fn (array $input): RosterInput => new RosterInput(['employee_id' => $input['employee_id'], 'roster_date' => $input['date'], 'mark' => $input['mark']]))->groupBy('employee_id');
+        }
         $employeesById = $employees->keyBy(fn (Employee $employee): string => (string) $employee->id);
         $locksByPlace = collect($seedAssignments ?? $preservedAssignments)->keyBy(fn (array $assignment): string => (string) $assignment['place_id']);
         $occurrences = ShiftOccurrence::query()
@@ -213,6 +216,12 @@ final class RosterSnapshotBuilder
                 $sourceIndex = $candidateIndexes[0];
                 $places[$designatedIndex]['assigned_employee_id'] = $places[$sourceIndex]['assigned_employee_id'];
                 $places[$sourceIndex]['assigned_employee_id'] = null;
+                $normalizedPlaceByPersistedPlace[(string) $places[$sourceIndex]['place_id']] = (string) $designatedPlace['place_id'];
+                $sourceRequirement = $places[$sourceIndex]['requirement_id'];
+                $sourceCount = count(array_filter($places, fn (array $place): bool => $place['requirement_id'] === $sourceRequirement));
+                if ($sourceCount > $places[$sourceIndex]['required_count']) {
+                    unset($places[$sourceIndex]);
+                }
             }
 
             // Existing rosters can store a Head Nurse on a zero-count dedicated
@@ -319,7 +328,7 @@ final class RosterSnapshotBuilder
                 throw new InvalidArgumentException('A preserved roster assignment references an unknown place or employee.');
             }
             if ($knownPlaces[$placeId]) {
-                $solverLocks[] = $assignment;
+                $solverLocks[] = array_replace($assignment, ['place_id' => $placeId]);
             }
         }
 

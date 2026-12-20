@@ -17,6 +17,7 @@
 - PATTERN-009 · Independently validate every optimization result · candidate
 - PATTERN-010 · Canonicalize and fingerprint solver inputs · candidate
 - PATTERN-011 · Serialize roster mutations through the month row · candidate
+- PATTERN-012 · Verify the previous source before replacing imported planning marks · candidate
 
 ## Patterns
 
@@ -129,4 +130,15 @@
 - **Example:** `RosterCutoff::lockMonth()` and `invalidateDraft()` coordinate generation, assignment edits, planning-input replacement, shift-definition changes and dated occurrence changes.
 - **Why:** Solver results and downstream drafts must not commit against inputs that changed concurrently.
 - **Evidence:** C-017 monthly generation and lifecycle implementation; PostgreSQL-backed lifecycle feature tests.
+- **Source:** agent · confidence medium
+
+
+### PATTERN-012 · Verify the previous source before replacing imported planning marks
+- **Status:** candidate
+- **Date:** 2026-12-20
+- **Rule:** When replacing a previously imported source whose planning marks changed, compare saved marks with the previous source before importing corrections.
+- **How:** Require the previous source mirror to match the stored provenance fingerprint and compare its expected marks with the current stored marks. Retain the existing protections for manual corrections and require a local backup before replacement.
+- **Example:** `roster:seed-december-2026 --replace-imported-source --previous-source` replaces the corrected local December source after verifying the prior import.
+- **Why:** Comparing saved marks with the new source would reject legitimate source corrections. Comparing with the previous source protects independently edited marks.
+- **Evidence:** `December2026RosterSeederTest::test_replacing_source_with_a_changed_mark_requires_matching_previous_source` and the successful local December 2026 replacement.
 - **Source:** agent · confidence medium

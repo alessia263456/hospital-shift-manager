@@ -1,6 +1,6 @@
 # Master plan — Slice 5: Complete roster scheduling with OR-Tools CP-SAT
 
-**Status:** Approved by the project owner on 2026-12-15. This master plan records the full scope and approval gates. It does not authorize implementation. Slices 5A, 5B, 5C and 5D each require a separate `/plan`, explicit approval and `/build` in a fresh conversation.
+**Status:** Complete and manually accepted by the project owner on 2026-12-20. Slices 5A, 5B, 5C and 5D were separately planned, approved, implemented and verified. Outstanding hospital-confirmation items remain open under their Q entries.
 
 **Repository baseline:** `main`, clean, ahead 4 of `origin/main` after fetch and fast-forward pull reported “Already up to date.”
 

@@ -544,6 +544,23 @@ class WholeRosterValidatorTest extends TestCase
         return ['Head Nurse' => ['asistenta-sefa', 'head_nurse_substitute'], 'Registrar' => ['registrator', 'registrar_substitute']];
     }
 
+    public function test_three_regular_nurses_and_a_qualified_head_nurse_substitute_cover_morning_staffing(): void
+    {
+        $occurrence = Fixtures::occurrence();
+        $occurrence['staffing_requirements'][0]['required_count'] = 3;
+        foreach ([2, 3] as $id) {
+            $occurrence['staffing_places'][] = array_replace($occurrence['staffing_places'][0], ['place_id' => 'place-'.$id, 'assigned_employee_id' => $id]);
+        }
+        $designated = ['requirement_id' => 'head-nurse', 'required_count' => 1, 'eligible_role_codes' => ['asistenta-sefa', 'asistent-medical'], 'required_qualification_codes' => [], 'designated_employee_id' => 5, 'substitute_role_code' => 'asistent-medical', 'substitute_qualification_code' => 'head_nurse_substitute'];
+        $occurrence['staffing_requirements'][] = $designated;
+        $occurrence['staffing_places'][] = $designated + ['place_id' => 'head-nurse-place', 'assigned_employee_id' => 4];
+        $snapshot = Fixtures::snapshot([Fixtures::employee(1), Fixtures::employee(2), Fixtures::employee(3), Fixtures::employee(4, 'asistent-medical', ['head_nurse_substitute']), Fixtures::employee(5, 'asistenta-sefa', [], ['C'])], [$occurrence]);
+        $result = (new WholeRosterValidator)->validate($snapshot);
+        $this->assertSame([], $result->hardViolations);
+        $this->assertSame([], $result->warnings);
+        $this->assertSame([], $result->shortages);
+    }
+
     public function test_substitute_without_required_qualification_is_rejected(): void
     {
         $occurrence = Fixtures::occurrence();

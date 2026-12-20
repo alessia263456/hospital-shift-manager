@@ -115,3 +115,8 @@ Dedicated swaps, replacement-selection dialogs, automatic displacement, extra co
 - Added the DS-008 persistent lifecycle toolbar and compact scrollable instrument panel while retaining the existing shell, grid, tools and design tokens. Desktop workspace sizing was verified in the full application shell at compact and wide viewports in light and dark themes. On compact screens the instrument list scrolls within a bounded panel while its action footer stays reachable.
 - The repository's canonical backend suite passed: 140 tests and 1,360 assertions. The sequential isolated Chromium suite passed: 48 passed and 4 production-only cases skipped. The frontend TypeScript check and ledger lint passed.
 - Integrated shell evidence is captured in `docs/design/screens/implementation/DS-008.*`; the saved-input and generated-roster compact/wide light/dark captures include the approved workflow and existing 8+4 rendering.
+
+
+## Manual acceptance and completion (2026-12-20)
+
+The project owner manually tested the application and approved the current functionality. Assisted roster planning and all implementation tasks in this plan are complete. The targeted backend lifecycle regressions, frontend typecheck/lint, ledger lint and relevant Chromium real-API tests passed; the detailed suite results and known unrelated solver timing/test limitations are recorded in [the workflow fixes plan](assisted-roster-workflow-fixes.md). The one-time local December publication preserved imported assignments and provenance, recorded acknowledgements and verified employee reads and revision eligibility. Hospital-confirmation questions remain open as recorded in `docs/agents/OPEN-QUESTIONS.md`; no answer is inferred by this acceptance.

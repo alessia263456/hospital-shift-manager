@@ -41,7 +41,7 @@ test('December source roster uses the ordinary month workspace while provenance 
   await expect(page.locator('.roster-month-status')).not.toContainText('Termen lunar')
   const response = await page.evaluate(async () => fetch('/api/rosters?month=2026-12').then((result) => result.json()))
   expect(response.data.source_provenance.source).toBe('ROSTER.md')
-  expect(response.data.assignments).toHaveLength(255)
+  expect(response.data.assignments).toHaveLength(253)
   const decemberElevenVacancies = response.data.vacancies.filter((vacancy: { date: string }) => vacancy.date === '2026-12-11')
   expect(decemberElevenVacancies.some((vacancy: { role_code: string }) => vacancy.role_code === 'asistenta-sefa')).toBe(false)
   expect(decemberElevenVacancies.some((vacancy: { shift_code: string; role_code: string }) => vacancy.shift_code === 'weekday_night' && vacancy.role_code === 'asistent-medical')).toBe(false)
@@ -54,7 +54,7 @@ test('December source roster uses the ordinary month workspace while provenance 
   await expect(page.locator('[data-professional-role="infirmier"]')).toHaveCount(3)
   await expect(page.locator('[data-professional-role="ingrijitor"]')).toHaveCount(3)
   await expect(page.locator('[data-professional-role="brancardier"]')).toHaveCount(1)
-  await expect(page.locator('.roster-grid .roster-shift')).toHaveCount(255)
+  await expect(page.locator('.roster-grid .roster-shift')).toHaveCount(253)
   const asistent4Id = response.data.assignments.find((assignment: { source_label: string; employee_id: number | null }) => assignment.source_label === 'Asistent 4')?.employee_id
   expect(asistent4Id).not.toBeNull()
   await expect(page.locator(`[data-roster-employee="${asistent4Id}"] td`).nth(19).locator('.roster-weekend_morning')).toHaveCount(1)
@@ -139,6 +139,7 @@ test('warning details are specific and long publication lists keep the dialog ac
     })
     const warning = { code: 'hours.weekly_cap', occurrence_id: occurrence.id, employee_id: employee.id, place_id: null, details: { hours: 56, week: '2027-09' } }
     payload.data.findings.warnings = [warning, warning, { ...warning, code: 'rest.consecutive_workdays', details: { days: 6 } }, ...Array.from({ length: 26 }, (_, index) => ({ ...warning, details: { hours: 57 + index, week: '2027-09' } }))]
+    payload.data.findings.context_findings = []
     payload.data.findings.hard_violations = includeHardViolation ? [{ code: 'assignment.role_mismatch', occurrence_id: occurrence.id, employee_id: employee.id, place_id: null, details: {} }] : []
     payload.data.vacancies_fingerprint = 'test-vacancies'
     payload.data.warnings_fingerprint = 'test-warnings'
@@ -219,8 +220,19 @@ test('warning details are specific and long publication lists keep the dialog ac
   const scrollArea = dialog.locator('.roster-confirm-body')
   expect(await scrollArea.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true)
   await scrollArea.evaluate((element) => { element.scrollTop = element.scrollHeight })
-  await expect(dialog.getByRole('heading', { name: 'Confirmi publicarea registrului?' })).toBeVisible()
+  await expect(dialog.getByRole('heading', { name: 'Confirmi publicarea graficului?' })).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Confirmă publicarea cu lipsuri' })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Confirmă publicarea cu lipsuri' })).toBeDisabled()
+  await dialog.getByRole('checkbox').check()
+  await expect(dialog.getByRole('button', { name: 'Confirmă publicarea cu lipsuri' })).toBeEnabled()
+  await dialog.getByRole('button', { name: 'Revino la grafic' }).click()
+  await page.getByRole('button', { name: 'Publică graficul' }).click()
+  await expect(dialog.getByRole('checkbox')).not.toBeChecked()
+  await scrollArea.evaluate((element) => { element.scrollTop = element.scrollHeight })
+  for (const theme of ['light', 'dark'] as const) {
+    await page.evaluate((value) => { localStorage.setItem('theme', value); document.documentElement.dataset.theme = value }, theme)
+    await page.screenshot({ path: resolve(process.cwd(), `../docs/design/screens/implementation/DS-008.publication-${theme}.png`), fullPage: true })
+  }
 })
 
 test('January generation uses the exact workforce and latest December boundary without invented qualifications @real', async ({ page }) => {
@@ -231,7 +243,7 @@ test('January generation uses the exact workforce and latest December boundary w
   await selectMonth(page, '2027-01')
   const december = await page.evaluate(async () => fetch('/api/rosters?month=2026-12').then((result) => result.json()))
   expect(december.data.source_provenance.source).toBe('ROSTER.md')
-  expect(december.data.assignments).toHaveLength(255)
+  expect(december.data.assignments).toHaveLength(253)
   await expect(page.getByRole('button', { name: 'Generează grafic' })).toBeEnabled()
   const nurse = await page.locator('[data-professional-role="asistent-medical"]').first().getAttribute('data-roster-employee')
   expect(nurse).not.toBeNull()
@@ -244,10 +256,16 @@ test('January generation uses the exact workforce and latest December boundary w
   })
   const generationResponse = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().includes('/api/rosters/generate'))
   await page.getByRole('button', { name: 'Generează grafic' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Se generează graficul.' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Se generează…' })).toBeDisabled()
+  for (const theme of ['light', 'dark'] as const) {
+    await page.evaluate((value) => { localStorage.setItem('theme', value); document.documentElement.dataset.theme = value }, theme)
+    await page.screenshot({ path: resolve(process.cwd(), `../docs/design/screens/implementation/DS-008.generating-${theme}.png`), fullPage: true })
+  }
   expect((await generationResponse).status()).toBe(200)
   expect(generationSequence.slice(0, 2)).toEqual(['save', 'generate'])
   await expect(page.locator('.roster-grid .roster-shift').first()).toBeVisible({ timeout: 30_000 })
-  await expect(page.locator('.roster-input-status')).toContainText('Registrul a fost generat.')
+  await expect(page.locator('.roster-input-status')).toContainText('Graficul a fost generat.')
   await expect(page.locator('.roster-grid thead th.roster-hours-heading')).toHaveText('Ore repartizate')
   const vacancyMarker = page.locator('.roster-vacancy-marker').first()
   await expect(vacancyMarker).toBeVisible()
@@ -323,7 +341,38 @@ test('January generation uses the exact workforce and latest December boundary w
     }
   }
 
-
+  await page.getByRole('button', { name: 'Publică graficul' }).click()
+  const publication = page.getByRole('dialog', { name: 'Confirmă publicarea' })
+  if (january.data.vacancies.length || january.data.findings.warnings.length) {
+    await publication.getByRole('checkbox').check()
+  }
+  await publication.getByRole('button', { name: /Confirmă publicarea/ }).click()
+  await expect(page.getByText('Grafic publicat', { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Instrumente' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Editează graficul' }).click()
+  await expect(page.getByRole('button', { name: 'Republică graficul' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Instrumente' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Regenerează' })).toHaveCount(0)
+  await page.locator('.roster-input-actions').getByRole('button', { name: 'Șterge' }).click()
+  const revisionErase = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().includes('/revisions/') && response.url().includes('/assignments'))
+  await targetInput.click()
+  expect((await revisionErase).status()).toBe(200)
+  await expect(page.getByRole('dialog', { name: 'Corectează atribuirea' })).toHaveCount(0)
+  await page.locator('.roster-input-actions').getByRole('button', { name: 'Anulează' }).click()
+  await expect(targetCell.locator(`.roster-shift.roster-${assignmentShiftCode}`)).toBeVisible()
+  await page.getByRole('button', { name: 'Republică graficul' }).click()
+  const republication = page.getByRole('dialog', { name: 'Confirmă republicarea' })
+  if (await republication.getByRole('checkbox').count()) {
+    await expect(republication.getByRole('button', { name: /Confirmă republicarea/ })).toBeDisabled()
+    await republication.getByRole('checkbox').check()
+  }
+  await republication.getByRole('button', { name: /Confirmă republicarea/ }).click()
+  await expect(page.getByText('Revizia a fost republicată.')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Instrumente' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Editează graficul' }).click()
+  await expect(page.getByRole('heading', { name: 'Instrumente' })).toBeVisible()
+  await page.getByRole('button', { name: 'Renunță la modificări' }).click()
+  await expect(page.getByRole('heading', { name: 'Instrumente' })).toHaveCount(0)
 })
 
 test('generation stops when saving pending marks fails and leaves the mark visible @real', async ({ page }) => {

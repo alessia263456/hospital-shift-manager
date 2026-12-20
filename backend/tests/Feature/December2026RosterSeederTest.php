@@ -51,9 +51,9 @@ class December2026RosterSeederTest extends TestCase
             'roster_month' => '2026-12-01',
             'status' => 'draft',
         ]);
-        $this->assertDatabaseCount('roster_assignments', 255);
-        $this->assertDatabaseCount('roster_assignment_history', 255);
-        $this->assertDatabaseCount('roster_inputs', 163);
+        $this->assertDatabaseCount('roster_assignments', 253);
+        $this->assertDatabaseCount('roster_assignment_history', 253);
+        $this->assertDatabaseCount('roster_inputs', 164);
         $this->assertDatabaseHas('roster_assignments', [
             'employee_id' => $mapping['Asistent 1']['employee_id'],
             'source' => 'imported',
@@ -64,8 +64,8 @@ class December2026RosterSeederTest extends TestCase
         $this->assertSame('ROSTER.md', $roster->json('data.source_provenance.source'));
         $this->assertNotEmpty($roster->json('data.findings.hard_violations'));
         $this->assertSame('S1', $this->sourceData()['employees']['Asistent 1'][1]);
-        $this->assertSame(255, $roster->json('data.source_provenance.source_assignment_count'));
-        $this->assertSame(163, $roster->json('data.source_provenance.source_planning_input_count'));
+        $this->assertSame(253, $roster->json('data.source_provenance.source_assignment_count'));
+        $this->assertSame(164, $roster->json('data.source_provenance.source_planning_input_count'));
 
         $rosterId = DB::table('monthly_rosters')->whereDate('roster_month', '2026-12-01')->value('id');
         $shiftDefinitions = ['S1' => 'weekday_morning', 'S2' => 'weekday_afternoon', 'S3' => 'weekday_night', 'D12' => 'weekend_morning', 'N12' => 'weekend_night'];
@@ -242,6 +242,25 @@ class December2026RosterSeederTest extends TestCase
                 && $finding['place_id'] === $designatedPlaceId
                 && in_array($finding['code'], ['assignment.designated_employee_required', 'assignment.qualification_missing'], true)
             )));
+
+            // Repeating an existing assignment must not migrate its stored place
+            // or return a revision state that has never been saved.
+            $this->actingAs($this->user('head_nurse'))->postJson('/api/rosters/2026-12/assignments', [
+                'occurrence_id' => $employeeShift->occurrence_id, 'employee_id' => $employeeId,
+            ])->assertOk()->assertJsonPath('data.version', $data['version']);
+            $this->assertDatabaseHas('roster_assignments', [
+                'employee_id' => $employeeId, 'shift_occurrence_id' => $employeeShift->occurrence_id, 'place_key' => $originalPlace,
+            ]);
+            DB::table('monthly_rosters')->whereDate('roster_month', '2026-12-01')->update(['status' => 'published']);
+            $revision = $this->postJson('/api/rosters/2026-12/revisions', [])->assertOk()->json('data');
+            $revisionPath = '/api/rosters/2026-12/revisions/'.$revision['id'];
+            $duplicate = $this->postJson($revisionPath.'/assignments', [
+                'occurrence_id' => $employeeShift->occurrence_id, 'employee_id' => $employeeId,
+            ])->assertOk()->json('data');
+            $this->assertSame($revision['assignments'], $duplicate['assignments']);
+            $this->assertSame($duplicate['assignments'], $this->getJson($revisionPath)->assertOk()->json('data.assignments'));
+            $this->deleteJson($revisionPath)->assertOk();
+            DB::table('monthly_rosters')->whereDate('roster_month', '2026-12-01')->update(['status' => 'draft']);
         }
     }
 
@@ -272,6 +291,8 @@ class December2026RosterSeederTest extends TestCase
             ->where('p.shift_occurrence_id', $night)->where('role.code', 'asistent-medical')->value('p.id');
 
         $this->assertNotContains($headNursePlace, array_column($data['vacancies'], 'place_id'), 'Asistent 3 should substitute for the Head Nurse on S1 when the Head Nurse is assigned to S3 on that date.');
+        $this->assertFalse(collect($data['findings']['warnings'])->contains(fn (array $finding): bool => $finding['occurrence_id'] === (string) $morning && $finding['code'] === 'coverage.staffing_overage'));
+        $this->assertFalse(collect($data['findings']['hard_violations'])->contains(fn (array $finding): bool => $finding['occurrence_id'] === (string) $morning && $finding['code'] === 'coverage.place_count_mismatch'));
         $this->assertNotContains($nightNursePlace, array_column($data['vacancies'], 'place_id'), 'The Head Nurse assigned on S3 must cover the regular assistant staffing place without an artificial vacancy.');
         $this->assertDatabaseHas('roster_assignments', [
             'shift_occurrence_id' => $night,
@@ -317,6 +338,24 @@ class December2026RosterSeederTest extends TestCase
         $this->assertFalse(collect($data['findings']['hard_violations'])->contains(fn (array $finding): bool => $finding['code'] === 'coverage.place_count_mismatch' && $finding['occurrence_id'] === $occurrenceId));
     }
 
+    public function test_replacing_source_with_a_changed_mark_requires_matching_previous_source(): void
+    {
+        $mapping = $this->employeeMapping();
+        $mappingPath = $this->writeMapping($mapping);
+        $this->artisan('roster:seed-december-2026', ['mapping' => $mappingPath])->assertExitCode(0);
+        $previous = $this->sourceData();
+        $previous['employees']['Îngrijitor 1'][29] = 'S1';
+        $previous['source_fingerprint'] = str_repeat('8', 64);
+        $roster = \App\Models\MonthlyRoster::query()->firstOrFail();
+        $roster->update(['source_provenance' => array_replace($roster->source_provenance, ['source_fingerprint' => $previous['source_fingerprint']])]);
+        DB::table('roster_inputs')->where('employee_id', $mapping['Îngrijitor 1']['employee_id'])->whereDate('roster_date', '2026-12-30')->delete();
+        $this->artisan('roster:seed-december-2026', ['mapping' => $mappingPath, '--replace-imported-source' => true])->assertExitCode(1);
+        $this->artisan('roster:seed-december-2026', ['mapping' => $mappingPath, '--replace-imported-source' => true, '--previous-source' => $this->writeMapping($previous)])->assertExitCode(0);
+        $this->assertDatabaseHas('roster_inputs', ['employee_id' => $mapping['Îngrijitor 1']['employee_id'], 'roster_date' => '2026-12-30', 'mark' => 'L']);
+        $this->assertDatabaseCount('roster_assignments', 253);
+        $this->assertDatabaseCount('roster_inputs', 164);
+    }
+
     public function test_explicit_imported_source_replacement_reconciles_to_the_current_roster_source(): void
     {
         $mapping = $this->employeeMapping();
@@ -336,8 +375,8 @@ class December2026RosterSeederTest extends TestCase
                 'imported_at' => '2026-12-17T10:00:00+00:00',
                 'source_fingerprint' => str_repeat('8', 64),
                 'mapping_fingerprint' => str_repeat('9', 64),
-                'source_assignment_count' => 255,
-                'source_planning_input_count' => 163,
+                'source_assignment_count' => 253,
+                'source_planning_input_count' => 164,
             ], JSON_THROW_ON_ERROR),
         ]);
 
@@ -346,9 +385,9 @@ class December2026RosterSeederTest extends TestCase
             '--replace-imported-source' => true,
         ])->assertExitCode(0);
 
-        $this->assertDatabaseCount('roster_assignments', 255);
-        $this->assertDatabaseCount('roster_assignment_history', 255);
-        $this->assertDatabaseCount('roster_inputs', 163);
+        $this->assertDatabaseCount('roster_assignments', 253);
+        $this->assertDatabaseCount('roster_assignment_history', 253);
+        $this->assertDatabaseCount('roster_inputs', 164);
         $this->assertDatabaseHas('roster_assignments', [
             'monthly_roster_id' => $sourceAssignment->monthly_roster_id,
             'employee_id' => $mapping['Asistent 4']['employee_id'],
@@ -415,10 +454,10 @@ class December2026RosterSeederTest extends TestCase
             '--replace-generated-draft' => true,
         ])->assertExitCode(0);
 
-        $this->assertDatabaseCount('roster_assignments', 255);
-        $this->assertDatabaseCount('roster_assignment_history', 255);
-        $this->assertDatabaseCount('roster_inputs', 163);
-        $this->assertSame(255, DB::table('roster_assignments')->where('monthly_roster_id', $rosterId)->where('source', 'imported')->count());
+        $this->assertDatabaseCount('roster_assignments', 253);
+        $this->assertDatabaseCount('roster_assignment_history', 253);
+        $this->assertDatabaseCount('roster_inputs', 164);
+        $this->assertSame(253, DB::table('roster_assignments')->where('monthly_roster_id', $rosterId)->where('source', 'imported')->count());
         $this->assertSame(0, DB::table('roster_generation_runs')->where('monthly_roster_id', $rosterId)->count());
         $this->assertSame(7, DB::table('monthly_rosters')->where('id', $rosterId)->value('version'));
         $this->assertDatabaseHas('monthly_rosters', ['id' => $rosterId, 'source_provenance->source' => 'ROSTER.md']);

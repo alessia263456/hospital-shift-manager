@@ -48,7 +48,7 @@ class ShiftOccurrenceController extends Controller
             'date' => ['required', 'date_format:Y-m-d'],
             'shift_code' => ['required', 'string', Rule::in(['weekday_morning', 'weekday_afternoon', 'weekday_night', 'weekend_morning', 'weekend_night'])],
         ]);
-        abort_unless($cutoff->isOpen(substr($data['date'], 0, 7)), 409, 'Perioada de modificare a registrului s-a încheiat.');
+        abort_unless($cutoff->isOpen(substr($data['date'], 0, 7)), 409, 'Perioada de modificare a graficului s-a încheiat.');
         $classified = $this->calendar->forDate($data['date']);
         $expectedClass = str_starts_with($data['shift_code'], 'weekend_') ? 'weekend_holiday' : 'weekday';
         if ($classified['day_class'] !== $expectedClass) {
@@ -93,7 +93,7 @@ class ShiftOccurrenceController extends Controller
             'date' => ['required', 'date_format:Y-m-d'],
             'shift_code' => ['required', 'string', Rule::in(['weekday_morning', 'weekday_afternoon', 'weekday_night', 'weekend_morning', 'weekend_night'])],
         ]);
-        abort_unless($cutoff->isOpen($shift->roster_date->format('Y-m')) && $cutoff->isOpen(substr($data['date'], 0, 7)), 409, 'Perioada de modificare a registrului s-a încheiat.');
+        abort_unless($cutoff->isOpen($shift->roster_date->format('Y-m')) && $cutoff->isOpen(substr($data['date'], 0, 7)), 409, 'Perioada de modificare a graficului s-a încheiat.');
         if ($shift->status === 'published') {
             return response()->json(['message' => 'Turele publicate nu pot fi modificate.'], 409);
         }

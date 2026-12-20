@@ -26,7 +26,7 @@ The source shades weekend or public-holiday headers on days 1, 5–6, 12–13, 1
 | Asistent 5 | — | S3 | S3 | L | N12 | — | S2 | C | C | C | C | D12 | N12 | L | L |
 | Asistent 6 | — | S1 | S1 | S1 | D12 | — | L | L | L | L | S1 | — | — | C | C |
 | Asistent 7 | — | C | C | C | — | — | C | C | C | C | C | — | — | C | C |
-| Asistent 8 | N12 | L | S2 | S2 | — | — | S1 | S1 | S1 | S1 | S1 | — | — | S1 | S1 |
+| Asistent 8 | N12 | L | S2 | S2 | — | — | S1 | S1 | S1 | S1 | — | — | — | S1 | S1 |
 | Asistent 9 | — | S1 | S1 | S1 | — | D12 | L | C | S1 | S1 | S1 | — | — | S1 | S1 |
 | Asistent 10 | D12 | C | C | C | — | — | S3 | S3 | S3 | S3 | L | — | — | S2 | S2 |
 | Registrator | — | S1 | S1 | S1 | — | — | S1 | S1 | S1 | S1 | C | — | — | S1 | S1 |
@@ -43,20 +43,20 @@ The source shades weekend or public-holiday headers on days 1, 5–6, 12–13, 1
 | Roster label | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Asistent 1 | S1 | S1 | S1 | — | — | S1 | S1 | S1 | S1 | N12 | — | — | E | L | L | S1 |
-| Asistent 2 | L | C | C | N12 | D12 | L | C | C | C | — | — | — | C | C | C | C |
-| Asistent 3 | L | S3 | S3 | — | — | C | C | C | C | — | D12 | — | S1 | S1 | S1 | L |
-| Asistent 4 | S3 | L | S2 | D12 | — | S3 | S3 | L | S1 | — | N12 | — | S2 | S2 | S2 | C |
+| Asistent 2 | L | C | C | N12 | — | L | C | C | C | — | — | — | C | C | C | C |
+| Asistent 3 | L | S3 | S3 | — | D12 | C | C | C | C | — | D12 | — | S1 | S1 | S1 | L |
+| Asistent 4 | S3 | L | S1 | D12 | — | S3 | S3 | L | S2 | — | N12 | — | S2 | S2 | S2 | C |
 | Asistent 5 | L | C | C | — | — | S2 | S2 | S2 | S3 | — | — | — | S1 | S1 | S1 | L |
 | Asistent 6 | C | C | C | — | — | S1 | S1 | S1 | S1 | D12 | — | D12 | C | C | C | C |
 | Asistent 7 | C | C | C | — | — | C | C | C | C | — | — | — | C | C | C | C |
 | Asistent 8 | S1 | S1 | S1 | — | — | S1 | S1 | S1 | S1 | — | — | — | S3 | S3 | S3 | C |
 | Asistent 9 | S1 | S1 | S1 | — | N12 | L | L | S1 | S1 | — | — | — | S1 | S1 | S1 | S1 |
-| Asistent 10 | S2 | S2 | S1 | — | — | S1 | S1 | S3 | L | — | — | N12 | L | C | C | C |
+| Asistent 10 | S2 | S2 | S2 | — | — | S1 | S1 | S3 | L | — | — | N12 | L | C | C | C |
 | Registrator | S1 | S1 | S1 | — | — | C | C | C | C | — | — | — | S1 | S1 | S1 | S1 |
 | Infirmier 1 | C | C | S3 | — | — | S1 | S1 | S1 | S1 | N12 | — | — | S1 | S1 | S3 | L |
 | Infirmier 2 | C | C | C | — | — | S2 | S2 | S2 | L | D12 | N12 | — | S3 | L | L | S1 |
 | Infirmier 3 | S3 | S3 | L | D12 | N12 | L | C | C | C | — | — | — | S2 | S2 | S2 | L |
-| Îngrijitor 1 | S2 | S2 | S2 | N12 | — | S3 | L | S3 | L | — | — | D12 | L | S1 | S1 | S1 |
+| Îngrijitor 1 | S2 | S2 | S2 | N12 | — | S3 | L | S3 | L | — | — | D12 | L | S1 | L | S1 |
 | Îngrijitor 2 | L | C | C | — | — | C | C | C | C | — | — | — | C | C | C | C |
 | Îngrijitor 3 | S1 | S1 | S1 | — | D12 | L | S3 | L | S2 | — | D12 | N12 | L | L | S1 | C |
 | Brancardier | S1 | S1 | S1 | — | — | S1 | S1 | S1 | S1 | — | — | — | S1 | S1 | S1 | S1 |

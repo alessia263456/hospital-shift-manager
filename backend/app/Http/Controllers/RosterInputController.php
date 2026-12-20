@@ -29,7 +29,7 @@ class RosterInputController extends Controller
         $this->authorizeHeadNurse($request);
         $query = $request->query();
         $monthData = validator($query, ['month' => ['required', 'date_format:Y-m']])->validate();
-        abort_unless($cutoff->isOpen($monthData['month']), 409, 'Perioada de modificare a registrului s-a încheiat.');
+        abort_unless($cutoff->isOpen($monthData['month']), 409, 'Perioada de modificare a graficului s-a încheiat.');
         [$start, $end] = $this->monthBounds($monthData['month']);
 
         if (array_diff(array_keys($request->json()->all()), ['entries']) !== []) {

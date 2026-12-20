@@ -22,7 +22,7 @@ class RosterLifecycleController extends Controller
     {
         $this->authorizeHeadNurse($request);
         if (array_diff(array_keys($request->all()), ['month']) !== []) {
-            throw ValidationException::withMessages(['request' => ['Sunt permise doar luna registrului.']]);
+            throw ValidationException::withMessages(['request' => ['Sunt permise doar luna graficului.']]);
         }
         $data = $request->validate(['month' => ['required', 'date_format:Y-m']]);
         try {
@@ -30,7 +30,7 @@ class RosterLifecycleController extends Controller
         } catch (RuntimeException $exception) {
             report($exception);
 
-            return response()->json(['message' => 'Generarea registrului nu este disponibilă momentan.'], 503);
+            return response()->json(['message' => 'Generarea graficului nu este disponibilă momentan.'], 503);
         }
     }
 
