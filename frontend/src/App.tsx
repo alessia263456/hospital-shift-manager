@@ -9,8 +9,8 @@ type CurrentUserResponse = { data: { id: number; name: string; email: string; ap
 
 const navigation: Record<Role, string[]> = {
   employee: ['Acasă', 'Calendar', 'Schimburi'],
-  head_nurse: ['Panou', 'Planificare', 'Personal', 'Schimburi', 'Prezență', 'Salarizare'],
-  head_doctor: ['Panou', 'Graficul secției', 'Personal', 'Salarizare'],
+  head_nurse: ['Panou', 'Planificare', 'Personal', 'Schimburi', 'Prezență', 'Pontaj lunar'],
+  head_doctor: ['Panou', 'Graficul secției', 'Personal', 'Pontaj lunar'],
   admin: ['Panou', 'Personal', 'Conturi'],
 }
 const roleNames: Record<Role, string> = {
@@ -59,7 +59,7 @@ function NavigationIcon({ label }: { label: string }) {
     {label === 'Personal' ? <><circle cx="9" cy="8" r="3"/><path d="M3 20v-1a6 6 0 0 1 12 0v1m1-14a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v1"/></> : null}
     {label === 'Schimburi' ? <><path d="M4 5h16M4 12h16M4 19h16"/><circle cx="8" cy="5" r="2" fill="currentColor"/><circle cx="16" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="19" r="2" fill="currentColor"/></> : null}
     {label === 'Prezență' ? <path d="M4 19V5m0 14h16M8 15l3-4 3 2 5-7"/> : null}
-    {label === 'Salarizare' ? <><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-13 5h4"/></> : null}
+    {label === 'Pontaj lunar' ? <><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-13 5h4"/></> : null}
     {label === 'Conturi' ? <><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8m-8 4h8m-8 4h5"/></> : null}
     {label === 'Panou' ? <><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="5" rx="1"/><rect x="13" y="10" width="8" height="11" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/></> : null}
   </svg>

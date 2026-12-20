@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="ro" data-theme="light" data-role="head_nurse">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Grafic Smart · Pontaj lunar — DS-012</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --color-background: #F5F8FC;
+      --color-surface: #FFFFFF;
+      --color-surface-elevated: #FFFFFF;
+      --color-text-primary: #282F59;
+      --color-text-secondary: #626880;
+      --color-border: #D5E3F0;
+      --color-neutral: #F2F3F6;
+      --color-accent-primary: #195FA6;
+      --color-accent-primary-text: #FFFFFF;
+      --color-accent-hover: #154D85;
+      --color-accent-active: #123F70;
+      --color-selection: #E8F2FB;
+      --color-accent-lilac: #EDE8FF;
+      --color-brand-panel: #A9C9E8;
+      --color-brand-decoration: #C8DFF2;
+      --color-brand-panel-text: #282F59;
+      --color-warning-surface: var(--color-selection);
+      --color-warning-text: var(--color-text-primary);
+      --space-1: 4px;
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-5: 24px;
+      --space-6: 32px;
+      --target-touch: 44px;
+      --type-page-size: 28px;
+      --type-section-size: 20px;
+      --type-data-size: 13px;
+      --type-data-line: 20px;
+      --sidebar-width: 260px;
+      --mobile-nav-reserve: calc(var(--target-touch) + var(--space-1) + var(--type-data-line) + var(--space-1) + env(safe-area-inset-bottom));
+      --radius-control: 6px;
+      --radius-card: 8px;
+      --radius-dialog: 12px;
+      --shadow-elevated: 0 2px 8px rgba(40, 47, 89, 0.10);
+      --motion-quick: 120ms;
+      --motion-standard: 180ms;
+      --motion-easing: cubic-bezier(0.2, 0, 0, 1);
+      --font-family: "Instrument Sans", Arial, sans-serif;
+    }
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --color-background: #171925;
+      --color-surface: #202334;
+      --color-surface-elevated: #292D42;
+      --color-text-primary: #F0EFF8;
+      --color-text-secondary: #A8ADC3;
+      --color-border: #363B52;
+      --color-neutral: #292D42;
+      --color-accent-primary: #91BCE5;
+      --color-accent-primary-text: #171925;
+      --color-accent-hover: #AACDEE;
+      --color-accent-active: #7CAAD6;
+      --color-selection: #2D4058;
+      --color-accent-lilac: #34314F;
+      --color-brand-panel: #263D55;
+      --color-brand-decoration: #354F6B;
+      --color-brand-panel-text: #F0EFF8;
+      --color-warning-surface: var(--color-selection);
+      --color-warning-text: var(--color-text-primary);
+    }
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; margin: 0; }
+    body {
+      background: var(--color-background);
+      color: var(--color-text-primary);
+      font: 15px/22px var(--font-family);
+    }
+    button, select, a { color: inherit; font: inherit; }
+    button, select { min-height: var(--target-touch); }
+    a { color: var(--color-accent-primary); text-decoration: underline; text-underline-offset: var(--space-1); }
+    button:focus-visible, select:focus-visible, a:focus-visible {
+      outline: var(--space-1) solid var(--color-accent-primary);
+      outline-offset: var(--space-1);
+    }
+    .shell { min-height: 100vh; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: var(--space-5);
+      min-height: 72px; padding: var(--space-3) var(--space-5); background: var(--color-surface);
+      border-bottom: 1px solid var(--color-border);
+    }
+    .brand, .top-actions, .identity, .page-actions, .month-control, .report-status, .status-copy, .nav-item {
+      display: flex; align-items: center;
+    }
+    .brand { gap: var(--space-3); font-weight: 600; }
+    .brand-mark {
+      display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--radius-card);
+      background: var(--color-selection); color: var(--color-accent-primary); font-size: 13px;
+    }
+    .top-actions { gap: var(--space-3); }
+    .identity { gap: var(--space-2); color: var(--color-text-secondary); font-size: 14px; }
+    .avatar {
+      display: grid; place-items: center; width: 36px; height: 36px; flex: 0 0 36px;
+      border-radius: 50%; background: var(--color-brand-panel); color: var(--color-brand-panel-text); font-weight: 600;
+    }
+    .workspace { min-height: 0; display: grid; grid-template-columns: var(--sidebar-width) minmax(0, 1fr); }
+    .sidebar { padding: var(--space-4); background: var(--color-surface); border-right: 1px solid var(--color-border); }
+    .nav-label { margin: 0 0 var(--space-3) var(--space-3); color: var(--color-text-secondary); font-size: 12px; font-weight: 600; }
+    .nav-list { display: grid; gap: var(--space-1); }
+    .nav-item {
+      min-height: var(--target-touch); gap: var(--space-3); padding: var(--space-2) var(--space-3);
+      border-radius: var(--radius-control); color: var(--color-text-secondary); text-decoration: none;
+    }
+    .nav-item:hover { background: var(--color-neutral); color: var(--color-accent-hover); }
+    .nav-item[aria-current="page"] { background: var(--color-selection); color: var(--color-accent-primary); font-weight: 600; }
+    .nav-icon { width: 20px; text-align: center; font-size: 18px; }
+    .main { min-width: 0; padding: var(--space-6); }
+    .page { width: min(100%, 1600px); margin: 0 auto; }
+    .demo-tools {
+      display: flex; justify-content: flex-end; gap: var(--space-2); margin: 0 0 var(--space-4);
+      color: var(--color-text-secondary); font-size: 12px;
+    }
+    .demo-tools label { display: flex; align-items: center; gap: var(--space-2); }
+    .demo-tools select { min-height: 36px; padding: 0 var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface); }
+    .page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-5); margin-bottom: var(--space-5); }
+    .eyebrow { margin: 0 0 var(--space-1); color: var(--color-text-secondary); font-size: 13px; }
+    h1 { margin: 0; font-size: var(--type-page-size); line-height: 36px; font-weight: 600; letter-spacing: -0.02em; }
+    .page-actions { gap: var(--space-2); }
+    .button {
+      display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+      min-height: var(--target-touch); padding: var(--space-2) var(--space-4); border: 1px solid var(--color-border);
+      border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-text-primary);
+      font-size: 14px; font-weight: 600; cursor: pointer; transition: background var(--motion-quick) var(--motion-easing);
+    }
+    .button:hover { background: var(--color-neutral); }
+    .button.primary { border-color: var(--color-accent-primary); background: var(--color-accent-primary); color: var(--color-accent-primary-text); }
+    .button.primary:hover { background: var(--color-accent-hover); }
+    .button.secondary { background: var(--color-surface); color: var(--color-accent-primary); }
+    .report-meta {
+      display: flex; align-items: center; justify-content: space-between; gap: var(--space-4);
+      margin-bottom: var(--space-4); padding: var(--space-4); border: 1px solid var(--color-border);
+      border-radius: var(--radius-card); background: var(--color-surface);
+    }
+    .month-control { gap: var(--space-3); }
+    .month-control label { color: var(--color-text-secondary); font-size: 13px; font-weight: 600; }
+    .month-control select { min-width: 180px; padding: 0 var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface); }
+    .report-status { gap: var(--space-3); }
+    .status-copy { gap: var(--space-2); }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-accent-primary); }
+    .status-label { font-weight: 600; }
+    .status-note { color: var(--color-text-secondary); font-size: 12px; }
+    .status-dot[data-state="approved"] { background: var(--color-accent-primary); }
+    .workflow-card { margin-bottom: var(--space-4); padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); }
+    .workflow-title { margin: 0 0 var(--space-2); color: var(--color-text-secondary); font-size: 12px; font-weight: 600; }
+    .workflow-main, .workflow-return { display: flex; align-items: center; gap: var(--space-2); color: var(--color-text-primary); font-size: 12px; }
+    .workflow-main { flex-wrap: wrap; }
+    .workflow-return { margin: var(--space-2) 0 0 34%; color: var(--color-text-secondary); }
+    .workflow-step { padding: var(--space-1) var(--space-2); border-radius: var(--radius-control); white-space: nowrap; }
+    .workflow-step[data-current="true"] { background: var(--color-selection); color: var(--color-accent-primary); font-weight: 600; }
+    .workflow-step small { display: block; color: var(--color-text-secondary); font-size: 10px; font-weight: 400; }
+    .return-notice { margin-top: var(--space-3); padding: var(--space-3); border-left: var(--space-1) solid var(--color-accent-primary); background: var(--color-selection); font-size: 13px; }
+    .role-action-note { color: var(--color-text-secondary); font-size: 12px; }
+    .table-frame { border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); box-shadow: var(--shadow-elevated); }
+    .table-scroll { max-height: min(70dvh, 760px); min-height: 0; overflow: auto; overscroll-behavior: contain; }
+    table { width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: 12px; line-height: 16px; }
+    thead { background: var(--color-neutral); }
+    th { position: sticky; z-index: 3; top: 0; padding: var(--space-2); border-right: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border); background: var(--color-neutral); color: var(--color-text-primary); text-align: center; vertical-align: middle; font-weight: 600; white-space: nowrap; }
+    thead tr:first-child th { height: 36px; }
+    thead tr:nth-child(2) th { top: 36px; height: 36px; z-index: 4; color: var(--color-text-secondary); font-size: 11px; font-weight: 500; }
+    th.employee-head { position: sticky; left: 0; z-index: 7; width: 176px; min-width: 176px; text-align: left; }
+    th.day-head { width: 44px; min-width: 44px; padding-inline: var(--space-1); }
+    th.employee { position: sticky; top: auto; left: 0; z-index: 5; width: 176px; min-width: 176px; background: var(--color-surface); text-align: left; }
+    tbody tr:nth-child(even) th.employee { background: color-mix(in srgb, var(--color-selection) 28%, var(--color-surface)); }
+    .day-heading { display: grid; justify-items: center; gap: var(--space-1); line-height: 14px; }
+    .weekday { color: var(--color-text-secondary); font-size: 9px; font-weight: 500; text-transform: capitalize; }
+    .day-number { font-size: 12px; font-variant-numeric: tabular-nums; }
+    th.weekend, td.weekend { background: var(--color-neutral); }
+    th.future-day, td.future-day { color: var(--color-text-secondary); background-image: linear-gradient(var(--color-background), var(--color-background)); background-blend-mode: multiply; }
+    th.summary-group { border-left: 1px solid var(--color-border); }
+    th.summary-subhead { min-width: 76px; }
+    th.summary-subhead.compact { min-width: 56px; }
+    th.summary-subhead.premium { min-width: 94px; }
+    td { height: 36px; padding: var(--space-2); border-right: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border); background: var(--color-surface); text-align: center; vertical-align: middle; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    tbody tr:nth-child(even) td { background-color: color-mix(in srgb, var(--color-selection) 28%, var(--color-surface)); }
+    td.employee { position: sticky; z-index: 2; left: 0; width: 176px; min-width: 176px; background: var(--color-surface); text-align: left; font-weight: 600; }
+    tbody tr:nth-child(even) td.employee { background: color-mix(in srgb, var(--color-selection) 28%, var(--color-surface)); }
+    .employee small { display: block; color: var(--color-text-secondary); font-size: 10px; font-weight: 400; }
+    td.day-cell { width: 44px; min-width: 44px; padding-inline: var(--space-1); }
+    td.weekend { background: color-mix(in srgb, var(--color-neutral) 60%, var(--color-surface)); }
+    tbody tr:nth-child(even) td.weekend { background: color-mix(in srgb, var(--color-neutral) 72%, var(--color-selection)); }
+    td.future-day { color: var(--color-text-secondary); background-color: var(--color-background); }
+    tbody tr:nth-child(even) td.future-day { background-color: color-mix(in srgb, var(--color-background) 72%, var(--color-selection)); }
+    .hours { white-space: nowrap; }
+    .estimated { color: var(--color-accent-primary); font-weight: 700; }
+    .estimate-mark { display: inline-block; margin-left: var(--space-1); font-size: 10px; font-weight: 700; }
+    .leave-code { color: var(--color-text-primary); font-weight: 600; }
+    .absence-code { color: var(--color-text-secondary); font-weight: 600; }
+    .premium-yes { color: var(--color-accent-primary); font-weight: 600; }
+    .premium-no { color: var(--color-text-secondary); }
+    .summary-cell { border-left: 1px solid var(--color-border); }
+    .summary-hours { min-width: 76px; }
+    .summary-shifts { min-width: 56px; }
+    .summary-premium { min-width: 94px; }
+    .future-legend { display: inline-flex; align-items: center; gap: var(--space-1); }
+    .future-swatch { width: 12px; height: 12px; border: 1px solid var(--color-border); background: var(--color-background); }
+    .scroll-hint { display: none; margin: 0; padding: var(--space-2) var(--space-3); color: var(--color-text-secondary); font-size: 12px; }
+    #estimate-warning[hidden] { display: none; }
+    .report-note {
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-3);
+      padding: var(--space-3) var(--space-4); border-top: 1px solid var(--color-border);
+      color: var(--color-text-secondary); font-size: 12px;
+    }
+    .estimate-warning {
+      display: flex; align-items: flex-start; gap: var(--space-3); margin-top: var(--space-4);
+      padding: var(--space-3) var(--space-4); border-left: var(--space-1) solid var(--color-accent-primary);
+      background: var(--color-warning-surface); color: var(--color-warning-text); font-size: 13px;
+    }
+    .estimate-warning strong { color: inherit; }
+    .provisional-note { margin: var(--space-3) 0 0; color: var(--color-text-secondary); font-size: 12px; }
+    .print-footer { display: none; }
+    @media (max-width: 1023px) {
+      .workspace { grid-template-columns: minmax(0, 1fr); }
+      .sidebar { display: none; }
+      .main { padding: var(--space-5); }
+      .table-scroll { max-height: min(70dvh, 760px); min-height: 0; }
+      .scroll-hint { display: block; }
+      .report-note { padding-inline: var(--space-3); }
+    }
+    @media (max-width: 639px) {
+      .topbar { min-height: 60px; padding: var(--space-2) var(--space-3); }
+      .identity .department { display: none; }
+      .main { padding: var(--space-4) var(--space-3); }
+      .demo-tools { justify-content: flex-start; }
+      .page-heading { align-items: stretch; flex-direction: column; gap: var(--space-3); margin-bottom: var(--space-4); }
+      h1 { font-size: 24px; line-height: 32px; }
+      .page-actions { display: grid; grid-template-columns: 1fr; }
+      .page-actions .button { width: 100%; }
+      .report-meta { align-items: flex-start; flex-direction: column; padding: var(--space-3); }
+      .month-control { width: 100%; align-items: flex-start; flex-direction: column; gap: var(--space-2); }
+      .month-control select { width: 100%; }
+      .report-status { align-items: flex-start; }
+      .workflow-card { padding: var(--space-3); }
+      .workflow-main, .workflow-return { align-items: flex-start; flex-direction: column; gap: var(--space-1); }
+      .workflow-return { margin: var(--space-2) 0 0; padding-left: var(--space-4); border-left: 1px solid var(--color-border); }
+      .workflow-arrow { display: none; }
+      tbody tr { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: var(--space-3); }
+      .report-note { flex-direction: column; }
+    }
+    @media print {
+      @page { size: landscape; margin: 12mm; }
+      html, body { min-height: 0; background: #FFFFFF; color: #282F59; }
+      .shell { display: block; min-height: 0; }
+      .topbar, .sidebar, .demo-tools, .page-actions, .month-control select { display: none !important; }
+      .workspace, .main, .page { display: block; width: 100%; min-height: 0; padding: 0; }
+      .page-heading { margin-bottom: 12px; }
+      .report-meta { margin-bottom: 8px; padding: 8px 0; border: 0; }
+      .workflow-card { margin-bottom: 8px; padding: 5px 0; border: 0; }
+      .workflow-title { margin-bottom: 3px; }
+      .workflow-main, .workflow-return { font-size: 7px; }
+      .workflow-return { margin-top: 3px; }
+      .table-frame { overflow: visible; border: 1px solid #D5E3F0; box-shadow: none; }
+      .table-scroll { max-height: none; min-height: 0; overflow: visible; }
+      table { width: 100%; min-width: 0; font-size: 7px; line-height: 9px; }
+      thead { position: static; display: table-header-group; width: auto; height: auto; overflow: visible; clip-path: none; }
+      tbody { display: table-row-group; }
+      col.employee-column { width: 104px; }
+      col.day-column { width: 17px; }
+      col.work-column, col.plan-column, col.difference-column { width: 40px; }
+      col.shift-column { width: 20px; }
+      col.premium-column { width: 38px; }
+      col.leave-column { width: 23px; }
+      thead tr:first-child th, th, td { position: static; padding: 3px 1px; }
+      th.employee-head, th.employee, td.employee { position: static; width: auto; min-width: 0; }
+      th.day-head, td.day-cell { width: auto; min-width: 0; padding-inline: 0; }
+      thead tr:first-child th { height: auto; }
+      thead tr:nth-child(2) th { top: auto; height: auto; }
+      .weekday { font-size: 6px; line-height: 7px; }
+      .day-number { font-size: 7px; line-height: 8px; }
+      td { height: auto; border-top: 1px solid var(--color-border); }
+      .employee small { font-size: 6px; }
+      .report-note { display: flex; padding: 5px 0; border-top: 1px solid var(--color-border); }
+      .estimate-warning { margin-top: 5px; padding: 5px 7px; background: var(--color-surface); }
+      .provisional-note { margin-top: var(--space-2); }
+      .print-footer { display: flex; justify-content: space-between; margin-top: var(--space-4); padding-top: var(--space-2); border-top: 1px solid var(--color-border); color: var(--color-text-secondary); font-size: 8px; }
+      a { color: inherit; text-decoration: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">GS</span><span>Grafic Smart</span></div>
+      <div class="top-actions">
+        <span class="identity"><span class="department">Secția ATI · <span id="role-name">Asistentă șefă</span></span></span>
+        <span class="avatar" id="avatar" aria-hidden="true">AS</span>
+      </div>
+    </header>
+    <div class="workspace">
+      <aside class="sidebar" aria-label="Navigare principală">
+        <p class="nav-label">Meniu</p>
+        <nav class="nav-list" id="navigation" aria-label="Meniu asistentă șefă">
+          <a class="nav-item" href="#"><span class="nav-icon" aria-hidden="true">▦</span><span>Panou</span></a>
+          <a class="nav-item" href="#"><span class="nav-icon" aria-hidden="true">▤</span><span>Planificare</span></a>
+          <a class="nav-item" href="#"><span class="nav-icon" aria-hidden="true">♙</span><span>Personal</span></a>
+          <a class="nav-item" href="#"><span class="nav-icon" aria-hidden="true">⇄</span><span>Schimburi</span></a>
+          <a class="nav-item" href="DS-011.html"><span class="nav-icon" aria-hidden="true">◷</span><span>Prezență</span></a>
+          <a class="nav-item" href="#" aria-current="page"><span class="nav-icon" aria-hidden="true">▣</span><span>Pontaj lunar</span></a>
+        </nav>
+      </aside>
+      <main class="main">
+        <div class="page">
+          <div class="demo-tools" aria-label="Controale de previzualizare">
+            <label for="role-select">Previzualizare rol
+              <select id="role-select">
+                <option value="head_nurse">Asistentă șefă</option>
+                <option value="head_doctor">Medic șef</option>
+              </select>
+            </label>
+            <button type="button" class="button" id="theme-toggle">Temă întunecată</button>
+          </div>
+          <section aria-labelledby="page-title">
+            <div class="page-heading">
+              <div><p class="eyebrow">Secția ATI · Raport lunar</p><h1 id="page-title">Pontaj lunar</h1></div>
+              <div class="page-actions" id="page-actions">
+                <button class="button primary" type="button" data-action="submit">➤ <span>Trimite spre aprobare</span></button>
+                <button class="button secondary" type="button" data-action="export">⇩ <span>Exportă PDF</span></button>
+              </div>
+            </div>
+            <div class="report-meta">
+              <div class="month-control">
+                <label for="report-month">Luna raportului</label>
+                <select id="report-month" aria-label="Selectează luna raportului">
+                  <option value="2026-12" selected>Decembrie 2026</option>
+                  <option value="2026-11">Noiembrie 2026</option>
+                  <option value="2026-10">Octombrie 2026</option>
+                </select>
+              </div>
+              <div class="report-status" id="report-status" aria-label="Starea raportului">
+                <span class="status-dot" id="status-dot" aria-hidden="true"></span>
+                <span class="status-copy"><span class="status-label" id="status-label">În pregătire</span><span class="status-note" id="status-note">Asistentă șefă</span></span>
+              </div>
+            </div>
+            <section class="workflow-card" aria-labelledby="workflow-title">
+              <h2 class="workflow-title" id="workflow-title">Flux propus</h2>
+              <div class="workflow-main">
+                <span class="workflow-step" data-workflow-step="draft">În pregătire<small>Asistentă șefă</small></span>
+                <span class="workflow-arrow" aria-hidden="true">→</span>
+                <span class="workflow-step" data-workflow-step="submitted">Trimis spre aprobare<small>Asistentă șefă</small></span>
+                <span class="workflow-arrow" aria-hidden="true">→</span>
+                <span class="workflow-step" data-workflow-step="approved">Aprobat<small>Medic șef</small></span>
+              </div>
+              <div class="workflow-return">
+                <span aria-hidden="true">↘</span>
+                <span class="workflow-step" data-workflow-step="returned">Returnat pentru corectare<small>Medic șef</small></span>
+                <span class="workflow-arrow" aria-hidden="true">→</span>
+                <span>Corectare în <a href="DS-011.html">Prezență</a></span>
+                <span class="workflow-arrow" aria-hidden="true">→</span>
+                <span class="workflow-step" data-workflow-step="resubmitted">Retrimis spre aprobare<small>Asistentă șefă</small></span>
+                <span aria-hidden="true">↗</span>
+              </div>
+              <p class="return-notice" id="return-notice" hidden>Raportul a fost returnat. Corectați înregistrările în <a href="DS-011.html">Prezență</a>, apoi retrimiteți raportul spre aprobare.</p>
+            </section>
+            <div class="table-frame">
+              <p class="scroll-hint">Derulați orizontal pentru toate zilele și sumarul lunar →</p>
+              <div class="table-scroll" role="region" aria-label="Pontaj lunar pe zile; derulați orizontal pentru sumarul lunar" tabindex="0">
+                <table id="monthly-table" aria-describedby="report-column-note">
+                  <colgroup id="report-columns"></colgroup>
+                  <thead>
+                    <tr>
+                      <th class="employee-head" scope="col" rowspan="2">Angajat</th>
+                      <th class="summary-group" id="daily-group" scope="colgroup" colspan="31">Zile calendaristice</th>
+                      <th class="summary-group" scope="colgroup" colspan="3">Ore raportate</th>
+                      <th class="summary-group" scope="colgroup" colspan="3">Ture planificate</th>
+                      <th class="summary-group" scope="col" rowspan="2">Spor de tură</th>
+                      <th class="summary-group" scope="colgroup" colspan="3">Concedii și absențe</th>
+                    </tr>
+                    <tr id="column-headings">
+                      <th class="summary-subhead" scope="col">Lucrate</th>
+                      <th class="summary-subhead" scope="col">Planificate</th>
+                      <th class="summary-subhead" scope="col">Diferență</th>
+                      <th class="summary-subhead compact" scope="col">Dim.</th>
+                      <th class="summary-subhead compact" scope="col">După-am.</th>
+                      <th class="summary-subhead compact" scope="col">Noapte</th>
+                      <th class="summary-subhead compact" scope="col">CO</th>
+                      <th class="summary-subhead compact" scope="col">CM</th>
+                      <th class="summary-subhead compact" scope="col">Absențe</th>
+                    </tr>
+                  </thead>
+                  <tbody id="report-rows"></tbody>
+                </table>
+              </div>
+              <div class="report-note" id="report-column-note">
+                <span>CO = concediu de odihnă · CM = concediu medical · Ab. = absență raportată. * Ore estimate.</span>
+                <span class="future-legend"><span class="future-swatch" aria-hidden="true"></span>Zile viitoare sau fără înregistrare: nu indică absență.</span>
+                <span>O tură de 12 ore se raportează ca 12 ore; marcajul 8+4 este doar reprezentare de planificare.</span>
+              </div>
+            </div>
+            <aside class="estimate-warning" id="estimate-warning" aria-label="Atenționare privind ore estimate">
+              <span aria-hidden="true">ⓘ</span>
+              <span><strong>Există ore estimate în raport.</strong> Consultați înregistrarea și corectați-o din <a href="DS-011.html">Prezență</a>.</span>
+            </aside>
+            <p class="provisional-note">Previzualizare cu date demonstrative. Fluxul de trimitere, returnare și aprobare urmează decizia D-083. Coloanele exacte și eligibilitatea înregistrărilor estimate sau incomplete rămân deschise; diferența nu reprezintă automat ore suplimentare de plată. Raportul pregătește informații pentru contabilitate și nu calculează salarii sau deduceri.</p>
+            <footer class="print-footer"><span>Grafic Smart · Pontaj lunar · Secția ATI</span><span>Decembrie 2026 · Previzualizare</span></footer>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script>
+    const reportExamples = {
+      '2026-12': [
+        { name: 'Angajat 01', profession: 'Asistent medical', days: { 1: '8 h', 2: '8 h', 4: '12 h', 6: '8 h', 7: 'CO', 9: '8 h', 11: '8 h', 13: 'CM', 15: '8 h', 17: '12 h', 19: { value: '8 h', estimated: true } }, summary: ['160 h*', '168 h', '−8 h*', '8', '5', '5', 'Eligibil', '2 zile', '—', '1 zi'] },
+        { name: 'Angajat 02', profession: 'Asistent medical', days: { 1: '8 h', 3: '8 h', 5: '8 h', 8: '12 h', 10: '8 h', 12: 'Ab.', 14: '8 h', 16: '8 h', 18: '12 h' }, summary: ['152 h', '160 h', '−8 h', '6', '7', '4', 'Neeligibil', '—', '1 zi', '1 zi'] },
+        { name: 'Angajat 03', profession: 'Infirmier', days: { 2: '8 h', 3: '8 h', 5: '12 h', 7: '8 h', 10: '8 h', 12: '8 h', 14: '12 h', 16: '8 h', 18: '8 h' }, summary: ['176 h', '168 h', '+8 h', '5', '5', '6', 'Eligibil', '—', '—', '—'] }
+      ],
+      '2026-11': [
+        { name: 'Angajat 01', profession: 'Asistent medical', days: { 2: '8 h', 4: '12 h', 6: '8 h', 8: 'CO', 10: '8 h', 12: '8 h', 14: '12 h', 16: '8 h', 18: { value: '8 h', estimated: true }, 20: '8 h' }, summary: ['168 h*', '176 h', '−8 h*', '7', '6', '5', 'Eligibil', '1 zi', '—', '—'] },
+        { name: 'Angajat 02', profession: 'Asistent medical', days: { 1: '8 h', 3: '8 h', 5: '8 h', 7: 'CM', 9: '12 h', 11: '8 h', 13: '8 h', 15: 'Ab.', 17: '8 h', 19: '12 h' }, summary: ['160 h', '168 h', '−8 h', '6', '6', '5', 'Eligibil', '—', '1 zi', '1 zi'] },
+        { name: 'Angajat 03', profession: 'Infirmier', days: { 2: '8 h', 4: '8 h', 6: '12 h', 8: '8 h', 10: '8 h', 12: '12 h', 14: '8 h', 16: '8 h', 18: '8 h', 20: '12 h' }, summary: ['176 h', '168 h', '+8 h', '5', '6', '6', 'Eligibil', '—', '—', '—'] }
+      ],
+      '2026-10': [
+        { name: 'Angajat 01', profession: 'Asistent medical', days: { 1: '8 h', 3: '8 h', 5: '12 h', 7: 'CO', 9: '8 h', 11: '8 h', 13: '12 h', 15: '8 h', 17: '8 h', 19: '8 h' }, summary: ['168 h', '168 h', '0 h', '7', '6', '5', 'Eligibil', '1 zi', '—', '—'] },
+        { name: 'Angajat 02', profession: 'Asistent medical', days: { 2: '8 h', 4: '8 h', 6: '12 h', 8: 'CM', 10: '8 h', 12: '8 h', 14: 'Ab.', 16: '12 h', 18: '8 h', 20: '8 h' }, summary: ['160 h', '168 h', '−8 h', '6', '5', '5', 'Eligibil', '—', '1 zi', '1 zi'] },
+        { name: 'Angajat 03', profession: 'Infirmier', days: { 1: '8 h', 3: '12 h', 5: '8 h', 7: '8 h', 9: '12 h', 11: '8 h', 13: '8 h', 15: '12 h', 17: '8 h', 19: '8 h' }, summary: ['176 h', '168 h', '+8 h', '5', '5', '6', 'Eligibil', '—', '—', '—'] }
+      ]
+    };
+    const reportMonth = document.querySelector('#report-month');
+    const reportColumns = document.querySelector('#report-columns');
+    const reportRows = document.querySelector('#report-rows');
+    const columnHeadings = document.querySelector('#column-headings');
+    const dailyGroup = document.querySelector('#daily-group');
+    const estimateWarning = document.querySelector('#estimate-warning');
+    const printMonth = document.querySelector('.print-footer span:last-child');
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const summaryDefinitions = [
+      ['Ore lucrate', 'summary-hours', 'work-column'],
+      ['Ore planificate', 'summary-hours', 'plan-column'],
+      ['Diferență', 'summary-hours', 'difference-column'],
+      ['Ture dimineață', 'summary-shifts', 'shift-column'],
+      ['Ture după-amiază', 'summary-shifts', 'shift-column'],
+      ['Ture noapte', 'summary-shifts', 'shift-column'],
+      ['Spor de tură', 'summary-premium', 'premium-column'],
+      ['CO', 'summary-shifts', 'leave-column'],
+      ['CM', 'summary-shifts', 'leave-column'],
+      ['Absențe raportate', 'summary-shifts', 'leave-column']
+    ];
+    function renderReport() {
+      const monthKey = reportMonth.value;
+      const [year, month] = monthKey.split('-').map(Number);
+      const dayCount = new Date(year, month, 0).getDate();
+      const monthRows = reportExamples[monthKey];
+      const selectedLabel = reportMonth.options[reportMonth.selectedIndex].textContent;
+      estimateWarning.hidden = !monthRows.some(person => Object.values(person.days).some(item => typeof item === 'object' && item.estimated));
+      dailyGroup.colSpan = dayCount;
+      printMonth.textContent = `${selectedLabel} · Previzualizare`;
+      columnHeadings.querySelectorAll('.day-head').forEach(header => header.remove());
+      const firstSummaryHeader = columnHeadings.querySelector('.summary-subhead');
+      const columns = ['<col class="employee-column">'];
+      const dayHeaders = [];
+      for (let day = 1; day <= dayCount; day += 1) {
+        const date = new Date(year, month - 1, day);
+        const weekend = date.getDay() === 0 || date.getDay() === 6;
+        const future = date > today;
+        const weekday = new Intl.DateTimeFormat('ro-RO', { weekday: 'short' }).format(date).replace('.', '');
+        const classes = ['day-head', weekend ? 'weekend' : '', future ? 'future-day' : ''].filter(Boolean).join(' ');
+        dayHeaders.push(`<th class="${classes}" scope="col" aria-label="${day} ${weekday}${weekend ? ', weekend' : ''}${future ? ', zi viitoare' : ''}"><span class="day-heading"><span class="weekday">${weekday}</span><span class="day-number">${day}</span></span></th>`);
+        columns.push('<col class="day-column">');
+      }
+      dayHeaders.forEach(markup => firstSummaryHeader.insertAdjacentHTML('beforebegin', markup));
+      summaryDefinitions.forEach(([, , className]) => columns.push(`<col class="${className}">`));
+      reportColumns.innerHTML = columns.join('');
+      reportRows.innerHTML = monthRows.map(person => {
+        const dailyCells = [];
+        for (let day = 1; day <= dayCount; day += 1) {
+          const date = new Date(year, month - 1, day);
+          const weekend = date.getDay() === 0 || date.getDay() === 6;
+          const future = date > today;
+          const item = person.days[day];
+          const entry = typeof item === 'object' ? item.value : item;
+          const estimated = typeof item === 'object' && item.estimated;
+          const code = entry === 'CO' || entry === 'CM';
+          const absence = entry === 'Ab.';
+          const classes = ['day-cell', weekend ? 'weekend' : '', future ? 'future-day' : '', estimated ? 'estimated' : '', code ? 'leave-code' : '', absence ? 'absence-code' : ''].filter(Boolean).join(' ');
+          const title = future ? 'Zi viitoare; nu este clasificată ca absență.' : estimated ? 'Ore estimate; marcaj pentru identificare.' : entry === 'CO' ? 'Concediu de odihnă.' : entry === 'CM' ? 'Concediu medical.' : absence ? 'Absență raportată.' : entry ? `${entry} lucrate.` : 'Nicio valoare de prezență în această celulă.';
+          const label = entry || '';
+          dailyCells.push(`<td class="${classes}" data-label="Ziua ${day}" title="${title}">${label}${estimated ? '<span class="estimate-mark" aria-hidden="true">*</span>' : ''}</td>`);
+        }
+        const summaries = person.summary.map((value, index) => {
+          const [label, className] = summaryDefinitions[index];
+          const premiumClass = index === 6 ? (value === 'Eligibil' ? ' premium-yes' : ' premium-no') : '';
+          return `<td class="summary-cell ${className}${premiumClass}" data-label="${label}">${value}</td>`;
+        }).join('');
+        return `<tr><th class="employee" scope="row">${person.name}<small>${person.profession}</small></th>${dailyCells.join('')}${summaries}</tr>`;
+      }).join('');
+    }
+    reportMonth.addEventListener('change', renderReport);
+    renderReport();
+
+    const roleSelect = document.querySelector('#role-select');
+    const nav = document.querySelector('#navigation');
+    const actions = document.querySelector('#page-actions');
+    const roleName = document.querySelector('#role-name');
+    const avatar = document.querySelector('#avatar');
+    const reportStatus = document.querySelector('#report-status');
+    const statusDot = document.querySelector('#status-dot');
+    const statusLabel = document.querySelector('#status-label');
+    const statusNote = document.querySelector('#status-note');
+    const returnNotice = document.querySelector('#return-notice');
+    const workflowSteps = document.querySelectorAll('[data-workflow-step]');
+    let reportState = 'draft';
+
+    function renderWorkflow() {
+      const doctor = roleSelect.value === 'head_doctor';
+      const stateLabels = {
+        draft: 'În pregătire',
+        submitted: 'Trimis spre aprobare',
+        returned: 'Returnat pentru corectare',
+        resubmitted: 'Retrimis spre aprobare',
+        approved: 'Aprobat'
+      };
+      const stateNotes = {
+        draft: doctor ? 'Așteaptă trimiterea asistentei șefe' : 'Asistentă șefă · raport pregătit',
+        submitted: doctor ? 'Necesită revizuirea medicului șef' : 'Așteaptă revizuirea medicului șef',
+        returned: doctor ? 'Așteaptă corectarea în Prezență' : 'Corectează în Prezență, apoi retrimite',
+        resubmitted: doctor ? 'Necesită o nouă revizuire' : 'Așteaptă revizuirea medicului șef',
+        approved: 'Aprobat de medicul șef'
+      };
+      statusLabel.textContent = stateLabels[reportState];
+      statusNote.textContent = stateNotes[reportState];
+      statusDot.dataset.state = reportState;
+      reportStatus.setAttribute('aria-label', `Starea raportului: ${stateLabels[reportState]}. ${stateNotes[reportState]}.`);
+      workflowSteps.forEach(step => {
+        step.dataset.current = String(step.dataset.workflowStep === reportState);
+      });
+      returnNotice.hidden = reportState !== 'returned';
+
+      let actionMarkup = '';
+      if (!doctor && reportState === 'draft') {
+        actionMarkup = '<button class="button primary" type="button" data-action="submit">➤ <span>Trimite spre aprobare</span></button><button class="button secondary" type="button" data-action="export">⇩ <span>Exportă PDF</span></button>';
+      } else if (!doctor && reportState === 'returned') {
+        actionMarkup = '<button class="button primary" type="button" data-action="resubmit">➤ <span>Retrimite spre aprobare</span></button><button class="button secondary" type="button" data-action="export">⇩ <span>Exportă PDF</span></button>';
+      } else if (!doctor) {
+        actionMarkup = '<button class="button secondary" type="button" data-action="export">⇩ <span>Exportă PDF</span></button>';
+      } else if (reportState === 'submitted' || reportState === 'resubmitted') {
+        actionMarkup = '<button class="button primary" type="button" data-action="approve">✓ <span>Aprobă pontajul</span></button><button class="button secondary" type="button" data-action="return">↩ <span>Returnează pentru corectare</span></button>';
+      } else {
+        actionMarkup = '<span class="role-action-note">Nicio acțiune disponibilă în această etapă.</span>';
+      }
+      actions.innerHTML = actionMarkup;
+    }
+
+    actions.addEventListener('click', event => {
+      const button = event.target.closest('[data-action]');
+      if (!button) return;
+      const doctor = roleSelect.value === 'head_doctor';
+      if (button.dataset.action === 'submit' && !doctor && reportState === 'draft') reportState = 'submitted';
+      if (button.dataset.action === 'approve' && doctor && ['submitted', 'resubmitted'].includes(reportState)) reportState = 'approved';
+      if (button.dataset.action === 'return' && doctor && ['submitted', 'resubmitted'].includes(reportState)) reportState = 'returned';
+      if (button.dataset.action === 'resubmit' && !doctor && reportState === 'returned') reportState = 'resubmitted';
+      renderWorkflow();
+    });
+
+    roleSelect.addEventListener('change', () => {
+      const doctor = roleSelect.value === 'head_doctor';
+      document.documentElement.dataset.role = roleSelect.value;
+      roleName.textContent = doctor ? 'Medic șef' : 'Asistentă șefă';
+      avatar.textContent = doctor ? 'MȘ' : 'AS';
+      nav.setAttribute('aria-label', doctor ? 'Meniu medic șef' : 'Meniu asistentă șefă');
+      nav.innerHTML = doctor
+        ? '<a class="nav-item" href="#"><span class="nav-icon" aria-hidden="true">▦</span><span>Panou</span></a><a class="nav-item" href="#"><span class="nav-icon" aria-hidden="true">▤</span><span>Graficul secției</span></a><a class="nav-item" href="#"><span class="nav-icon" aria-hidden="true">♙</span><span>Personal</span></a><a class="nav-item" href="#" aria-current="page"><span class="nav-icon" aria-hidden="true">▣</span><span>Pontaj lunar</span></a>'
+        : '<a class="nav-item" href="#"><span class="nav-icon" aria-hidden="true">▦</span><span>Panou</span></a><a class="nav-item" href="#"><span class="nav-icon" aria-hidden="true">▤</span><span>Planificare</span></a><a class="nav-item" href="#"><span class="nav-icon" aria-hidden="true">♙</span><span>Personal</span></a><a class="nav-item" href="#"><span class="nav-icon" aria-hidden="true">⇄</span><span>Schimburi</span></a><a class="nav-item" href="DS-011.html"><span class="nav-icon" aria-hidden="true">◷</span><span>Prezență</span></a><a class="nav-item" href="#" aria-current="page"><span class="nav-icon" aria-hidden="true">▣</span><span>Pontaj lunar</span></a>';
+      renderWorkflow();
+    });
+    renderWorkflow();
+    document.querySelector('#theme-toggle').addEventListener('click', event => {
+      const dark = document.documentElement.dataset.theme !== 'dark';
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      event.currentTarget.textContent = dark ? 'Temă luminoasă' : 'Temă întunecată';
+    });
+  </script>
+</body>
+</html>

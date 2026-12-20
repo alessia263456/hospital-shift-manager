@@ -17,6 +17,7 @@
 - D-070 · Closure-date occurrence creation and shared validation boundary
 - D-071 · Seeded roster provenance and clearing generated draft assignments
 - D-072 · Head Nurse eligibility for regular assistant staffing places
+- D-078 · Employee dashboard mock scope and visual treatment
 - D-006 · Single-instance deployment and manual backups
 - D-007 · Automated release from main
 - D-008 · Key-only public SSH deployment access
@@ -68,6 +69,11 @@
 - D-075 · Availability marks remove future assignments without confirmation
 - D-076 · Roster freshness, preparation saving and reset results
 - D-077 · Published roster revisions
+- D-079 · Range-based absences and bulk replacement searches
+- D-080 · Responses to approved exchanges that later become invalid
+- D-081 · Estimated attendance records and correction history
+- D-082 · Attendance export and 12-hour payroll reporting
+- D-083 · Monthly timesheet review and resubmission lifecycle
 
 ## D-001 · Standalone frontend and REST backend
 - **Status:** approved
@@ -158,6 +164,14 @@
 - **Why:** The project owner clarified the Head Nurse's regular assistant eligibility for the four non-S1 shift patterns.
 - **Evidence:** Project owner's explicit approval of Slice 5D plan amendment on 2026-12-18.
 - **Source:** user · confidence high
+## D-078 · Employee dashboard mock scope and visual treatment
+- **Status:** approved
+- **Date:** 2026-12-18
+- **Confirmed:** 2026-12-18
+- **Rule:** DS-003's mobile-first employee dashboard mock retains its current/upcoming shift, colleagues, clock-in/clock-out actions and shared numeric-code attendance dialog, and adds a personalized greeting and date, weekly personal calendar, remaining leave balance, shift marketplace summary and recent schedule/request activity. Preserve the existing application shell, navigation, typography and design-system foundations. The mock may use a colorful asymmetric bento layout, screen-specific accent surfaces, and distinct papercraft hero illustrations for morning, afternoon, night, day-off and leave states. Theme and hero-state controls are temporary mock-preview controls only. This decision authorizes the design mock and its adjacent illustration assets; implementation in frontend source, routes, runtime assets or backend requires separate explicit approval.
+- **Why:** The project owner approved the DS-003 mock scope and expressly limited this task to visual review before any frontend implementation.
+- **Evidence:** Project owner's approved scope adjustment on 2026-12-18.
+- **Source:** project-owner-approved design scope · confidence high
 
 ## D-006 · Single-instance deployment and manual backups
 - **Status:** approved
@@ -278,8 +292,8 @@
 ## D-023 · Shared marketplace for swaps and illness transfers
 - **Status:** approved
 - **Date:** 2026-12-07
-- **Confirmed:** 2026-12-15
-- **Rule:** Employees may submit a named-colleague swap or publish an open swap offer. An open transfer without a reciprocal shift is permitted only for illness. Eligible colleagues may view open offers and submit proposals in real time. Automatically validate every proposal against current scheduling rules and require one approval from the Head Nurse. Use one marketplace for swaps and transfers. Preserve approval deadlines, assignment history, concurrency protection and chain-swap functionality; unresolved deadline and chain details remain under Q-012 and Q-015.
+- **Confirmed:** 2026-12-19
+- **Rule:** Employees may submit a named-colleague swap or publish an open swap offer. An open transfer without a reciprocal shift is permitted only for illness. Eligible colleagues may view open offers and submit proposals in real time. Automatically validate every proposal against current scheduling rules and require one approval from the Head Nurse. Use one marketplace for swaps and transfers. Preserve approval deadlines, assignment history, concurrency protection and chain-swap functionality. Deadline behavior follows D-025 and D-041; chain consent and later invalidation behavior follow D-025 and D-080.
 - **Why:** The shared marketplace supports P47's open-offer requirements while retaining the hospital's named-swap practice and illness-only transfer exception.
 - **Evidence:** Project owner's answer to Q-010 on 2026-12-07 and role-mapping clarification on 2026-12-08.
 - **Source:** user · confidence high
@@ -315,7 +329,7 @@
 - **Status:** approved
 - **Date:** 2026-12-08
 - **Confirmed:** 2026-12-15
-- **Rule:** The `head_nurse` application role may correct attendance records, including estimated clock-outs. This establishes the application's role permission only. The exact missed-clock-out estimate, audit details, reason requirement, approval workflow and payroll-export behavior remain pending hospital confirmation under Q-006.
+- **Rule:** The `head_nurse` application role may correct attendance records, including estimated clock-outs. This establishes the application's role permission only. Hospital staff later confirmed the scheduled-shift-end estimate, review flag and audit-preserving correction under Q-006 and D-081. Other correction-preview and reason details remain project-approved prototype behavior; accounting reconciliation remains open under Q-014.
 - **Why:** The project owner selected the Head Nurse as the role responsible for attendance corrections, consistent with the hospital-specific operational role mapping.
 - **Evidence:** Project owner's answer A to question 96 on 2026-12-08.
 - **Source:** user · confidence high
@@ -614,4 +628,47 @@
 - **Rule:** For any published roster with an unstarted shift before its cutoff, regardless of the selected month, `Editează graficul` opens a separate editable revision. Employees continue seeing the published roster until republication succeeds. The revision supports the approved direct editing, automatic saving, undo, temporary overstaffing and validation behavior. The instruments panel is visible only in revision mode for a published roster. Individual valid corrections apply without a confirmation popup; validation errors appear inline. An unavailable employee still requires an inline explicit availability override before that mark is removed. Only shifts whose start time is still in the future in Europe/Bucharest are editable, including later shifts on the current day; started and completed shifts remain protected. Recheck editability at republication. `Republică graficul` validates and atomically applies the revision with the existing publication acknowledgement and adjacent-month conflict rules. Failed republication leaves the published roster unchanged. `Renunță la modificări` discards only the revision. Do not expose generation or reset while revising a published roster. Notify affected employees only through notification infrastructure already supported by the application; do not add a notification subsystem. Preserve D-067's month ownership, cutoff, protected-assignment generation rules, boundary context and atomic adjacent-month resolution except for the published-edit workflow specified here.
 - **Why:** Published changes need an auditable, validated revision boundary while the last published roster remains visible to employees.
 - **Evidence:** Project owner's explicit approval of the published revision workflow and its shift-start protection on 2026-12-19, and future-month revision amendment on 2026-12-20.
+## D-079 · Range-based absences and bulk replacement searches
+- **Status:** approved
+- **Date:** 2026-12-19
+- **Confirmed:** 2026-12-19
+- **Rule:** The Head Nurse may record an employee absence for a date range, including one day. Before confirmation, P47 identifies and displays all affected published shift assignments; one save records those assignments together and groups them under the same absence. Employees cannot record their own absences. Recording an absence never starts replacement searches automatically. The Head Nurse may select multiple affected shifts, review and reorder an independent eligible candidate list for each shift before launching all selected searches in one action. Each list starts in ascending order of scheduled monthly hours under the existing candidate-order rule. Each shift retains an independent emergency replacement chain; the Head Nurse monitors the chains together under the absence and approves each accepted replacement individually. Concurrent chains recheck current eligibility and scheduling constraints. Preserve the 10-minute offer window, shift-start cutoff and existing declined, expired, invalid and unfilled behavior (D-025, D-041, D-065).
+- **Why:** The Head Nurse needs to record the full absence before deciding which affected shifts require replacement searches, while each shift remains independently eligible and approvable.
+- **Evidence:** Project owner's explicit approval of the DS-010 absence-recording and bulk-replacement decisions on 2026-12-19.
+- **Source:** user · confidence high
+
+## D-080 · Responses to approved exchanges that later become invalid
+- **Status:** approved
+- **Date:** 2026-12-19
+- **Confirmed:** 2026-12-19
+- **Rule:** If an approved exchange later becomes invalid, notify every original exchange participant and the Head Nurse. Preserve the approved exchange and its assignment history; never automatically reverse it or silently override scheduling constraints. If subsequent illness affects an approved assignment, treat it as a new absence and use the standard emergency replacement workflow. Unaffected original participants keep their assignments and do not need to consent again. The replacement candidate must accept, and the Head Nurse must approve the replacement individually. If no replacement is found, preserve the existing unfilled-chain behavior and notify the Head Nurse. A fresh chain exchange may be explored separately, subject to normal scheduling validation, fresh consent from every participant and Head Nurse approval; never start it automatically. If a later invalidation is caused by another scheduling conflict, notify the same recipients and flag the issue for authorized review without inventing an automatic resolution procedure.
+- **Why:** An already approved exchange must retain its history and assignments while a later illness or conflict is handled explicitly without bypassing consent or scheduling validation.
+- **Evidence:** Project owner's Q-015 resolution and explicit DS-010 approval on 2026-12-19.
+- **Source:** user · confidence high
+
+
+## D-081 · Estimated attendance records and correction history
+- **Status:** approved
+- **Date:** 2026-12-19
+- **Rule:** When clock-out is missing, estimate it at the scheduled shift end and flag the record for review. The Head Nurse may correct clock-in and clock-out, preserving the original timestamps and correction audit history. Hospital staff confirmed the estimate, review flag and audit-preserving Head Nurse correction. Additional project-approved prototype details are to distinguish estimated from confirmed hours, preview elapsed worked duration before saving, support overnight intervals, recalculate monthly totals after a correction, and not require a correction reason. Compare planned and worked hours over the same elapsed period. Do not treat incomplete records as zero, classify differences automatically as payable overtime or deductions, classify future shifts as missing attendance, or combine CO and CM with worked hours. Shift premium eligibility is based on the published roster and documented rules. Payroll reporting conventions and reconciliation remain unresolved under Q-014.
+- **Why:** The attendance review needs transparent estimated records and auditable corrections while payroll treatment remains unresolved.
+- **Evidence:** Project owner's DS-011 requirements on 2026-12-19 and confirmation with hospital staff on 2026-12-19 that missing clock-outs use the scheduled shift end, are flagged for review, and may be corrected by the Head Nurse with audit history preserved.
+- **Source:** user-confirmed hospital behavior for the estimate, review flag and correction audit; other listed details are project-approved prototype behavior · confidence high
+
+
+## D-082 · Attendance export and 12-hour payroll reporting
+- **Status:** approved
+- **Date:** 2026-12-19
+- **Rule:** Record a scheduled 12-hour shift as 12 hours in attendance and shift information prepared for accounting. Retain the roster's 8+4 representation for planning; it does not mean four hours of overtime in payroll reporting. Grafic Smart prepares and exports attendance and shift information for accounting; it does not calculate salaries, financial compensation, deductions or compensatory-time balances. This does not claim that full reconciliation with the hospital timesheet has been completed.
+- **Why:** The hospital timesheet records scheduled 12-hour shifts as 12 hours, while the roster's 8+4 marking is a planning representation; financial calculations remain outside Grafic Smart.
+- **Evidence:** Project owner's inspection of the hospital timesheet and explicit clarification on 2026-12-19. The confidential timesheet is not stored in the repository.
+- **Source:** user · confidence high
+
+## D-083 · Monthly timesheet review and resubmission lifecycle
+- **Status:** approved
+- **Date:** 2026-12-19
+- **Confirmed:** 2026-12-19
+- **Rule:** The monthly report lifecycle uses `În pregătire`, `Trimis spre aprobare`, `Returnat pentru corectare`, `Retrimis spre aprobare`, and `Aprobat`. The Head Nurse submits a report for review and may export its PDF. The Head Doctor reviews a submitted or resubmitted report and either approves it or returns it for correction. A returned report goes back to the Head Nurse, who corrects attendance through DS-011 and resubmits it as `Retrimis spre aprobare`; it then returns to Head Doctor review and may be approved or returned again. Approval completes the review lifecycle. DS-012 remains a read-only report; attendance corrections happen in DS-011. This lifecycle does not define whether estimated or incomplete attendance, or reported differences, block submission or approval; those conditions remain unresolved under Q-014. Approval does not calculate pay or claim full reconciliation with the hospital timesheet.
+- **Why:** The monthly report needs a clear owner handoff, review outcome, correction path and resubmission state while unresolved accounting and approval-eligibility rules remain open.
+- **Evidence:** Project owner's explicit approval of the DS-012 workflow and D-083 on 2026-12-19.
 - **Source:** user · confidence high
