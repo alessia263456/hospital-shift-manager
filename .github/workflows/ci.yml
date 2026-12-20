@@ -74,7 +74,26 @@ jobs:
         working-directory: frontend
         run: npx playwright install --with-deps chromium
       - name: Run Chromium browser acceptance
-        run: E2E_HEAD_NURSE_PASSWORD="$(openssl rand -base64 32)" docker compose -p p47-frontend-e2e run --build --rm frontend-e2e
+        shell: bash
+        run: |
+          set +e
+          E2E_HEAD_NURSE_PASSWORD="$(openssl rand -base64 32)" docker compose -p p47-frontend-e2e up --build --abort-on-container-exit --exit-code-from frontend-e2e --attach-dependencies frontend-e2e
+          e2e_status=$?
+          if [ "$e2e_status" -ne 0 ]; then
+            echo "::group::E2E Compose container status"
+            docker compose -p p47-frontend-e2e ps --all
+            echo "::endgroup::"
+            echo "::group::E2E service health diagnostics"
+            docker compose -p p47-frontend-e2e ps --all --quiet | while IFS= read -r container_id; do
+              [ -n "$container_id" ] || continue
+              docker inspect --format='{{.Name}} status={{.State.Status}} health={{if .State.Health}}{{.State.Health.Status}}{{else}}not-configured{{end}}' "$container_id"
+            done
+            echo "::endgroup::"
+            echo "::group::Backend, solver and isolated PostgreSQL logs (last 100 lines)"
+            docker compose -p p47-frontend-e2e logs --no-color --tail=100 frontend-e2e backend-e2e solver postgres-test
+            echo "::endgroup::"
+          fi
+          exit "$e2e_status"
 
   solver:
     runs-on: ubuntu-latest
