@@ -47,12 +47,12 @@ Branch verification record (2026-12-06): frontend typecheck, lint, build to `/tm
 | FUN-06 | Generate suggested assignments from availability and real rules | TODO | — | — | Show eligible proposals and unfilled places. |
 | FUN-07 | Support manual schedule editing | TODO | — | — | Edit a draft assignment. |
 | FUN-08 | Publish the roster and notify staff | TODO | — | — | Publish a month with a shortage warning and inspect notifications. |
-| FUN-09 | Offer a shift for a named-colleague swap or open swap and allow colleague proposals | TODO | D-023 | Post an offer, view it from another session in real time and submit a proposal. |
-| FUN-10 | Offer an illness-only transfer without a reciprocal shift to eligible colleagues | TODO | D-023 | Demonstrate an open illness transfer and proposal eligibility checks. |
-| FUN-11 | Display offers in real time | TODO | — | — | Open the marketplace in two browsers. |
-| FUN-12 | Validate each proposal before Head Nurse review | TODO | D-023 | Submit an invalid proposal and inspect the conflict. |
-| FUN-13 | Approve requests under a deadline; automatically expire unapproved requests when the affected shift starts | TODO | D-025, D-041 | Demonstrate Head Nurse approval, 24-hour submission cutoff and expiry at shift start. |
-| FUN-14 | Keep full assignment history with holder and reason for each change | TODO | — | — | Inspect the history after a transfer. |
+| FUN-09 | Offer a shift for a named-colleague swap or open swap and allow colleague proposals | TODO | D-023, D-084, C-022 | Named recipient consent; one active proposal per open offer; cancellation and proposal withdrawal; three-person exchanges with each participant consenting. |
+| FUN-10 | Offer an illness-only transfer without a reciprocal shift to eligible colleagues | TODO | D-023, D-084, C-022 | Employee publishes assigned shift as an illness-only open transfer; no absence or payroll side effect; eligible proposal and Head Nurse approval. |
+| FUN-11 | Display offers and request changes in real time | TODO | D-003, D-023, D-084, C-022 | Observe authorized Reverb marketplace events and refetch canonical API state in two employee sessions. |
+| FUN-12 | Validate each proposal before Head Nurse review and revalidate at approval | TODO | D-023, D-044, D-072, D-073, D-084, C-022 | Submit and approve an invalid/stale proposal; inspect the conflict, terminal status, notifications and unchanged assignments. |
+| FUN-13 | Enforce actual proposal cutoff and expire unapproved requests at the earliest affected shift start | TODO | D-025, D-041, D-084, C-022 | Verify 24-hour cutoff is measured from earliest affected shift; timely request can be consented/approved inside final 24 hours; start-time expiry is enforced without worker execution. |
+| FUN-14 | Keep full assignment history with holder and reason for every approved change | TODO | D-023, D-084, C-022 | Inspect one appended history row per changed staffing place after an atomic direct or three-person exchange. |
 | FUN-15 | Handle an unannounced absence and sequential timed offers | TODO | D-025, D-065 | Mark absence and follow the replacement chain, including qualified substitution for unexpected post-publication Head Nurse or Registrar vacancies. |
 | FUN-16 | Record clock-in and clock-out using numeric-code entry | TODO | D-042 | Demonstrate the selected input method; confirm code generation, presentation and validation with the hospital under Q-013. |
 | FUN-17 | Compare worked and scheduled hours | TODO | — | — | Show both totals for an assignment. |

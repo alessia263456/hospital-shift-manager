@@ -77,6 +77,27 @@ final class RosterLifecycleService
     }
 
     /** @return array<string, mixed> */
+    public function readPublishedForEmployee(string $month): array
+    {
+        $roster = MonthlyRoster::query()->whereDate('roster_month', $month.'-01')->where('status', 'published')->first();
+        if ($roster === null) return ['month' => $month, 'status' => 'unpublished', 'assignments' => []];
+
+        return [
+            'month' => $month,
+            'status' => 'published',
+            'version' => (int) $roster->version,
+            'assignments' => $roster->assignments()->whereNotNull('employee_id')->with(['employee.user', 'employee.professionalRole'])
+                ->orderBy('shift_occurrence_id')->orderBy('place_key')->get()->map(fn (RosterAssignment $assignment): array => [
+                    'occurrence_id' => (int) $assignment->shift_occurrence_id,
+                    'place_id' => (string) $assignment->place_key,
+                    'employee_id' => (int) $assignment->employee_id,
+                    'employee_name' => $assignment->employee?->user?->name,
+                    'professional_role' => $assignment->employee?->professionalRole?->name,
+                ])->all(),
+        ];
+    }
+
+    /** @return array<string, mixed> */
     public function generate(string $month, User $actor): array
     {
         $this->assertOpen($month);

@@ -72,6 +72,7 @@ class ApplicationRoleMigrationTest extends TestCase
         DB::table('shift_definition_versions')->delete();
         DB::table('shift_definitions')->delete();
 
+        $this->marketplaceMigration()->down();
         $this->rosterEnhancementMigration()->down();
         $this->lifecycleMigration()->down();
         $this->configurationExtensionMigration()->down();
@@ -139,6 +140,7 @@ class ApplicationRoleMigrationTest extends TestCase
     private function removeProductSchemaAndRoleColumn(): void
     {
         if (Schema::hasTable('monthly_rosters')) {
+            $this->marketplaceMigration()->down();
             $this->rosterEnhancementMigration()->down();
             $this->lifecycleMigration()->down();
         }
@@ -164,6 +166,14 @@ class ApplicationRoleMigrationTest extends TestCase
         }
 
         $this->assertSame(0, DB::table('users')->count());
+    }
+
+    private function marketplaceMigration(): object
+    {
+        $paths = glob(database_path('migrations/*_create_shift_marketplace_tables.php'));
+        $this->assertNotEmpty($paths, 'The marketplace migration must exist.');
+
+        return require end($paths);
     }
 
     private function rosterEnhancementMigration(): object

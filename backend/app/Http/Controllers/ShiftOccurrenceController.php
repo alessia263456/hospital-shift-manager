@@ -3,10 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\ShiftDefinition;
+use App\Models\MonthlyRoster;
 use App\Models\ShiftOccurrence;
 use App\Services\CalendarClassificationProvider;
 use App\Services\RosterCutoff;
 use App\Services\ShiftOccurrenceSynchronizer;
+use App\Services\ShiftMarketplaceService;
 use App\Services\StaffingRole;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
@@ -20,8 +22,11 @@ class ShiftOccurrenceController extends Controller
 {
     public function __construct(private readonly CalendarClassificationProvider $calendar) {}
 
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, ShiftMarketplaceService $marketplace): JsonResponse
     {
+        if ($request->user()?->application_role === 'employee') {
+            return $this->employeeIndex($request, $marketplace);
+        }
         $this->authorizeHeadNurse($request);
         $data = $request->validate(['month' => ['required', 'date_format:Y-m']]);
         $start = Carbon::createFromFormat('Y-m-d', $data['month'].'-01')->startOfMonth();
@@ -36,6 +41,46 @@ class ShiftOccurrenceController extends Controller
             ->orderBy('roster_date')->orderBy('id')->get();
 
         return response()->json(['data' => $occurrences->map(fn (ShiftOccurrence $occurrence): array => $this->serialize($occurrence, $this->calendar->forDate($occurrence->roster_date->toDateString())['metadata']))->values()->all(), 'meta' => ['calendar' => $calendar]]);
+    }
+
+    private function employeeIndex(Request $request, ShiftMarketplaceService $marketplace): JsonResponse
+    {
+        $data = $request->validate(['month' => ['required', 'date_format:Y-m']]);
+        $marketplace->refreshApprovedInvalidations();
+        $start = Carbon::createFromFormat('Y-m-d', $data['month'].'-01')->startOfMonth();
+        $end = $start->copy()->endOfMonth();
+        $roster = MonthlyRoster::query()->whereDate('roster_month', $data['month'].'-01')->where('status', 'published')->first();
+        if ($roster === null) {
+            $calendar = [];
+            for ($date = $start->copy(); $date->lte($end); $date->addDay()) {
+                $calendar[] = ['date' => $date->toDateString()] + $this->calendar->forDate($date->toDateString())['metadata'];
+            }
+            return response()->json(['data' => [], 'meta' => ['calendar' => $calendar]]);
+        }
+        $assignmentRows = $roster?->assignments()->whereNotNull('employee_id')->with(['employee.user', 'employee.professionalRole'])
+            ->get()->groupBy('shift_occurrence_id') ?? collect();
+        $occurrences = ShiftOccurrence::query()->with(['definition', 'version'])
+            ->where('status', 'published')->whereBetween('roster_date', [$start->toDateString(), $end->toDateString()])
+            ->orderBy('roster_date')->orderBy('id')->get();
+        $calendar = [];
+        for ($date = $start->copy(); $date->lte($end); $date->addDay()) {
+            $calendar[] = ['date' => $date->toDateString()] + $this->calendar->forDate($date->toDateString())['metadata'];
+        }
+
+        return response()->json(['data' => $occurrences->map(fn (ShiftOccurrence $occurrence): array => [
+            'id' => (int) $occurrence->id,
+            'roster_date' => $occurrence->roster_date->toDateString(),
+            'shift_code' => $occurrence->definition->code,
+            'shift_name' => $occurrence->definition->name,
+            'starts_local' => substr((string) $occurrence->version->starts_local, 0, 8),
+            'ends_local' => substr((string) $occurrence->version->ends_local, 0, 8),
+            'colleagues' => ($assignmentRows->get($occurrence->id) ?? collect())->map(fn ($assignment): array => [
+                'employee_id' => (int) $assignment->employee_id,
+                'place_id' => (string) $assignment->place_key,
+                'name' => $assignment->employee?->user?->name,
+                'professional_role' => $assignment->employee?->professionalRole?->name,
+            ])->values()->all(),
+        ])->values()->all(), 'meta' => ['calendar' => $calendar]]);
     }
 
     public function store(Request $request, ShiftOccurrenceSynchronizer $synchronizer, RosterCutoff $cutoff): JsonResponse

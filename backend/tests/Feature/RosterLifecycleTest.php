@@ -44,11 +44,15 @@ class RosterLifecycleTest extends TestCase
         });
     }
 
-    public function test_roster_read_requires_a_head_nurse_and_valid_month(): void
+    public function test_roster_read_exposes_published_employee_view_and_head_nurse_planning_view(): void
     {
         $this->getJson('/api/rosters?month=2027-01')->assertUnauthorized();
 
-        foreach (['employee', 'head_doctor', 'admin'] as $role) {
+        $this->actingAs($this->user('employee'))->getJson('/api/rosters?month=2027-01')->assertOk()
+            ->assertJsonPath('data.status', 'unpublished')
+            ->assertJsonPath('data.assignments', []);
+
+        foreach (['head_doctor', 'admin'] as $role) {
             $this->actingAs($this->user($role))->getJson('/api/rosters?month=2027-01')->assertForbidden();
         }
 

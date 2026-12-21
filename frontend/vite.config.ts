@@ -13,7 +13,7 @@ export default defineConfig({
   },
   server: {
     proxy: Object.fromEntries(
-      ['/api', '/sanctum', '/login', '/logout'].map((path) => [path, {
+      ['/api', '/sanctum', '/login', '/logout', '/broadcasting'].map((path) => [path, {
         target: process.env.VITE_BACKEND_URL ?? 'http://127.0.0.1:8000',
         changeOrigin: true,
       }]),
