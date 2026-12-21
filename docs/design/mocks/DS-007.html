@@ -871,7 +871,7 @@
       <form data-employee-create-form>
         <header class="profile-dialog-header"><h2 id="employee-create-title">Adaugă angajat</h2><button class="button" type="button" data-close-create>Închide</button></header>
         <div class="profile-dialog-body">
-          <p class="employee-create-note">Personal și Conturi folosesc același flux. Crearea angajatului creează automat contul asociat cu rolul aplicației Angajat.</p>
+          <p class="employee-create-note">Personal și Conturi folosesc același flux. Angajatul și contul asociat se creează împreună; rolul aplicației se stabilește automat după profesie: Medic șef → Medic șef, Asistentă șefă → Asistentă șefă, iar celelalte profesii → Angajat.</p>
           <section class="profile-section"><h3>Date personale</h3><div class="profile-fields">
             <label class="field"><span>Nume</span><input name="name" autocomplete="name" required /></label>
             <label class="field"><span>E-mail</span><input name="email" type="email" autocomplete="email" required /></label>
@@ -879,7 +879,7 @@
           <section class="profile-section"><h3>Date profesionale</h3><div class="profile-fields">
             <label class="field"><span>Profesie</span><select name="profession"><option>Asistent medical</option><option>Asistentă șefă</option><option>Medic șef</option><option>Îngrijitor</option><option>Brancardier</option><option>Registrator</option><option>Infirmier</option></select></label>
             <div class="field"><span>Atribuții suplimentare</span><fieldset class="profile-fieldset"><legend>Alege atribuțiile suplimentare</legend><label class="profile-option"><input type="checkbox" />Înlocuitor asistentă șefă</label><label class="profile-option"><input type="checkbox" />Înlocuitor registrator</label></fieldset></div>
-          </div></section>
+          </div><p class="draft-note">Rolul aplicației se stabilește automat după profesie. Primul cont Medic șef se creează de administratorul serverului; aplicația poate crea conturi Medic șef ulterior.</p></section>
           <section class="profile-section"><h3>Contract</h3><div class="profile-fields"><label class="field"><span>Ore contractate pe săptămână</span><input type="number" min="0.01" step="0.01" placeholder="Ex.: 40" /></label><label class="field"><span>Valabil de la</span><input type="date" /></label></div></section>
           <section class="profile-section"><h3>Cont și parolă inițială</h3><div class="profile-fields"><label class="field"><span>Parolă inițială</span><input type="password" minlength="15" autocomplete="new-password" required /><small>Cel puțin 15 caractere; sunt acceptate fraze-parolă.</small></label><label class="field"><span>Confirmă parola</span><input type="password" minlength="15" autocomplete="new-password" required /></label></div><p class="draft-note">Admin comunică parola direct angajatului. Nu este necesară schimbarea ei la prima autentificare.</p></section>
           <p class="dialog-status" data-create-status role="status" aria-live="polite"></p>
@@ -898,6 +898,10 @@
         <header class="profile-dialog-header"><h2 id="profile-edit-title">Editează profilul</h2><button class="button" type="button" data-close-profile>Închide</button></header>
         <div class="profile-dialog-body">
           <div class="profile-identity"><span class="staff-avatar" data-profile-avatar aria-hidden="true">MP</span><div><strong data-profile-name>Maria Popescu</strong><p data-profile-email>maria.popescu@example.com</p></div></div>
+          <section class="profile-section" data-admin-only><h3>Date de identificare</h3><div class="profile-fields">
+            <label class="field"><span>Nume</span><input type="text" autocomplete="name" value="Maria Popescu" data-profile-name-input /></label>
+            <label class="field"><span>E-mail de autentificare</span><input type="email" autocomplete="email" value="maria.popescu@example.com" data-profile-email-input /><small>Adresa de e-mail este și numele de autentificare. Trebuie să fie unică.</small></label>
+          </div><p class="draft-note">Actualizarea păstrează același angajat și același cont. Schimbarea e-mailului invalidează sesiunile existente; adresa nouă se folosește la următoarea autentificare.</p></section>
           <section class="profile-section"><h3>Date profesionale</h3><div class="profile-fields">
             <label class="field"><span>Profesie</span><select data-profile-profession><option>Medic șef</option><option>Asistentă șefă</option><option>Asistent medical</option><option>Îngrijitor</option><option>Brancardier</option><option>Registrator</option><option>Infirmier</option></select></label>
             <div class="field"><span>Atribuții suplimentare</span><fieldset class="profile-fieldset"><legend>Alege atribuțiile suplimentare ale angajatului</legend><label class="profile-option"><input type="checkbox" value="Înlocuitor asistentă șefă" data-profile-qualification />Înlocuitor asistentă șefă</label><label class="profile-option"><input type="checkbox" value="Înlocuitor registrator" data-profile-qualification />Înlocuitor registrator</label></fieldset></div>
@@ -1035,6 +1039,8 @@
         const profession = row.querySelector(".profession").textContent.trim();
         document.querySelector("[data-profile-name]").textContent = name;
         document.querySelector("[data-profile-email]").textContent = email;
+        document.querySelector("[data-profile-name-input]").value = name;
+        document.querySelector("[data-profile-email-input]").value = email;
         document.querySelector("[data-profile-avatar]").textContent = name.split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toLocaleUpperCase("ro");
         const professionSelect = document.querySelector("[data-profile-profession]");
         professionSelect.value = profession;
@@ -1104,7 +1110,15 @@
           effectiveFromInput.addEventListener("input", () => effectiveFromInput.setCustomValidity(""), { once: true });
           return;
         }
-        askToConfirmSave("Salvezi profesia, atribuțiile suplimentare și, pentru Admin, contractul afișat pentru acest angajat?", () => {
+        const identityName = document.querySelector("[data-profile-name-input]").value.trim();
+        const identityEmail = document.querySelector("[data-profile-email-input]").value.trim();
+        if (document.documentElement.dataset.role === "admin" && staffRows.some(row => row !== selectedProfileRow && row.querySelector(".person-email").textContent.trim().toLocaleLowerCase("ro") === identityEmail.toLocaleLowerCase("ro"))) {
+          document.querySelector("[data-profile-email-input]").setCustomValidity("Există deja un cont cu această adresă de e-mail.");
+          document.querySelector("[data-profile-email-input]").reportValidity();
+          document.querySelector("[data-profile-email-input]").addEventListener("input", () => document.querySelector("[data-profile-email-input]").setCustomValidity(""), { once: true });
+          return;
+        }
+        askToConfirmSave("Salvezi datele de identificare, profesia, atribuțiile suplimentare și, pentru Admin, contractul afișat pentru acest angajat?", () => {
           const profession = document.querySelector("[data-profile-profession]").value;
           const derivedRole = profession === "Medic șef" ? "head_doctor" : profession === "Asistentă șefă" ? "head_nurse" : "employee";
           if (document.documentElement.dataset.role === "head_nurse" && derivedRole !== "employee") return "Doar Admin poate modifica profesii care acordă sau retrag roluri de conducere.";
@@ -1112,6 +1126,11 @@
           if (document.documentElement.dataset.role === "admin" && selectedProfileRow.dataset.accountRole !== derivedRole && ["head_nurse", "head_doctor"].includes(selectedProfileRow.dataset.accountRole) && activeLeaders === 0) return "Atribuie mai întâi profesia și rolul corespunzător unui succesor.";
           selectedProfileRow.dataset.profession = profession;
           selectedProfileRow.dataset.accountRole = derivedRole;
+          if (document.documentElement.dataset.role === "admin") {
+            selectedProfileRow.querySelector(".person-name").textContent = identityName;
+            selectedProfileRow.querySelector(".person-email").textContent = identityEmail;
+            selectedProfileRow.querySelector(".staff-avatar").textContent = identityName.split(/\s+/).map(part => part[0]).slice(0, 2).join("").toLocaleUpperCase("ro");
+          }
           selectedProfileRow.querySelector(".profession").textContent = profession;
           const qualifications = [...document.querySelectorAll("[data-profile-qualification]:checked")].map((input) => input.value);
           let qualificationContainer = selectedProfileRow.querySelector(".qualifications");

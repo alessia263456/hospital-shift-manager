@@ -19,7 +19,7 @@
 - Q-008 · Which availability, leave and scheduling constraints does the department use? · _answered_
 - Q-009 · Which additional deliverables and acceptance criteria do the project brief and laboratory instructions require? · _answered_
 - Q-010 · How should open marketplace offers and colleague proposals coexist with named-recipient swaps and transfers? · _answered_
-- Q-011 · Which additional permissions remain for the hospital-specific application roles?
+- Q-011 · Which additional permissions remain for the hospital-specific application roles? · _answered_
 - Q-012 · What deadline and expiry behavior apply to Head Nurse shift-change approvals? · _answered_
 - Q-013 · Which QR or code procedure verifies clock-in and clock-out?
 - Q-014 · Which reporting conventions and reconciliation checks must match the hospital timesheet?
@@ -27,6 +27,8 @@
 - Q-016 · Who receives roster-publication notices, and what should each notice contain?
 - Q-017 · What real evidence and permission cover interviews, live trials and public release of exact shift patterns?
 - Q-018 · How should one Infirmier/Îngrijitor staffing count map to the existing role-specific API requirements? · _answered_
+- Q-019 · Which additional application permissions should be assigned beyond approved decisions?
+- Q-020 · How should employee creation handle a leadership professional role? · _answered_
 
 ## Q-001 · What should proiect2 do and who will use it?
 - **Status:** answered 2026-12-05
@@ -113,8 +115,8 @@
 - **Who answers:** Project owner with hospital staff
 
 ## Q-011 · Which additional permissions remain for the hospital-specific application roles?
-- **Status:** open
-- **Blocks:** Whether employee name and email may be edited, by whom, and whether an email change alters the login identifier. Do not implement name/email editing before a separate decision.
+- **Status:** answered 2026-12-21
+- **Blocks:** —
 - **Who answers:** Project owner with hospital staff
 - **Project-owner role mapping (2026-12-08):** Use exactly four fixed application roles: `employee`, `head_nurse`, `head_doctor` and `admin`. They fulfill the P47 Employee, Shift Lead, Manager and Admin role requirements, with the Head Nurse carrying P47's operational manager duties for shift approvals and replacement chains. The Head Doctor handles oversight, roster viewing, and payroll review and approval. See D-024 and D-025.
 - **Project-owner answer to question 93 (2026-12-07):** Admin may create employee accounts (D-026).
@@ -130,7 +132,7 @@
 - **Project-owner answer to question 103 (2026-12-08):** Only a server administrator may reset an Admin account password (D-035; approved by the project owner on 2026-12-08). The recovery procedure remains open.
 - **Project-owner answer to question 104 (2026-12-08):** Do not require a password change at the next sign-in after an Admin resets a standard employee, Head Nurse or Head Doctor password (D-036; approved by the project owner on 2026-12-08). Other reset steps remain unresolved.
 - **Project-owner answer to question 105 (2026-12-08):** Both Admin and the Head Nurse may assign or change employees' professional roles and qualification records (D-037; approved by the project owner on 2026-12-08). The qualification concepts identified by the project owner are Head Nurse replacement and registrator replacement; the project owner did not specify whether those exhaust the shared list.
-- **Project-owner clarification (2026-12-11):** Keep the shared qualification catalogue fixed to `Înlocuitor asistentă șefă` and `Înlocuitor registrator`; dynamic catalogue management is out of scope (D-056). This resolves catalogue scope; other employee-management permissions remain open.
+- **Project-owner clarification (2026-12-11):** Keep the shared qualification catalogue fixed to `Înlocuitor asistentă șefă` and `Înlocuitor registrator`; dynamic catalogue management is out of scope (D-056). This resolves catalogue scope; any remaining unlisted role permissions are tracked under Q-019.
 - **Project-owner answer to question 106 (2026-12-08):** Admin sets an employee's initial password and gives it directly to the employee (D-038; approved by the project owner on 2026-12-08).
 - **Project-owner answer to question 107 (2026-12-08):** Do not require a new employee to change the Admin-provided initial password at first sign-in (D-039; approved by the project owner on 2026-12-08).
 - **Project-owner answer to question 108 (2026-12-08):** A server administrator sets the first Head Doctor account's initial password and gives it directly to the Head Doctor (D-040; approved by the project owner on 2026-12-08).
@@ -138,8 +140,9 @@
 - **Project-owner answer (2026-12-13):** The Head Nurse may configure per-shift staffing counts, including zero places for any professional role; Head Nurse and Registrar counts are limited to zero or one (D-058). This answers only shift-staffing configuration authority.
 - **Project-owner resolution (2026-12-20; D-085, D-086 superseded by D-088):** Employee creation is shared between Personal (DS-007) and Conturi (DS-014), creates an associated `employee` account, and requires the Admin-set initial password to be handed directly to the employee. Admin may logically remove employees, Head Nurses and Head Doctors but not Admin accounts. Removal disables access and future-planning eligibility, revokes sessions, preserves history, and flags existing future assignments for Head Nurse review. Removed employees are hidden from Personal and Conturi. Application restoration is out of scope. Admin may reset `employee`, `head_nurse` and `head_doctor` passwords but not `admin` passwords. Preserve the 15-character minimum, passphrase support, Argon2id hashing, and no mandatory password change at first sign-in or after reset. No email invitations or independent account activation controls. Name/email editing is not approved.
 - **Project-owner password reset resolution (2026-12-21; D-087):** Admin verifies the account holder in person before resetting a password; this is outside the application and requires no automated identity check. A successful reset invalidates all existing sessions for that account. Admin gives the replacement password directly and privately to the verified account holder. Record reset events in audit history without storing or logging plaintext passwords. Employee removal also revokes existing sessions. Existing role permissions and password policies remain in force.
+- **Project-owner answer (2026-12-21; D-090):** Admin may edit employee names and email addresses. An email change updates the login identifier, enforces uniqueness, and preserves the existing employee and account identities. Independent activation/deactivation and self-service password change are rejected; approved logical removal without restoration and Admin-only password reset remain the account lifecycle and password workflows.
 - **Project-owner leadership-transfer resolution (2026-12-21; D-089 supersedes D-037):** Professional and application roles are distinct fields, but Admin professional-role changes automatically derive `Medic șef` → `head_doctor`, `Asistentă șefă` → `head_nurse`, and other ordinary professions → `employee`. Only Admin may make professional-role changes granting or revoking leadership application roles. Head Nurse retains editing among ordinary professions and qualifications. Both corresponding roles must be assigned for a successor to count. The `admin` application role remains exclusively server-managed. The first Head Doctor remains provisioned by server administrator through Artisan; later leadership changes are Admin-managed in the DS-007 profile editor.
-- **Still open:** Name and email editing permissions and login-identifier behavior remain unresolved and out of scope until separately approved. Password-reset identity verification, session revocation and credential handoff are resolved by D-087.
+- **Resolution:** The remaining name/email editing and login-identifier question was resolved by D-090. Password-reset identity verification, session revocation and credential handoff are resolved by D-087. Employee/account transactionality and Admin-only password management are recorded in D-091 and D-092.
 
 ## Q-012 · What deadline and expiry behavior apply to Head Nurse shift-change approvals?
 - **Status:** answered 2026-12-08
@@ -194,6 +197,20 @@
 - **Project-owner direction (2026-12-13):** Infirmier and Îngrijitor are interchangeable for shift planning; show one `Infirmier/Îngrijitor` control in staffing configuration, rather than two options.
 - **Blocks:** —
 - **Who answers:** Project owner
+
+## Q-019 · Which additional application permissions should be assigned beyond approved decisions?
+- **Status:** open
+- **Blocks:** Any application permission not already granted by an approved decision. Do not infer additional responsibilities for any role.
+- **Who answers:** Project owner
+- **Evidence:** Q-011 role-permission interview history and the explicit fixed-permission rule in D-024.
+- **Scope note:** This question does not block the approved Account Management workflows in D-026–D-030, D-033–D-039, D-085, D-087–D-094. It preserves the rule that no other permission is added by inference.
+
+## Q-020 · How should employee creation handle a leadership professional role?
+- **Status:** answered 2026-12-21
+- **Blocks:** —
+- **Who answers:** Project owner
+- **Evidence:** D-085 assigns `employee` to new accounts; D-089 derives leadership application roles when Admin changes professional role. The current DS-007 shared creation mock permits selecting leadership professional roles.
+- **Project-owner answer:** At creation, derive application role from the selected professional role using the same D-089 mapping. Create both records atomically with consistent roles and do not require a separate promotion operation (D-093).
 
 ## Interview checkpoint
 

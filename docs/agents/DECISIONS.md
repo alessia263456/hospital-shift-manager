@@ -75,6 +75,11 @@
 - D-083 · Monthly timesheet review and resubmission lifecycle
 - D-088 · Logical removal of non-admin accounts without application restoration
 - D-089 · Leadership professional roles determine application roles
+- D-090 · Admin edits employee names and login email addresses
+- D-091 · Employee and account provisioning is atomic
+- D-092 · Password management remains Admin-only
+- D-093 · Derive application roles during employee creation
+- D-094 · Revoke sessions when login email changes
 - D-085 · Shared employee provisioning and administrator password resets
 - D-087 · Password reset procedure, audit and session revocation
 
@@ -682,6 +687,51 @@
 - **Rule:** Professional and application roles remain distinct data fields. When Admin changes an employee's professional role in the existing DS-007 profile editor, the application role is automatically derived as follows: `Medic șef` → `head_doctor`; `Asistentă șefă` → `head_nurse`; all other ordinary professions → `employee`. The update to both role fields is atomic. Only Admin may make professional-role changes that grant or revoke `head_nurse` or `head_doctor`; Head Nurse retains existing professional-role editing permissions for changes among ordinary professions and qualification management. Prevent a change that would leave the department without an active Head Nurse or Head Doctor; a successor counts only after both corresponding roles are assigned. The `admin` application role is exclusively server-managed and cannot be granted or modified through the application. Preserve server-administrator Artisan provisioning for the first Head Doctor account; subsequent leadership changes are Admin-managed through the existing profile editor. Do not add a separate role selector or role-management screen.
 - **Why:** Leadership responsibilities require matching professional and application roles while preserving distinct fields and limiting privileged role changes to Admin.
 - **Evidence:** Project owner's explicit approval and revised leadership-transfer rule on 2026-12-21.
+- **Source:** user · confidence high
+
+## D-090 · Admin edits employee names and login email addresses
+- **Status:** approved
+- **Date:** 2026-12-21
+- **Confirmed:** 2026-12-21
+- **Rule:** Admin may edit employee names and email addresses through employee profile management. A changed email address also changes the associated account's login identifier and must remain unique across accounts. Preserve the existing employee and user identities and all relationships and history when either field changes. This resolves the corresponding scope previously left open under Q-011 and supersedes only D-085 and D-087's statements that name/email editing is unresolved or out of scope. Professional-role changes continue to derive application roles under D-089.
+- **Why:** Admin needs to maintain staff identity and login contact information while preserving the same employee/account records and their history.
+- **Evidence:** Project owner's explicit approval of the revised Account Management plan on 2026-12-21.
+- **Source:** user · confidence high
+
+## D-091 · Employee and account provisioning is atomic
+- **Status:** approved
+- **Date:** 2026-12-21
+- **Confirmed:** 2026-12-21
+- **Rule:** Create each employee record and its associated user account together in one database transaction. An employee without an account is not a supported state. Do not provide separate account-linking, standalone account creation, or independent employee creation workflows. Preserve the existing unique employee-to-user relationship. The application role is derived from the professional role under D-093.
+- **Why:** Staff identity and application access must be provisioned as one consistent unit without duplicate or partially linked records.
+- **Evidence:** Project owner's explicit approval of the revised Account Management plan on 2026-12-21.
+- **Source:** user · confidence high
+
+## D-092 · Password management remains Admin-only
+- **Status:** approved
+- **Date:** 2026-12-21
+- **Confirmed:** 2026-12-21
+- **Rule:** Password management for application accounts is performed by Admin through the approved reset workflow, for eligible `employee`, `head_nurse` and `head_doctor` accounts. Do not provide self-service password change or require a password change after account creation or Admin reset. Preserve D-035 server-administrator-only recovery for `admin` accounts, D-051 password policy and hashing, and D-087 identity verification, session revocation, private credential handoff and audit requirements.
+- **Why:** Keep account credential management within the approved Admin reset process and preserve the established direct handoff policy.
+- **Evidence:** Project owner's explicit approval of the revised Account Management plan on 2026-12-21.
+- **Source:** user · confidence high
+
+## D-093 · Derive application roles during employee creation
+- **Status:** approved
+- **Date:** 2026-12-21
+- **Confirmed:** 2026-12-21
+- **Rule:** During Admin employee creation, derive the associated account's application role from the selected professional role using the same mapping as subsequent Admin professional-role edits: `Medic șef` → `head_doctor`, `Asistentă șefă` → `head_nurse`, and all other ordinary professional roles → `employee`. Create the employee and account with those consistent roles in one transaction. Do not require a separate promotion operation. Preserve leadership coverage protections and server-side authorization; `admin` accounts and application roles remain server-managed. The first Head Doctor remains provisioned by a server administrator through Artisan (D-040); the application must not create the first `head_doctor`. This supersedes D-085's fixed `employee` role at creation only when the selected professional role is `Medic șef` or `Asistentă șefă`.
+- **Why:** Newly created leadership employees must have application access consistent with their professional role from the start.
+- **Evidence:** Project owner's explicit Q-020 resolution on 2026-12-21.
+- **Source:** user · confidence high
+
+## D-094 · Revoke sessions when login email changes
+- **Status:** approved
+- **Date:** 2026-12-21
+- **Confirmed:** 2026-12-21
+- **Rule:** When Admin changes an employee's login email, update the existing user's login identifier and revoke all existing sessions belonging to that account in the same transaction. Preserve the existing employee and user identities and enforce unique email addresses. Do not store or log credentials.
+- **Why:** A change to the account's login identifier must take effect consistently across active sessions while retaining the existing account and employee history.
+- **Evidence:** Project owner's explicit approval of the revised Account Management plan on 2026-12-21.
 - **Source:** user · confidence high
 
 ## D-085 · Shared employee provisioning and administrator password resets
