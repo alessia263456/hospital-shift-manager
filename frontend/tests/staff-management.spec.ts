@@ -79,12 +79,14 @@ async function signInAs(page: import('@playwright/test').Page, role: 'head_nurse
 
 test('Head Nurse can view, edit and save a staff profile after confirmation', async ({ page }) => {
   await signInAs(page, 'head_nurse')
-  await page.getByRole('button', { name: 'Detalii' }).first().click()
+  const employeeRow = page.getByRole('row', { name: /Elena Popescu/ })
+  await expect(employeeRow).toContainText('Asistentă șefă')
+  await employeeRow.click()
   await expect(page.locator('.staff-close')).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Detalii' }).first()).toBeFocused()
-  await page.getByRole('button', { name: 'Detalii' }).first().click()
+  await expect(employeeRow).toBeFocused()
+  await employeeRow.press('Enter')
   await expect(page.getByRole('heading', { name: 'Elena Popescu' })).toBeVisible()
   await expect(page.getByText('Înlocuitori')).toBeVisible()
   await expect(page.getByText('Maria Popescu').last()).toBeVisible()
@@ -102,7 +104,7 @@ test('Head Nurse can view, edit and save a staff profile after confirmation', as
   await page.getByRole('button', { name: 'Confirmă salvarea' }).click()
   await expect(page.getByRole('alertdialog')).toContainText('Modificările au fost salvate')
   await page.getByRole('button', { name: 'Închide' }).click()
-  await expect(page.getByRole('button', { name: 'Detalii' }).first()).toBeFocused()
+  await expect(employeeRow).toBeFocused()
   await expect(page.getByRole('row', { name: /Elena Popescu/ })).toContainText('Asistent medical')
   await expect(page.getByRole('row', { name: /Elena Popescu/ })).toContainText('Înlocuitor registrator')
 })
@@ -110,7 +112,20 @@ test('Head Nurse can view, edit and save a staff profile after confirmation', as
 test('Head Doctor sees the directory read-only', async ({ page }) => {
   await signInAs(page, 'head_doctor')
   await expect(page.getByRole('button', { name: 'Editează' })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Detalii' })).toHaveCount(2)
+  await expect(page.locator('.staff-table tbody tr[tabindex="0"]')).toHaveCount(2)
+})
+
+test('Admin Personal keeps employee actions and opens details from the row', async ({ page }) => {
+  await signInAs(page, 'admin')
+  await expect(page.getByLabel('Filtru profesii')).toBeVisible()
+  await expect(page.getByLabel('Filtru rol aplicație')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Resetează parola' })).toHaveCount(0)
+  await expect(page.getByText('Nicio atribuție suplimentară')).toHaveCount(0)
+  const employeeRow = page.getByRole('row', { name: /Elena Popescu/ })
+  await expect(employeeRow.getByRole('button', { name: 'Editează' })).toBeVisible()
+  await expect(employeeRow.getByRole('button', { name: 'Elimină' })).toBeVisible()
+  await employeeRow.click()
+  await expect(page.getByRole('heading', { name: 'Elena Popescu' })).toBeVisible()
 })
 
 test('Admin sees contract hours and confirms contract updates', async ({ page }) => {
@@ -196,7 +211,7 @@ test('captures DS-007 directory and profile dialogs in light and dark at compact
       if (theme === 'dark') await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
       else await expect(page.locator('html')).not.toHaveAttribute('data-theme', 'dark')
       await screenshot('directory', theme, size)
-      await page.getByRole('button', { name: 'Detalii' }).first().click()
+      await page.getByRole('row', { name: /Elena Popescu/ }).click()
       await screenshot('details', theme, size)
       await page.getByRole('button', { name: 'Editează', exact: true }).last().click()
       await screenshot('edit', theme, size)
