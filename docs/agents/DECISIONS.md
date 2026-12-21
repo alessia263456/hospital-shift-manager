@@ -43,7 +43,6 @@
 - D-034 · Admin resets Head Nurse and Head Doctor passwords
 - D-035 · Server administrator resets Admin passwords
 - D-036 · Do not force password changes after Admin reset
-- D-037 · Admin and Head Nurse maintain employee professional roles and qualifications
 - D-038 · Admin sets and directly provides initial employee passwords
 - D-039 · Do not force password change at first employee sign-in
 - D-040 · Server administrator provides the first Head Doctor's initial password
@@ -74,6 +73,10 @@
 - D-081 · Estimated attendance records and correction history
 - D-082 · Attendance export and 12-hour payroll reporting
 - D-083 · Monthly timesheet review and resubmission lifecycle
+- D-088 · Logical removal of non-admin accounts without application restoration
+- D-089 · Leadership professional roles determine application roles
+- D-085 · Shared employee provisioning and administrator password resets
+- D-087 · Password reset procedure, audit and session revocation
 
 ## D-001 · Standalone frontend and REST backend
 - **Status:** approved
@@ -397,15 +400,6 @@
 - **Evidence:** Project owner's answer B to question 104 on 2026-12-08, with the clarification to keep the policy simple for now.
 - **Source:** user · confidence high
 
-## D-037 · Admin and Head Nurse maintain employee professional roles and qualifications
-- **Status:** approved
-- **Date:** 2026-12-08
-- **Confirmed:** 2026-12-15
-- **Rule:** Both the `admin` and `head_nurse` application roles may assign or change an employee's professional role and qualification records. Assignments use the fixed shared catalogue under D-056; the Head Nurse may maintain qualification requirements for individual shifts under D-032.
-- **Why:** The project owner selected both roles to maintain these employee records.
-- **Evidence:** Project owner's answer to question 105 and clarification on 2026-12-08.
-- **Source:** user · confidence high
-
 ## D-038 · Admin sets and directly provides initial employee passwords
 - **Status:** approved
 - **Date:** 2026-12-08
@@ -671,4 +665,40 @@
 - **Rule:** The monthly report lifecycle uses `În pregătire`, `Trimis spre aprobare`, `Returnat pentru corectare`, `Retrimis spre aprobare`, and `Aprobat`. The Head Nurse submits a report for review and may export its PDF. The Head Doctor reviews a submitted or resubmitted report and either approves it or returns it for correction. A returned report goes back to the Head Nurse, who corrects attendance through DS-011 and resubmits it as `Retrimis spre aprobare`; it then returns to Head Doctor review and may be approved or returned again. Approval completes the review lifecycle. DS-012 remains a read-only report; attendance corrections happen in DS-011. This lifecycle does not define whether estimated or incomplete attendance, or reported differences, block submission or approval; those conditions remain unresolved under Q-014. Approval does not calculate pay or claim full reconciliation with the hospital timesheet.
 - **Why:** The monthly report needs a clear owner handoff, review outcome, correction path and resubmission state while unresolved accounting and approval-eligibility rules remain open.
 - **Evidence:** Project owner's explicit approval of the DS-012 workflow and D-083 on 2026-12-19.
+
+## D-088 · Logical removal of non-admin accounts without application restoration
+- **Status:** approved
+- **Date:** 2026-12-21
+- **Confirmed:** 2026-12-21
+- **Rule:** Admin may logically remove active employees with the `employee`, `head_nurse` or `head_doctor` application role through the shared employee removal workflow. Administrator (`admin`) accounts cannot be removed through the application. Do not remove the last active Head Nurse or Head Doctor until a successor has been assigned both the corresponding professional role and application role. Removal automatically disables account access, revokes all existing sessions and excludes the employee from future roster generation. Preserve historical rosters, attendance records, timesheets, shift exchanges, qualifications and contract history. Do not silently delete existing future assignments; flag them for Head Nurse review. Removed employees are excluded from Personal and Conturi. Application restoration remains out of scope; no independent account activation/deactivation workflow exists.
+- **Why:** Leadership accounts must use the same history-preserving removal process while retaining an active successor for each department leadership function.
+- **Evidence:** Project owner's approval and amendment on 2026-12-21, superseding D-086.
+- **Source:** user · confidence high
+
+## D-089 · Leadership professional roles determine application roles
+- **Status:** approved
+- **Date:** 2026-12-21
+- **Confirmed:** 2026-12-21
+- **Rule:** Professional and application roles remain distinct data fields. When Admin changes an employee's professional role in the existing DS-007 profile editor, the application role is automatically derived as follows: `Medic șef` → `head_doctor`; `Asistentă șefă` → `head_nurse`; all other ordinary professions → `employee`. The update to both role fields is atomic. Only Admin may make professional-role changes that grant or revoke `head_nurse` or `head_doctor`; Head Nurse retains existing professional-role editing permissions for changes among ordinary professions and qualification management. Prevent a change that would leave the department without an active Head Nurse or Head Doctor; a successor counts only after both corresponding roles are assigned. The `admin` application role is exclusively server-managed and cannot be granted or modified through the application. Preserve server-administrator Artisan provisioning for the first Head Doctor account; subsequent leadership changes are Admin-managed through the existing profile editor. Do not add a separate role selector or role-management screen.
+- **Why:** Leadership responsibilities require matching professional and application roles while preserving distinct fields and limiting privileged role changes to Admin.
+- **Evidence:** Project owner's explicit approval and revised leadership-transfer rule on 2026-12-21.
+- **Source:** user · confidence high
+
+## D-085 · Shared employee provisioning and administrator password resets
+- **Status:** approved
+- **Date:** 2026-12-20
+- **Confirmed:** 2026-12-20
+- **Rule:** Employee creation is available from Personal (DS-007) and Conturi (DS-014) through one shared employee creation workflow and provisioning process. Do not create an account independently of an employee record. Admin supplies the initial password and communicates it directly to the employee, subject to existing privileged-account provisioning restrictions. Creating an employee creates the associated account with the fixed `employee` application role; there is no application-role selector. Admin may reset passwords for `employee`, `head_nurse` and `head_doctor` accounts, but not `admin` accounts, subject to existing reset restrictions. Preserve the minimum 15-character password length, passphrase support and Argon2id hashing requirements (D-051), and do not require a password change at first sign-in or after reset (D-036, D-039). Do not add email invitations. Name/email editing remains unresolved under Q-011 and is not authorized.
+- **Why:** Employee and account records need one consistent provisioning path, while the existing fixed role and credential safeguards remain in force.
+- **Evidence:** Project owner's explicit approval of the shared creation and password-management workflows on 2026-12-20.
+- **Source:** user · confidence high
+
+## D-087 · Password reset procedure, audit and session revocation
+- **Status:** approved
+- **Date:** 2026-12-21
+- **Confirmed:** 2026-12-21
+- **Rule:** Before resetting an eligible employee, Head Nurse or Head Doctor password, Admin verifies the account holder's identity in person. This is an administrative procedure outside the application; do not add automated identity verification. After a successful password reset, invalidate every existing session for that account. Admin communicates the replacement password directly and privately to the verified account holder. Record each password reset event in audit history without storing or logging plaintext passwords. Employee removal also revokes every existing session belonging to the removed employee. Preserve the existing reset permissions in D-027, D-034 and D-035, the 15-character minimum, passphrase support and Argon2id hashing in D-051, and the no-mandatory-change behavior in D-036. Name and email editing remain out of scope under Q-011.
+- **Why:** Password changes must follow a clear in-person identity check and private handoff while leaving an audit trail that does not expose credentials; removed employees must lose access through existing sessions as well.
+- **Evidence:** Project owner's explicit Q-011 resolution on 2026-12-21.
+- **Source:** user · confidence high
 - **Source:** user · confidence high

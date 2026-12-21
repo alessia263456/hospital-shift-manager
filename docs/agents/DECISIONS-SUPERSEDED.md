@@ -24,6 +24,9 @@
 - D-049 · Mutually exclusive planned leave categories · _superseded-by D-061_
 - D-065 · Use qualified substitutes for unexpected post-publication Head Nurse and Registrar vacancies · _superseded-by D-073_
 - D-067 · Monthly roster ownership, cutoff and safe assignment lifecycle · _superseded-by D-077_
+- D-084 · Employee removal and restoration lifecycle · _superseded-by D-086_
+- D-037 · Admin and Head Nurse maintain employee professional roles and qualifications · _superseded-by D-089_
+- D-086 · Logical employee removal without application restoration · _superseded-by D-088_
 
 ---
 
@@ -159,3 +162,26 @@
 - **Why:** The project owner resolved Q-003 roster ownership and specified cutoff, correction, historical context and downstream conflict behavior for safe month-to-month scheduling.
 - **Evidence:** Project-owner answers and explicit approvals recorded in the Slice 5 planning conversation on 2026-12-15.
 - **Source:** project-owner-approved prototype decision; not a hospital-confirmed payroll policy · confidence high
+
+## D-084 · Employee removal and restoration lifecycle
+- **Status:** superseded-by D-086
+- **Date:** 2026-12-20
+- **Rule:** Removing a standard employee is a logical deletion. It automatically disables account access and removes the employee from future roster generation while preserving historical rosters, attendance records, timesheets, shift exchanges, qualifications and contract history. Existing future assignments are retained and flagged for Head Nurse review; they are never silently deleted. Restoration automatically restores account access and eligibility for future planning. There is no separate account activation/deactivation workflow. Removed employees remain available through the active/removed/all personnel filter in DS-007 and are excluded from DS-014. Only standard employees may be removed or restored; do not extend these actions to privileged accounts without separate approval.
+- **Why:** Employee lifecycle changes must preserve operational history, keep account access in step with employee status, and make existing assignments visible for authorized review.
+- **Evidence:** Project owner's explicit approval of the employee removal/restoration workflow on 2026-12-20.
+- **Source:** user · confidence high
+## D-037 · Admin and Head Nurse maintain employee professional roles and qualifications
+- **Status:** superseded-by D-089
+- **Date:** 2026-12-08
+- **Rule:** Both the `admin` and `head_nurse` application roles may assign or change an employee's professional role and qualification records. Assignments use the fixed shared catalogue under D-056; the Head Nurse may maintain qualification requirements for individual shifts under D-032.
+- **Why:** The project owner selected both roles to maintain these employee records.
+- **Evidence:** Project owner's answer to question 105 and clarification on 2026-12-08.
+- **Source:** user · confidence high
+
+## D-086 · Logical employee removal without application restoration
+- **Status:** superseded-by D-088
+- **Date:** 2026-12-20
+- **Rule:** Removing a standard employee is a logical deletion. It automatically disables account access and excludes the employee from future roster generation while preserving historical rosters, attendance records, timesheets, shift exchanges, qualifications and contract history. Existing future assignments are not deleted; flag them for Head Nurse review. The personnel directory and account-management screen do not display removed employees. Do not add a removed-person filter, status badge, account activation control or employee restoration action. Employee restoration through the application is out of scope. Removal applies to standard employees only; do not extend it to privileged accounts without separate approval.
+- **Why:** Logical removal preserves operational history and surfaces existing assignments for review while keeping removed records out of the staff-facing management screens.
+- **Evidence:** Project owner's explicit workflow clarification on 2026-12-20, superseding D-084.
+- **Source:** user · confidence high

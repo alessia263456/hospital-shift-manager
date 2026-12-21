@@ -502,6 +502,14 @@
       .confirmation-dialog h2 { margin: 0 0 var(--space-2); font-size: var(--type-section-size); line-height: var(--type-section-line); }
       .confirmation-dialog p { margin: 0; color: var(--color-text-secondary); }
       .confirmation-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-3); }
+      .person-menu { position: relative; }
+      .person-menu > summary { list-style: none; }
+      .person-menu > summary::-webkit-details-marker { display: none; }
+      .person-menu-popover { position: absolute; z-index: 4; top: calc(100% + var(--space-1)); right: 0; width: 13rem; padding: var(--space-1); border: thin solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface-elevated); box-shadow: var(--shadow-elevated); }
+      .person-menu-popover button { width: 100%; min-height: var(--target-touch); padding: var(--space-2); border: 0; border-radius: var(--radius-control); background: transparent; color: var(--color-text-primary); text-align: left; }
+      .person-menu-popover button:hover { background: var(--color-selection); }
+      .employee-create-dialog { width: min(calc(100% - var(--space-5)), 54rem); }
+      .employee-create-note { margin: 0; color: var(--color-text-secondary); }
       .qualification-modal { display: grid; width: min(100%, 62vw); max-height: calc(100dvh - var(--space-5) - var(--space-5)); grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; border: thin solid var(--color-border); border-radius: var(--radius-dialog); background: var(--color-surface-elevated); box-shadow: var(--shadow-elevated); }
       .modal-header, .modal-footer { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-4) var(--space-5); }
       .modal-header { border-bottom: thin solid var(--color-border); }
@@ -743,7 +751,7 @@
                 <div><h1 id="page-title">Gestionare personal</h1></div>
                 <div class="staff-actions" aria-label="Acțiuni pentru personal">
                   <button class="button" type="button" data-open-qualifications><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3"/><path d="M5 20a7 7 0 0 1 14 0M19 3v5m-2.5-2.5h5"/></svg>Gestionare atribuții suplimentare</button>
-                  <button class="button button-primary" type="button" data-admin-only><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Adaugă angajat</button>
+                  <button class="button button-primary" type="button" data-admin-only data-open-create><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Adaugă angajat</button>
                 </div>
               </div>
               <div class="toolbar">
@@ -751,6 +759,7 @@
                 <div class="field"><select data-profession-filter aria-label="Profesie"><option value="">Toate profesiile</option><option>Medic șef</option><option>Asistentă șefă</option><option>Asistent medical</option><option>Îngrijitor</option><option>Brancardier</option><option>Registrator</option><option>Infirmier</option></select></div>
               </div>
               <p class="contract-note" data-admin-only>Orele afișate sunt valori demonstrative; Admin poate vedea și modifica perioadele contractuale din profil.</p>
+              <p class="contract-note" data-admin-only>Eliminarea este logică: istoricul se păstrează, accesul și eligibilitatea pentru planificări viitoare se opresc, iar turele viitoare existente sunt semnalate asistentei șefe. Ultima asistentă șefă și ultimul medic șef rămân activi până când succesorul are profesia și rolul corespunzător.</p>
               <div class="table-wrap">
                 <div class="state-message" data-state-message role="status" aria-live="polite"></div>
                 <table class="staff-table" data-staff-table>
@@ -858,6 +867,32 @@
       </section>
     </div>
 
+    <dialog class="profile-dialog employee-create-dialog" data-employee-create aria-labelledby="employee-create-title">
+      <form data-employee-create-form>
+        <header class="profile-dialog-header"><h2 id="employee-create-title">Adaugă angajat</h2><button class="button" type="button" data-close-create>Închide</button></header>
+        <div class="profile-dialog-body">
+          <p class="employee-create-note">Personal și Conturi folosesc același flux. Crearea angajatului creează automat contul asociat cu rolul aplicației Angajat.</p>
+          <section class="profile-section"><h3>Date personale</h3><div class="profile-fields">
+            <label class="field"><span>Nume</span><input name="name" autocomplete="name" required /></label>
+            <label class="field"><span>E-mail</span><input name="email" type="email" autocomplete="email" required /></label>
+          </div></section>
+          <section class="profile-section"><h3>Date profesionale</h3><div class="profile-fields">
+            <label class="field"><span>Profesie</span><select name="profession"><option>Asistent medical</option><option>Asistentă șefă</option><option>Medic șef</option><option>Îngrijitor</option><option>Brancardier</option><option>Registrator</option><option>Infirmier</option></select></label>
+            <div class="field"><span>Atribuții suplimentare</span><fieldset class="profile-fieldset"><legend>Alege atribuțiile suplimentare</legend><label class="profile-option"><input type="checkbox" />Înlocuitor asistentă șefă</label><label class="profile-option"><input type="checkbox" />Înlocuitor registrator</label></fieldset></div>
+          </div></section>
+          <section class="profile-section"><h3>Contract</h3><div class="profile-fields"><label class="field"><span>Ore contractate pe săptămână</span><input type="number" min="0.01" step="0.01" placeholder="Ex.: 40" /></label><label class="field"><span>Valabil de la</span><input type="date" /></label></div></section>
+          <section class="profile-section"><h3>Cont și parolă inițială</h3><div class="profile-fields"><label class="field"><span>Parolă inițială</span><input type="password" minlength="15" autocomplete="new-password" required /><small>Cel puțin 15 caractere; sunt acceptate fraze-parolă.</small></label><label class="field"><span>Confirmă parola</span><input type="password" minlength="15" autocomplete="new-password" required /></label></div><p class="draft-note">Admin comunică parola direct angajatului. Nu este necesară schimbarea ei la prima autentificare.</p></section>
+          <p class="dialog-status" data-create-status role="status" aria-live="polite"></p>
+        </div>
+        <footer class="profile-dialog-footer"><button class="button" type="button" data-close-create>Anulează</button><button class="button button-primary" type="submit">Creează angajatul</button></footer>
+      </form>
+    </dialog>
+
+    <dialog class="confirmation-dialog" data-employee-lifecycle aria-labelledby="employee-lifecycle-title">
+      <h2 id="employee-lifecycle-title">Confirmă eliminarea angajatului</h2><p data-lifecycle-copy>Elena Dumitru va fi eliminată din listele de administrare. Accesul la cont și eligibilitatea pentru planificările viitoare se opresc. Istoricul se păstrează; turele viitoare existente vor fi semnalate asistentei șefe pentru verificare.</p>
+      <div class="confirmation-actions"><button class="button" type="button" data-cancel-lifecycle>Anulează</button><button class="button button-primary" type="button" data-confirm-lifecycle>Confirmă eliminarea</button></div>
+    </dialog>
+
     <dialog class="profile-dialog" data-profile-edit aria-labelledby="profile-edit-title">
       <form data-profile-form>
         <header class="profile-dialog-header"><h2 id="profile-edit-title">Editează profilul</h2><button class="button" type="button" data-close-profile>Închide</button></header>
@@ -866,7 +901,7 @@
           <section class="profile-section"><h3>Date profesionale</h3><div class="profile-fields">
             <label class="field"><span>Profesie</span><select data-profile-profession><option>Medic șef</option><option>Asistentă șefă</option><option>Asistent medical</option><option>Îngrijitor</option><option>Brancardier</option><option>Registrator</option><option>Infirmier</option></select></label>
             <div class="field"><span>Atribuții suplimentare</span><fieldset class="profile-fieldset"><legend>Alege atribuțiile suplimentare ale angajatului</legend><label class="profile-option"><input type="checkbox" value="Înlocuitor asistentă șefă" data-profile-qualification />Înlocuitor asistentă șefă</label><label class="profile-option"><input type="checkbox" value="Înlocuitor registrator" data-profile-qualification />Înlocuitor registrator</label></fieldset></div>
-          </div><p class="draft-note">Atribuțiile suplimentare sunt distincte de profesie și de rolul de acces în aplicație.</p></section>
+          </div><p class="draft-note">Profesia și rolul aplicației sunt câmpuri distincte. Pentru Admin, rolul aplicației se actualizează automat la schimbarea profesiei: Medic șef → Medic șef (`head_doctor`), Asistentă șefă → Asistentă șefă (`head_nurse`), iar celelalte profesii → Angajat (`employee`). Asistenta șefă poate modifica profesii obișnuite și atribuții suplimentare.</p></section>
           <section class="profile-section" data-admin-only><h3>Ore contractate</h3><ul class="contract-history" data-contract-history><li><span>Perioada curentă</span><strong data-current-contract>Valoare demonstrativă indisponibilă</strong></li></ul><div class="profile-fields" style="margin-top: var(--space-3)">
             <label class="field"><span>Ore pe săptămână pentru noua perioadă</span><input type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Ex.: 40" data-contract-hours /></label>
             <label class="field"><span>Valabil de la</span><input type="date" data-contract-effective-from /></label>
@@ -1001,7 +1036,10 @@
         document.querySelector("[data-profile-name]").textContent = name;
         document.querySelector("[data-profile-email]").textContent = email;
         document.querySelector("[data-profile-avatar]").textContent = name.split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toLocaleUpperCase("ro");
-        document.querySelector("[data-profile-profession]").value = profession;
+        const professionSelect = document.querySelector("[data-profile-profession]");
+        professionSelect.value = profession;
+        professionSelect.disabled = document.documentElement.dataset.role === "head_nurse" && row.dataset.accountRole !== "employee";
+        professionSelect.querySelectorAll("option").forEach(option => { option.disabled = document.documentElement.dataset.role === "head_nurse" && ["Medic șef", "Asistentă șefă"].includes(option.textContent.trim()); });
         const qualifications = getRowQualifications(row);
         document.querySelectorAll("[data-profile-qualification]").forEach((input) => { input.checked = qualifications.includes(input.value); });
         document.querySelector("[data-contract-hours]").value = "";
@@ -1068,7 +1106,12 @@
         }
         askToConfirmSave("Salvezi profesia, atribuțiile suplimentare și, pentru Admin, contractul afișat pentru acest angajat?", () => {
           const profession = document.querySelector("[data-profile-profession]").value;
+          const derivedRole = profession === "Medic șef" ? "head_doctor" : profession === "Asistentă șefă" ? "head_nurse" : "employee";
+          if (document.documentElement.dataset.role === "head_nurse" && derivedRole !== "employee") return "Doar Admin poate modifica profesii care acordă sau retrag roluri de conducere.";
+          const activeLeaders = staffRows.filter(row => row.dataset.accountRole === derivedRole && row !== selectedProfileRow).length;
+          if (document.documentElement.dataset.role === "admin" && selectedProfileRow.dataset.accountRole !== derivedRole && ["head_nurse", "head_doctor"].includes(selectedProfileRow.dataset.accountRole) && activeLeaders === 0) return "Atribuie mai întâi profesia și rolul corespunzător unui succesor.";
           selectedProfileRow.dataset.profession = profession;
+          selectedProfileRow.dataset.accountRole = derivedRole;
           selectedProfileRow.querySelector(".profession").textContent = profession;
           const qualifications = [...document.querySelectorAll("[data-profile-qualification]:checked")].map((input) => input.value);
           let qualificationContainer = selectedProfileRow.querySelector(".qualifications");
@@ -1123,6 +1166,7 @@
       const updateProfilePermission = () => {
         const canEdit = ["admin", "head_nurse"].includes(document.documentElement.dataset.role);
         document.querySelectorAll("[data-row-edit], [data-edit-from-details]").forEach((button) => { button.hidden = !canEdit; });
+        document.querySelectorAll(".person-menu").forEach((menu) => { menu.hidden = document.documentElement.dataset.role !== "admin"; });
       };
       updateProfilePermission();
       roleSelector.addEventListener("change", updateProfilePermission);
@@ -1161,6 +1205,64 @@
         professionFilters.forEach((filter) => { if (filter !== select) filter.value = select.value; });
         applyFilters();
       }));
+
+      const lifecycleDialog = document.querySelector("[data-employee-lifecycle]");
+      const lifecycleCopy = document.querySelector("[data-lifecycle-copy]");
+      const lifecycleConfirm = document.querySelector("[data-confirm-lifecycle]");
+      const staffRows = [...document.querySelectorAll("[data-staff-table] tbody tr")];
+      const accountRoles = ["head_doctor", "head_nurse", "employee", "employee", "employee", "employee", "employee", "employee"];
+      let lifecycleRow = null;
+      staffRows.forEach((row, index) => {
+        row.dataset.accountRole = accountRoles[index] || "employee";
+        if (row.dataset.accountRole === "admin") return;
+        const actions = row.querySelector(".row-actions");
+        const menu = document.createElement("details");
+        menu.className = "person-menu";
+        menu.innerHTML = '<summary class="icon-button" aria-label="Mai multe acțiuni pentru angajat" title="Mai multe acțiuni"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></summary><div class="person-menu-popover"><button type="button" data-lifecycle-action></button></div>';
+        const action = menu.querySelector("[data-lifecycle-action]");
+        action.textContent = "Șterge angajatul";
+        action.addEventListener("click", () => {
+          lifecycleRow = row;
+          const employeeName = row.querySelector(".person-name").textContent.trim();
+          const role = row.dataset.accountRole;
+          const leadership = role === "head_nurse" || role === "head_doctor";
+          const roleCount = staffRows.filter(item => item.dataset.accountRole === role).length;
+          lifecycleConfirm.disabled = leadership && roleCount < 2;
+          lifecycleCopy.textContent = leadership && roleCount < 2
+            ? `${employeeName} este ultima persoană activă cu rolul ${role === "head_nurse" ? "Asistentă șefă" : "Medic șef"}. Înainte de eliminare, atribuie unui succesor profesia și rolul corespunzător în editorul profilului.`
+            : `${employeeName} va fi eliminat din listele de administrare. Accesul la cont și eligibilitatea pentru planificările viitoare se opresc. Istoricul se păstrează; turele viitoare existente vor fi semnalate asistentei șefe pentru verificare.`;
+          menu.open = false;
+          lifecycleDialog.showModal();
+        });
+        actions.append(menu);
+      });
+      updateProfilePermission();
+      lifecycleConfirm.addEventListener("click", () => {
+        if (!lifecycleRow) return;
+        lifecycleRow.remove();
+        lifecycleRow = null;
+        lifecycleDialog.close();
+      });
+      document.querySelector("[data-cancel-lifecycle]").addEventListener("click", () => lifecycleDialog.close());
+
+      const employeeCreate = document.querySelector("[data-employee-create]");
+      const employeeCreateForm = document.querySelector("[data-employee-create-form]");
+      document.querySelectorAll("[data-open-create]").forEach((button) => button.addEventListener("click", () => employeeCreate.showModal()));
+      document.querySelectorAll("[data-close-create]").forEach((button) => button.addEventListener("click", () => employeeCreate.close()));
+      employeeCreateForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const passwords = [...employeeCreateForm.querySelectorAll('input[type="password"]')];
+        const status = document.querySelector("[data-create-status]");
+        if (passwords[0].value.length < 15) { status.textContent = "Parola trebuie să aibă cel puțin 15 caractere."; return; }
+        if (passwords[0].value !== passwords[1].value) { status.textContent = "Parolele nu coincid. Verifică și încearcă din nou."; return; }
+        status.textContent = "Previzualizare: profilul și contul Angajat sunt create împreună prin fluxul comun.";
+      });
+      if (previewParameters.get("dialog") === "create") employeeCreate.showModal();
+      if (previewParameters.get("dialog") === "profile") openEditProfile(staffRows.find(row => row.dataset.accountRole === "head_doctor"), document.querySelector("[data-row-edit]"));
+      if (previewParameters.get("dialog") === "remove") {
+        const target = staffRows.find((row) => row.dataset.accountRole === "employee");
+        target?.querySelector("[data-lifecycle-action]")?.click();
+      }
 
       const updateCollapseState = () => {
         const collapsed = shell.dataset.collapsed === "true";
