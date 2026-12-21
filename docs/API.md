@@ -30,6 +30,52 @@ Assignment records use a stable text place key so both configured occurrence pla
 
 The December source roster is initialized only through `php artisan roster:seed-december-2026 <mapping.json>`. The JSON object must map every `ROSTER.md` employee label to an existing `employee_id` and its `professional_role_code`; IDs must be unique, and the role is checked against the existing record. The command creates no employees or accounts. Keep the mapping file outside the repository and remove it after the one-time operation. The command imports source assignments and `C`/`L`/`E` marks, keeps imported provenance, prints validator findings, and can be repeated without duplicating data or overwriting manual corrections. For a local correction that changes source planning marks, use `--replace-imported-source --previous-source <previous-mirror.json>` after reviewing a local backup. The previous mirror must match stored source provenance and existing planning marks. It is not a user-facing import API.
 
+## Shift marketplace (C-023, D-023–D-025, D-041, D-079, D-080, D-095)
+
+All marketplace routes require a Sanctum session. Employees may create and participate in requests; only the `head_nurse` may approve or reject final review. The Head Doctor and Admin cannot approve shift changes. Employee request detail is visible only to participants; Head Nurse review is visible only to the Head Nurse. Open offer listings return only fields needed to identify the shift and determine eligibility.
+
+`GET /api/marketplace/offers` returns currently open offers the signed-in employee is eligible to propose on. `GET /api/marketplace/requests` returns the signed-in employee's request and offer history. The Head Nurse may request the pending approval queue and historical requests through the same endpoint's `view=review` query; other roles receive 403 for review view.
+
+`GET /api/marketplace/context` returns the signed-in employee's `employee_id` for marketplace participant views. It does not change the existing `/api/user` session response.
+
+`POST /api/marketplace/offers` accepts an `open_swap` or `illness_transfer`, plus the owner's assigned `occurrence_id` and stable `place_id`. Illness transfer is the only no-reciprocal-shift transfer and does not record leave, absence or payroll adjustments. The owner remains assigned until approval. The server derives the deadline from the earliest affected shift; clients cannot extend it.
+
+`POST /api/marketplace/requests` accepts a `named_swap` or `chain_swap` and a complete list of assignment legs. A named swap names the selected colleague and requires that colleague's explicit acceptance. A chain contains at most three participants and requires consent from every participant. The whole proposed assignment set is validated before it becomes actionable.
+
+`POST /api/marketplace/offers/{offer}/proposals` submits a complete proposal for the open offer. The actual proposal must be submitted strictly before the instant 24 hours before the earliest affected shift. Publishing an offer earlier does not satisfy this cutoff. At most one active proposal exists per offer; a valid first proposal reserves it. No losing competing proposal is stored as active. The offer owner accepts/rejects the proposal; the proposer may withdraw before owner acceptance. Rejection or withdrawal reopens an offer only if it remains valid and before the cutoff. Owner acceptance advances the proposal to Head Nurse review.
+
+Request states are `awaiting_recipient`, `awaiting_participants`, `awaiting_owner`, `pending_approval`, `approved`, `rejected`, `cancelled`, `withdrawn`, `expired`, and `invalid`. Offer states are `open`, `reserved`, `cancelled`, `closed`, and `expired`. Named recipient acceptance and open-offer owner acceptance move requests to `pending_approval`; every chain participant must consent before that transition. Head Nurse approval moves a valid request to `approved`; Head Nurse rejection moves it to `rejected`. Offer owners may cancel even while a proposal is pending. Proposers may withdraw before owner acceptance. Either participant may cancel a request awaiting Head Nurse approval; any participant may cancel a three-person chain before approval. Employees cannot cancel approved requests. Cancellations and withdrawals notify affected participants and do not change assignments. Terminal requests are retained and never reopened; a later proposal on a reopened offer is a new request record.
+
+At every state-changing request, the backend enforces the 24-hour submission cutoff for newly submitted exchange proposals and the earliest affected shift-start expiry for all unapproved work, even if a scheduled expiry process has not run. Timely submissions may receive consent and Head Nurse approval inside the final 24 hours. Return 409 after the proposal cutoff or shift start.
+
+Before proposal creation/reservation and again at final approval, re-read current published assignments, employee status/eligibility, staffing-place professional and qualification requirements, availability, and all approved whole-roster constraints. Use `WholeRosterValidator`; do not add another scheduling engine. If final revalidation fails, transition to `invalid`, notify every participant, preserve all original assignments and record the conflict. No assignment changes occur before Head Nurse approval.
+
+Approval locks affected monthly rosters in ascending month order and then request/offer and employee rows deterministically. Recheck request state, versions, deadlines and validator results while locked. In one database transaction, update every affected published place and append one `roster_assignment_history` row per changed place with previous/current employee, actor, source and reason. A chain is all-or-nothing. A failure leaves every assignment and history row unchanged. Successful approval immediately appears through existing employee roster and calendar reads; it does not open a revision or require republication.
+
+If an approved exchange later becomes invalid because of roster, availability or employee changes, preserve its approved record and assignment history, notify all original participants and the Head Nurse, and flag it for manual review. Never reverse it automatically or silently override constraints.
+
+Marketplace mutations broadcast authorized Reverb events after commit. Clients refetch the canonical request/offer representation. Events expose no private illness details. Validation and concurrency conflicts return 409, malformed fields return 422, unauthenticated requests return 401 and forbidden actions return 403.
+
+### Marketplace endpoint summary
+
+| Method and path | Access | Purpose |
+|---|---|---|
+| GET `/api/marketplace/offers` | Employee | List eligible open offers |
+| GET `/api/marketplace/context` | Employee; Head Nurse | Return marketplace employee identifier (null for Head Nurse) |
+| GET `/api/marketplace/requests` | Employee; Head Nurse with `view=review` | Own history or review queue |
+| GET `/api/marketplace/requests/{request}` | Participant; Head Nurse | Request details and consent/history |
+| POST `/api/marketplace/offers` | Employee | Create open swap or illness transfer |
+| POST `/api/marketplace/offers/{offer}/proposals` | Eligible Employee | Submit one validated proposal |
+| POST `/api/marketplace/offers/{offer}/cancel` | Offer owner | Cancel offer and pending proposal |
+| POST `/api/marketplace/proposals/{proposal}/accept` | Offer owner | Accept and send to Head Nurse |
+| POST `/api/marketplace/proposals/{proposal}/reject` | Offer owner | Reject and reopen still-valid offer |
+| POST `/api/marketplace/proposals/{proposal}/withdraw` | Proposer | Withdraw before owner acceptance |
+| POST `/api/marketplace/requests` | Employee | Create named or three-person request |
+| POST `/api/marketplace/requests/{request}/consent` | Named recipient or chain participant | Accept/consent |
+| POST `/api/marketplace/requests/{request}/reject` | Named recipient or Head Nurse, by state | Reject request |
+| POST `/api/marketplace/requests/{request}/cancel` | Permitted participant | Cancel before approval |
+| POST `/api/marketplace/requests/{request}/approve` | Head Nurse | Revalidate and atomically apply all legs |
+
 ## Monthly planning inputs (C-015, C-020)
 
 The Head Nurse can read and replace the saved planning marks for one calendar month. Both routes require a Sanctum session and return `401` when unauthenticated or `403` for `employee`, `head_doctor`, and `admin`.
@@ -71,7 +117,9 @@ The designated Head Nurse and designated registrar must each fill their configur
 
 Each save creates a version effective on the first day of next month. Multiple saves for that effective month are retained and the highest version number is selected. In one transaction, affected draft occurrences are switched to the newest version and matching place IDs are preserved by role and place number. Published and earlier occurrences remain unchanged. A zero count has no occurrence places.
 
-`GET /api/shifts?month=YYYY-MM` returns dated occurrences, pinned versions, staffing requirements, numbered places and per-date calendar metadata. `POST /api/shifts` accepts `{date,shift_code}` and creates a normal shift using the saved configuration for that date. Manual creation is allowed during closures and uses the calendar provider's underlying weekday/weekend/public-holiday day class. `PATCH /api/shifts/{id}` accepts only `{date,shift_code}`; clients cannot override staffing roles, counts, qualifications, versions or places. Published occurrences cannot be edited. Duplicate dated occurrences return `409`; invalid payloads return `422`. All three occurrence routes require `head_nurse`.
+`GET /api/shifts?month=YYYY-MM` returns dated occurrences, pinned versions, staffing requirements, numbered places and per-date calendar metadata to the Head Nurse. For an Employee it returns only published occurrences and assigned colleagues, with no vacancy indicators or missing staff counts. `POST /api/shifts` accepts `{date,shift_code}` and creates a normal shift using the saved configuration for that date. Manual creation is allowed during closures and uses the calendar provider's underlying weekday/weekend/public-holiday day class. `PATCH /api/shifts/{id}` accepts only `{date,shift_code}`; clients cannot override staffing roles, counts, qualifications, versions or places. Published occurrences cannot be edited. Duplicate dated occurrences return `409`; invalid payloads return `422`. The mutation routes require `head_nurse`.
+
+`GET /api/rosters?month=YYYY-MM` returns full roster details to the Head Nurse. Employees receive only a published roster with assigned places and colleague names/professional roles; draft rosters, vacancies, warning findings and shortage counts are not exposed. An unpublished month returns `status: "unpublished"` and an empty assignment list to the Employee. Marketplace approval updates these assignment reads and the Employee `/api/shifts` calendar immediately in the same commit.
 
 The occurrence routes use the configured `CalendarClassificationProvider`. If the required holiday year has no valid local data and the provider cannot supply it, occurrence routes fail explicitly with `503`; they never treat unknown holiday data as an ordinary weekday.
 
@@ -110,27 +158,7 @@ If any staffing places are unfilled, pause publication and return the shortages.
 
 PHPUnit tests must cover Head Nurse authorization, visibility before and after publication, failure without partial publication, and isolation from adjacent months. For incomplete coverage, verify the shortage details, that an unconfirmed attempt preserves draft status, and that explicit confirmation permits publication. Cover cancel and confirm through the Head Nurse dialog in Playwright.
 
-### Approved swaps on a published roster
-
-An employee may submit a swap request to a named colleague or publish an open swap offer when they have not identified a colleague. Eligible colleagues can view open offers in real time and submit proposals. Automatically validate every proposal against current scheduling constraints before Head Nurse review. Every valid proposal requires one Head Nurse approval. Both assignments stay in place until approval. Preserve assignment history and prevent concurrent proposals from both changing the same staffing place. The approval deadline remains open under Q-012.
-
-When the Head Nurse approves a shift swap, both assignments change together and are immediately visible on the published roster. The month stays published. A PHPUnit feature test must approve a pending swap and verify both assignments through an employee roster request without a republication step.
-
-### Shift transfers
-
-A transfer without a reciprocal shift is permitted only in illness cases. Publish it as an open offer in the shared shift marketplace; eligible colleagues can view it in real time and submit proposals. Automatically validate each proposal and require Head Nurse approval. The original employee keeps the assignment until approval. Preserve assignment history and prevent concurrent proposals from both changing the same staffing place.
-
-PHPUnit tests must cover acceptance by the named recipient, rejection of premature Head Nurse approval, and reassignment of the selected place on final approval.
-
-### Scheduling error responses
-
-Return HTTP 409 Conflict when a well-formed swap or transfer conflicts with the current schedule, at submission or final approval. Return HTTP 422 Unprocessable Content for invalid request fields, such as a missing required shift ID. PHPUnit feature tests must assert these status codes for both workflows.
-
-Example 409 response for an overlapping assignment:
-
-```json
-{"message":"The proposed shift overlaps an existing assignment."}
-```
+Marketplace rules are fully specified in the Shift marketplace section above (C-023). The marketplace API reuses the whole-roster validation boundary and assignment-history model; emergency replacement workflows remain governed separately by D-025, D-065 and D-079.
 
 ### Attendance and payroll
 

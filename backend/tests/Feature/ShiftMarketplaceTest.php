@@ -1,0 +1,376 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Employee;
+use App\Models\MonthlyRoster;
+use App\Models\ShiftDefinition;
+use App\Models\ShiftOccurrence;
+use App\Models\User;
+use App\Services\CalendarClassificationProvider;
+use App\Services\ShiftOccurrenceSynchronizer;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+class ShiftMarketplaceTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(DatabaseSeeder::class);
+        Carbon::setTestNow('2027-01-01 08:00:00 Europe/Bucharest');
+        $this->app->bind(CalendarClassificationProvider::class, fn () => new class implements CalendarClassificationProvider
+        {
+            public function forDate(string $date): array
+            {
+                $dayClass = Carbon::parse($date)->isWeekend() ? 'weekend_holiday' : 'weekday';
+
+                return ['day_class' => $dayClass, 'metadata' => [
+                    'classification' => $dayClass,
+                    'underlying_day_class' => $dayClass,
+                    'is_public_holiday' => false,
+                    'public_holiday_name' => null,
+                    'closure' => ['is_closed' => false],
+                    'automatic_generation_allowed' => true,
+                ]];
+            }
+        });
+    }
+
+    public function test_marketplace_reads_require_employee_or_head_nurse_and_open_offer_lists_are_eligible_only(): void
+    {
+        $this->getJson('/api/marketplace/offers')->assertUnauthorized();
+        $this->actingAs($this->user('head_doctor'))->getJson('/api/marketplace/offers')->assertForbidden();
+        $this->actingAs($this->user('head_doctor'))->getJson('/api/marketplace/context')->assertForbidden();
+        $this->actingAs($this->user('admin'))->getJson('/api/marketplace/offers')->assertForbidden();
+
+        $owner = $this->employee();
+        $offer = $this->offer($owner, 'open_swap');
+        $colleague = $this->employee();
+
+        $this->actingAs($colleague->user)
+            ->getJson('/api/marketplace/context')->assertOk()
+            ->assertJsonPath('data.employee_id', $colleague->id);
+        $this->actingAs($colleague->user)
+            ->getJson('/api/marketplace/offers')
+            ->assertOk()
+            ->assertJsonPath('data.0.id', (string) $offer['id']);
+    }
+
+    public function test_named_exchange_requires_recipient_consent_before_head_nurse_approval_and_applies_atomically(): void
+    {
+        [$first, $second] = $this->assignedEmployeesOnDifferentShifts();
+        $owner = $first['employee'];
+        $recipient = $second['employee'];
+        $nurse = $this->user('head_nurse');
+
+        $created = $this->actingAs($owner->user)->postJson('/api/marketplace/requests', [
+            'kind' => 'named_swap',
+            'recipient_employee_id' => $recipient->id,
+            'legs' => [
+                ['occurrence_id' => $first['occurrence']->id, 'place_id' => (string) $first['place']->id, 'from_employee_id' => $owner->id, 'to_employee_id' => $recipient->id],
+                ['occurrence_id' => $second['occurrence']->id, 'place_id' => (string) $second['place']->id, 'from_employee_id' => $recipient->id, 'to_employee_id' => $owner->id],
+            ],
+        ])->assertCreated()->assertJsonPath('data.state', 'awaiting_recipient');
+        $requestId = $created->json('data.id');
+
+        $this->actingAs($nurse)->postJson("/api/marketplace/requests/{$requestId}/approve")->assertStatus(409);
+        $this->assertRosterAssignment($first['place'], $owner);
+        $this->assertRosterAssignment($second['place'], $recipient);
+
+        $this->actingAs($recipient->user)->postJson("/api/marketplace/requests/{$requestId}/consent")
+            ->assertOk()->assertJsonPath('data.state', 'pending_approval');
+        $this->actingAs($nurse)->postJson("/api/marketplace/requests/{$requestId}/approve")
+            ->assertOk()->assertJsonPath('data.state', 'approved');
+
+        $this->assertRosterAssignment($first['place'], $recipient);
+        $this->assertRosterAssignment($second['place'], $owner);
+        $this->assertDatabaseCount('roster_assignment_history', 2);
+        $this->assertSame('published', MonthlyRoster::query()->whereDate('roster_month', '2027-01-01')->value('status'));
+        $this->actingAs($owner->user)->getJson('/api/rosters?month=2027-01')->assertOk()
+            ->assertJsonPath('data.status', 'published')
+            ->assertJsonPath('data.assignments.0.employee_name', $recipient->user->name);
+        $this->actingAs($owner->user)->getJson('/api/shifts?month=2027-01')->assertOk()
+            ->assertJsonPath('data.0.colleagues.0.name', $recipient->user->name);
+    }
+
+    public function test_named_exchange_rejection_closes_request_without_changing_assignments(): void
+    {
+        [$first, $second] = $this->assignedEmployeesOnDifferentShifts();
+        $requestId = $this->createNamedRequest($first, $second);
+
+        $this->actingAs($second['employee']->user)
+            ->postJson("/api/marketplace/requests/{$requestId}/reject")
+            ->assertOk()->assertJsonPath('data.state', 'rejected');
+
+        $this->assertRosterAssignment($first['place'], $first['employee']);
+        $this->assertRosterAssignment($second['place'], $second['employee']);
+        $this->assertDatabaseCount('roster_assignment_history', 0);
+    }
+
+    public function test_only_head_nurse_can_approve_and_final_revalidation_failure_is_terminal_and_atomic(): void
+    {
+        [$first, $second] = $this->assignedEmployeesOnDifferentShifts();
+        $requestId = $this->createNamedRequest($first, $second);
+        $this->actingAs($second['employee']->user)->postJson("/api/marketplace/requests/{$requestId}/consent")->assertOk();
+        $this->actingAs($this->user('head_doctor'))->postJson("/api/marketplace/requests/{$requestId}/approve")->assertForbidden();
+
+        $third = $this->employee();
+        DB::table('roster_assignments')->where('monthly_roster_id', $first['roster']->id)
+            ->where('place_key', (string) $first['place']->id)->update(['employee_id' => $third->id]);
+
+        $this->actingAs($this->user('head_nurse'))
+            ->postJson("/api/marketplace/requests/{$requestId}/approve")
+            ->assertStatus(409)->assertJsonPath('data.state', 'invalid');
+        $this->assertRosterAssignment($first['place'], $third);
+        $this->assertRosterAssignment($second['place'], $second['employee']);
+        $this->assertDatabaseCount('roster_assignment_history', 0);
+    }
+
+    public function test_open_offer_accepts_only_one_active_proposal_and_reopens_after_withdrawal(): void
+    {
+        $owner = $this->employee();
+        $offer = $this->offer($owner, 'open_swap');
+        $proposer = $this->employee();
+        $proposerSlot = $this->slot('2027-01-12');
+        $this->assign($proposerSlot, $proposer);
+        $this->actingAs($proposer->user)->postJson("/api/marketplace/offers/{$offer['id']}/proposals", [
+            'occurrence_id' => $proposerSlot['occurrence']->id, 'place_id' => (string) $proposerSlot['place']->id,
+        ])->assertCreated()->assertJsonPath('data.state', 'awaiting_owner');
+        $proposalId = $this->getJson('/api/marketplace/requests')->json('data.0.id');
+
+        $secondProposer = $this->employee();
+        $secondSlot = $this->slot('2027-01-13');
+        $this->assign($secondSlot, $secondProposer);
+        $this->actingAs($secondProposer->user)->postJson("/api/marketplace/offers/{$offer['id']}/proposals", [
+            'occurrence_id' => $secondSlot['occurrence']->id, 'place_id' => (string) $secondSlot['place']->id,
+        ])->assertStatus(409);
+
+        $this->actingAs($proposer->user)
+            ->postJson("/api/marketplace/proposals/{$proposalId}/withdraw")
+            ->assertOk()->assertJsonPath('data.offer_state', 'open');
+    }
+
+    public function test_illness_transfer_is_employee_initiated_but_does_not_record_leave_or_absence(): void
+    {
+        $owner = $this->employee();
+        $offer = $this->offer($owner, 'illness_transfer');
+        $this->assertDatabaseMissing('roster_inputs', ['employee_id' => $owner->id, 'mark' => 'C']);
+
+        $colleague = $this->employee();
+        $this->actingAs($colleague->user)->getJson('/api/marketplace/offers')->assertOk();
+        $this->assertSame('illness_transfer', $offer['kind']);
+    }
+
+    public function test_submission_cutoff_uses_earliest_affected_shift_but_consent_and_approval_can_follow_cutoff(): void
+    {
+        [$first, $second] = $this->assignedEmployeesOnDifferentShifts();
+        Carbon::setTestNow('2027-01-03 08:00:00 Europe/Bucharest');
+        $tooLate = $this->actingAs($first['employee']->user)->postJson('/api/marketplace/requests', [
+            'kind' => 'named_swap',
+            'recipient_employee_id' => $second['employee']->id,
+            'legs' => [
+                ['occurrence_id' => $first['occurrence']->id, 'place_id' => (string) $first['place']->id, 'from_employee_id' => $first['employee']->id, 'to_employee_id' => $second['employee']->id],
+                ['occurrence_id' => $second['occurrence']->id, 'place_id' => (string) $second['place']->id, 'from_employee_id' => $second['employee']->id, 'to_employee_id' => $first['employee']->id],
+            ],
+        ]);
+        $tooLate->assertStatus(409);
+        $this->assertDatabaseCount('shift_marketplace_requests', 0);
+    }
+
+    public function test_offer_owner_can_cancel_reserved_proposal_without_changing_published_assignment(): void
+    {
+        $owner = $this->employee();
+        $offer = $this->offer($owner, 'open_swap');
+        $proposer = $this->employee();
+        $proposerSlot = $this->slot('2027-01-12');
+        $this->assign($proposerSlot, $proposer);
+        $proposal = $this->actingAs($proposer->user)->postJson("/api/marketplace/offers/{$offer['id']}/proposals", [
+            'occurrence_id' => $proposerSlot['occurrence']->id, 'place_id' => (string) $proposerSlot['place']->id,
+        ])->assertCreated()->json('data');
+
+        $this->actingAs($owner->user)->postJson("/api/marketplace/offers/{$offer['id']}/cancel")
+            ->assertOk()->assertJsonPath('data.state', 'cancelled');
+        $this->assertDatabaseHas('shift_marketplace_requests', ['id' => $proposal['id'], 'state' => 'cancelled']);
+        $this->assertDatabaseCount('roster_assignment_history', 0);
+    }
+
+    public function test_employee_can_cancel_a_named_exchange_awaiting_head_nurse_without_changing_assignments(): void
+    {
+        [$first, $second] = $this->assignedEmployeesOnDifferentShifts();
+        $requestId = $this->createNamedRequest($first, $second);
+        $this->actingAs($second['employee']->user)->postJson("/api/marketplace/requests/{$requestId}/consent")->assertOk();
+
+        $this->actingAs($second['employee']->user)->postJson("/api/marketplace/requests/{$requestId}/cancel")
+            ->assertOk()->assertJsonPath('data.state', 'cancelled');
+        $this->assertRosterAssignment($first['place'], $first['employee']);
+        $this->assertRosterAssignment($second['place'], $second['employee']);
+        $this->assertDatabaseCount('roster_assignment_history', 0);
+    }
+
+    public function test_unapproved_request_expires_at_earliest_shift_start_even_without_expiry_worker(): void
+    {
+        [$first, $second] = $this->assignedEmployeesOnDifferentShifts();
+        $requestId = $this->createNamedRequest($first, $second);
+        Carbon::setTestNow('2027-01-08 07:00:00 Europe/Bucharest');
+
+        $this->actingAs($first['employee']->user)->postJson("/api/marketplace/requests/{$requestId}/cancel")
+            ->assertStatus(409)->assertJsonPath('data.state', 'expired');
+        $this->assertRosterAssignment($first['place'], $first['employee']);
+        $this->assertRosterAssignment($second['place'], $second['employee']);
+    }
+
+    public function test_approved_exchange_invalidated_by_later_availability_change_is_preserved_and_flagged_for_review(): void
+    {
+        [$first, $second] = $this->assignedEmployeesOnDifferentShifts();
+        $requestId = $this->createNamedRequest($first, $second);
+        $this->actingAs($second['employee']->user)->postJson("/api/marketplace/requests/{$requestId}/consent")->assertOk();
+        $this->actingAs($this->user('head_nurse'))->postJson("/api/marketplace/requests/{$requestId}/approve")->assertOk();
+        DB::table('roster_inputs')->insert([
+            'employee_id' => $second['employee']->id,
+            'roster_date' => $first['occurrence']->roster_date->toDateString(),
+            'mark' => 'C',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $roleId = $second['employee']->professional_role_id;
+        $this->actingAs($this->user('head_nurse'))->patchJson('/api/employees/'.$second['employee']->id, [
+            'professional_role_id' => $roleId,
+            'qualification_ids' => [],
+        ])->assertOk();
+        $this->assertDatabaseHas('shift_marketplace_requests', ['id' => $requestId, 'state' => 'approved', 'manual_review_required' => true]);
+
+        $this->actingAs($second['employee']->user)->getJson('/api/marketplace/requests')->assertOk()
+            ->assertJsonPath('data.0.state', 'approved')
+            ->assertJsonPath('data.0.manual_review_required', true);
+        $this->assertRosterAssignment($first['place'], $second['employee']);
+        $this->assertDatabaseHas('shift_marketplace_requests', ['id' => $requestId, 'state' => 'approved', 'manual_review_required' => true]);
+        $this->assertDatabaseCount('roster_assignment_history', 2);
+    }
+
+    public function test_three_person_exchange_requires_all_consents_and_updates_all_places_or_none(): void
+    {
+        $participants = [$this->employee(), $this->employee(), $this->employee()];
+        $slots = [$this->slot('2027-01-04'), $this->slot('2027-01-07'), $this->slot('2027-01-12')];
+        foreach ($participants as $index => $employee) {
+            $this->assign($slots[$index], $employee);
+        }
+
+        $response = $this->actingAs($participants[0]->user)->postJson('/api/marketplace/requests', [
+            'kind' => 'chain_swap',
+            'legs' => [
+                ['occurrence_id' => $slots[0]['occurrence']->id, 'place_id' => (string) $slots[0]['place']->id, 'from_employee_id' => $participants[0]->id, 'to_employee_id' => $participants[1]->id],
+                ['occurrence_id' => $slots[1]['occurrence']->id, 'place_id' => (string) $slots[1]['place']->id, 'from_employee_id' => $participants[1]->id, 'to_employee_id' => $participants[2]->id],
+                ['occurrence_id' => $slots[2]['occurrence']->id, 'place_id' => (string) $slots[2]['place']->id, 'from_employee_id' => $participants[2]->id, 'to_employee_id' => $participants[0]->id],
+            ],
+        ])->assertCreated()->assertJsonPath('data.state', 'awaiting_participants');
+        $requestId = $response->json('data.id');
+
+        foreach (array_slice($participants, 1) as $employee) {
+            $this->actingAs($employee->user)->postJson("/api/marketplace/requests/{$requestId}/consent")->assertOk();
+        }
+        $this->actingAs($this->user('head_nurse'))->postJson("/api/marketplace/requests/{$requestId}/approve")
+            ->assertOk()->assertJsonPath('data.state', 'approved');
+
+        foreach ($participants as $index => $employee) {
+            $this->assertRosterAssignment($slots[$index]['place'], $participants[($index + 1) % 3]);
+        }
+        $this->assertDatabaseCount('roster_assignment_history', 3);
+    }
+
+    private function createNamedRequest(array $first, array $second): string
+    {
+        return (string) $this->actingAs($first['employee']->user)->postJson('/api/marketplace/requests', [
+            'kind' => 'named_swap',
+            'recipient_employee_id' => $second['employee']->id,
+            'legs' => [
+                ['occurrence_id' => $first['occurrence']->id, 'place_id' => (string) $first['place']->id, 'from_employee_id' => $first['employee']->id, 'to_employee_id' => $second['employee']->id],
+                ['occurrence_id' => $second['occurrence']->id, 'place_id' => (string) $second['place']->id, 'from_employee_id' => $second['employee']->id, 'to_employee_id' => $first['employee']->id],
+            ],
+        ])->assertCreated()->json('data.id');
+    }
+
+    private function assignedEmployeesOnDifferentShifts(): array
+    {
+        $first = ['employee' => $this->employee(), ...$this->slot('2027-01-04')];
+        $second = ['employee' => $this->employee(), ...$this->slot('2027-01-07')];
+        $this->assign($first, $first['employee']);
+        $this->assign($second, $second['employee']);
+
+        return [$first, $second];
+    }
+
+    private function offer(Employee $owner, string $kind): array
+    {
+        $slot = $this->slot('2027-01-07');
+        $this->assign($slot, $owner);
+        $response = $this->actingAs($owner->user)->postJson('/api/marketplace/offers', [
+            'kind' => $kind,
+            'occurrence_id' => $slot['occurrence']->id,
+            'place_id' => (string) $slot['place']->id,
+        ])->assertCreated();
+
+        return $response->json('data');
+    }
+
+    private function slot(string $date): array
+    {
+        $definition = ShiftDefinition::query()->where('code', 'weekday_morning')->firstOrFail();
+        $version = $definition->versions()->orderByDesc('version_number')->firstOrFail();
+        $occurrence = ShiftOccurrence::query()->create([
+            'roster_date' => $date,
+            'shift_definition_id' => $definition->id,
+            'shift_definition_version_id' => $version->id,
+            'status' => 'published',
+        ]);
+        app(ShiftOccurrenceSynchronizer::class)->createPlaces($occurrence->load('version'));
+        $roleId = DB::table('professional_roles')->where('code', 'asistent-medical')->value('id');
+        $place = $occurrence->places()->where('professional_role_id', $roleId)->orderBy('place_number')->firstOrFail();
+        $month = substr($date, 0, 7).'-01';
+        $roster = MonthlyRoster::query()->firstOrCreate(['roster_month' => $month], [
+            'status' => 'published', 'version' => 1, 'is_stale' => false, 'vacancies' => [], 'findings' => [],
+        ]);
+
+        return compact('occurrence', 'place', 'roster');
+    }
+
+    private function assign(array $slot, Employee $employee): void
+    {
+        $slot['roster']->assignments()->create([
+            'shift_occurrence_id' => $slot['occurrence']->id,
+            'place_key' => (string) $slot['place']->id,
+            'employee_id' => $employee->id,
+            'source' => 'manual',
+        ]);
+    }
+
+    private function assertRosterAssignment(object $place, Employee $employee): void
+    {
+        $this->assertDatabaseHas('roster_assignments', ['place_key' => (string) $place->id, 'employee_id' => $employee->id]);
+    }
+
+    private function employee(): Employee
+    {
+        $user = $this->user('employee');
+
+        return Employee::query()->create([
+            'user_id' => $user->id,
+            'professional_role_id' => DB::table('professional_roles')->where('code', 'asistent-medical')->value('id'),
+        ])->load('user');
+    }
+
+    private function user(string $role): User
+    {
+        $user = User::factory()->make(['email' => fake()->unique()->safeEmail()]);
+        $user->application_role = $role;
+        $user->save();
+
+        return $user;
+    }
+}

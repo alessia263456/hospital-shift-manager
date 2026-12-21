@@ -82,6 +82,7 @@
 - D-094 · Revoke sessions when login email changes
 - D-085 · Shared employee provisioning and administrator password resets
 - D-087 · Password reset procedure, audit and session revocation
+- D-095 · Marketplace request consent, cancellation and atomic approval
 
 ## D-001 · Standalone frontend and REST backend
 - **Status:** approved
@@ -624,6 +625,7 @@
 ## D-077 · Published roster revisions
 - **Status:** approved
 - **Date:** 2026-12-19
+- **Confirmed:** 2026-12-21
 - **Rule:** For any published roster with an unstarted shift before its cutoff, regardless of the selected month, `Editează graficul` opens a separate editable revision. Employees continue seeing the published roster until republication succeeds. The revision supports the approved direct editing, automatic saving, undo, temporary overstaffing and validation behavior. The instruments panel is visible only in revision mode for a published roster. Individual valid corrections apply without a confirmation popup; validation errors appear inline. An unavailable employee still requires an inline explicit availability override before that mark is removed. Only shifts whose start time is still in the future in Europe/Bucharest are editable, including later shifts on the current day; started and completed shifts remain protected. Recheck editability at republication. `Republică graficul` validates and atomically applies the revision with the existing publication acknowledgement and adjacent-month conflict rules. Failed republication leaves the published roster unchanged. `Renunță la modificări` discards only the revision. Do not expose generation or reset while revising a published roster. Notify affected employees only through notification infrastructure already supported by the application; do not add a notification subsystem. Preserve D-067's month ownership, cutoff, protected-assignment generation rules, boundary context and atomic adjacent-month resolution except for the published-edit workflow specified here.
 - **Why:** Published changes need an auditable, validated revision boundary while the last published roster remains visible to employees.
 - **Evidence:** Project owner's explicit approval of the published revision workflow and its shift-start protection on 2026-12-19, and future-month revision amendment on 2026-12-20.
@@ -751,4 +753,13 @@
 - **Why:** Password changes must follow a clear in-person identity check and private handoff while leaving an audit trail that does not expose credentials; removed employees must lose access through existing sessions as well.
 - **Evidence:** Project owner's explicit Q-011 resolution on 2026-12-21.
 - **Source:** user · confidence high
+- **Source:** user · confidence high
+
+## D-095 · Marketplace request consent, cancellation and atomic approval
+- **Status:** approved
+- **Date:** 2026-12-21
+- **Confirmed:** 2026-12-21
+- **Rule:** A named exchange requires explicit acceptance by the selected colleague before Head Nurse review. Rejection closes it; assignments remain unchanged until Head Nurse approval. An open swap or illness-only transfer has at most one active proposal; the first eligible valid proposer reserves it. The offer owner accepts or rejects that proposal. Rejection or proposer withdrawal reopens a still-valid offer before its deadline. Acceptance sends it to Head Nurse approval; Head Nurse rejection closes the request and a new offer may be published. Offer owners may cancel offers, including while a proposal is pending. Proposers may withdraw before owner acceptance. Either participant may cancel an exchange awaiting Head Nurse approval. Any participant in a three-person exchange may cancel before approval. Employees cannot cancel approved exchanges. Notify affected participants of cancellation and withdrawal; cancellation never changes assignments. Three-person exchanges require every participant's consent and are validated and applied as one all-or-nothing transaction. At final approval, revalidation failure closes the request as invalid, notifies all participants and preserves all assignments. If an approved exchange later becomes invalid, retain the approved exchange and history, notify all original participants and the Head Nurse, and require manual review; never reverse automatically or bypass constraints. The submission cutoff is 24 hours before the earliest affected shift and applies to the actual proposal, not merely its offer. Participant consent and Head Nurse approval may occur inside the final 24 hours, but unapproved exchanges expire at the earliest affected shift start. Enforce both boundaries in backend mutations. Approved changes immediately update the published roster atomically and retain per-place assignment history. Illness transfers do not record leave, absence or payroll adjustments. Emergency replacement chains remain Head Nurse-initiated and managed and are outside this marketplace implementation.
+- **Why:** The project owner approved a complete consent, cancellation, deadline and transaction lifecycle for direct, open, illness-transfer and three-person marketplace exchanges.
+- **Evidence:** Project owner's explicit Shift Marketplace approval and clarifications on 2026-12-21, retaining D-023, D-025, D-041, D-079 and D-080.
 - **Source:** user · confidence high

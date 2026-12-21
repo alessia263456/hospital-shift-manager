@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\RosterLifecycleService;
+use App\Services\ShiftMarketplaceService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -12,12 +13,18 @@ use RuntimeException;
 
 class RosterLifecycleController extends Controller
 {
-    public function show(Request $request, RosterLifecycleService $rosters): JsonResponse
+    public function show(Request $request, RosterLifecycleService $rosters, ShiftMarketplaceService $marketplace): JsonResponse
     {
-        $this->authorizeHeadNurse($request);
+        abort_unless(in_array($request->user()?->application_role, ['employee', 'head_nurse'], true), 403);
         $data = $request->validate(['month' => ['required', 'date_format:Y-m']]);
+        if ($request->user()->application_role === 'employee') {
+            $marketplace->refreshApprovedInvalidations();
+            $roster = $rosters->readPublishedForEmployee($data['month']);
+        } else {
+            $roster = $rosters->read($data['month']);
+        }
 
-        return response()->json(['data' => $rosters->read($data['month'])]);
+        return response()->json(['data' => $roster]);
     }
 
     public function generate(Request $request, RosterLifecycleService $rosters): JsonResponse
