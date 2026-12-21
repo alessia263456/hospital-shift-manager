@@ -50,7 +50,7 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 
 - **Slice 3 deployment:** PR #17 deployed the roster workspace; its missing production shift reference data caused `GET /api/shift-definitions` to return HTTP 503 when opening **Necesar de personal**. PR #18 added the idempotent migration, deployed successfully, and production now opens the modal. Main CI run [49341601102](https://github.com/alessia263456/hospital-shift-manager/actions/runs/49341601102) passed, including backend/frontend tests, security audits, production image builds/publication and deployment. The required migration and production smoke checks passed.
 - **Authenticated production acceptance:** 3 passed, 1 failed, 0 skipped. Employee, Head Nurse (including expanded Slice 3 checks), and Admin passed. Head Doctor automated sign-in failed because the temporary account password was incorrect; the owner verified the role manually with an existing authorized account and accepts that alternative. The automated failure remains failed.
-- **Security follow-up:** four temporary production acceptance accounts remain. The owner plans removal through the account-management interface when implemented. Track this as pending in Slice 2B; cleanup has not been completed.
+- **Security follow-up at this snapshot:** four temporary production acceptance accounts remained pending removal. The account-management interface is now implemented; cleanup remains open before actual hospital use (see the 2026-12-21 update and Day 21).
 - **Verification limitations / maintenance:** direct production application-container log inspection was not performed. Record for later investigation the parallel Playwright timeout issue (28 passed, 4 skipped and 4 timeouts with four workers; serial suite passed 32 with 4 skips in that local run). Main CI also warned that `actions/checkout@v4` and `actions/setup-node@v4` use the deprecated Node.js 20 runtime; schedule workflow maintenance.
 - **Slice status:** the approved Slice 3 scope is functionally accepted and deployed. FUN-05 remains partial because availability, preferences, assisted generation, occurrence editing and publication are later work. The exact acceptance and Head Doctor limitation are in the [Slice 3 plan](plans/slice-3-shift-configuration.md).
 
@@ -283,9 +283,9 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 
 **Slice / requirements:** HOSP-02, COM-06/07/08/15/22.
 
-- [ ] **Coding agent:** plan/approval, then implement Admin creation of standard employee accounts and password reset for employee/Head Nurse/Head Doctor. Keep first Head Doctor and Admin recovery server-admin-only; preserve no-forced-password-change rules.
-- [ ] **Owner:** review account provisioning within DS-007 and verify role-specific boundaries.
-- [ ] **Coding agent:** test hashing, authorization, rate limit and first/next sign-in behavior; Playwright Admin creates and resets an account, then the employee signs in. Review, commit and CI.
+- [x] **Coding agent:** planned and implemented Admin employee/account creation, profile editing, role derivation, logical removal and password reset. The first Head Doctor and Admin recovery remain server-admin-only; no-forced-password-change rules are preserved.
+- [x] **Owner (2026-12-21):** manually accepted account management in the local app: employee creation, profile editing, password reset, contracted hours and logical removal. Corrected desktop/mobile interfaces passed manual acceptance. This report is separate from automated test results.
+- [x] **Coding agent:** automated backend account/profile coverage and the `staff-management.spec.ts` browser suite are recorded in the requirements matrix. The frontend suite passed 8 tests; responsive screenshots were reviewed in light and dark themes.
 - [ ] **Owner — before actual hospital use:** remove or convert the four retained prototype acceptance accounts through the authorized account-management procedure and verify their prototype credentials no longer grant access. Keep all four available for manual testing throughout prototype use; this is not a pre-deployment task.
 
 **Owner time budget:** 1–3h. This slice is scheduled after generation/publication so account administration does not delay them.
@@ -445,6 +445,13 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 - **Verification:** isolated backend feature suite **143 passed / 1,444 assertions**; guarded migration cycle **passed**; sequential Chromium **50 passed / 4 production-only cases skipped**; frontend typecheck, lint and build **passed**; production backend image build, Composer audit and ledger lint **passed**. Responsive browser assertions passed at 390px, 768px and 1920px.
 - **Production release:** commit `65ad4a5d4e414ab235cda9410e7f05341d1c0be0` is deployed. Main workflow [50675949462](https://github.com/alessia263456/hospital-shift-manager/actions/runs/50675949462) completed successfully, including all five CI jobs, SHA-tagged backend/frontend/solver image publication, deployment and deployment smoke step.
 - **Still outstanding:** production December roster transfer under D-046/DOD-03; Head Doctor rule validation and live human swap trials; unresolved hospital-confirmation and payroll requirements; marketplace, replacement-chain, attendance and payroll implementation; and removal/conversion of prototype acceptance accounts before actual hospital use.
+
+## Progress update — 2026-12-21 · account management acceptance
+
+- **Manual acceptance (owner-reported):** account management and its frontend refinements passed local browser acceptance. The owner verified employee creation, profile editing, password reset, contracted hours and logical removal, and accepted the corrected desktop and mobile interfaces. This is manual acceptance evidence; it is recorded separately from automated results and does not claim production verification.
+- **Automated verification:** `frontend/tests/staff-management.spec.ts` passed **8 tests**, including dialog behavior, validation and responsive layout checks. Implementation screenshots were captured and visually inspected in light and dark themes at 360px, 390px, 768px and 1280px. A later typecheck retry could not write TypeScript build metadata under read-only `frontend/node_modules/.tmp`; an earlier typecheck passed. This retry is an environment limitation, not a passing check.
+- **Requirements and design:** FUN-02 and FUN-24–FUN-29 now record implementation and applicable acceptance evidence in `docs/REQUIREMENTS.md`. DS-007 and DS-014 are recorded as implemented in `docs/design/registry.yaml`; approved mock files were not changed.
+- **Still outstanding:** removal or conversion of the four temporary prototype acceptance accounts before actual hospital use remains a separate security follow-up. Unrelated open questions and project requirements remain unchanged.
 
 ## Adaptive rules
 
