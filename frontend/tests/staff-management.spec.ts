@@ -175,6 +175,10 @@ test('Admin manages identity, derived account role, password reset and logical r
   await expect(page.getByLabel('Parolă nouă')).toHaveAttribute('type', 'text')
   await resetDialog.getByRole('button', { name: 'Ascunde parola nouă' }).click()
   await expect(page.getByLabel('Parolă nouă')).toHaveAttribute('type', 'password')
+  await resetDialog.getByRole('button', { name: 'Arată confirmarea parolei' }).click()
+  await expect(page.getByLabel('Confirmă parola').last()).toHaveAttribute('type', 'text')
+  await resetDialog.getByRole('button', { name: 'Ascunde confirmarea parolei' }).click()
+  await expect(page.getByLabel('Confirmă parola').last()).toHaveAttribute('type', 'password')
   await page.getByLabel('Parolă nouă').fill('scurta')
   await expect(resetDialog.getByText('Parola trebuie să aibă cel puțin 15 caractere.')).toBeVisible()
   await page.getByLabel('Parolă nouă').fill('o parola resetata foarte lunga')
@@ -207,6 +211,7 @@ test('Personal and Conturi fit responsive widths in both themes', async ({ page 
       expect(personalBounds).not.toBeNull()
       expect(personalBounds!.x).toBeGreaterThanOrEqual(0)
       expect(personalBounds!.x + personalBounds!.width).toBeLessThanOrEqual(width)
+      expect(personalBounds!.width).toBeGreaterThan(width * 0.65)
       const lastEmployee = page.locator('.staff-table tbody tr').last()
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
       if (width <= 639) {
@@ -223,6 +228,7 @@ test('Personal and Conturi fit responsive widths in both themes', async ({ page 
       expect(accountBounds).not.toBeNull()
       expect(accountBounds!.x).toBeGreaterThanOrEqual(0)
       expect(accountBounds!.x + accountBounds!.width).toBeLessThanOrEqual(width)
+      expect(accountBounds!.width).toBeGreaterThan(width * 0.65)
       await page.getByRole('button', { name: 'Resetează parola' }).first().click()
       const resetBounds = await page.getByRole('dialog').boundingBox()
       expect(resetBounds).not.toBeNull()
@@ -230,16 +236,24 @@ test('Personal and Conturi fit responsive widths in both themes', async ({ page 
       expect(resetBounds!.y).toBeGreaterThanOrEqual(0)
       expect(resetBounds!.x + resetBounds!.width).toBeLessThanOrEqual(width)
       expect(resetBounds!.y + resetBounds!.height).toBeLessThanOrEqual(900)
+      const [newPasswordBounds, confirmPasswordBounds] = await Promise.all([page.getByLabel('Parolă nouă').boundingBox(), page.getByLabel('Confirmă parola').last().boundingBox()])
+      expect(newPasswordBounds).not.toBeNull()
+      expect(confirmPasswordBounds).not.toBeNull()
+      const dialogWidth = resetBounds!.width
+      expect(newPasswordBounds!.width).toBeGreaterThan(dialogWidth * 0.8)
+      expect(confirmPasswordBounds!.width).toBeGreaterThan(dialogWidth * 0.8)
+      expect(confirmPasswordBounds!.y).toBeGreaterThan(newPasswordBounds!.y)
       await page.getByRole('button', { name: 'Anulează' }).click()
       await page.getByRole('link', { name: 'Personal' }).click()
     }
   }
 })
 
-test('captures DS-014 account management in light and dark at compact and wide sizes', async ({ page }) => {
+test('captures DS-014 account management and reset dialog across sizes and themes', async ({ page }) => {
+  test.setTimeout(120_000)
   await signInAs(page, 'admin')
   await page.getByRole('link', { name: 'Conturi' }).click()
-  for (const [size, viewport] of [['large', { width: 1280, height: 900 }], ['small', { width: 390, height: 844 }]] as const) {
+  for (const [size, viewport] of [['360', { width: 360, height: 900 }], ['small', { width: 390, height: 900 }], ['768', { width: 768, height: 900 }], ['large', { width: 1280, height: 900 }]] as const) {
     await page.setViewportSize(viewport)
     for (const theme of ['light', 'dark'] as const) {
       const currentTheme = (await page.locator('html').getAttribute('data-theme')) === 'dark' ? 'dark' : 'light'
@@ -247,16 +261,18 @@ test('captures DS-014 account management in light and dark at compact and wide s
       if (theme === 'dark') await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
       else await expect(page.locator('html')).not.toHaveAttribute('data-theme', 'dark')
       await page.screenshot({ path: resolve(process.cwd(), `../docs/design/screens/implementation/DS-014.accounts.${theme}.${size}.png`), fullPage: false })
-      await page.getByRole('button', { name: 'Adaugă angajat' }).click()
-      await page.screenshot({ path: resolve(process.cwd(), `../docs/design/screens/implementation/DS-014.create.${theme}.${size}.png`), fullPage: false })
-      await page.getByRole('button', { name: 'Anulează' }).click()
+      if (viewport.width === 360 || viewport.width === 1280) {
+        await page.getByRole('button', { name: 'Resetează parola' }).first().click()
+        await page.screenshot({ path: resolve(process.cwd(), `../docs/design/screens/implementation/DS-014.reset.${theme}.${size}.png`), fullPage: false })
+        await page.getByRole('button', { name: 'Anulează' }).click()
+      }
     }
   }
 })
 
-test('captures DS-007 directory and profile dialogs in light and dark at compact and wide sizes', async ({ page }) => {
+test('captures DS-007 directory and profile dialogs in light and dark across sizes and themes', async ({ page }) => {
   await signInAs(page, 'admin')
-  const screenshot = async (view: 'directory' | 'details' | 'edit', theme: 'light' | 'dark', size: 'small' | 'large') => {
+  const screenshot = async (view: 'directory' | 'details' | 'edit' | 'remove', theme: 'light' | 'dark', size: string) => {
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     await page.screenshot({
       path: resolve(process.cwd(), `../docs/design/screens/implementation/DS-007.${view}.${theme}.${size}.png`),
@@ -264,7 +280,7 @@ test('captures DS-007 directory and profile dialogs in light and dark at compact
     })
   }
 
-  for (const [size, viewport] of [['large', { width: 1280, height: 900 }], ['small', { width: 390, height: 844 }]] as const) {
+  for (const [size, viewport] of [['360', { width: 360, height: 900 }], ['small', { width: 390, height: 900 }], ['768', { width: 768, height: 900 }], ['large', { width: 1280, height: 900 }]] as const) {
     await page.setViewportSize(viewport)
     for (const theme of ['light', 'dark'] as const) {
       const currentTheme = (await page.locator('html').getAttribute('data-theme')) === 'dark' ? 'dark' : 'light'
@@ -272,11 +288,16 @@ test('captures DS-007 directory and profile dialogs in light and dark at compact
       if (theme === 'dark') await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
       else await expect(page.locator('html')).not.toHaveAttribute('data-theme', 'dark')
       await screenshot('directory', theme, size)
-      await page.getByRole('row', { name: /Elena Popescu/ }).click()
-      await screenshot('details', theme, size)
-      await page.getByRole('button', { name: 'Editează', exact: true }).last().click()
-      await screenshot('edit', theme, size)
-      await page.locator('.staff-close').click()
+      if (viewport.width === 360 || viewport.width === 1280) {
+        await page.getByRole('row', { name: /Elena Popescu/ }).click()
+        await screenshot('details', theme, size)
+        await page.getByRole('button', { name: 'Editează', exact: true }).last().click()
+        await screenshot('edit', theme, size)
+        await page.locator('.staff-close').click()
+        await page.getByRole('row', { name: /Elena Popescu/ }).getByRole('button', { name: 'Elimină' }).click()
+        await screenshot('remove', theme, size)
+        await page.getByRole('button', { name: 'Anulează' }).click()
+      }
     }
   }
 })
