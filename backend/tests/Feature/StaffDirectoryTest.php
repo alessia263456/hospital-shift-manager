@@ -50,6 +50,7 @@ class StaffDirectoryTest extends TestCase
             'id' => $employeeId,
             'name' => 'Maria Popescu',
             'email' => 'maria@example.test',
+            'application_role' => 'employee',
             'professional_role' => [
                 'id' => $roleId,
                 'code' => 'assistant',

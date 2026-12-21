@@ -4,12 +4,12 @@ import type { EmployeeProfile } from '../src/types'
 
 const directoryFixture: EmployeeProfile[] = [
   {
-    id: 1, name: 'Elena Popescu', email: 'elena@example.test',
+    id: 1, name: 'Elena Popescu', email: 'elena@example.test', application_role: 'head_nurse',
     professional_role: { id: 1, code: 'asistenta-sefa', name: 'Asistentă șefă' },
     qualifications: [], contracts: [{ id: 11, weekly_hours: '40.00', effective_from: '2026-01-01', effective_to: null }],
   },
   {
-    id: 2, name: 'Maria Popescu', email: 'maria@example.test',
+    id: 2, name: 'Maria Popescu', email: 'maria@example.test', application_role: 'employee',
     professional_role: { id: 3, code: 'asistent-medical', name: 'Asistent medical' },
     qualifications: [{ id: 1, code: 'head_nurse_substitute', name: 'Înlocuitor asistentă șefă' }], contracts: [],
   },
@@ -40,10 +40,28 @@ async function signInAs(page: import('@playwright/test').Page, role: 'head_nurse
       await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ data: { id: 12, weekly_hours: '32.00', effective_from: '2026-07-01', effective_to: null } }) })
       return
     }
+    if (route.request().url().endsWith('/password-reset')) { await route.fulfill({ status: 204 }); return }
+    if (route.request().method() === 'DELETE') {
+      const employeeId = Number(route.request().url().split('/').pop())
+      const index = roster.findIndex((employee) => employee.id === employeeId)
+      if (index >= 0) roster.splice(index, 1)
+      await route.fulfill({ status: 204 }); return
+    }
+    if (route.request().method() === 'POST') {
+      const body = route.request().postDataJSON()
+      const professionalRole = professionalRoles.find((item) => item.id === body.professional_role_id)!
+      const profile: EmployeeProfile = { id: 30, name: body.name, email: body.email, application_role: professionalRole.code === 'medic-sef' ? 'head_doctor' : professionalRole.code === 'asistenta-sefa' ? 'head_nurse' : 'employee', professional_role: professionalRole, qualifications: qualifications.filter((item) => body.qualification_ids.includes(item.id)), contracts: [] }
+      roster.push(profile)
+      await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ data: profile }) }); return
+    }
     if (route.request().method() === 'PATCH') {
       const body = route.request().postDataJSON()
-      const profile = { ...roster[0], professional_role: professionalRoles.find((item) => item.id === body.professional_role_id)!, qualifications: qualifications.filter((item) => body.qualification_ids.includes(item.id)) }
-      roster[0] = profile
+      const index = Number(route.request().url().split('/').pop())
+      const employeeIndex = roster.findIndex((employee) => employee.id === index)
+      const current = roster[employeeIndex]
+      const professionalRole = professionalRoles.find((item) => item.id === body.professional_role_id)!
+      const profile = { ...current, ...(body.name ? { name: body.name } : {}), ...(body.email ? { email: body.email } : {}), application_role: professionalRole.code === 'medic-sef' ? 'head_doctor' as const : professionalRole.code === 'asistenta-sefa' ? 'head_nurse' as const : 'employee' as const, professional_role: professionalRole, qualifications: qualifications.filter((item) => body.qualification_ids.includes(item.id)) }
+      roster[employeeIndex] = profile
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: profile }) })
       return
     }
@@ -109,6 +127,55 @@ test('Admin sees contract hours and confirms contract updates', async ({ page })
   await expect(page.getByRole('alertdialog')).toContainText('Modificările au fost salvate')
   await page.getByRole('button', { name: 'Închide' }).click()
   await expect(page.getByRole('row', { name: /Elena Popescu/ })).toContainText('32 ore / săptămână')
+})
+
+test('Admin manages identity, derived account role, password reset and logical removal in Conturi', async ({ page }) => {
+  await signInAs(page, 'admin')
+  await page.getByRole('link', { name: 'Conturi' }).click()
+  await expect(page.getByRole('heading', { name: 'Gestionare conturi', exact: true })).toBeVisible()
+  await expect(page.getByLabel('Filtru rol aplicație')).toBeVisible()
+  await page.getByRole('button', { name: 'Adaugă angajat' }).click()
+  await page.getByLabel('Nume complet').last().fill('Ioana Marin')
+  await page.getByLabel('Adresă de e-mail pentru autentificare').last().fill('ioana@example.test')
+  await page.getByLabel('Profesie').last().selectOption('3')
+  await page.getByLabel('Parolă').last().fill('o parola initiala foarte lunga')
+  await page.getByLabel('Confirmă parola').last().fill('o parola initiala foarte lunga')
+  await page.getByRole('button', { name: 'Creează angajatul și contul' }).click()
+  await expect(page.getByRole('row', { name: /Ioana Marin/ })).toContainText('Angajat')
+  await page.locator('.staff-account-actions summary').last().click()
+  await page.getByRole('button', { name: 'Editează profilul' }).click()
+  await page.getByLabel('Nume complet').fill('Ioana Marin Pop')
+  await page.getByLabel('Adresă de e-mail pentru autentificare').fill('ioana.pop@example.test')
+  await page.getByRole('button', { name: 'Salvează' }).click()
+  await page.getByRole('button', { name: 'Confirmă salvarea' }).click()
+  await page.getByRole('button', { name: 'Închide' }).click()
+  await expect(page.getByRole('row', { name: /Ioana Marin Pop/ })).toContainText('ioana.pop@example.test')
+  await page.getByRole('button', { name: 'Resetează parola' }).last().click()
+  await page.getByLabel('Parolă nouă').fill('o parola resetata foarte lunga')
+  await page.getByLabel('Confirmă parola').last().fill('o parola resetata foarte lunga')
+  await page.getByRole('button', { name: 'Resetează parola' }).last().click()
+  await page.locator('.staff-account-actions summary').last().click()
+  await page.getByRole('button', { name: 'Elimină angajatul' }).click()
+  await page.getByRole('button', { name: 'Confirmă eliminarea' }).click()
+  await expect(page.getByRole('row', { name: /Ioana Marin Pop/ })).toHaveCount(0)
+})
+
+test('captures DS-014 account management in light and dark at compact and wide sizes', async ({ page }) => {
+  await signInAs(page, 'admin')
+  await page.getByRole('link', { name: 'Conturi' }).click()
+  for (const [size, viewport] of [['large', { width: 1280, height: 900 }], ['small', { width: 390, height: 844 }]] as const) {
+    await page.setViewportSize(viewport)
+    for (const theme of ['light', 'dark'] as const) {
+      const currentTheme = (await page.locator('html').getAttribute('data-theme')) === 'dark' ? 'dark' : 'light'
+      if (currentTheme !== theme) await page.getByRole('button', { name: 'Schimbă tema' }).first().click()
+      if (theme === 'dark') await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+      else await expect(page.locator('html')).not.toHaveAttribute('data-theme', 'dark')
+      await page.screenshot({ path: resolve(process.cwd(), `../docs/design/screens/implementation/DS-014.accounts.${theme}.${size}.png`), fullPage: false })
+      await page.getByRole('button', { name: 'Adaugă angajat' }).click()
+      await page.screenshot({ path: resolve(process.cwd(), `../docs/design/screens/implementation/DS-014.create.${theme}.${size}.png`), fullPage: false })
+      await page.getByRole('button', { name: 'Anulează' }).click()
+    }
+  }
 })
 
 test('captures DS-007 directory and profile dialogs in light and dark at compact and wide sizes', async ({ page }) => {

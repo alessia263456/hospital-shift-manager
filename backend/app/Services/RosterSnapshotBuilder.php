@@ -30,13 +30,14 @@ final class RosterSnapshotBuilder
         }
         $start = Carbon::createFromFormat('!Y-m-d', $month.'-01', 'Europe/Bucharest');
         $end = $start->copy()->endOfMonth();
-        $employees = Employee::query()->with(['professionalRole', 'qualifications'])->orderBy('id')->get();
+        $allEmployees = Employee::query()->with(['professionalRole', 'qualifications'])->orderBy('id')->get();
+        $employees = $allEmployees->whereNull('removed_at')->values();
         $marks = RosterInput::query()->whereBetween('roster_date', [$start->toDateString(), $end->toDateString()])
             ->orderBy('employee_id')->orderBy('roster_date')->get()->groupBy('employee_id');
         if ($planningInputs !== null) {
             $marks = collect($planningInputs)->map(fn (array $input): RosterInput => new RosterInput(['employee_id' => $input['employee_id'], 'roster_date' => $input['date'], 'mark' => $input['mark']]))->groupBy('employee_id');
         }
-        $employeesById = $employees->keyBy(fn (Employee $employee): string => (string) $employee->id);
+        $employeesById = $allEmployees->keyBy(fn (Employee $employee): string => (string) $employee->id);
         $locksByPlace = collect($seedAssignments ?? $preservedAssignments)->keyBy(fn (array $assignment): string => (string) $assignment['place_id']);
         $occurrences = ShiftOccurrence::query()
             ->with(['definition', 'version.requirements.professionalRole', 'version.requirements.qualifications', 'places.requirement.professionalRole', 'places.requirement.qualifications'])
@@ -320,14 +321,15 @@ final class RosterSnapshotBuilder
                 $knownPlaces[(string) $place['place_id']] = empty($place['replaced_by_place_id']);
             }
         }
-        $employeeIds = $employees->pluck('id')->map(fn ($id): string => (string) $id)->all();
+        $employeeIds = $allEmployees->pluck('id')->map(fn ($id): string => (string) $id)->all();
+        $activeEmployeeIds = $employees->pluck('id')->map(fn ($id): string => (string) $id)->all();
         $solverLocks = [];
         foreach ($preservedAssignments as $assignment) {
             $placeId = $normalizedPlaceByPersistedPlace[(string) $assignment['place_id']] ?? (string) $assignment['place_id'];
             if (! array_key_exists($placeId, $knownPlaces) || ! in_array((string) $assignment['employee_id'], $employeeIds, true)) {
                 throw new InvalidArgumentException('A preserved roster assignment references an unknown place or employee.');
             }
-            if ($knownPlaces[$placeId]) {
+            if ($knownPlaces[$placeId] && in_array((string) $assignment['employee_id'], $activeEmployeeIds, true)) {
                 $solverLocks[] = array_replace($assignment, ['place_id' => $placeId]);
             }
         }

@@ -28,7 +28,7 @@ final class RosterLifecycleService
     {
         $roster = MonthlyRoster::query()->whereDate('roster_month', $month.'-01')->with(['runs' => fn ($q) => $q->orderByDesc('run_number'), 'assignments'])->first();
         if ($roster === null) {
-            return ['month' => $month, 'status' => 'empty', 'stale' => false, 'generation_result_cleared' => false, 'version' => 0, 'assignments' => [], 'vacancies' => [], 'monthly_scheduled_hours' => (object) [], 'vacancies_fingerprint' => null, 'warnings_fingerprint' => null, 'findings' => $this->emptyFindings(), 'provenance' => null, 'source_provenance' => null, 'context_complete' => false];
+            return ['month' => $month, 'status' => 'empty', 'stale' => false, 'generation_result_cleared' => false, 'version' => 0, 'assignments' => [], 'review_employees' => [], 'vacancies' => [], 'monthly_scheduled_hours' => (object) [], 'vacancies_fingerprint' => null, 'warnings_fingerprint' => null, 'findings' => $this->emptyFindings(), 'provenance' => null, 'source_provenance' => null, 'context_complete' => false];
         }
         $run = $roster->generation_result_cleared ? null : $roster->runs->first();
         $provenance = $run?->provenance ?? ($run === null ? $roster->source_provenance : [
@@ -50,6 +50,14 @@ final class RosterLifecycleService
         }
         $findings['audit_events'] = $roster->findings['audit_events'] ?? [];
         $hours = $this->scheduledHoursForMonth($roster, $month);
+        $roster->loadMissing(['assignments.employee.professionalRole', 'assignments.occurrence.version']);
+        $now = Carbon::now('Europe/Bucharest');
+        $reviewEmployees = $roster->assignments->filter(fn (RosterAssignment $assignment): bool => $assignment->employee?->removed_at !== null)
+            ->map(fn (RosterAssignment $assignment): array => [
+                'id' => (int) $assignment->employee->id,
+                'name' => (string) $assignment->employee->user->name,
+                'professional_role' => ['id' => (int) $assignment->employee->professionalRole->id, 'code' => $assignment->employee->professionalRole->code, 'name' => $assignment->employee->professionalRole->name],
+            ])->unique('id')->values()->all();
 
         return [
             'month' => $month,
@@ -64,7 +72,9 @@ final class RosterLifecycleService
                 'source' => $assignment->source,
                 'source_label' => $assignment->source_label,
                 'is_overage' => (bool) $assignment->is_overage,
+                'requires_review' => $assignment->employee?->removed_at !== null && Carbon::createFromFormat('!Y-m-d H:i:s', $assignment->occurrence->roster_date->toDateString().' '.substr((string) $assignment->occurrence->version->starts_local, 0, 8), 'Europe/Bucharest')->gte($now),
             ])->values()->all(),
+            'review_employees' => $reviewEmployees,
             'vacancies' => $vacancies,
             'monthly_scheduled_hours' => (object) $hours,
             'vacancies_fingerprint' => $run === null ? null : hash('sha256', json_encode($vacancies, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)),

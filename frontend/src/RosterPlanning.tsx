@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
 import { CalendarClock, CalendarDays, CalendarOff, CalendarX, ChevronLeft, ChevronRight, Eraser, MousePointer2, Pencil, Save, Undo2 } from 'lucide-react'
 import { createPortal } from 'react-dom'
-import type { CalendarDate, ClosurePeriod, ClosureWarning, EmployeeProfile, MonthlyRoster, RosterConflictPreview, RosterInput, RosterInputMark, RosterInputResponse, ShiftDefinition, ShiftOccurrence } from './types'
+import type { CalendarDate, ClosurePeriod, ClosureWarning, EmployeeProfile, MonthlyRoster, RosterConflictPreview, RosterEmployee, RosterInput, RosterInputMark, RosterInputResponse, ShiftDefinition, ShiftOccurrence } from './types'
 
 type CalendarDay = CalendarDate
 type ShiftResponse = { data: ShiftOccurrence[]; meta?: { calendar?: CalendarDay[] } }
@@ -159,7 +159,7 @@ function compareRosterNames(left: string, right: string) {
   return firstNameOrder || romanianNameCollator.compare(left, right)
 }
 
-function compareRosterEmployees(left: EmployeeProfile, right: EmployeeProfile) {
+function compareRosterEmployees(left: RosterEmployee, right: RosterEmployee) {
   const leftRole = rosterRoleGroups[left.professional_role.code] ?? { order: 4, group: `other:${left.professional_role.code}` }
   const rightRole = rosterRoleGroups[right.professional_role.code] ?? { order: 4, group: `other:${right.professional_role.code}` }
   return leftRole.order - rightRole.order || leftRole.group.localeCompare(rightRole.group) || compareRosterNames(left.name, right.name) || left.id - right.id
@@ -741,7 +741,11 @@ function RosterPlanning() {
   const localNow = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Bucharest', dateStyle: 'short', timeStyle: 'medium' }).format(new Date()).replace(' ', 'T')
   const hasUpcomingShift = occurrences.some((occurrence) => `${occurrence.roster_date}T${occurrence.starts_local.slice(0, 5)}:00` > localNow)
   const cellMark = (employeeId: number, date: string) => rosterInputs.find((entry) => entry.employee_id === employeeId && entry.date === date)?.mark
-  const rosterEmployees = useMemo(() => employees.filter((employee) => employee.professional_role.code !== 'medic-sef').sort(compareRosterEmployees), [employees])
+  const rosterEmployees = useMemo(() => {
+    const active = employees.filter((employee) => employee.professional_role.code !== 'medic-sef')
+    const merged = [...active, ...(lifecycle?.review_employees ?? []).filter((removed) => !active.some((employee) => employee.id === removed.id))]
+    return merged.sort(compareRosterEmployees)
+  }, [employees, lifecycle?.review_employees])
   const occurrenceById = useMemo(() => new Map(occurrences.map((occurrence) => [occurrence.id, occurrence])), [occurrences])
   const assignmentsByCell = useMemo(() => {
     const grouped = new Map<string, { assignment: MonthlyRoster['assignments'][number]; occurrence: ShiftOccurrence }[]>()
@@ -883,7 +887,8 @@ function RosterPlanning() {
               ? <span className="roster-shift-segments" aria-hidden="true"><i>8</i><i>4</i></span>
               : <b aria-hidden="true">8</b>
             const manual = assigned.find((item) => item.occurrence.id === occurrence.id)?.assignment.source === 'manual'
-            return <span className={`roster-shift roster-${occurrence.shift_code}${manual ? ' roster-shift-manual' : ''}`} key={occurrence.id} title={`${shiftLabel}, ${occurrence.starts_local}–${occurrence.ends_local}${manual ? ' · atribuire manuală' : ''}`}>{content}{manual && <Pencil aria-label="Atribuire manuală" size={10}/>}</span>
+            const requiresReview = assigned.find((item) => item.occurrence.id === occurrence.id)?.assignment.requires_review === true
+            return <span className={`roster-shift roster-${occurrence.shift_code}${manual ? ' roster-shift-manual' : ''}${requiresReview ? ' roster-shift-review' : ''}`} key={occurrence.id} title={`${shiftLabel}, ${occurrence.starts_local}–${occurrence.ends_local}${manual ? ' · atribuire manuală' : ''}${requiresReview ? ' · angajat eliminat, necesită revizuire' : ''}`} aria-label={requiresReview ? `${shiftLabel}, necesită revizuire` : undefined}>{content}{manual && <Pencil aria-label="Atribuire manuală" size={10} />}{requiresReview && <span className="roster-review-marker" aria-hidden="true">!</span>}</span>
           })}
           {assigned.length === 0 && mark ? <RosterMarkBadge mark={mark}/> : null}
         </button>

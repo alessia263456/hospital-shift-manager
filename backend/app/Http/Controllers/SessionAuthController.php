@@ -23,6 +23,11 @@ class SessionAuthController extends Controller
             ]);
         }
 
+        if ($request->user()->employee()->whereNotNull('removed_at')->exists()) {
+            Auth::guard('web')->logout();
+            throw ValidationException::withMessages(['email' => [trans('auth.failed')]]);
+        }
+
         $request->session()->regenerate();
         $request->session()->put('last_activity_at', now()->timestamp);
 

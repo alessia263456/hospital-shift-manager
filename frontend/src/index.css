@@ -226,6 +226,26 @@ a { text-decoration: none; }
 .staff-search input, .staff-profession-filter select, .staff-form-grid input, .staff-form-grid select { width: 100%; min-height: var(--target-touch); padding: var(--space-2) var(--space-3); border: thin solid var(--color-text-secondary); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-text-primary); }
 .staff-profession-filter { display: grid; width: min(100%, 280px); gap: var(--space-1); color: var(--color-text-secondary); font-size: var(--type-caption-size); font-weight: 600; }
 .staff-count { margin-inline-start: auto; color: var(--color-text-secondary); }
+.staff-page--accounts .staff-heading { align-items: flex-start; }
+.staff-page--accounts .staff-heading-actions { margin-inline-start: auto; }
+.staff-page--accounts .staff-toolbar { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(240px, .8fr); gap: var(--space-2); padding: var(--space-2); border: thin solid var(--color-border); border-bottom: 0; border-radius: var(--radius-card) var(--radius-card) 0 0; background: var(--color-surface); }
+.staff-page--accounts .staff-toolbar { margin-bottom: 0; }
+.staff-page--accounts .staff-search, .staff-page--accounts .staff-profession-filter { width: 100%; }
+.staff-page--accounts .staff-toolbar > label > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+.staff-page--accounts .staff-count { display: none; }
+.staff-page--accounts .staff-table-wrap { border-radius: 0 0 var(--radius-card) var(--radius-card); }
+.staff-page--accounts .staff-table th { background: var(--color-neutral); color: var(--color-text-primary); }
+.staff-page--accounts .staff-table th:first-child { width: 42%; }
+.staff-page--accounts .staff-table th:nth-child(2) { width: 25%; }
+.staff-page--accounts .staff-actions { align-items: center; gap: var(--space-2); white-space: nowrap; }
+.staff-account-actions { position: relative; }
+.staff-account-actions summary { display: grid; width: var(--target-touch); height: var(--target-touch); place-items: center; border-radius: var(--radius-control); color: var(--color-text-primary); font-size: 1.2rem; font-weight: 700; cursor: pointer; list-style: none; }
+.staff-account-actions summary::-webkit-details-marker { display: none; }
+.staff-account-actions summary:hover, .staff-account-actions[open] summary { background: var(--color-selection); }
+.staff-account-actions > div { position: absolute; z-index: 3; top: calc(100% + var(--space-1)); right: 0; display: grid; min-width: 12rem; padding: var(--space-1); border: thin solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface-elevated); box-shadow: var(--shadow-elevated); }
+.staff-account-actions button { min-height: var(--target-touch); padding-inline: var(--space-3); border: 0; border-radius: var(--radius-control); background: transparent; color: var(--color-text-primary); text-align: left; }
+.staff-account-actions button:hover, .staff-account-actions button:focus-visible { background: var(--color-selection); }
+.staff-account-password-note { margin: var(--space-2) 0 0; color: var(--color-text-secondary); font-size: var(--type-caption-size); }
 .staff-table-wrap { overflow: auto; border: thin solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); }
 .staff-table { width: 100%; border-collapse: collapse; text-align: start; }
 .staff-table th { padding: var(--space-3) var(--space-4); background: var(--color-neutral); color: var(--color-text-secondary); font-size: var(--type-caption-size); font-weight: 600; }
@@ -342,6 +362,13 @@ a { text-decoration: none; }
   .staff-table td[data-label]::before { display: block; margin-bottom: var(--space-1); color: var(--color-text-secondary); content: attr(data-label); font-size: var(--type-caption-size); font-weight: 600; }
   .staff-person { min-width: 0; }
   .staff-actions { justify-content: flex-start; }
+  .staff-actions { flex-wrap: wrap; }
+  .staff-page--accounts .staff-toolbar { grid-template-columns: minmax(0, 1fr); border-bottom: thin solid var(--color-border); border-radius: var(--radius-card); }
+  .staff-page--accounts .staff-table-wrap { overflow: visible; border: 0; background: transparent; }
+  .staff-page--accounts .staff-table th:first-child, .staff-page--accounts .staff-table th:nth-child(2) { width: auto; }
+  .staff-page--accounts .staff-table td[data-label="Rol în aplicație"] { display: flex; align-items: center; gap: var(--space-2); }
+  .staff-page--accounts .staff-table td[data-label="Rol în aplicație"]::before { margin: 0; }
+  .staff-page--accounts .staff-heading-actions { margin-inline-start: 0; }
   .staff-form-grid, .staff-check-list, .staff-detail-grid { grid-template-columns: minmax(0, 1fr); }
   .staff-backdrop { align-items: end; padding: var(--space-2); }
   .staff-dialog { max-height: calc(100dvh - var(--space-4)); }
@@ -464,6 +491,8 @@ html[data-theme="dark"] .roster-mark-badge--soft.roster-mark-badge--green { back
 .roster-shift { display: flex; box-sizing: border-box; width: 42px; min-width: 42px; height: 28px; min-height: 28px; flex: 0 0 28px; align-items: center; justify-content: center; margin: 0; padding: 2px; border-radius: var(--radius-control); background: var(--color-roster-blue); color: var(--color-text-on-roster); font-size: var(--type-caption-size); font-weight: 700; line-height: 1; text-align: center; }
 .roster-shift-manual { position: relative; outline: 1px solid color-mix(in srgb, var(--color-text-primary) 40%, transparent); outline-offset: 1px; }
 .roster-shift-manual > svg { position: absolute; right: 1px; bottom: 1px; color: var(--color-text-on-roster); filter: drop-shadow(0 1px 1px color-mix(in srgb, var(--color-text-primary) 70%, transparent)); }
+.roster-shift-review { position: relative; outline: 2px solid var(--color-roster-red); outline-offset: 1px; }
+.roster-review-marker { position: absolute; top: -4px; right: -4px; display: grid; width: 14px; height: 14px; place-items: center; border: 1px solid var(--color-surface); border-radius: 50%; background: var(--color-roster-red); color: var(--color-text-on-roster); font-size: 10px; font-weight: 800; }
 .roster-input-cell > .roster-shift { align-self: center; }
 .roster-weekday_afternoon, .roster-weekend_morning { background: var(--color-roster-green); }
 .roster-weekday_night, .roster-weekend_night { background: var(--color-roster-red); }

@@ -7,6 +7,7 @@ export type EmployeeProfile = {
   id: number
   name: string
   email: string
+  application_role: ApplicationRole
   professional_role: ProfessionalRole
   qualifications: Qualification[]
   contracts: EmployeeContract[]
@@ -19,7 +20,7 @@ export type RosterInputResponse = { data: RosterInput[] }
 export type RosterInputReplacement = { entries: RosterInput[] }
 export type RosterLifecycleStatus = 'empty' | 'draft' | 'published'
 export type RosterAssignmentSource = 'generated' | 'manual' | 'preserved' | 'imported'
-export type RosterAssignment = { occurrence_id: number; place_id: string; employee_id: number | null; source: RosterAssignmentSource; source_label: string | null; is_overage?: boolean }
+export type RosterAssignment = { occurrence_id: number; place_id: string; employee_id: number | null; source: RosterAssignmentSource; source_label: string | null; is_overage?: boolean; requires_review?: boolean }
 export type RosterVacancy = {
   place_id: string
   finding_code: string
@@ -73,6 +74,7 @@ export type MonthlyRoster = {
   generation_result_cleared?: boolean
   version: number
   assignments: RosterAssignment[]
+  review_employees?: RosterEmployee[]
   vacancies: RosterVacancy[]
   monthly_scheduled_hours: Record<string, number>
   vacancies_fingerprint: string | null

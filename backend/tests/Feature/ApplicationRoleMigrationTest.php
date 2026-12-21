@@ -76,6 +76,7 @@ class ApplicationRoleMigrationTest extends TestCase
         $this->lifecycleMigration()->down();
         $this->configurationExtensionMigration()->down();
         $this->rosterInputsMigration()->down();
+        $this->accountManagementMigration()->down();
         $this->productMigration()->down();
 
         $this->assertFalse(Schema::hasTable('employees'));
@@ -142,6 +143,9 @@ class ApplicationRoleMigrationTest extends TestCase
             $this->rosterEnhancementMigration()->down();
             $this->lifecycleMigration()->down();
         }
+        if (Schema::hasTable('employee_account_events')) {
+            $this->accountManagementMigration()->down();
+        }
         foreach ([
             'roster_inputs',
             'shift_occurrence_places',
@@ -164,6 +168,14 @@ class ApplicationRoleMigrationTest extends TestCase
         }
 
         $this->assertSame(0, DB::table('users')->count());
+    }
+
+    private function accountManagementMigration(): object
+    {
+        $paths = glob(database_path('migrations/*_add_account_management_lifecycle.php'));
+        $this->assertNotEmpty($paths, 'The account-management lifecycle migration must exist.');
+
+        return require end($paths);
     }
 
     private function rosterEnhancementMigration(): object
