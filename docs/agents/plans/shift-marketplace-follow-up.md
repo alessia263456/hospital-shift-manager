@@ -1,6 +1,6 @@
 # Plan — Shift Marketplace follow-up
 
-**Status:** approved by the project owner on 2026-12-22; implementation has not started.
+**Status:** approved and implemented on 2026-12-22 in commit `c9197ae`; focused acceptance review recorded below.
 **Branch at planning:** `main`, commit `1451ed7`.
 **Scope:** fix the chain-search timeout and inconsistent employee eligibility display; defer expensive direct and chain search until requested; list active future offers across published months; enforce the newly approved same-month exchange boundary; consolidate the Employee request list; correct the action placement and shift illustrations. Absence management and emergency replacements remain deferred.
 
@@ -75,3 +75,11 @@ No database migration, new calendar endpoint, new scheduling engine, mock redesi
 ## Proposals requiring approval
 
 None remain for this scoped work. The same-month restriction and C-025 contract are explicitly approved by the project owner. The earlier proposed all-future calendar endpoint is omitted. Do not introduce further product rules; raise a new proposal if an implementation reveals a genuine unresolved decision.
+
+## Focused acceptance review · 2026-12-22
+
+- The December 30 regression passed with eight cross-month candidate assignments, completing in 76ms in the last backend marketplace run. It is a dense controlled fixture, not a replay of the full 253-assignment imported December roster or the exact local Asistent 8 request. Validate against that realistic roster before treating the original 30-second scenario as fully reproduced and closed.
+- The valid three-person chain, direct-first/chain-fallback behavior, cutoff, same-month rejection, previous-month boundary rest, consent, cancellation, Head Nurse approval and atomic roster updates pass backend or mocked-browser regression tests. Focused Playwright run: 11 passed. No test was found for Reverb delivery triggering the marketplace refresh; live Reverb refresh remains unverified.
+- Real-API Employee and Head Nurse checks pass. The isolated API seed contains no active offers or pending requests, so those checks and the 12 screenshots verify empty states/layouts; they do not verify populated shift illustrations or a real-API exchange. Reviewed screenshots cover 390px, 768px and 1440px in light/dark. The compact Employee CTA is visible above bottom navigation; tablet/desktop action placement is visible in the header.
+- Initial-load code and tests show no per-offer `eligible-shifts` calls. The saved single-run local comparison is Employee 6,287ms/12 requests → 5,132ms/12 and Head Nurse 3,177ms/5 → 3,014ms/4. A fresh cold-container run measured Employee 11,165ms/11 and Head Nurse 3,926ms/4; startup variance makes this run unsuitable as a direct performance comparison. Search response measurements are test-fixture timings, not production measurements.
+- Remaining manual acceptance: use the realistic December roster to search Asistent 8's December 30 offer, exercise a populated direct exchange and chain fallback, inspect shift colors and confirm Reverb refresh in two employee sessions. No deployment was performed. Absence management and emergency replacements remain deferred.
