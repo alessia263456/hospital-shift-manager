@@ -53,7 +53,7 @@ class RosterInputE2eSeeder extends Seeder
             $sourceUser = new User([
                 'name' => $label,
                 'email' => 'roster-source-'.strtolower(str_replace([' ', 'Î', 'î'], ['-', 'i', 'i'], $label)).'@example.test',
-                'password' => Hash::make(Str::random(64)),
+                'password' => Hash::make($label === 'Asistent 2' ? $password : Str::random(64)),
             ]);
             $sourceUser->application_role = 'employee';
             $sourceUser->save();

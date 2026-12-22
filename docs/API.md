@@ -30,7 +30,7 @@ Assignment records use a stable text place key so both configured occurrence pla
 
 The December source roster is initialized only through `php artisan roster:seed-december-2026 <mapping.json>`. The JSON object must map every `ROSTER.md` employee label to an existing `employee_id` and its `professional_role_code`; IDs must be unique, and the role is checked against the existing record. The command creates no employees or accounts. Keep the mapping file outside the repository and remove it after the one-time operation. The command imports source assignments and `C`/`L`/`E` marks, keeps imported provenance, prints validator findings, and can be repeated without duplicating data or overwriting manual corrections. For a local correction that changes source planning marks, use `--replace-imported-source --previous-source <previous-mirror.json>` after reviewing a local backup. The previous mirror must match stored source provenance and existing planning marks. It is not a user-facing import API.
 
-## Shift marketplace (C-024, D-024–D-025, D-041, D-079–D-080, D-095–D-096)
+## Shift marketplace (C-023–C-024, D-024–D-025, D-041, D-079–D-080, D-095–D-096)
 
 All marketplace routes require a Sanctum session. Employees may create and participate in requests; only the `head_nurse` may approve or reject final review. The Head Doctor and Admin cannot approve shift changes. Employee request detail is visible only to participants; Head Nurse review is visible only to the Head Nurse. Open offer listings return only fields needed to identify the shift and determine eligibility.
 
@@ -41,6 +41,8 @@ All marketplace routes require a Sanctum session. Employees may create and parti
 `POST /api/marketplace/offers` accepts an `open_swap` or `illness_transfer`, plus the owner's assigned `occurrence_id` and stable `place_id`. Illness transfer is the only no-reciprocal-shift transfer and does not record leave, absence or payroll adjustments. The owner remains assigned until approval. The server derives the deadline from the earliest affected shift; clients cannot extend it.
 
 For open swaps, `POST /api/marketplace/offers/{offer}/eligible-shifts` accepts `{"candidates":[{"occurrence_id":41,"place_id":"p-7"}]}` and returns only reciprocal assignments currently held by the employee that pass the actual 24-hour cutoff and complete exchange validation with the offer owner's shift. An empty candidate array returns an empty `data` array. The list is advisory: proposal submission and Head Nurse approval revalidate current assignments, deadlines and constraints.
+
+If the employee has no valid direct exchange, `POST /api/marketplace/chains/discover` accepts `{"offer_id":"offer-1","candidates":[{"occurrence_id":41,"place_id":"p-7"}]}` and returns currently valid three-person alternatives. Each alternative includes every affected assignment leg and an explanation. The employee can submit the full selected cycle through `POST /api/marketplace/requests`; all three participants must consent before Head Nurse review. Search and validation follow P47 TW-01 and TW-02, and backend proposal and approval checks still revalidate current roster state.
 
 `POST /api/marketplace/requests` accepts a `named_swap` or `chain_swap` and a complete list of assignment legs. A named swap names the selected colleague and requires that colleague's explicit acceptance. A chain contains at most three participants and requires consent from every participant. The whole proposed assignment set is validated before it becomes actionable.
 
@@ -67,6 +69,7 @@ Marketplace mutations broadcast authorized Reverb events after commit. Clients r
 | GET `/api/marketplace/offers` | Employee | List all open offers with employee-specific position eligibility |
 | GET `/api/marketplace/offers/mine` | Employee | List own offers for request history |
 | POST `/api/marketplace/offers/{offer}/eligible-shifts` | Eligible Employee | Filter reciprocal shifts by full exchange validity and deadline |
+| POST `/api/marketplace/chains/discover` | Eligible Employee | Discover validated three-person exchanges when direct exchange fails |
 | GET `/api/marketplace/context` | Employee; Head Nurse | Return marketplace employee identifier (null for Head Nurse) |
 | GET `/api/marketplace/requests` | Employee; Head Nurse with `view=review` | Own history or review queue |
 | GET `/api/marketplace/requests/{request}` | Participant; Head Nurse | Request details and consent/history |

@@ -344,13 +344,15 @@
 ### C-024 · Marketplace visibility and participant-scoped exchange validation
 - **Status:** approved
 - **Date:** 2026-12-21
+- **Confirmed:** 2026-12-22
 - **Interface:** Laravel REST API under `/api`, using same-origin Sanctum session authentication.
 - **Consumers:** DS-010 marketplace views, API routes/controllers, `ShiftMarketplaceService`, `WholeRosterValidator`, published roster reads, assignment history, and Reverb events.
 - **Visibility:** `GET /api/marketplace/offers` returns all open offers except the signed-in employee's own offers. Each row includes boolean `eligible_for_offered_place`; false offers remain visible with proposal action disabled. `GET /api/marketplace/offers/mine` returns the signed-in employee's own offers and states for Solicitarile mele. Existing request history remains available from `/requests`.
 - **Reciprocal choices:** `POST /api/marketplace/offers/{offer}/eligible-shifts` accepts candidate `occurrence_id` and `place_id` pairs and returns the subset currently assigned to the proposer that pass the actual 24-hour cutoff and complete two-employee exchange validation. Empty candidates return an empty array. This is display guidance only; proposal submission and approval revalidate under current state.
+- **Chain discovery:** `POST /api/marketplace/chains/discover` accepts an open offer and the employee's calendar candidates. When no candidate forms a valid direct exchange, it returns validated three-person cycles with every assignment leg, an explanation and validation context. The employee submits a selected complete chain through `POST /api/marketplace/requests`; all three participants consent before the Head Nurse receives it for final review. Follow P47 TW-01 and TW-02.
 - **Validation:** At proposal and Head Nurse approval, validate the entire proposed set of assignment changes with the existing whole-roster validator, but reject only findings concerning affected participants or affected positions. Ignore coverage count/overage findings because exchanges preserve staffing counts, and ignore findings involving unrelated employees. Enforce candidate role and required qualification coverage at every affected staffing place, plus applicable scheduling constraints for each affected employee. Open-swap eligibility shown in listings is preliminary eligibility for the offered position; the reciprocal leg and complete exchange are checked when the proposal is submitted.
 - **Lifecycle and concurrency:** Retain C-023 lifecycle, permissions, deadlines, consent, history, atomic approval and conflict semantics, as clarified by D-095 and D-096. Maintain one active proposal per offer and serialize competing state changes.
-- **Evidence:** Project owner's explicit clarification and approval on 2026-12-21.
+- **Evidence:** Project owner's explicit approval of all-offer visibility and participant-scoped validation on 2026-12-21 and implementation-plan approval for chain discovery on 2026-12-22.
 - **Source:** user · confidence high
 
 ## External

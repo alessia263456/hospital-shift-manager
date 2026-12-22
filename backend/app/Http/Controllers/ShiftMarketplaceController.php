@@ -85,6 +85,17 @@ class ShiftMarketplaceController extends Controller
         return response()->json(['data' => $this->marketplace->createRequest($request->user(), $input['kind'], $input['legs'], isset($input['recipient_employee_id']) ? (int) $input['recipient_employee_id'] : null)], 201);
     }
 
+    public function discoverChains(Request $request): JsonResponse
+    {
+        $input = $request->validate([
+            'offer_id' => ['required', 'uuid'],
+            'candidates' => ['present', 'array', 'max:200'],
+            'candidates.*.occurrence_id' => ['required', 'integer', 'min:1'],
+            'candidates.*.place_id' => ['required', 'string', 'max:128'],
+        ]);
+        return response()->json(['data' => $this->marketplace->discoverChains($request->user(), $input['offer_id'], $input['candidates'])]);
+    }
+
     public function consent(Request $request, string $marketplaceRequest): JsonResponse
     {
         return $this->result($this->marketplace->consent($request->user(), $marketplaceRequest));
