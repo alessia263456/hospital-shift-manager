@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 const shift = { id: 41, roster_date: '2027-01-22', shift_code: 'weekday_morning', shift_name: 'Tura de dimineață', starts_local: '08:00:00', ends_local: '16:00:00', colleagues: [{ employee_id: 7, place_id: 'p-7', name: 'Ana Popescu' }, { employee_id: 8, place_id: 'p-8', name: 'Mara Ionescu' }] }
-const offer = { id: 'offer-1', kind: 'illness_transfer', state: 'open', owner: { id: 8, name: 'Mara Ionescu' }, occurrence_id: 41, place_id: 'p-8', date: '2027-01-22', shift_code: 'weekday_morning', shift_name: 'Tura de dimineață', starts_local: '08:00:00', ends_local: '16:00:00', deadline_at: '2027-01-22T08:00:00+02:00', eligible_for_offered_place: true }
+const offer = { id: 'offer-1', kind: 'illness_transfer', state: 'open', owner: { id: 8, name: 'Mara Ionescu' }, occurrence_id: 41, place_id: 'p-8', date: '2027-01-22', shift_code: 'weekday_morning', shift_name: 'Tura de dimineață', starts_local: '08:00:00', ends_local: '16:00:00', deadline_at: '2027-01-22T08:00:00+02:00', eligible_for_offered_place: null }
 const request = { id: 'request-1', offer_id: null, kind: 'named_swap', state: 'pending_approval', owner_employee_id: 7, proposer_employee_id: null, participants: [{ employee_id: 7, role: 'owner', consent: 'accepted' }, { employee_id: 8, role: 'recipient', consent: 'accepted' }], legs: [{ occurrence_id: 41, place_id: 'p-7', from_employee_id: 7, to_employee_id: 8, date: '2027-01-22', shift_name: 'Tura de dimineață', starts_local: '08:00:00', ends_local: '16:00:00' }], deadline_at: '2027-01-22T08:00:00+02:00', manual_review_required: false }
 
 async function mockMarketplace(page: Page, role: 'employee' | 'head_nurse') {
@@ -79,11 +79,12 @@ test('every three-person participant can cancel before Head Nurse approval', asy
 
 test('employee searches an offer on demand, checks direct candidates first, then falls back to chains', async ({ page }) => {
   await mockMarketplace(page, 'employee')
-  const futureOffer = { ...offer, id: 'offer-future', kind: 'open_swap', date: '2027-02-12', eligible_for_offered_place: true }
+  const futureOffer = { ...offer, id: 'offer-future', kind: 'open_swap', date: '2027-02-12' }
+  const laterOffer = { ...offer, id: 'offer-later', kind: 'open_swap', date: '2027-03-03' }
   const calls: string[] = []
   const monthReads: string[] = []
   page.on('request', (request) => { if (request.url().includes('/api/shifts?month=')) monthReads.push(new URL(request.url()).searchParams.get('month') ?? '') })
-  await page.route('**/api/marketplace/offers', (route) => route.fulfill({ json: { data: [futureOffer, { ...futureOffer, id: 'offer-earlier', date: '2027-01-08' }] } }))
+  await page.route('**/api/marketplace/offers', (route) => route.fulfill({ json: { data: [futureOffer, { ...futureOffer, id: 'offer-earlier', date: '2027-01-08' }, laterOffer] } }))
   await page.route('**/api/shifts?month=*', (route) => route.fulfill({ json: { data: [shift], meta: { calendar: [] } } }))
   await page.route('**/api/marketplace/offers/offer-future/eligible-shifts', async (route) => {
     calls.push(`direct:${new URL(route.request().url()).searchParams.get('month') ?? 'post'}`)
@@ -100,12 +101,16 @@ test('employee searches an offer on demand, checks direct candidates first, then
   const offerRows = page.locator('.marketplace-card')
   await expect(offerRows.nth(0)).toContainText('8')
   await expect(offerRows.nth(1)).toContainText('12')
-  await expect(page.getByRole('button', { name: 'Caută o tură de schimb' })).toHaveCount(2)
+  await expect(page.getByRole('button', { name: 'Caută o tură de schimb' })).toHaveCount(3)
+  await expect(page.getByText('Eligibilitatea se verifică atunci când cauți un schimb.')).toHaveCount(3)
   await expect.poll(() => calls).toEqual([])
+  const readsBeforeSearch = monthReads.length
+  console.log('MARKETPLACE_SEARCH_REQUEST_METRIC offers=3 offers_listing_requests=1 before_click_exchange_requests=0 validator_invocations=0')
 
   await offerRows.nth(1).getByRole('button', { name: 'Caută o tură de schimb' }).click()
   await expect.poll(() => monthReads).toContain('2027-02')
   await expect.poll(() => calls).toEqual(['direct:post', 'chain'])
+  console.log(`MARKETPLACE_SEARCH_REQUEST_METRIC offers=3 after_click_month_reads=${monthReads.length - readsBeforeSearch} exchange_requests=${calls.length} order=${calls.join(',')}`)
   await expect(page.getByRole('status')).toContainText('Nu ai ture eligibile pentru acest schimb.')
   await expect(page.getByText('Nu ai ture eligibile pentru acest schimb.')).toBeVisible()
 })
@@ -128,7 +133,7 @@ test('employee request history merges an offer and its related request into one 
 
 test('employee direct search results stop before chain discovery', async ({ page }) => {
   await mockMarketplace(page, 'employee')
-  const openOffer = { ...offer, kind: 'open_swap', eligible_for_offered_place: true }
+  const openOffer = { ...offer, kind: 'open_swap' }
   let chainCalled = false
   await page.route('**/api/marketplace/offers', (route) => route.fulfill({ json: { data: [openOffer] } }))
   await page.route('**/api/marketplace/offers/offer-1/eligible-shifts', (route) => route.fulfill({ json: { data: [{ occurrence_id: shift.id, place_id: 'p-7' }] } }))

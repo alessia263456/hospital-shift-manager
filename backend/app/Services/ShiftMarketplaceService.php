@@ -41,7 +41,7 @@ final class ShiftMarketplaceService
             })
             ->orderBy('deadline_at')->get()
             ->reject(fn (ShiftMarketplaceOffer $offer): bool => (int) $offer->owner_employee_id === (int) $employee->id);
-        return $offers->map(fn (ShiftMarketplaceOffer $offer): array => $this->offerData($offer, $employee))->values()->all();
+        return $offers->map(fn (ShiftMarketplaceOffer $offer): array => $this->offerData($offer))->values()->all();
     }
 
     /** @return array<int, array<string, mixed>> */
@@ -776,18 +776,8 @@ final class ShiftMarketplaceService
         $offer->fill(['state' => $state, 'version' => $offer->version + 1])->save();
     }
 
-    private function eligibleToView(ShiftMarketplaceOffer $offer, Employee $employee): bool
-    {
-        if ((int) $offer->owner_employee_id === (int) $employee->id) return false;
-        $legs = [[
-            'occurrence_id' => (int) $offer->shift_occurrence_id, 'place_key' => (string) $offer->place_key,
-            'from_employee_id' => (int) $offer->owner_employee_id, 'to_employee_id' => (int) $employee->id,
-        ]];
-        return $this->candidateLegsAreValid($legs, positionEligibilityOnly: true);
-    }
-
     /** @return array<string, mixed> */
-    private function offerData(ShiftMarketplaceOffer $offer, ?Employee $viewer = null): array
+    private function offerData(ShiftMarketplaceOffer $offer): array
     {
         $occurrence = $offer->occurrence;
         return [
@@ -798,7 +788,7 @@ final class ShiftMarketplaceService
             'shift_name' => $occurrence->definition->name, 'starts_local' => substr((string) $occurrence->version->starts_local, 0, 8),
             'ends_local' => substr((string) $occurrence->version->ends_local, 0, 8),
             'deadline_at' => $offer->deadline_at->toIso8601String(), 'cancelled_at' => $offer->cancelled_at?->toIso8601String(),
-            'eligible_for_offered_place' => $viewer === null ? null : $this->eligibleToView($offer, $viewer),
+            'eligible_for_offered_place' => null,
             'cancelled_by_user_id' => $offer->cancelled_by_user_id === null ? null : (int) $offer->cancelled_by_user_id,
             'version' => (int) $offer->version,
         ];

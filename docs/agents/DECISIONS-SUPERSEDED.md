@@ -28,6 +28,7 @@
 - D-037 · Admin and Head Nurse maintain employee professional roles and qualifications · _superseded-by D-089_
 - D-086 · Logical employee removal without application restoration · _superseded-by D-088_
 - D-023 · Shared marketplace for swaps and illness transfers · _superseded-by D-096_
+- D-096 · Marketplace visibility and participant-scoped validation · _superseded-by D-098_
 
 ---
 
@@ -194,4 +195,12 @@
 - **Rule:** Employees may submit a named-colleague swap or publish an open swap offer. An open transfer without a reciprocal shift is permitted only for illness. Eligible colleagues may view open offers and submit proposals in real time. Automatically validate every proposal against current scheduling rules and require one approval from the Head Nurse. Use one marketplace for swaps and transfers. Preserve approval deadlines, assignment history, concurrency protection and chain-swap functionality. Deadline behavior follows D-025 and D-041; chain consent and later invalidation behavior follow D-025 and D-080.
 - **Why:** The shared marketplace supports P47's open-offer requirements while retaining the hospital's named-swap practice and illness-only transfer exception.
 - **Evidence:** Project owner's answer to Q-010 on 2026-12-07 and role-mapping clarification on 2026-12-08.
+- **Source:** user · confidence high
+
+## D-096 · Marketplace visibility and participant-scoped validation
+- **Status:** superseded-by D-098
+- **Date:** 2026-12-21
+- **Rule:** Show every currently open marketplace offer to employees other than its owner, with employee-specific eligibility for the offered staffing place; show each employee's own offers under their request history. An ineligible employee may see an offer but cannot submit a proposal. At proposal and final approval, validate the complete exchange using the existing whole-roster validator, but enforce scheduling findings only for affected employees and their eligibility for affected positions. Ignore pre-existing staffing-count discrepancies and violations involving unrelated employees because exchanges preserve staffing counts. Preserve each affected position's required professional-role and qualification coverage. Keep Head Nurse final approval, whole-exchange atomicity, and the C-024 lifecycle and concurrency rules. Three-person chain discovery follows P47 TW-01 and TW-02: search valid cycles of at most three participants when no direct exchange works, show the full candidate and validation before collecting all participant consent.
+- **Why:** Whole-roster findings unrelated to the participants were hiding offers and rejecting exchanges that do not alter staffing counts.
+- **Evidence:** Project owner's explicit approval of all-offer visibility and participant-scoped validation on 2026-12-21, and implementation-plan approval for chain discovery on 2026-12-22.
 - **Source:** user · confidence high

@@ -42,7 +42,7 @@ class ShiftMarketplaceTest extends TestCase
         });
     }
 
-    public function test_all_open_offers_are_visible_with_employee_specific_eligibility_and_owners_see_their_history(): void
+    public function test_all_open_offers_are_visible_without_eager_exchange_eligibility_and_owners_see_their_history(): void
     {
         $this->getJson('/api/marketplace/offers')->assertUnauthorized();
         $this->actingAs($this->user('head_doctor'))->getJson('/api/marketplace/offers')->assertForbidden();
@@ -54,7 +54,6 @@ class ShiftMarketplaceTest extends TestCase
         $colleague = $this->employee();
         $ineligible = $this->employee();
         $ineligible->update(['professional_role_id' => DB::table('professional_roles')->where('code', 'infirmier')->value('id')]);
-
         $this->actingAs($colleague->user)
             ->getJson('/api/marketplace/context')->assertOk()
             ->assertJsonPath('data.employee_id', $colleague->id);
@@ -62,30 +61,57 @@ class ShiftMarketplaceTest extends TestCase
             ->getJson('/api/marketplace/offers')
             ->assertOk()
             ->assertJsonPath('data.0.id', (string) $offer['id'])
-            ->assertJsonPath('data.0.eligible_for_offered_place', true);
+            ->assertJsonPath('data.0.eligible_for_offered_place', null);
         $this->actingAs($owner->user)->getJson('/api/marketplace/offers')->assertOk()->assertJsonCount(0, 'data');
         $this->actingAs($owner->user)->getJson('/api/marketplace/offers/mine')->assertOk()
             ->assertJsonPath('data.0.id', (string) $offer['id']);
         $this->actingAs($ineligible->user)->getJson('/api/marketplace/offers')->assertOk()
             ->assertJsonPath('data.0.id', (string) $offer['id'])
-            ->assertJsonPath('data.0.eligible_for_offered_place', false);
+            ->assertJsonPath('data.0.eligible_for_offered_place', null);
     }
 
-    public function test_marketplace_shows_offers_with_employee_specific_eligibility_and_owner_history(): void
+    public function test_marketplace_offer_feed_leaves_eligibility_unchecked_until_direct_search(): void
     {
         $owner = $this->employee();
         $offer = $this->offer($owner, 'open_swap');
         $eligible = $this->employee();
         $ineligible = $this->employee();
         $ineligible->update(['professional_role_id' => DB::table('professional_roles')->where('code', 'infirmier')->value('id')]);
+        $secondOwner = $this->employee();
+        $secondSlot = $this->slot('2027-01-14');
+        $this->assign($secondSlot, $secondOwner);
+        $secondOffer = $this->actingAs($secondOwner->user)->postJson('/api/marketplace/offers', [
+            'kind' => 'open_swap', 'occurrence_id' => $secondSlot['occurrence']->id, 'place_id' => (string) $secondSlot['place']->id,
+        ])->assertCreated()->json('data');
 
+        $validatorQueries = 0;
+        DB::listen(function ($query) use (&$validatorQueries): void {
+            if (str_contains(strtolower($query->sql), 'from "shift_occurrences" where "id" in (')) $validatorQueries++;
+        });
         $this->actingAs($eligible->user)->getJson('/api/marketplace/offers')->assertOk()
-            ->assertJsonPath('data.0.id', (string) $offer['id'])
-            ->assertJsonPath('data.0.eligible_for_offered_place', true);
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.eligible_for_offered_place', null)
+            ->assertJsonPath('data.1.eligible_for_offered_place', null);
+        $this->assertSame(0, $validatorQueries, 'Offer listing must not run a roster eligibility validation for either active offer.');
+        fwrite(STDERR, 'MARKETPLACE_ELIGIBILITY_METRIC offers=2 before_search_validator_invocations='.$validatorQueries.PHP_EOL);
+
+        $candidateOne = $this->slot('2027-01-20');
+        $candidateTwo = $this->slot('2027-01-22');
+        $this->assign($candidateOne, $eligible);
+        $this->assign($candidateTwo, $eligible);
+        $this->actingAs($eligible->user)->postJson("/api/marketplace/offers/{$offer['id']}/eligible-shifts", [
+            'candidates' => [
+                ['occurrence_id' => $candidateOne['occurrence']->id, 'place_id' => (string) $candidateOne['place']->id],
+                ['occurrence_id' => $candidateTwo['occurrence']->id, 'place_id' => (string) $candidateTwo['place']->id],
+            ],
+        ])->assertOk();
+        $this->assertSame(3, $validatorQueries, 'Search validates the offered position and both reciprocal candidates.');
+        fwrite(STDERR, 'MARKETPLACE_ELIGIBILITY_METRIC offers=2 after_direct_search_validator_invocations='.$validatorQueries.PHP_EOL);
         $this->actingAs($ineligible->user)->getJson('/api/marketplace/offers')->assertOk()
             ->assertJsonPath('data.0.id', (string) $offer['id'])
-            ->assertJsonPath('data.0.eligible_for_offered_place', false);
-        $this->actingAs($owner->user)->getJson('/api/marketplace/offers')->assertOk()->assertJsonCount(0, 'data');
+            ->assertJsonPath('data.0.eligible_for_offered_place', null);
+        $this->actingAs($owner->user)->getJson('/api/marketplace/offers')->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', (string) $secondOffer['id']);
         $this->actingAs($owner->user)->getJson('/api/marketplace/offers/mine')->assertOk()
             ->assertJsonPath('data.0.id', (string) $offer['id']);
     }
@@ -446,15 +472,20 @@ class ShiftMarketplaceTest extends TestCase
             'employee_id' => $owner->id, 'roster_date' => '2027-01-07', 'mark' => 'C', 'created_at' => now(), 'updated_at' => now(),
         ]);
 
+        $validatorQueries = 0;
+        DB::listen(function ($query) use (&$validatorQueries): void {
+            if (str_contains(strtolower($query->sql), 'from "shift_occurrences" where "id" in (')) $validatorQueries++;
+        });
         $chainStarted = hrtime(true);
         $chainResponse = $this->actingAs($middle->user)->postJson('/api/marketplace/chains/discover', [
             'offer_id' => $offer['id'],
             'candidates' => [['occurrence_id' => $middleSlot['occurrence']->id, 'place_id' => (string) $middleSlot['place']->id]],
         ]);
-        fwrite(STDERR, 'MARKETPLACE_CHAIN_SEARCH_METRIC month=2027-12 cross_month_assignments=8 response_ms='.round((hrtime(true) - $chainStarted) / 1_000_000, 2).PHP_EOL);
+        fwrite(STDERR, 'MARKETPLACE_CHAIN_SEARCH_METRIC month=2027-01 validator_invocations='.$validatorQueries.' response_ms='.round((hrtime(true) - $chainStarted) / 1_000_000, 2).PHP_EOL);
         $chainResponse->assertOk()->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.legs.2.from_employee_id', $third->id)
             ->assertJsonPath('data.0.legs.2.to_employee_id', $owner->id);
+        $this->assertSame(2, $validatorQueries, 'Chain search validates the direct candidate and the valid complete three-person chain.');
     }
 
     public function test_named_exchange_rejects_legs_in_different_calendar_months(): void
