@@ -75,6 +75,7 @@ class ShiftMarketplaceController extends Controller
     {
         $input = $request->validate([
             'kind' => ['required', 'in:named_swap,chain_swap'],
+            'offer_id' => ['nullable', 'uuid'],
             'recipient_employee_id' => ['nullable', 'integer', 'min:1'],
             'legs' => ['required', 'array', 'min:2', 'max:3'],
             'legs.*.occurrence_id' => ['required', 'integer', 'min:1'],
@@ -82,7 +83,7 @@ class ShiftMarketplaceController extends Controller
             'legs.*.from_employee_id' => ['required', 'integer', 'min:1'],
             'legs.*.to_employee_id' => ['required', 'integer', 'min:1', 'different:legs.*.from_employee_id'],
         ]);
-        return response()->json(['data' => $this->marketplace->createRequest($request->user(), $input['kind'], $input['legs'], isset($input['recipient_employee_id']) ? (int) $input['recipient_employee_id'] : null)], 201);
+        return response()->json(['data' => $this->marketplace->createRequest($request->user(), $input['kind'], $input['legs'], isset($input['recipient_employee_id']) ? (int) $input['recipient_employee_id'] : null, $input['offer_id'] ?? null)], 201);
     }
 
     public function discoverChains(Request $request): JsonResponse

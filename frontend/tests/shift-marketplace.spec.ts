@@ -115,6 +115,33 @@ test('employee searches an offer on demand, checks direct candidates first, then
   await expect(page.getByText('Nu ai ture eligibile pentru acest schimb.')).toBeVisible()
 })
 
+test('employee submits the complete discovered chain with its originating offer', async ({ page }) => {
+  await mockMarketplace(page, 'employee')
+  const openOffer = { ...offer, kind: 'open_swap' }
+  await page.route('**/api/marketplace/offers', (route) => route.fulfill({ json: { data: [openOffer] } }))
+  const chain = { explanation: 'Schimb în trei validat.', legs: [
+    { occurrence_id: 41, place_id: 'p-8', from_employee_id: 8, to_employee_id: 7, date: '2027-01-22', shift_name: 'Tura de dimineață', starts_local: '08:00:00', ends_local: '16:00:00' },
+    { occurrence_id: 42, place_id: 'p-9', from_employee_id: 7, to_employee_id: 9, date: '2027-01-24', shift_name: 'Tura de dimineață', starts_local: '08:00:00', ends_local: '16:00:00' },
+    { occurrence_id: 43, place_id: 'p-10', from_employee_id: 9, to_employee_id: 8, date: '2027-01-26', shift_name: 'Tura de dimineață', starts_local: '08:00:00', ends_local: '16:00:00' },
+  ] }
+  await page.route('**/api/marketplace/offers/offer-1/eligible-shifts', (route) => route.fulfill({ json: { data: [] } }))
+  await page.route('**/api/marketplace/chains/discover', (route) => route.fulfill({ json: { data: [chain] } }))
+  let submitted: Record<string, unknown> | null = null
+  await page.route('**/api/marketplace/requests', async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    submitted = route.request().postDataJSON() as Record<string, unknown>
+    await route.fulfill({ status: 201, json: { data: { ...request, id: 'request-discovered-chain', offer_id: 'offer-1', kind: 'chain_swap', state: 'awaiting_participants' } } })
+  })
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Schimburi' }).click()
+  const card = page.locator('.marketplace-card').first()
+  await card.getByRole('button', { name: 'Caută o tură de schimb' }).click()
+  await expect(card.getByRole('button', { name: 'Propune acest schimb în lanț' })).toBeVisible()
+  await card.getByRole('button', { name: 'Propune acest schimb în lanț' }).click()
+  await expect(page.getByRole('status')).toContainText('Propunerea de schimb în lanț a fost trimisă')
+  expect(submitted).toEqual({ kind: 'chain_swap', offer_id: 'offer-1', legs: chain.legs.map(({ occurrence_id, place_id, from_employee_id, to_employee_id }) => ({ occurrence_id, place_id, from_employee_id, to_employee_id })) })
+})
+
 test('employee request history merges an offer and its related request into one chronological entry', async ({ page }) => {
   const ownedOffer = { ...offer, id: 'offer-owned', state: 'open', owner: { id: 8, name: 'Mara Ionescu' } }
   const relatedRequest = { ...request, id: 'request-owned-offer', offer_id: 'offer-owned', kind: 'open_swap', state: 'awaiting_owner' }

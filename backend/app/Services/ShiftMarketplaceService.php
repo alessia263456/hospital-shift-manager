@@ -227,15 +227,21 @@ final class ShiftMarketplaceService
     }
 
     /** @param array<int, array<string, mixed>> $legs @return array<string, mixed> */
-    public function createRequest(User $actor, string $kind, array $legs, ?int $recipientId = null): array
+    public function createRequest(User $actor, string $kind, array $legs, ?int $recipientId = null, ?string $offerId = null): array
     {
         $owner = $this->employeeFor($actor);
         abort_unless(in_array($kind, ['named_swap', 'chain_swap'], true), 422, 'Tipul schimbului nu este valid.');
+        abort_unless($offerId === null || $kind === 'chain_swap', 422, 'Doar un schimb în lanț poate rezerva o ofertă.');
         $normalized = $this->normalizeLegs($legs);
         abort_unless(count($normalized) === ($kind === 'named_swap' ? 2 : 3), 422, 'Schimbul trebuie să includă toate turele afectate.');
         abort_unless(count(array_unique(array_column($normalized, 'from_employee_id'))) === count($normalized), 422, 'Fiecare participant poate ceda o singură tură.');
         abort_unless(count(array_unique(array_column($normalized, 'to_employee_id'))) === count($normalized), 422, 'Fiecare participant poate primi o singură tură.');
         abort_unless(count(array_unique(array_column($normalized, 'place_key'))) === count($normalized), 422, 'Turele schimbului trebuie să fie diferite.');
+        if ($kind === 'chain_swap') {
+            $initiatorLeg = array_search((int) $owner->id, array_column($normalized, 'from_employee_id'), true);
+            abort_unless($initiatorLeg !== false, 422, 'Prima tură trebuie să fie atribuită inițiatorului.');
+            if ($initiatorLeg > 0) $normalized = [...array_slice($normalized, $initiatorLeg), ...array_slice($normalized, 0, $initiatorLeg)];
+        }
         abort_unless((int) $normalized[0]['from_employee_id'] === (int) $owner->id, 422, 'Prima tură trebuie să fie atribuită inițiatorului.');
         $participants = array_values(array_unique(array_merge(array_column($normalized, 'from_employee_id'), array_column($normalized, 'to_employee_id'))));
         abort_unless(count($participants) === ($kind === 'named_swap' ? 2 : 3), 422, 'Schimbul trebuie să aibă doi sau trei participanți.');
@@ -246,14 +252,21 @@ final class ShiftMarketplaceService
         $this->assertBeforeSubmissionCutoff($this->earliestStart($normalized));
         $this->validateCandidateLegs($normalized);
 
-        $request = DB::transaction(function () use ($kind, $normalized, $owner, $recipientId, $participants): ShiftMarketplaceRequest {
+        $request = DB::transaction(function () use ($kind, $normalized, $owner, $recipientId, $participants, $offerId): ShiftMarketplaceRequest {
             $this->lockRostersForLegs($normalized);
+            $offer = null;
+            if ($offerId !== null) {
+                $offer = ShiftMarketplaceOffer::query()->whereKey($offerId)->lockForUpdate()->firstOrFail();
+                abort_unless($offer->state === 'open' && $offer->kind === 'open_swap' && (int) $offer->owner_employee_id !== (int) $owner->id, 409, 'Oferta nu mai este disponibilă pentru acest schimb în lanț.');
+                $offeredLegs = array_values(array_filter($normalized, fn (array $leg): bool => (int) $leg['occurrence_id'] === (int) $offer->shift_occurrence_id && (string) $leg['place_key'] === (string) $offer->place_key));
+                abort_unless(count($offeredLegs) === 1 && (int) $offeredLegs[0]['from_employee_id'] === (int) $offer->owner_employee_id && (int) $offeredLegs[0]['to_employee_id'] === (int) $owner->id, 409, 'Oferta nu corespunde lanțului propus.');
+            }
             $this->lockEmployees($participants);
             $this->assertLegsStillCurrent($normalized);
             $this->validateCandidateLegs($normalized);
             $deadline = $this->earliestStart($normalized);
             $request = ShiftMarketplaceRequest::query()->create([
-                'id' => (string) Str::uuid(), 'kind' => $kind, 'owner_employee_id' => $owner->id,
+                'id' => (string) Str::uuid(), 'offer_id' => $offer?->id, 'kind' => $kind, 'owner_employee_id' => $owner->id,
                 'proposer_employee_id' => $owner->id, 'recipient_employee_id' => $recipientId,
                 'state' => $kind === 'named_swap' ? 'awaiting_recipient' : 'awaiting_participants',
                 'deadline_at' => $deadline, 'submitted_at' => now(),
@@ -268,10 +281,11 @@ final class ShiftMarketplaceService
                     'created_at' => now(), 'updated_at' => now(),
                 ]);
             }
+            if ($offer !== null) $offer->fill(['state' => 'reserved', 'version' => $offer->version + 1])->save();
             return $request;
         }, 3);
 
-        $this->broadcast('request.created', $participants, $request->id);
+        $this->broadcast('request.created', $participants, $request->id, $offerId);
         return $this->requestData($this->loadRequest($request->id));
     }
 
@@ -330,7 +344,7 @@ final class ShiftMarketplaceService
     {
         $employee = $this->employeeFor($actor);
         return DB::transaction(function () use ($employee, $requestId): array {
-            $request = $this->loadRequest($requestId, true);
+            $request = $this->loadRequestWithOfferLock($requestId);
             if ($this->expireIfDue($request)) {
                 return ['http_status' => 409, 'data' => $this->requestData($this->loadRequest($requestId))];
             }
@@ -430,7 +444,7 @@ final class ShiftMarketplaceService
             abort_unless((int) $offer->owner_employee_id === (int) $owner->id, 403, 'Nu poți anula oferta altui coleg.');
             abort_unless(in_array($offer->state, ['open', 'reserved'], true), 409, 'Oferta este deja închisă.');
             $offer->fill(['state' => 'cancelled', 'cancelled_at' => now(), 'cancelled_by_user_id' => $actor->id, 'version' => $offer->version + 1])->save();
-            $requests = $offer->requests()->whereIn('state', ['awaiting_owner', 'pending_approval'])->get();
+            $requests = $offer->requests()->whereIn('state', ['awaiting_owner', 'awaiting_participants', 'pending_approval'])->get();
             foreach ($requests as $request) {
                 $request->fill(['state' => 'cancelled', 'decided_at' => now(), 'decided_by_user_id' => $actor->id, 'version' => $request->version + 1])->save();
                 $this->broadcast('request.cancelled', $this->participantIds($request), $request->id, $offer->id);

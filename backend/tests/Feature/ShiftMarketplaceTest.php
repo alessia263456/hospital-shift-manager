@@ -455,7 +455,7 @@ class ShiftMarketplaceTest extends TestCase
         $this->assertDatabaseCount('roster_assignment_history', 0);
     }
 
-    public function test_chain_discovery_finds_a_valid_three_person_exchange_when_direct_exchange_fails(): void
+    public function test_discovered_chain_can_be_submitted_consented_and_approved_by_head_nurse(): void
     {
         $owner = $this->employee();
         $middle = $this->employee();
@@ -487,6 +487,53 @@ class ShiftMarketplaceTest extends TestCase
             ->assertJsonPath('data.0.legs.2.from_employee_id', $third->id)
             ->assertJsonPath('data.0.legs.2.to_employee_id', $owner->id);
         $this->assertSame(0, $validatorQueries, 'Chain search must reuse its loaded snapshot instead of rebuilding a roster for each validation.');
+
+        $discovered = $chainResponse->json('data.0');
+        $chainPayload = [
+            'kind' => 'chain_swap',
+            'offer_id' => $offer['id'],
+            'legs' => array_map(fn (array $leg): array => [
+                'occurrence_id' => $leg['occurrence_id'],
+                'place_id' => $leg['place_id'],
+                'from_employee_id' => $leg['from_employee_id'],
+                'to_employee_id' => $leg['to_employee_id'],
+            ], $discovered['legs']),
+        ];
+        $outsider = $this->employee();
+        $this->actingAs($outsider->user)->postJson('/api/marketplace/requests', $chainPayload)->assertUnprocessable();
+        $this->actingAs($owner->user)->postJson('/api/marketplace/requests', $chainPayload)->assertStatus(409);
+        $this->assertDatabaseHas('shift_marketplace_offers', ['id' => $offer['id'], 'state' => 'open']);
+        $submission = $this->actingAs($middle->user)->postJson('/api/marketplace/requests', $chainPayload)
+            ->assertCreated()->assertJsonPath('data.offer_id', $offer['id'])->assertJsonPath('data.state', 'awaiting_participants')->json('data');
+
+        $this->assertSame($middle->id, $submission['legs'][0]['from_employee_id']);
+        $this->assertSame($third->id, $submission['legs'][0]['to_employee_id']);
+        $this->assertSame($third->id, $submission['legs'][1]['from_employee_id']);
+        $this->assertSame($owner->id, $submission['legs'][1]['to_employee_id']);
+        $this->assertSame($owner->id, $submission['legs'][2]['from_employee_id']);
+        $this->assertSame($middle->id, $submission['legs'][2]['to_employee_id']);
+        $this->assertDatabaseHas('shift_marketplace_offers', ['id' => $offer['id'], 'state' => 'reserved']);
+        $this->actingAs($middle->user)->postJson('/api/marketplace/requests', $chainPayload)->assertStatus(409);
+        $this->assertDatabaseCount('shift_marketplace_request_participants', 3);
+        $this->assertDatabaseHas('shift_marketplace_request_participants', ['request_id' => $submission['id'], 'employee_id' => $middle->id, 'consent' => 'accepted']);
+        $this->assertDatabaseHas('shift_marketplace_request_participants', ['request_id' => $submission['id'], 'employee_id' => $owner->id, 'consent' => 'pending']);
+        $this->assertDatabaseHas('shift_marketplace_request_participants', ['request_id' => $submission['id'], 'employee_id' => $third->id, 'consent' => 'pending']);
+        $this->assertDatabaseHas('roster_assignments', ['shift_occurrence_id' => $offered['occurrence']->id, 'place_key' => (string) $offered['place']->id, 'employee_id' => $owner->id]);
+        $this->assertDatabaseHas('roster_assignments', ['shift_occurrence_id' => $middleSlot['occurrence']->id, 'place_key' => (string) $middleSlot['place']->id, 'employee_id' => $middle->id]);
+        $this->assertDatabaseHas('roster_assignments', ['shift_occurrence_id' => $thirdSlot['occurrence']->id, 'place_key' => (string) $thirdSlot['place']->id, 'employee_id' => $third->id]);
+
+        $this->actingAs($owner->user)->postJson("/api/marketplace/requests/{$submission['id']}/consent")->assertOk()
+            ->assertJsonPath('data.state', 'awaiting_participants');
+        $this->actingAs($third->user)->postJson("/api/marketplace/requests/{$submission['id']}/consent")->assertOk()
+            ->assertJsonPath('data.state', 'pending_approval');
+        $this->actingAs($this->user('head_nurse'))->postJson("/api/marketplace/requests/{$submission['id']}/approve")->assertOk()
+            ->assertJsonPath('data.state', 'approved');
+
+        $this->assertDatabaseHas('roster_assignments', ['shift_occurrence_id' => $offered['occurrence']->id, 'place_key' => (string) $offered['place']->id, 'employee_id' => $middle->id]);
+        $this->assertDatabaseHas('roster_assignments', ['shift_occurrence_id' => $middleSlot['occurrence']->id, 'place_key' => (string) $middleSlot['place']->id, 'employee_id' => $third->id]);
+        $this->assertDatabaseHas('roster_assignments', ['shift_occurrence_id' => $thirdSlot['occurrence']->id, 'place_key' => (string) $thirdSlot['place']->id, 'employee_id' => $owner->id]);
+        $this->assertDatabaseCount('roster_assignment_history', 3);
+        $this->assertDatabaseHas('shift_marketplace_offers', ['id' => $offer['id'], 'state' => 'closed']);
     }
 
     public function test_named_exchange_rejects_legs_in_different_calendar_months(): void

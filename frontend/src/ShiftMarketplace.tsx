@@ -192,7 +192,7 @@ export default function ShiftMarketplace({ user }: { user: User }) {
   async function proposeChain(offer: Offer, legs: Leg[]) {
     setSaving(true); setError('')
     try {
-      await api('/requests', 'POST', { kind: 'chain_swap', legs: legs.map((leg) => ({ occurrence_id: leg.occurrence_id, place_id: leg.place_id, from_employee_id: leg.from_employee_id, to_employee_id: leg.to_employee_id })) })
+      await api('/requests', 'POST', { kind: 'chain_swap', offer_id: offer.id, legs: legs.map((leg) => ({ occurrence_id: leg.occurrence_id, place_id: leg.place_id, from_employee_id: leg.from_employee_id, to_employee_id: leg.to_employee_id })) })
       setNotice('Propunerea de schimb în lanț a fost trimisă celor trei participanți.')
       setChainsByOffer((current) => ({ ...current, [offer.id]: [] }))
       await refresh()
