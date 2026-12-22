@@ -31,7 +31,8 @@
 - C-021 · Roster editing, temporary overages and published revisions · provided
 - C-022 · Employee account management API and lifecycle · provided
 - C-023 · Shift marketplace requests and atomic published exchanges · provided · _superseded-by C-024_
-- C-024 · Marketplace visibility and participant-scoped exchange validation · provided
+- C-024 · Marketplace visibility and participant-scoped exchange validation · provided · _superseded-by C-025_
+- C-025 · Same-month marketplace exchange search and participant-scoped validation · provided
 - C-012 · Nager.Date v4 Romanian public-holiday source · external
 
 ## Provided
@@ -342,9 +343,8 @@
 - **Source:** user · confidence high
 
 ### C-024 · Marketplace visibility and participant-scoped exchange validation
-- **Status:** approved
+- **Status:** superseded-by C-025
 - **Date:** 2026-12-21
-- **Confirmed:** 2026-12-22
 - **Interface:** Laravel REST API under `/api`, using same-origin Sanctum session authentication.
 - **Consumers:** DS-010 marketplace views, API routes/controllers, `ShiftMarketplaceService`, `WholeRosterValidator`, published roster reads, assignment history, and Reverb events.
 - **Visibility:** `GET /api/marketplace/offers` returns all open offers except the signed-in employee's own offers. Each row includes boolean `eligible_for_offered_place`; false offers remain visible with proposal action disabled. `GET /api/marketplace/offers/mine` returns the signed-in employee's own offers and states for Solicitarile mele. Existing request history remains available from `/requests`.
@@ -353,6 +353,22 @@
 - **Validation:** At proposal and Head Nurse approval, validate the entire proposed set of assignment changes with the existing whole-roster validator, but reject only findings concerning affected participants or affected positions. Ignore coverage count/overage findings because exchanges preserve staffing counts, and ignore findings involving unrelated employees. Enforce candidate role and required qualification coverage at every affected staffing place, plus applicable scheduling constraints for each affected employee. Open-swap eligibility shown in listings is preliminary eligibility for the offered position; the reciprocal leg and complete exchange are checked when the proposal is submitted.
 - **Lifecycle and concurrency:** Retain C-023 lifecycle, permissions, deadlines, consent, history, atomic approval and conflict semantics, as clarified by D-095 and D-096. Maintain one active proposal per offer and serialize competing state changes.
 - **Evidence:** Project owner's explicit approval of all-offer visibility and participant-scoped validation on 2026-12-21 and implementation-plan approval for chain discovery on 2026-12-22.
+- **Source:** user · confidence high
+
+### C-025 · Same-month marketplace exchange search and participant-scoped validation
+- **Status:** approved
+- **Date:** 2026-12-22
+- **Confirmed:** 2026-12-22
+- **Interface:** Laravel REST API under `/api`, using same-origin Sanctum session authentication. Maintain handwritten TypeScript types and PHPUnit response contract tests.
+- **Consumers:** Employee and Head Nurse DS-010 marketplace views, existing monthly published shift reads, API routes/controllers, `ShiftMarketplaceService`, `WholeRosterValidator`, assignment history and Reverb events.
+- **Visibility and ordering:** Employee marketplace offers show all active future open offers across published months in chronological shift order, without truncating the offer list at the existing 200-row cap. Keep employee-specific eligibility for the offered position from C-024. Keep the Employee's owned offers and request history together in one `Solicitările mele` list, preserving lifecycle states and permitted actions without duplicate entries. The month selector is removed from the offers view.
+- **On-demand search:** Do not calculate reciprocal direct-shift eligibility for every offer during marketplace page load. When an eligible employee selects `Caută o tură de schimb`, use the existing `GET /api/shifts?month=YYYY-MM` read for the offered shift's month, then call `POST /api/marketplace/offers/{offer}/eligible-shifts` with the employee's assigned candidates from that month. If any valid direct exchanges are returned, present those choices. If none are returned, automatically call `POST /api/marketplace/chains/discover` with candidates from that same month. If neither search yields a valid option, display `Nu ai ture eligibile pentru acest schimb.` Search results are advisory; proposal and approval revalidate against current state.
+- **Exchange month boundary:** Every direct two-person exchange and every three-person exchange has all affected shift assignments in one calendar month. An open-offer search is limited to the offered shift's month. Named exchanges use one month for all legs. The existing whole-roster validator must still evaluate rest, consecutive work, scheduled-hour caps, availability and other relevant constraints across adjacent-month assignments and boundaries. Do not reset constraints at month boundaries.
+- **Chain discovery:** Search only same-month candidates, prune candidates that cannot form a valid distinct-participant cycle before expensive validation, and run the existing whole-roster validator on every remaining complete candidate. Do not weaken validation or increase the execution timeout. Return the complete validated chain and explanation; all three participants consent before Head Nurse review.
+- **Eligibility and validation:** Preserve C-024 participant-scoped whole-roster validation, role and qualification coverage, and revalidation at proposal submission and Head Nurse approval. Preserve C-024's 409 conflict, stale-state, cutoff and concurrency semantics.
+- **Lifecycle and concurrency:** Preserve C-023 lifecycle as clarified by D-095 and D-096: consent, cancellation, deadline, atomic approval, assignment history, single active proposal, deterministic roster locking and Reverb refresh behavior. Employees cannot cancel approved exchanges. Approved exchanges update published assignments immediately.
+- **Emergency scope:** Illness-only marketplace transfers remain in scope under the existing approved rules. Absence management and Head Nurse-initiated emergency replacement chains remain outside this contract and implementation session.
+- **Evidence:** Project owner's approved follow-up plan and explicit same-month clarification on 2026-12-22, retaining D-095–D-097 and C-024's participant-scoped validation.
 - **Source:** user · confidence high
 
 ## External

@@ -83,6 +83,7 @@
 - D-087 · Password reset procedure, audit and session revocation
 - D-095 · Marketplace request consent, cancellation and atomic approval
 - D-096 · Marketplace visibility and participant-scoped validation
+- D-097 · Marketplace exchanges stay within one calendar month
 
 ## D-001 · Standalone frontend and REST backend
 - **Status:** approved
@@ -762,4 +763,13 @@
 - **Rule:** Show every currently open marketplace offer to employees other than its owner, with employee-specific eligibility for the offered staffing place; show each employee's own offers under their request history. An ineligible employee may see an offer but cannot submit a proposal. At proposal and final approval, validate the complete exchange using the existing whole-roster validator, but enforce scheduling findings only for affected employees and their eligibility for affected positions. Ignore pre-existing staffing-count discrepancies and violations involving unrelated employees because exchanges preserve staffing counts. Preserve each affected position's required professional-role and qualification coverage. Keep Head Nurse final approval, whole-exchange atomicity, and the C-024 lifecycle and concurrency rules. Three-person chain discovery follows P47 TW-01 and TW-02: search valid cycles of at most three participants when no direct exchange works, show the full candidate and validation before collecting all participant consent.
 - **Why:** Whole-roster findings unrelated to the participants were hiding offers and rejecting exchanges that do not alter staffing counts.
 - **Evidence:** Project owner's explicit approval of all-offer visibility and participant-scoped validation on 2026-12-21, and implementation-plan approval for chain discovery on 2026-12-22.
+- **Source:** user · confidence high
+
+## D-097 · Marketplace exchanges stay within one calendar month
+- **Status:** approved
+- **Date:** 2026-12-22
+- **Confirmed:** 2026-12-22
+- **Rule:** Every direct two-person exchange and every three-person exchange must affect shifts in one calendar month. For an open offer, all exchange legs must be in the offered shift's month; for a named exchange, all legs must be in the same month as the first affected shift. This limits the exchange legs only. Continue validating rest periods, consecutive work, scheduled-hour limits, availability and other applicable constraints against assignments across month boundaries using the existing whole-roster validator and its boundary context. Do not reset those constraints at month boundaries.
+- **Why:** The project owner approved a same-month exchange boundary to keep marketplace searches and exchange transactions scoped to one monthly roster while preserving existing cross-month scheduling validation.
+- **Evidence:** Project owner's explicit marketplace follow-up clarification on 2026-12-22.
 - **Source:** user · confidence high

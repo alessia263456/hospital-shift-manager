@@ -453,6 +453,16 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 - **Requirements and design:** FUN-02 and FUN-24–FUN-29 now record implementation and applicable acceptance evidence in `docs/REQUIREMENTS.md`. DS-007 and DS-014 are recorded as implemented in `docs/design/registry.yaml`; approved mock files were not changed.
 - **Still outstanding:** removal or conversion of the four temporary prototype acceptance accounts before actual hospital use remains a separate security follow-up. Unrelated open questions and project requirements remain unchanged.
 
+## Progress update — 2026-12-22 · marketplace follow-up plan
+
+- **Marketplace acceptance evidence (owner-reported):** the owner manually completed and approved a normal two-person exchange and verified both resulting published roster assignments. Preserve that working workflow in all follow-up changes.
+- **Merged implementation baseline:** the Shift Marketplace implementation is present on local `main` at merge commit `1451ed7`. Its prior delivery recorded the full backend suite at 172 tests / 1,666 assertions, frontend typecheck and lint passing, three mocked Playwright marketplace tests passing, and two real-API marketplace browser tests passing on the feature branch. This does not verify the new follow-up work.
+- **Outstanding chain defect:** local backend logs show a December 22 chain-discovery request for the reported Asistent 8 / December 30 scenario exceeded Laravel's 30-second execution limit. A targeted regression and candidate-pruning fix remain outstanding; do not raise the timeout or weaken validation.
+- **Outstanding eligibility defect:** the current Employee page eagerly runs reciprocal eligibility for every open offer on each refresh and only uses the selected month. Asistent 3's inconsistent state has not yet been reproduced in a controlled regression test. The follow-up moves direct and chain searches to the explicit button and clears stale results.
+- **Approved follow-up scope:** D-097 and C-025 record same-calendar-month direct/three-person exchange legs, while preserving cross-month rest and other constraints. Offers remain visible across published months in chronological order; search uses the existing monthly assignment read for the offer's month. The owner removed the proposed calendar endpoint and confirmed no DS-010 mock redesign is needed.
+- **Remaining work:** backend candidate pruning and same-month tests; on-demand direct-first search with automatic chain fallback; multi-month offer ordering; one deduplicated `Solicitările mele` list; responsive/safe-area action placement; color-coded shift illustrations; real-API Employee and Head Nurse checks; before/after loading measurements; DS-010 screenshot comparison; requirements evidence and ledger lint. Absence management and emergency replacements remain deferred.
+- **Implementation status:** not started. The detailed approved plan is [`docs/agents/plans/shift-marketplace-follow-up.md`](agents/plans/shift-marketplace-follow-up.md).
+
 ## Adaptive rules
 
 - After each numbered day, move unfinished checkboxes to the next available day and note the blocker; do not relabel work complete.
