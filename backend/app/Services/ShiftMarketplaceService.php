@@ -91,32 +91,43 @@ final class ShiftMarketplaceService
             ->whereDate('roster_month', $offerMonth.'-01')
             ->with(['assignments.employee.user', 'assignments.occurrence.definition', 'assignments.occurrence.version'])
             ->get()->flatMap(fn (MonthlyRoster $roster) => $roster->assignments)->filter(fn ($assignment): bool => $assignment->employee !== null && $assignment->occurrence !== null)->values();
-        $firstLeg = ['occurrence_id' => (int) $offer->shift_occurrence_id, 'place_key' => (string) $offer->place_key, 'from_employee_id' => (int) $offer->owner_employee_id, 'to_employee_id' => (int) $employee->id];
+        $firstLeg = ['occurrence_id' => (int) $offer->shift_occurrence_id, 'place_key' => (string) $offer->place_key, 'from_employee_id' => (int) $offer->owner_employee_id, 'to_employee_id' => (int) $employee->id, 'roster_date' => $offer->occurrence->roster_date->toDateString()];
         $middleSlots = [];
+        $loadedSlots = [];
+        foreach ($allAssignments as $assignment) $loadedSlots[(int) $assignment->shift_occurrence_id.':'.(string) $assignment->place_key] = $assignment;
         foreach ($reciprocalCandidates as $candidate) {
-            try {
-                $slot = $this->currentSlot((int) $candidate['occurrence_id'], $candidate['place_id']);
-                if ($slot['occurrence']->roster_date->format('Y-m') === $offerMonth && (int) $slot['assignment']->employee_id === (int) $employee->id) $middleSlots[] = $slot;
-            } catch (\Throwable) {
-                continue;
+            $assignment = $loadedSlots[(int) $candidate['occurrence_id'].':'.(string) $candidate['place_id']] ?? null;
+            if ($assignment !== null && $assignment->occurrence->roster_date->format('Y-m') === $offerMonth && (int) $assignment->employee_id === (int) $employee->id) {
+                $middleSlots[] = ['occurrence' => $assignment->occurrence, 'assignment' => $assignment];
             }
         }
+        $middleSlots = collect($middleSlots)->unique(fn (array $slot): string => $slot['occurrence']->id.':'.$slot['assignment']->place_key)->values()->all();
+        $baseSnapshot = $this->buildChainSearchSnapshot($offerMonth, $allAssignments);
+        $placeEligibility = $this->snapshotPlaceEligibility($baseSnapshot);
+        $occurrenceStarts = [(int) $offer->shift_occurrence_id => $this->shiftStart($offer->occurrence)];
+        foreach ($allAssignments as $assignment) $occurrenceStarts[(int) $assignment->shift_occurrence_id] = $this->shiftStart($assignment->occurrence);
+        $profileStarted = hrtime(true);
+        $candidatePairs = 0;
+        $wholeRosterValidations = 0;
         foreach ($middleSlots as $slot) {
-            $direct = [$firstLeg, ['occurrence_id' => (int) $slot['occurrence']->id, 'place_key' => (string) $slot['assignment']->place_key, 'from_employee_id' => (int) $employee->id, 'to_employee_id' => (int) $offer->owner_employee_id]];
+            $direct = [$firstLeg, ['occurrence_id' => (int) $slot['occurrence']->id, 'place_key' => (string) $slot['assignment']->place_key, 'from_employee_id' => (int) $employee->id, 'to_employee_id' => (int) $offer->owner_employee_id, 'roster_date' => $slot['occurrence']->roster_date->toDateString()]];
+            if (! $this->employeeCanFillPlace($placeEligibility, (int) $employee->id, (string) $offer->place_key, $offer->occurrence->roster_date->toDateString())
+                || ! $this->employeeCanFillPlace($placeEligibility, (int) $offer->owner_employee_id, (string) $slot['assignment']->place_key, $slot['occurrence']->roster_date->toDateString())) continue;
             try {
-                $this->assertBeforeSubmissionCutoff($this->earliestStart($direct));
-                if ($this->candidateLegsAreValid($direct)) return [];
+                $this->assertBeforeSubmissionCutoff($this->earliestStartFromMap($direct, $occurrenceStarts));
+                $wholeRosterValidations++;
+                if ($this->candidateLegsAreValid($direct, baseSnapshot: $baseSnapshot)) return [];
             } catch (HttpException) {
                 // A direct exchange that misses the submission cutoff is not an eligible alternative.
             }
         }
 
-        $chains = [];
         $seen = [];
         foreach ($middleSlots as $middle) {
             $middleOccurrence = $middle['occurrence'];
-            $secondLeg = ['occurrence_id' => (int) $middleOccurrence->id, 'place_key' => (string) $middle['assignment']->place_key, 'from_employee_id' => (int) $employee->id];
+            $secondLeg = ['occurrence_id' => (int) $middleOccurrence->id, 'place_key' => (string) $middle['assignment']->place_key, 'from_employee_id' => (int) $employee->id, 'roster_date' => $middleOccurrence->roster_date->toDateString()];
             foreach ($allAssignments as $assignment) {
+                $candidatePairs++;
                 $thirdEmployeeId = (int) $assignment->employee_id;
                 if ($thirdEmployeeId === (int) $employee->id || $thirdEmployeeId === (int) $offer->owner_employee_id) continue;
                 $key = $assignment->shift_occurrence_id.':'.$assignment->place_key;
@@ -124,19 +135,29 @@ final class ShiftMarketplaceService
                 $thirdOccurrence = $assignment->occurrence;
                 $thirdLeg = ['occurrence_id' => (int) $assignment->shift_occurrence_id, 'place_key' => (string) $assignment->place_key, 'from_employee_id' => $thirdEmployeeId, 'to_employee_id' => (int) $offer->owner_employee_id, 'roster_date' => $thirdOccurrence->roster_date->toDateString()];
                 $legs = [$firstLeg, $secondLeg + ['to_employee_id' => $thirdEmployeeId], $thirdLeg];
-                try { $this->assertBeforeSubmissionCutoff($this->earliestStart($legs)); } catch (\Throwable) { continue; }
+                try { $this->assertBeforeSubmissionCutoff($this->earliestStartFromMap($legs, $occurrenceStarts)); } catch (\Throwable) { continue; }
+                if (! $this->employeeCanFillPlace($placeEligibility, (int) $employee->id, (string) $assignment->place_key, $thirdOccurrence->roster_date->toDateString())
+                    || ! $this->employeeCanFillPlace($placeEligibility, $thirdEmployeeId, (string) $middle['assignment']->place_key, $middleOccurrence->roster_date->toDateString())) continue;
                 $reason = null;
-                if (! $this->candidateLegsAreValid($legs, reason: $reason)) continue;
+                $wholeRosterValidations++;
+                if (! $this->candidateLegsAreValid($legs, reason: $reason, baseSnapshot: $baseSnapshot)) continue;
                 $seen[$key] = true;
                 $details = [];
                 foreach ($legs as $leg) {
                     $current = $this->currentSlot((int) $leg['occurrence_id'], (string) $leg['place_key']);
                     $details[] = ['occurrence_id' => (int) $leg['occurrence_id'], 'place_id' => (string) $leg['place_key'], 'from_employee_id' => (int) $leg['from_employee_id'], 'to_employee_id' => (int) $leg['to_employee_id'], 'date' => $current['occurrence']->roster_date->toDateString(), 'shift_name' => $current['occurrence']->definition->name, 'starts_local' => substr((string) $current['occurrence']->version->starts_local, 0, 8), 'ends_local' => substr((string) $current['occurrence']->version->ends_local, 0, 8)];
                 }
-                $chains[] = ['legs' => $details, 'explanation' => 'Tura oferită merge la colegul care a trimis cererea; acesta cedează tura sa celui de-al treilea participant, care cedează tura lui proprietarului ofertei. Toate cele trei alocări sunt validate împreună.'];
+                $this->writeChainSearchProfile(count($allAssignments), count($middleSlots), $candidatePairs, $wholeRosterValidations, $profileStarted);
+                return [['legs' => $details, 'explanation' => 'Tura oferită merge la colegul care a trimis cererea; acesta cedează tura sa celui de-al treilea participant, care cedează tura lui proprietarului ofertei. Toate cele trei alocări sunt validate împreună.']];
             }
         }
-        return $chains;
+        $this->writeChainSearchProfile(count($allAssignments), count($middleSlots), $candidatePairs, $wholeRosterValidations, $profileStarted);
+        return [];
+    }
+
+    private function writeChainSearchProfile(int $assignments, int $middleCandidates, int $candidatePairs, int $wholeRosterValidations, int $startedAt): void
+    {
+        if (app()->runningUnitTests()) fwrite(STDERR, 'MARKETPLACE_CHAIN_PROFILE assignments='.$assignments.' middle_candidates='.$middleCandidates.' candidate_pairs='.$candidatePairs.' whole_roster_validations='.$wholeRosterValidations.' response_ms='.round((hrtime(true) - $startedAt) / 1_000_000, 2).PHP_EOL);
     }
 
     /** @return array<int, array<string, mixed>> */
@@ -576,9 +597,10 @@ final class ShiftMarketplaceService
     }
 
     /** @param array<int, array<string, mixed>> $legs */
-    private function candidateLegsAreValid(array $legs, bool $positionEligibilityOnly = false, ?string &$reason = null): bool
+    private function candidateLegsAreValid(array $legs, bool $positionEligibilityOnly = false, ?string &$reason = null, ?array $baseSnapshot = null): bool
     {
         try {
+            if ($baseSnapshot !== null) return $this->candidateLegsAreValidAgainstSnapshot($baseSnapshot, $legs, $positionEligibilityOnly, $reason);
             $occurrenceIds = collect($legs)->pluck('occurrence_id')->unique()->values();
             $occurrenceDates = ShiftOccurrence::query()->whereIn('id', $occurrenceIds)->pluck('roster_date', 'id')->map(fn ($date): string => Carbon::parse($date)->toDateString());
             if ($occurrenceDates->count() !== $occurrenceIds->count()) return false;
@@ -627,6 +649,101 @@ final class ShiftMarketplaceService
             $reason = 'Graficul sau eligibilitatea nu au putut fi verificate. Reîncărcați datele și solicitați o nouă verificare.';
             return false;
         }
+    }
+
+    /** @param \Illuminate\Support\Collection<int, mixed> $assignments @return array<string, mixed> */
+    private function buildChainSearchSnapshot(string $month, $assignments): array
+    {
+        $candidateByMonth = [$month => []];
+        foreach ($assignments as $assignment) $candidateByMonth[$month][(string) $assignment->place_key] = (int) $assignment->employee_id;
+        $preserved = collect($candidateByMonth[$month])->map(fn (int $employeeId, string $placeId): array => ['place_id' => $placeId, 'employee_id' => $employeeId])->values()->all();
+        $boundary = [
+            'before' => $this->boundarySide(Carbon::createFromFormat('!Y-m', $month)->subMonth()->format('Y-m'), $candidateByMonth),
+            'after' => $this->boundarySide(Carbon::createFromFormat('!Y-m', $month)->addMonth()->format('Y-m'), $candidateByMonth),
+        ];
+        return $this->snapshots->build($month, $preserved, $boundary, createMissingOccurrences: false);
+    }
+
+    /** @param array<string, mixed> $snapshot @return array{places: array<string, array{roles: array<int, string>, qualifications: array<int, string>}>, employees: array<string, array{role: string, qualifications: array<int, string>}>} */
+    private function snapshotPlaceEligibility(array $snapshot): array
+    {
+        $places = [];
+        $employees = [];
+        foreach ($snapshot['employees'] as $employee) {
+            $employees[(string) $employee['employee_id']] = [
+                'role' => (string) $employee['professional_role_code'], 'qualifications' => $employee['qualification_codes'] ?? [],
+                'hard_dates' => collect($employee['planning_marks'] ?? [])->whereIn('mark', ['C', 'L', 'E'])->pluck('date')->all(),
+            ];
+        }
+        foreach ($snapshot['occurrences'] as $occurrence) {
+            foreach ($occurrence['staffing_places'] as $place) {
+                $places[(string) $place['place_id']] = [
+                    'roles' => $place['eligible_role_codes'] ?? [],
+                    'qualifications' => $place['required_qualification_codes'] ?? [],
+                ];
+            }
+        }
+        return ['places' => $places, 'employees' => $employees];
+    }
+
+    /** @param array<int, array<string, mixed>> $legs @param array<int, Carbon> $occurrenceStarts */
+    private function earliestStartFromMap(array $legs, array $occurrenceStarts): Carbon
+    {
+        return collect($legs)->map(fn (array $leg): Carbon => $occurrenceStarts[(int) $leg['occurrence_id']])->sortBy(fn (Carbon $date): int => $date->getTimestamp())->first();
+    }
+
+    /** @param array{places: array<string, array{roles: array<int, string>, qualifications: array<int, string>}>, employees: array<string, array{role: string, qualifications: array<int, string>, hard_dates: array<int, string>}>} $eligibility */
+    private function employeeCanFillPlace(array $eligibility, int $employeeId, string $placeId, string $date): bool
+    {
+        $place = $eligibility['places'][$placeId] ?? null;
+        $employee = $eligibility['employees'][(string) $employeeId] ?? null;
+        if ($place === null || $employee === null || $employee['role'] === 'medic-sef' || ! in_array($employee['role'], $place['roles'], true) || in_array($date, $employee['hard_dates'], true)) return false;
+        return array_diff($place['qualifications'], $employee['qualifications']) === [];
+    }
+
+    /** @param array<string, mixed> $baseSnapshot @param array<int, array<string, mixed>> $legs */
+    private function candidateLegsAreValidAgainstSnapshot(array $baseSnapshot, array $legs, bool $positionEligibilityOnly, ?string &$reason): bool
+    {
+        $snapshot = $baseSnapshot;
+        $months = collect($legs)->map(fn (array $leg): string => substr((string) $leg['roster_date'], 0, 7))->unique();
+        if ($months->count() !== 1) return false;
+        $participantIds = collect($legs)->flatMap(fn (array $leg): array => [(int) $leg['from_employee_id'], (int) $leg['to_employee_id']])->unique();
+        $affectedPlaceIds = collect($legs)->map(fn (array $leg): string => (string) $leg['place_key'])->all();
+        $affectedOccurrenceIds = collect($legs)->map(fn (array $leg): string => (string) $leg['occurrence_id'])->all();
+        foreach ($legs as $leg) {
+            $updated = false;
+            foreach ($snapshot['occurrences'] as &$occurrence) {
+                if ((string) $occurrence['occurrence_id'] !== (string) $leg['occurrence_id']) continue;
+                foreach ($occurrence['staffing_places'] as &$place) {
+                    if ((string) $place['place_id'] !== (string) $leg['place_key']) continue;
+                    $place['assigned_employee_id'] = (int) $leg['to_employee_id'];
+                    $updated = true;
+                    break;
+                }
+                unset($place);
+                if ($updated) break;
+            }
+            unset($occurrence);
+            if (! $updated) return false;
+        }
+        $result = $this->validator->validate($snapshot);
+        return $this->candidateFindingsAreValid($result, $legs, $positionEligibilityOnly, $participantIds, $affectedPlaceIds, $affectedOccurrenceIds, $reason);
+    }
+
+    /** @param array<int, array<string, mixed>> $legs @param array<int, mixed> $participantIds @param array<int, string> $affectedPlaceIds @param array<int, string> $affectedOccurrenceIds */
+    private function candidateFindingsAreValid(RosterValidationResult $result, array $legs, bool $positionEligibilityOnly, $participantIds, array $affectedPlaceIds, array $affectedOccurrenceIds, ?string &$reason): bool
+    {
+        $coverageOnly = [RosterRuleCode::PLACE_ID_DUPLICATE, RosterRuleCode::PLACE_UNFILLED, RosterRuleCode::PLACE_COUNT_MISMATCH, RosterRuleCode::STAFFING_OVERAGE];
+        $positionCodes = [RosterRuleCode::ROLE_MISMATCH, RosterRuleCode::QUALIFICATION_MISSING, RosterRuleCode::DESIGNATED_EMPLOYEE_REQUIRED, RosterRuleCode::HARD_MARK];
+        $findings = array_values(array_filter($result->hardViolations, function (RosterFinding $finding) use ($coverageOnly, $positionCodes, $positionEligibilityOnly, $affectedPlaceIds, $participantIds, $affectedOccurrenceIds): bool {
+            if (in_array($finding->code, $coverageOnly, true)) return false;
+            if ($positionEligibilityOnly) return $finding->placeId !== null && in_array($finding->placeId, $affectedPlaceIds, true) && in_array($finding->code, $positionCodes, true);
+            return $participantIds->contains($finding->employeeId) || ($finding->placeId !== null && in_array($finding->placeId, $affectedPlaceIds, true))
+                || ($finding->employeeId === null && $finding->placeId === null && $finding->occurrenceId !== null && in_array($finding->occurrenceId, $affectedOccurrenceIds, true));
+        }));
+        if ($findings === []) return true;
+        $reason = $this->findingMessage($findings[0]->code);
+        return false;
     }
 
     private function findingMessage(string $code): string

@@ -53,7 +53,7 @@ class RosterInputE2eSeeder extends Seeder
             $sourceUser = new User([
                 'name' => $label,
                 'email' => 'roster-source-'.strtolower(str_replace([' ', 'Î', 'î'], ['-', 'i', 'i'], $label)).'@example.test',
-                'password' => Hash::make($label === 'Asistent 2' ? $password : Str::random(64)),
+                'password' => Hash::make(in_array($label, ['Asistent 2', 'Asistent 3', 'Asistent 4'], true) ? $password : Str::random(64)),
             ]);
             $sourceUser->application_role = 'employee';
             $sourceUser->save();
@@ -74,5 +74,10 @@ class RosterInputE2eSeeder extends Seeder
         }
 
         app(December2026RosterSeeder::class)->seed($mapping);
+        $rosterId = DB::table('monthly_rosters')->whereDate('roster_month', '2026-12-01')->value('id');
+        if ($rosterId !== null) {
+            DB::table('monthly_rosters')->where('id', $rosterId)->update(['status' => 'published']);
+            DB::table('shift_occurrences')->whereIn('id', DB::table('roster_assignments')->where('monthly_roster_id', $rosterId)->select('shift_occurrence_id'))->update(['status' => 'published']);
+        }
     }
 }

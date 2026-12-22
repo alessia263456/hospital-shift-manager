@@ -65,7 +65,6 @@ test('Employee marketplace captures responsive light and dark real-API states @m
   expect(e2ePassword).not.toBe('')
   await signIn(page, 'roster-source-asistent-2@example.test')
   await expect(page.getByRole('heading', { name: 'Schimburi de ture' })).toBeVisible()
-  await expect(page.getByText('Nu sunt oferte disponibile').first()).toBeVisible()
   for (const [label, width, height] of [['compact', 390, 844], ['medium', 768, 1024], ['wide', 1440, 1000]] as const) {
     await page.setViewportSize({ width, height })
     await captureTheme(page, 'light', `DS-010.marketplace-employee.${label}.light.png`)
@@ -82,5 +81,53 @@ test('Head Nurse marketplace captures responsive light and dark real-API states 
     await page.setViewportSize({ width, height })
     await captureTheme(page, 'light', `DS-010.marketplace-head-nurse.${label}.light.png`)
     await captureTheme(page, 'dark', `DS-010.marketplace-head-nurse.${label}.dark.png`)
+  }
+})
+
+test('a live Reverb offer event refreshes another employee marketplace without eager eligibility calls @marketplace-real', async ({ browser }) => {
+  test.setTimeout(60_000)
+  expect(e2ePassword).not.toBe('')
+  const observerContext = await browser.newContext()
+  const creatorContext = await browser.newContext()
+  const observer = await observerContext.newPage()
+  const creator = await creatorContext.newPage()
+  const offerReads: string[] = []
+  const exchangeRequests: string[] = []
+  let liveSocket = false
+  observer.on('websocket', (socket) => { if (socket.url().includes('reverb-e2e')) liveSocket = true })
+  observer.on('request', (request) => { if (request.method() === 'GET' && request.url().includes('/api/marketplace/offers')) offerReads.push(request.url()) })
+  observer.on('request', (request) => { if (/eligible-shifts|chains\/discover/.test(request.url())) exchangeRequests.push(request.url()) })
+
+  try {
+    await signIn(observer, 'roster-source-asistent-3@example.test')
+    await expect(observer.getByRole('heading', { name: 'Schimburi de ture' })).toBeVisible()
+    await expect.poll(() => liveSocket).toBe(true)
+    await expect.poll(() => offerReads.length).toBeGreaterThan(0)
+    console.log('MARKETPLACE_REVERB_PHASE observer_connected')
+    const listingReadsBeforeEvent = offerReads.length
+    await signIn(creator, 'roster-source-asistent-4@example.test')
+    console.log('MARKETPLACE_REVERB_PHASE creator_signed_in')
+    await creator.getByRole('button', { name: /Solicitare nouă/ }).click()
+    const shifts = creator.getByLabel('Tura ta')
+    await expect.poll(() => shifts.locator('option').count()).toBeGreaterThan(1)
+    const futureShift = shifts.locator('option').filter({ hasText: /24 dec/i }).last()
+    const shiftValue = await futureShift.getAttribute('value')
+    expect(shiftValue).toMatch(/^\d+\|.+/)
+    await shifts.selectOption(shiftValue!)
+    await expect(shifts).toHaveValue(shiftValue!)
+    await creator.getByRole('button', { name: 'Publică oferta' }).click()
+    console.log('MARKETPLACE_REVERB_PHASE offer_submitted')
+    await expect(creator.getByRole('status')).toContainText('Oferta a fost publicată.')
+    await expect.poll(() => offerReads.length).toBeGreaterThan(listingReadsBeforeEvent)
+    await expect(observer.getByText('Asistent 4').first()).toBeVisible()
+    await expect(observer.getByRole('button', { name: 'Caută o tură de schimb' })).toBeVisible()
+    expect(exchangeRequests).toEqual([])
+    console.log(`MARKETPLACE_REVERB_REFRESH offer_reads_before=${listingReadsBeforeEvent} offer_reads_after=${offerReads.length} eager_exchange_requests=${exchangeRequests.length}`)
+    await creator.getByRole('tab', { name: /Solicitările mele/ }).click()
+    await creator.getByRole('button', { name: 'Anulează oferta' }).click()
+    await expect(creator.getByRole('status')).toContainText('Oferta a fost anulată.')
+  } finally {
+    await creatorContext.close()
+    await observerContext.close()
   }
 })
