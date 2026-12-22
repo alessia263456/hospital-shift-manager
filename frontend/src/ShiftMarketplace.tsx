@@ -11,7 +11,8 @@ window.Pusher = Pusher
 type Role = 'employee' | 'head_nurse' | 'head_doctor' | 'admin'
 type User = { id: number; employeeId: number | null; name: string; email: string; role: Role }
 type Shift = { id: number; roster_date: string; shift_code: string; shift_name: string; starts_local: string; ends_local: string; colleagues: { employee_id: number; place_id: string; name: string | null }[] }
-type Offer = { id: string; kind: string; state: string; owner: { id: number; name: string }; occurrence_id: number; place_id: string; date: string; shift_name: string; starts_local: string; ends_local: string; deadline_at: string }
+type Offer = { id: string; kind: string; state: string; owner: { id: number; name: string }; occurrence_id: number; place_id: string; date: string; shift_name: string; starts_local: string; ends_local: string; deadline_at: string; eligible_for_offered_place: boolean | null }
+type Reciprocal = { occurrence_id: number; place_id: string }
 type Leg = { occurrence_id: number; place_id: string; from_employee_id: number; to_employee_id: number; date: string; shift_name: string; starts_local: string; ends_local: string }
 type Request = { id: string; offer_id: string | null; kind: string; state: string; owner_employee_id: number; proposer_employee_id: number | null; participants: { employee_id: number; name: string | null; role: string; consent: string }[]; legs: Leg[]; deadline_at: string; manual_review_required: boolean }
 
@@ -28,9 +29,20 @@ async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> 
     const token = document.cookie.split('; ').find((cookie) => cookie.startsWith('XSRF-TOKEN='))?.split('=').slice(1).join('=')
     if (token) headers['X-XSRF-TOKEN'] = decodeURIComponent(token)
   }
-  const response = await fetch(path.startsWith('/api/') ? path : `/api/marketplace${path}`, { method, credentials: 'same-origin', headers, ...(body ? { body: JSON.stringify(body) } : {}) })
+  let response: Response
+  try { response = await fetch(path.startsWith('/api/') ? path : `/api/marketplace${path}`, { method, credentials: 'same-origin', headers, ...(body ? { body: JSON.stringify(body) } : {}) }) }
+  catch { throw new Error('Conexiunea cu serverul a fost întreruptă. Verifică rețeaua și încearcă din nou.') }
   const result = await response.json().catch(() => ({})) as { data?: T; message?: string; errors?: Record<string, string[]> }
-  if (!response.ok) throw new Error(result.message || Object.values(result.errors ?? {}).flat()[0] || 'Solicitarea nu a putut fi finalizată. Reîncarcă datele și încearcă din nou.')
+  if (!response.ok) {
+    const fallback: Record<number, string> = {
+      401: 'Sesiunea a expirat. Autentifică-te din nou.',
+      403: 'Nu ai permisiunea necesară pentru această acțiune.',
+      404: 'Tura sau oferta nu mai este disponibilă. Reîncarcă lista.',
+      409: 'Schimbul nu mai îndeplinește condițiile curente. Reîncarcă lista și verifică turele selectate.',
+      422: 'Verifică informațiile completate și încearcă din nou.',
+    }
+    throw new Error(result.message || Object.values(result.errors ?? {}).flat()[0] || fallback[response.status] || 'Serverul nu a putut procesa solicitarea. Încearcă din nou peste puțin timp.')
+  }
   return result.data as T
 }
 
@@ -40,6 +52,7 @@ export default function ShiftMarketplace({ user }: { user: User }) {
   const [month, setMonth] = useState(monthNow())
   const [shifts, setShifts] = useState<Shift[]>([])
   const [offers, setOffers] = useState<Offer[]>([])
+  const [myOffers, setMyOffers] = useState<Offer[]>([])
   const [requests, setRequests] = useState<Request[]>([])
   const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null)
   const [busy, setBusy] = useState(true)
@@ -52,17 +65,26 @@ export default function ShiftMarketplace({ user }: { user: User }) {
   const [secondShift, setSecondShift] = useState('')
   const [thirdShift, setThirdShift] = useState('')
   const [reciprocal, setReciprocal] = useState<Record<string, string>>({})
+  const [eligibleReciprocals, setEligibleReciprocals] = useState<Record<string, string[]>>({})
 
   const refresh = useCallback(async () => {
     try {
       const monthShifts = api<Shift[]>(`/api/shifts?month=${month}`)
       const listing = nurse ? api<Request[]>('/requests?view=review') : api<Request[]>('/requests')
-      const [shiftData, requestData, offerData] = await Promise.all([monthShifts, listing, nurse ? Promise.resolve([] as Offer[]) : api<Offer[]>('/offers')])
-      setShifts(shiftData); setRequests(requestData); setOffers(offerData); setError('')
+      const [shiftData, requestData, offerData, mineData] = await Promise.all([monthShifts, listing, nurse ? Promise.resolve([] as Offer[]) : api<Offer[]>('/offers'), nurse ? Promise.resolve([] as Offer[]) : api<Offer[]>('/offers/mine')])
+      const candidates = shiftData.flatMap((shift) => shift.colleagues.filter((person) => person.employee_id === user.employeeId).map((person) => ({ occurrence_id: shift.id, place_id: person.place_id })))
+      const openSwaps = offerData.filter((offer) => offer.kind === 'open_swap' && offer.eligible_for_offered_place)
+      const reciprocalChecks = await Promise.all(openSwaps.map(async (offer) => {
+        const eligible = await api<Reciprocal[]>(`/offers/${offer.id}/eligible-shifts`, 'POST', { candidates })
+        return [offer.id, eligible.map((candidate) => `${candidate.occurrence_id}|${candidate.place_id}`)] as const
+      }))
+      const eligibilityMap = Object.fromEntries(reciprocalChecks)
+      setShifts(shiftData); setRequests(requestData); setOffers(offerData); setMyOffers(mineData); setEligibleReciprocals(eligibilityMap); setError('')
+      setReciprocal((current) => Object.fromEntries(Object.entries(current).filter(([offerId, value]) => eligibilityMap[offerId]?.includes(value))))
       setSelectedRequestId((current) => current && requestData.some((request) => request.id === current) ? current : requestData[0]?.id ?? null)
-    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Datele nu au putut fi încărcate.') }
+    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Datele nu s-au încărcat. Verifică rețeaua și reîncearcă.') }
     finally { setBusy(false) }
-  }, [month, nurse])
+  }, [month, nurse, user.employeeId])
   useEffect(() => { void Promise.resolve().then(refresh) }, [refresh])
 
   useEffect(() => {
@@ -95,7 +117,7 @@ export default function ShiftMarketplace({ user }: { user: User }) {
   async function act(path: string, method: string, message: string) {
     setSaving(true); setError(''); setNotice('')
     try { await api(path, method, {}); setNotice(message); await refresh() }
-    catch (reason) { setError(reason instanceof Error ? reason.message : 'Operația nu a putut fi finalizată.'); await refresh() }
+    catch (reason) { await refresh(); setError(reason instanceof Error ? reason.message : 'Acțiunea nu a fost salvată. Reîncarcă datele și verifică starea solicitării.') }
     finally { setSaving(false) }
   }
   async function createOffer(event: FormEvent) {
@@ -119,34 +141,46 @@ export default function ShiftMarketplace({ user }: { user: User }) {
       }
       setShowCreate(false); await refresh()
     }
-    catch (reason) { setError(reason instanceof Error ? reason.message : 'Oferta nu a putut fi publicată.') }
+    catch (reason) { setError(reason instanceof Error ? reason.message : 'Oferta nu a fost publicată. Verifică tura selectată și încearcă din nou.') }
     finally { setSaving(false) }
   }
   async function propose(offer: Offer) {
     const key = `${offer.id}`; const [occurrence, place] = (reciprocal[key] ?? '').split('|')
     const payload = offer.kind === 'open_swap' ? { occurrence_id: Number(occurrence), place_id: place } : {}
-    if (offer.kind === 'open_swap' && (!occurrence || !place)) { setError('Alege tura pe care o oferi în schimb.'); return }
+    if (offer.kind === 'open_swap' && (!occurrence || !place || !eligibleReciprocals[key]?.includes(`${occurrence}|${place}`))) { setError('Alege o tură eligibilă pentru schimb.'); return }
     setSaving(true); setError('')
     try { await api(`/offers/${offer.id}/proposals`, 'POST', payload); setNotice('Propunerea a fost trimisă proprietarului.'); await refresh() }
-    catch (reason) { setError(reason instanceof Error ? reason.message : 'Propunerea nu a putut fi trimisă.') }
+    catch (reason) { setError(reason instanceof Error ? reason.message : 'Propunerea nu a fost trimisă. Verifică dacă oferta mai este deschisă și reîncearcă.') }
     finally { setSaving(false) }
   }
 
   return <section className="marketplace-page" aria-labelledby="marketplace-title">
     <header className="marketplace-heading"><div><p className="staff-eyebrow">GRAFICUL ECHIPEI</p><h1 id="marketplace-title">{title}</h1><p className="staff-intro">Oferte, solicitări și aprobări pentru schimbul turelor.</p></div>{!nurse && <button className="staff-button staff-button-primary" type="button" onClick={() => setShowCreate(true)}>＋ Solicitare nouă</button>}</header>
-    {!nurse && <div className="marketplace-tabs" role="tablist" aria-label="Schimburi"><button role="tab" aria-selected={tab === 'offers'} onClick={() => setTab('offers')}>Oferte <span>{offers.length}</span></button><button role="tab" aria-selected={tab === 'requests'} onClick={() => setTab('requests')}>Solicitările mele <span>{requests.length}</span></button></div>}
+    {!nurse && <div className="marketplace-tabs" role="tablist" aria-label="Schimburi"><button role="tab" aria-selected={tab === 'offers'} onClick={() => setTab('offers')}>Oferte <span>{offers.length}</span></button><button role="tab" aria-selected={tab === 'requests'} onClick={() => setTab('requests')}>Solicitările mele <span>{requests.length + myOffers.length}</span></button></div>}
     {nurse && <div className="marketplace-tabs" role="tablist" aria-label="Aprobări"><button role="tab" aria-selected={tab === 'review'} onClick={() => setTab('review')}>Aprobări <span>{requests.filter((request) => request.state === 'pending_approval').length}</span></button><button role="tab" aria-selected={tab === 'history'} onClick={() => setTab('history')}>Istoric</button></div>}
     {tab === 'offers' && !nurse && <label className="marketplace-month">Luna <input type="month" value={month} onChange={(event) => { setBusy(true); setMonth(event.target.value) }}/></label>}
-    {error && <div className="marketplace-alert marketplace-error" role="alert"><strong>Nu s-a putut finaliza.</strong> {error} <button type="button" onClick={() => void refresh()}>Reîncarcă</button></div>}
+    {error && <div className="marketplace-alert marketplace-error" role="alert">{error} <button type="button" onClick={() => void refresh()}>Reîncarcă datele</button></div>}
     {notice && <div className="marketplace-alert" role="status">{notice}</div>}
     {busy ? <div className="staff-state" aria-live="polite"><span className="spinner"/> Se încarcă schimburile…</div> : null}
     {!busy && tab === 'offers' && !nurse && requests.some((request) => ['awaiting_recipient', 'awaiting_owner', 'awaiting_participants'].includes(request.state)) && <section className="marketplace-needs-response"><header><h2>Necesită răspuns</h2><span>{requests.filter((request) => ['awaiting_recipient', 'awaiting_owner', 'awaiting_participants'].includes(request.state)).length} solicitări în așteptare</span></header>{requests.filter((request) => ['awaiting_recipient', 'awaiting_owner', 'awaiting_participants'].includes(request.state)).map((request) => <RequestCard key={request.id} request={request} nurse={false} employeeId={user.employeeId} saving={saving} act={act}/>)}</section>}
-    {!busy && tab === 'offers' && !nurse && (offers.length ? <div className="marketplace-grid">{offers.map((offer) => { const mine = offer.owner.id === user.employeeId; return <article className="marketplace-card" key={offer.id}><div className="marketplace-card-top"><span className="marketplace-kind">{kindLabels[offer.kind]}</span><span className="marketplace-owner">{mine ? 'Oferta ta' : offer.owner.name}</span></div><h2>{new Date(`${offer.date}T12:00:00`).toLocaleDateString('ro-RO', { weekday: 'long', day: 'numeric', month: 'long' })}</h2><p>{offer.shift_name} · {offer.starts_local.slice(0, 5)}–{offer.ends_local.slice(0, 5)}</p>{!mine && offer.kind === 'open_swap' && <label className="marketplace-field">Tura oferită în schimb<select value={reciprocal[offer.id] ?? ''} onChange={(event) => setReciprocal({ ...reciprocal, [offer.id]: event.target.value })}><option value="">Alege tura ta</option>{owned.map(({ shift, placeId }) => <option value={`${shift.id}|${placeId}`} key={`${shift.id}|${placeId}`}>{localShift(shift)}</option>)}</select></label>}{mine && ['open', 'reserved'].includes(offer.state) ? <button className="staff-button staff-button-secondary" disabled={saving} onClick={() => void act(`/offers/${offer.id}/cancel`, 'POST', 'Oferta a fost anulată.')}>Anulează oferta</button> : mine ? <span className={`marketplace-status status-${offer.state}`}>{offer.state === 'cancelled' ? 'Anulată' : offer.state === 'expired' ? 'Expirată' : 'Închisă'}</span> : <><p className="marketplace-deadline">Cererea trebuie trimisă cu cel puțin 24 de ore înainte.</p><button className="staff-button staff-button-primary" disabled={saving} onClick={() => void propose(offer)}>Propune preluarea</button></>}</article> })}</div> : null)}
+    {!busy && tab === 'offers' && !nurse && (offers.length ? <div className="marketplace-grid">{offers.map((offer) => {
+      const eligibleChoices = eligibleReciprocals[offer.id] ?? []
+      return <article className="marketplace-card" key={offer.id}>
+        <div className="marketplace-card-top"><span className="marketplace-kind">{kindLabels[offer.kind]}</span><span className="marketplace-owner">{offer.owner.name}</span></div>
+        <h2>{new Date(`${offer.date}T12:00:00`).toLocaleDateString('ro-RO', { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
+        <p>{offer.shift_name} · {offer.starts_local.slice(0, 5)}–{offer.ends_local.slice(0, 5)}</p>
+        <p className={offer.eligible_for_offered_place ? 'consent-ok' : 'marketplace-review-flag'}>{offer.eligible_for_offered_place ? 'Ești eligibil pentru tura oferită' : 'Nu îndeplinești cerințele pentru tura oferită'}</p>
+        {offer.eligible_for_offered_place && offer.kind === 'open_swap' && <>
+          {eligibleChoices.length > 0 ? <label className="marketplace-field">Tura oferită în schimb<select value={reciprocal[offer.id] ?? ''} onChange={(event) => setReciprocal({ ...reciprocal, [offer.id]: event.target.value })}><option value="">Alege o tură eligibilă</option>{owned.filter(({ shift, placeId }) => eligibleChoices.includes(`${shift.id}|${placeId}`)).map(({ shift, placeId }) => <option value={`${shift.id}|${placeId}`} key={`${shift.id}|${placeId}`}>{localShift(shift)}</option>)}</select></label> : <p className="marketplace-review-flag">Nu ai ture eligibile pentru acest schimb.</p>}
+        </>}
+        {offer.eligible_for_offered_place && <><p className="marketplace-deadline">Cererea trebuie trimisă cu cel puțin 24 de ore înainte.</p><button className="staff-button staff-button-primary" disabled={saving || offer.kind === 'open_swap' && eligibleChoices.length === 0 || offer.kind === 'open_swap' && !eligibleChoices.includes(reciprocal[offer.id] ?? '')} onClick={() => void propose(offer)}>Propune preluarea</button></>}
+      </article>
+    })}</div> : null)}
     {!busy && tab === 'offers' && !nurse && !offers.length && <div className="staff-state"><strong>Nu sunt oferte disponibile</strong><span>Ofertele colegilor vor apărea aici când sunt publicate.</span></div>}
-    {!busy && !nurse && tab === 'requests' && <div className="marketplace-list">{requests.map((request) => <RequestCard key={request.id} request={request} nurse={false} employeeId={user.employeeId} saving={saving} act={act}/>)}</div>}
+    {!busy && !nurse && tab === 'requests' && <div className="marketplace-list">{myOffers.map((offer) => <article className="marketplace-request" key={`offer-${offer.id}`}><div className="marketplace-card-top"><span className="marketplace-kind">{kindLabels[offer.kind]}</span><span className={`marketplace-status status-${offer.state}`}>{offer.state === 'open' ? 'Deschisă' : offer.state === 'reserved' ? 'Cu propunere' : offer.state === 'cancelled' ? 'Anulată' : offer.state === 'expired' ? 'Expirată' : 'Închisă'}</span></div><h2>{new Date(`${offer.date}T12:00:00`).toLocaleDateString('ro-RO', { day: 'numeric', month: 'long' })} · {offer.shift_name}, {offer.starts_local.slice(0, 5)}–{offer.ends_local.slice(0, 5)}</h2>{['open', 'reserved'].includes(offer.state) && <button className="staff-button staff-button-secondary" disabled={saving} onClick={() => void act(`/offers/${offer.id}/cancel`, 'POST', 'Oferta a fost anulată.')}>Anulează oferta</button>}</article>)}{requests.map((request) => <RequestCard key={request.id} request={request} nurse={false} employeeId={user.employeeId} saving={saving} act={act}/>)}</div>}
     {!busy && nurse && tab === 'review' && <div className="marketplace-review-layout"><div className="marketplace-review-list">{requests.filter((request) => request.state === 'pending_approval').map((request) => <button className="marketplace-review-item" aria-pressed={selectedRequestId === request.id} key={request.id} onClick={() => setSelectedRequestId(request.id)}><span className="marketplace-kind">{kindLabels[request.kind]}</span><strong>{request.kind === 'chain_swap' ? 'Schimb în lanț · 3 participanți' : `Schimb cu ${request.participants.find((participant) => participant.employee_id !== request.owner_employee_id)?.name ?? 'coleg'}`}</strong><small>{request.participants.length} participanți · Așteaptă aprobarea</small></button>)}</div>{requests.find((request) => request.id === selectedRequestId && request.state === 'pending_approval') ? <RequestCard request={requests.find((request) => request.id === selectedRequestId)!} nurse employeeId={null} nurseView saving={saving} act={act}/> : <div className="staff-state"><strong>Nu sunt solicitări de aprobat</strong><span>Solicitările complete apar aici.</span></div>}</div>}
     {!busy && nurse && tab === 'history' && <div className="marketplace-list">{requests.filter((request) => request.state !== 'pending_approval').map((request) => <RequestCard key={request.id} request={request} nurse nurseView employeeId={user.employeeId} saving={saving} act={act}/>)}</div>}
-    {!busy && ((!nurse && tab === 'requests' && requests.length === 0) || (nurse && tab === 'history' && !requests.some((request) => request.state !== 'pending_approval'))) && <div className="staff-state"><strong>{nurse ? 'Nu există solicitări în istoric' : 'Nu ai solicitări'}</strong><span>Solicitările și actualizările vor apărea aici.</span></div>}
+    {!busy && ((!nurse && tab === 'requests' && requests.length === 0 && myOffers.length === 0) || (nurse && tab === 'history' && !requests.some((request) => request.state !== 'pending_approval'))) && <div className="staff-state"><strong>{nurse ? 'Nu există solicitări în istoric' : 'Nu ai solicitări'}</strong><span>Solicitările și actualizările vor apărea aici.</span></div>}
     {showCreate && <div className="staff-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowCreate(false) }}><section className="staff-dialog marketplace-dialog" role="dialog" aria-modal="true" aria-labelledby="create-title"><header><div><p className="staff-eyebrow">PIAȚA SCHIMBURILOR</p><h2 id="create-title">Solicitare nouă</h2></div><button className="staff-button staff-button-quiet" type="button" onClick={() => setShowCreate(false)} aria-label="Închide">×</button></header><form onSubmit={(event) => void createOffer(event)}><label className="marketplace-field">Tipul solicitării<select value={createKind} onChange={(event) => setCreateKind(event.target.value)}><option value="open_swap">Schimb deschis</option><option value="illness_transfer">Transfer pentru boală</option><option value="named_swap">Schimb nominal</option><option value="chain_swap">Schimb în trei</option></select></label><p className="staff-help">{createKind === 'illness_transfer' ? 'Un coleg eligibil poate propune preluarea turei. Oferta nu înregistrează concediu sau absență.' : createKind === 'named_swap' ? 'Colegul ales trebuie să accepte înainte ca solicitarea să ajungă la Asistenta șefă.' : createKind === 'chain_swap' ? 'Toți cei trei participanți trebuie să își dea acordul înainte de aprobarea finală.' : 'Un coleg eligibil poate propune o tură reciprocă.'} Cererea trebuie trimisă cu cel puțin 24 de ore înainte.</p><label className="marketplace-field">Tura ta<select required value={selectedShift} onChange={(event) => setSelectedShift(event.target.value)}><option value="">Alege o tură publicată</option>{owned.map(({ shift, placeId }) => <option value={`${shift.id}|${placeId}`} key={`${shift.id}|${placeId}`}>{localShift(shift)}</option>)}</select></label>{['named_swap', 'chain_swap'].includes(createKind) && <label className="marketplace-field">Tura colegului<select required value={secondShift} onChange={(event) => setSecondShift(event.target.value)}><option value="">Alege tura colegului</option>{allSlots.filter((slot) => slot.employeeId !== user.employeeId).map((slot) => <option value={`${slot.shift.id}|${slot.placeId}`} key={`${slot.shift.id}|${slot.placeId}`}>{localShift(slot.shift)} · angajat #{slot.employeeId}</option>)}</select></label>}{createKind === 'chain_swap' && <label className="marketplace-field">A treia tură<select required value={thirdShift} onChange={(event) => setThirdShift(event.target.value)}><option value="">Alege tura celui de-al treilea coleg</option>{allSlots.filter((slot) => { const second = allSlots.find((candidate) => `${candidate.shift.id}|${candidate.placeId}` === secondShift); return slot.employeeId !== user.employeeId && slot.employeeId !== second?.employeeId }).map((slot) => <option value={`${slot.shift.id}|${slot.placeId}`} key={`${slot.shift.id}|${slot.placeId}`}>{localShift(slot.shift)} · angajat #{slot.employeeId}</option>)}</select></label>}{!owned.length && <p className="staff-help">Nu ai ture publicate disponibile în această lună.</p>}<footer><button className="staff-button staff-button-secondary" type="button" onClick={() => setShowCreate(false)}>Anulează</button><button className="staff-button staff-button-primary" type="submit" disabled={saving || !owned.length}>{['open_swap', 'illness_transfer'].includes(createKind) ? 'Publică oferta' : 'Trimite solicitarea'}</button></footer></form></section></div>}
   </section>
 }

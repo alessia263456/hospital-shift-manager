@@ -27,6 +27,7 @@
 - D-084 · Employee removal and restoration lifecycle · _superseded-by D-086_
 - D-037 · Admin and Head Nurse maintain employee professional roles and qualifications · _superseded-by D-089_
 - D-086 · Logical employee removal without application restoration · _superseded-by D-088_
+- D-023 · Shared marketplace for swaps and illness transfers · _superseded-by D-096_
 
 ---
 
@@ -184,4 +185,13 @@
 - **Rule:** Removing a standard employee is a logical deletion. It automatically disables account access and excludes the employee from future roster generation while preserving historical rosters, attendance records, timesheets, shift exchanges, qualifications and contract history. Existing future assignments are not deleted; flag them for Head Nurse review. The personnel directory and account-management screen do not display removed employees. Do not add a removed-person filter, status badge, account activation control or employee restoration action. Employee restoration through the application is out of scope. Removal applies to standard employees only; do not extend it to privileged accounts without separate approval.
 - **Why:** Logical removal preserves operational history and surfaces existing assignments for review while keeping removed records out of the staff-facing management screens.
 - **Evidence:** Project owner's explicit workflow clarification on 2026-12-20, superseding D-084.
+- **Source:** user · confidence high
+
+## D-023 · Shared marketplace for swaps and illness transfers
+- **Status:** superseded-by D-096
+- **Date:** 2026-12-07
+- **Confirmed:** 2026-12-19
+- **Rule:** Employees may submit a named-colleague swap or publish an open swap offer. An open transfer without a reciprocal shift is permitted only for illness. Eligible colleagues may view open offers and submit proposals in real time. Automatically validate every proposal against current scheduling rules and require one approval from the Head Nurse. Use one marketplace for swaps and transfers. Preserve approval deadlines, assignment history, concurrency protection and chain-swap functionality. Deadline behavior follows D-025 and D-041; chain consent and later invalidation behavior follow D-025 and D-080.
+- **Why:** The shared marketplace supports P47's open-offer requirements while retaining the hospital's named-swap practice and illness-only transfer exception.
+- **Evidence:** Project owner's answer to Q-010 on 2026-12-07 and role-mapping clarification on 2026-12-08.
 - **Source:** user · confidence high

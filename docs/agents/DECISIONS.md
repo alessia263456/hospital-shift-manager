@@ -31,7 +31,6 @@
 - D-044 · Rest, consecutive-work and hour limits
 - D-021 · Roster-based payroll planning and attendance comparison
 - D-022 · Simple printable payroll report
-- D-023 · Shared marketplace for swaps and illness transfers
 - D-024 · Hospital-specific application roles mapped to P47
 - D-026 · Admin provisions employee accounts
 - D-027 · Admin resets employee passwords
@@ -83,6 +82,7 @@
 - D-085 · Shared employee provisioning and administrator password resets
 - D-087 · Password reset procedure, audit and session revocation
 - D-095 · Marketplace request consent, cancellation and atomic approval
+- D-096 · Marketplace visibility and participant-scoped validation
 
 ## D-001 · Standalone frontend and REST backend
 - **Status:** approved
@@ -296,15 +296,6 @@
 - **Rule:** P47 produces a simple printable payroll report; there is no existing hospital template to reproduce. Include planned hours, actual hours, their difference, and the roster-based shift premium.
 - **Why:** The project owner confirmed the hospital has no report template and selected the simple report option.
 - **Evidence:** Project owner's answer to Q-005 on 2026-12-07.
-- **Source:** user · confidence high
-
-## D-023 · Shared marketplace for swaps and illness transfers
-- **Status:** approved
-- **Date:** 2026-12-07
-- **Confirmed:** 2026-12-19
-- **Rule:** Employees may submit a named-colleague swap or publish an open swap offer. An open transfer without a reciprocal shift is permitted only for illness. Eligible colleagues may view open offers and submit proposals in real time. Automatically validate every proposal against current scheduling rules and require one approval from the Head Nurse. Use one marketplace for swaps and transfers. Preserve approval deadlines, assignment history, concurrency protection and chain-swap functionality. Deadline behavior follows D-025 and D-041; chain consent and later invalidation behavior follow D-025 and D-080.
-- **Why:** The shared marketplace supports P47's open-offer requirements while retaining the hospital's named-swap practice and illness-only transfer exception.
-- **Evidence:** Project owner's answer to Q-010 on 2026-12-07 and role-mapping clarification on 2026-12-08.
 - **Source:** user · confidence high
 
 ## D-024 · Hospital-specific application roles mapped to P47
@@ -762,4 +753,13 @@
 - **Rule:** A named exchange requires explicit acceptance by the selected colleague before Head Nurse review. Rejection closes it; assignments remain unchanged until Head Nurse approval. An open swap or illness-only transfer has at most one active proposal; the first eligible valid proposer reserves it. The offer owner accepts or rejects that proposal. Rejection or proposer withdrawal reopens a still-valid offer before its deadline. Acceptance sends it to Head Nurse approval; Head Nurse rejection closes the request and a new offer may be published. Offer owners may cancel offers, including while a proposal is pending. Proposers may withdraw before owner acceptance. Either participant may cancel an exchange awaiting Head Nurse approval. Any participant in a three-person exchange may cancel before approval. Employees cannot cancel approved exchanges. Notify affected participants of cancellation and withdrawal; cancellation never changes assignments. Three-person exchanges require every participant's consent and are validated and applied as one all-or-nothing transaction. At final approval, revalidation failure closes the request as invalid, notifies all participants and preserves all assignments. If an approved exchange later becomes invalid, retain the approved exchange and history, notify all original participants and the Head Nurse, and require manual review; never reverse automatically or bypass constraints. The submission cutoff is 24 hours before the earliest affected shift and applies to the actual proposal, not merely its offer. Participant consent and Head Nurse approval may occur inside the final 24 hours, but unapproved exchanges expire at the earliest affected shift start. Enforce both boundaries in backend mutations. Approved changes immediately update the published roster atomically and retain per-place assignment history. Illness transfers do not record leave, absence or payroll adjustments. Emergency replacement chains remain Head Nurse-initiated and managed and are outside this marketplace implementation.
 - **Why:** The project owner approved a complete consent, cancellation, deadline and transaction lifecycle for direct, open, illness-transfer and three-person marketplace exchanges.
 - **Evidence:** Project owner's explicit Shift Marketplace approval and clarifications on 2026-12-21, retaining D-023, D-025, D-041, D-079 and D-080.
+- **Source:** user · confidence high
+
+## D-096 · Marketplace visibility and participant-scoped validation
+- **Status:** approved
+- **Date:** 2026-12-21
+- **Confirmed:** 2026-12-21
+- **Rule:** Show every currently open marketplace offer to employees other than its owner, with employee-specific eligibility for the offered staffing place; show each employee's own offers under their request history. An ineligible employee may see an offer but cannot submit a proposal. At proposal and final approval, validate the complete exchange using the existing whole-roster validator, but enforce scheduling findings only for affected employees and their eligibility for affected positions. Ignore pre-existing staffing-count discrepancies and violations involving unrelated employees because exchanges preserve staffing counts. Preserve each affected position's required professional-role and qualification coverage. Keep Head Nurse final approval, whole-exchange atomicity, and the C-024 lifecycle and concurrency rules.
+- **Why:** Whole-roster findings unrelated to the participants were hiding offers and rejecting exchanges that do not alter staffing counts.
+- **Evidence:** Project owner's explicit approval on 2026-12-21.
 - **Source:** user · confidence high

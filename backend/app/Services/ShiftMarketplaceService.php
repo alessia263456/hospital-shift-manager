@@ -29,8 +29,44 @@ final class ShiftMarketplaceService
 
         return ShiftMarketplaceOffer::query()->with(['owner.user', 'occurrence.definition', 'occurrence.version'])
             ->where('state', 'open')->orderBy('deadline_at')->limit(200)->get()
-            ->filter(fn (ShiftMarketplaceOffer $offer): bool => (int) $offer->owner_employee_id === (int) $employee->id || $this->eligibleToView($offer, $employee))
+            ->reject(fn (ShiftMarketplaceOffer $offer): bool => (int) $offer->owner_employee_id === (int) $employee->id)
+            ->map(fn (ShiftMarketplaceOffer $offer): array => $this->offerData($offer, $employee))->values()->all();
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    public function myOffers(User $actor): array
+    {
+        $employee = $this->employeeFor($actor);
+        return ShiftMarketplaceOffer::query()->with(['owner.user', 'occurrence.definition', 'occurrence.version'])
+            ->where('owner_employee_id', $employee->id)->orderByDesc('created_at')->limit(200)->get()
             ->map(fn (ShiftMarketplaceOffer $offer): array => $this->offerData($offer))->values()->all();
+    }
+
+    /** @param array<int, array{occurrence_id: int, place_id: string}> $candidates @return array<int, array{occurrence_id: int, place_id: string}> */
+    public function eligibleOpenSwapShifts(User $actor, string $offerId, array $candidates): array
+    {
+        $employee = $this->employeeFor($actor);
+        $offer = ShiftMarketplaceOffer::query()->with('occurrence.version')->findOrFail($offerId);
+        if ($offer->state !== 'open' || $offer->kind !== 'open_swap' || (int) $offer->owner_employee_id === (int) $employee->id) return [];
+        $offeredLeg = [['occurrence_id' => (int) $offer->shift_occurrence_id, 'place_key' => (string) $offer->place_key, 'from_employee_id' => (int) $offer->owner_employee_id, 'to_employee_id' => (int) $employee->id]];
+        if (! $this->candidateLegsAreValid($offeredLeg, positionEligibilityOnly: true)) return [];
+
+        $eligible = [];
+        foreach ($candidates as $candidate) {
+            try {
+                $reciprocal = $this->currentSlot((int) $candidate['occurrence_id'], $candidate['place_id']);
+                if ((int) $reciprocal['assignment']->employee_id !== (int) $employee->id) continue;
+                $legs = [
+                    ['occurrence_id' => (int) $offer->shift_occurrence_id, 'place_key' => (string) $offer->place_key, 'from_employee_id' => (int) $offer->owner_employee_id, 'to_employee_id' => (int) $employee->id],
+                    ['occurrence_id' => (int) $candidate['occurrence_id'], 'place_key' => (string) $candidate['place_id'], 'from_employee_id' => (int) $employee->id, 'to_employee_id' => (int) $offer->owner_employee_id],
+                ];
+                if (! now('Europe/Bucharest')->lt($this->earliestStart($legs)->copy()->subHours(24))) continue;
+                if ($this->candidateLegsAreValid($legs)) $eligible[] = ['occurrence_id' => (int) $candidate['occurrence_id'], 'place_id' => (string) $candidate['place_id']];
+            } catch (\Throwable) {
+                continue;
+            }
+        }
+        return $eligible;
     }
 
     /** @return array<int, array<string, mixed>> */
@@ -466,7 +502,7 @@ final class ShiftMarketplaceService
     }
 
     /** @param array<int, array<string, mixed>> $legs */
-    private function candidateLegsAreValid(array $legs): bool
+    private function candidateLegsAreValid(array $legs, bool $positionEligibilityOnly = false): bool
     {
         try {
             $months = collect($legs)->map(fn (array $leg): string => substr($leg['roster_date'] ?? ShiftOccurrence::query()->findOrFail($leg['occurrence_id'])->roster_date->toDateString(), 0, 7))->unique()->values();
@@ -487,7 +523,21 @@ final class ShiftMarketplaceService
                     'after' => $this->boundarySide(Carbon::createFromFormat('!Y-m', $month)->addMonth()->format('Y-m'), $candidateByMonth),
                 ];
                 $snapshot = $this->snapshots->build($month, $assignments, $boundary, createMissingOccurrences: false);
-                if (! $this->validator->validate($snapshot)->isValid()) return false;
+                $validation = $this->validator->validate($snapshot);
+                $participantIds = collect($legs)->flatMap(fn (array $leg): array => [(int) $leg['from_employee_id'], (int) $leg['to_employee_id']])->unique();
+                $affectedPlaceIds = collect($legs)->map(fn (array $leg): string => (string) $leg['place_key'])->all();
+                $affectedOccurrenceIds = collect($legs)->map(fn (array $leg): string => (string) $leg['occurrence_id'])->all();
+                $coverageOnly = [RosterRuleCode::PLACE_ID_DUPLICATE, RosterRuleCode::PLACE_UNFILLED, RosterRuleCode::PLACE_COUNT_MISMATCH, RosterRuleCode::STAFFING_OVERAGE];
+                $positionCodes = [RosterRuleCode::ROLE_MISMATCH, RosterRuleCode::QUALIFICATION_MISSING, RosterRuleCode::DESIGNATED_EMPLOYEE_REQUIRED, RosterRuleCode::HARD_MARK];
+                if (collect($validation->hardViolations)->contains(function (RosterFinding $finding) use ($coverageOnly, $positionCodes, $positionEligibilityOnly, $affectedPlaceIds, $participantIds, $affectedOccurrenceIds): bool {
+                    if (in_array($finding->code, $coverageOnly, true)) return false;
+                    if ($positionEligibilityOnly) {
+                        return $finding->placeId !== null && in_array($finding->placeId, $affectedPlaceIds, true) && in_array($finding->code, $positionCodes, true);
+                    }
+                    return $participantIds->contains($finding->employeeId)
+                        || ($finding->placeId !== null && in_array($finding->placeId, $affectedPlaceIds, true))
+                        || ($finding->employeeId === null && $finding->placeId === null && $finding->occurrenceId !== null && in_array($finding->occurrenceId, $affectedOccurrenceIds, true));
+                })) return false;
             }
             return true;
         } catch (\Throwable) {
@@ -634,11 +684,11 @@ final class ShiftMarketplaceService
             'occurrence_id' => (int) $offer->shift_occurrence_id, 'place_key' => (string) $offer->place_key,
             'from_employee_id' => (int) $offer->owner_employee_id, 'to_employee_id' => (int) $employee->id,
         ]];
-        return $this->candidateLegsAreValid($legs);
+        return $this->candidateLegsAreValid($legs, positionEligibilityOnly: true);
     }
 
     /** @return array<string, mixed> */
-    private function offerData(ShiftMarketplaceOffer $offer): array
+    private function offerData(ShiftMarketplaceOffer $offer, ?Employee $viewer = null): array
     {
         $occurrence = $offer->occurrence;
         return [
@@ -649,6 +699,7 @@ final class ShiftMarketplaceService
             'shift_name' => $occurrence->definition->name, 'starts_local' => substr((string) $occurrence->version->starts_local, 0, 8),
             'ends_local' => substr((string) $occurrence->version->ends_local, 0, 8),
             'deadline_at' => $offer->deadline_at->toIso8601String(), 'cancelled_at' => $offer->cancelled_at?->toIso8601String(),
+            'eligible_for_offered_place' => $viewer === null ? null : $this->eligibleToView($offer, $viewer),
             'cancelled_by_user_id' => $offer->cancelled_by_user_id === null ? null : (int) $offer->cancelled_by_user_id,
             'version' => (int) $offer->version,
         ];

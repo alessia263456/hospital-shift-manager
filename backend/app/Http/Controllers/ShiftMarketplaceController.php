@@ -16,6 +16,21 @@ class ShiftMarketplaceController extends Controller
         return response()->json(['data' => $this->marketplace->offers($request->user())]);
     }
 
+    public function myOffers(Request $request): JsonResponse
+    {
+        return response()->json(['data' => $this->marketplace->myOffers($request->user())]);
+    }
+
+    public function eligibleOpenSwapShifts(Request $request, string $offer): JsonResponse
+    {
+        $input = $request->validate([
+            'candidates' => ['present', 'array', 'max:200'],
+            'candidates.*.occurrence_id' => ['required', 'integer', 'min:1'],
+            'candidates.*.place_id' => ['required', 'string', 'max:128'],
+        ]);
+        return response()->json(['data' => $this->marketplace->eligibleOpenSwapShifts($request->user(), $offer, $input['candidates'])]);
+    }
+
     public function context(Request $request): JsonResponse
     {
         abort_unless(in_array($request->user()->application_role, ['employee', 'head_nurse'], true), 403);

@@ -50,6 +50,8 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::patch('/rosters/{month}/assignments/{place}', [RosterLifecycleController::class, 'correct']);
     Route::post('/rosters/publish', [RosterLifecycleController::class, 'publish']);
     Route::get('/marketplace/offers', [ShiftMarketplaceController::class, 'offers']);
+    Route::get('/marketplace/offers/mine', [ShiftMarketplaceController::class, 'myOffers']);
+    Route::post('/marketplace/offers/{offer}/eligible-shifts', [ShiftMarketplaceController::class, 'eligibleOpenSwapShifts']);
     Route::get('/marketplace/context', [ShiftMarketplaceController::class, 'context']);
     Route::get('/marketplace/requests', [ShiftMarketplaceController::class, 'requests']);
     Route::get('/marketplace/requests/{marketplaceRequest}', [ShiftMarketplaceController::class, 'show']);

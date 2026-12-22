@@ -30,7 +30,8 @@
 - C-020 · Atomic preparation inputs and manual assignments · provided
 - C-021 · Roster editing, temporary overages and published revisions · provided
 - C-022 · Employee account management API and lifecycle · provided
-- C-023 · Shift marketplace requests and atomic published exchanges · provided
+- C-023 · Shift marketplace requests and atomic published exchanges · provided · _superseded-by C-024_
+- C-024 · Marketplace visibility and participant-scoped exchange validation · provided
 - C-012 · Nager.Date v4 Romanian public-holiday source · external
 
 ## Provided
@@ -324,7 +325,7 @@
 - **Errors and validation:** Return `401` unauthenticated and `403` forbidden. Return `404` for missing or removed employees. Return `409` for protected leadership removal/replacement, first Head Doctor application provisioning, or reset of an unavailable/ineligible target. Return `422` for malformed profile fields, duplicate email, invalid qualification IDs, mismatched password confirmation or D-051 policy failure. A failed operation makes no partial profile/account/session/audit changes.
 - **Evidence:** Project owner's approved Account Management plan and explicit Q-020 resolution on 2026-12-21, consistent with D-024, D-051, D-085, D-087–D-094.
 ### C-023 · Shift marketplace requests and atomic published exchanges
-- **Status:** approved
+- **Status:** superseded-by C-024
 - **Date:** 2026-12-21
 - **Confirmed:** 2026-12-21
 - **Interface:** Laravel REST API under `/api`, using same-origin Sanctum session authentication. Maintain handwritten TypeScript types and PHPUnit response contract tests.
@@ -338,6 +339,18 @@
 - **Approval and invalidation:** Approval immediately updates published assignments visible through existing employee roster and calendar reads; no revision or republication is required. Preserve the published month state. On final revalidation failure, close as `invalid`, notify all participants and preserve assignments. If an already-approved exchange is later invalidated by roster, availability or employee changes, preserve its approved state and assignment history, notify all original participants and the Head Nurse, and flag it for manual review; never automatically reverse it or bypass constraints.
 - **Responses and live updates:** Document endpoint request/response shapes and explicit state values in `docs/API.md`. Authenticated employees receive eligible open offers and their own request history; the Head Nurse receives pending reviews and request history. Employee `/api/rosters?month=YYYY-MM` returns only published assignments and approved colleague fields, and Employee `/api/shifts?month=YYYY-MM` returns only published shifts and assigned colleagues without vacancies or shortage counts. Marketplace approval is immediately visible through both reads. Broadcast offer/request changes to authorized marketplace clients via Reverb; clients refetch the canonical API representation. Send cancellation/withdrawal and invalidation events only to affected participants (and, for later invalidation, the Head Nurse). Do not expose private health details or record sick leave.
 - **Evidence:** Project owner's explicit Shift Marketplace approval on 2026-12-21; D-023, D-025, D-041, D-079 and D-080; approved DS-010 mock and explicit frontend implementation authorization.
+- **Source:** user · confidence high
+
+### C-024 · Marketplace visibility and participant-scoped exchange validation
+- **Status:** approved
+- **Date:** 2026-12-21
+- **Interface:** Laravel REST API under `/api`, using same-origin Sanctum session authentication.
+- **Consumers:** DS-010 marketplace views, API routes/controllers, `ShiftMarketplaceService`, `WholeRosterValidator`, published roster reads, assignment history, and Reverb events.
+- **Visibility:** `GET /api/marketplace/offers` returns all open offers except the signed-in employee's own offers. Each row includes boolean `eligible_for_offered_place`; false offers remain visible with proposal action disabled. `GET /api/marketplace/offers/mine` returns the signed-in employee's own offers and states for Solicitarile mele. Existing request history remains available from `/requests`.
+- **Reciprocal choices:** `POST /api/marketplace/offers/{offer}/eligible-shifts` accepts candidate `occurrence_id` and `place_id` pairs and returns the subset currently assigned to the proposer that pass the actual 24-hour cutoff and complete two-employee exchange validation. Empty candidates return an empty array. This is display guidance only; proposal submission and approval revalidate under current state.
+- **Validation:** At proposal and Head Nurse approval, validate the entire proposed set of assignment changes with the existing whole-roster validator, but reject only findings concerning affected participants or affected positions. Ignore coverage count/overage findings because exchanges preserve staffing counts, and ignore findings involving unrelated employees. Enforce candidate role and required qualification coverage at every affected staffing place, plus applicable scheduling constraints for each affected employee. Open-swap eligibility shown in listings is preliminary eligibility for the offered position; the reciprocal leg and complete exchange are checked when the proposal is submitted.
+- **Lifecycle and concurrency:** Retain C-023 lifecycle, permissions, deadlines, consent, history, atomic approval and conflict semantics, as clarified by D-095 and D-096. Maintain one active proposal per offer and serialize competing state changes.
+- **Evidence:** Project owner's explicit clarification and approval on 2026-12-21.
 - **Source:** user · confidence high
 
 ## External

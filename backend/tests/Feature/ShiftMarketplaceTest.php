@@ -42,7 +42,7 @@ class ShiftMarketplaceTest extends TestCase
         });
     }
 
-    public function test_marketplace_reads_require_employee_or_head_nurse_and_open_offer_lists_are_eligible_only(): void
+    public function test_all_open_offers_are_visible_with_employee_specific_eligibility_and_owners_see_their_history(): void
     {
         $this->getJson('/api/marketplace/offers')->assertUnauthorized();
         $this->actingAs($this->user('head_doctor'))->getJson('/api/marketplace/offers')->assertForbidden();
@@ -52,6 +52,8 @@ class ShiftMarketplaceTest extends TestCase
         $owner = $this->employee();
         $offer = $this->offer($owner, 'open_swap');
         $colleague = $this->employee();
+        $ineligible = $this->employee();
+        $ineligible->update(['professional_role_id' => DB::table('professional_roles')->where('code', 'infirmier')->value('id')]);
 
         $this->actingAs($colleague->user)
             ->getJson('/api/marketplace/context')->assertOk()
@@ -59,7 +61,14 @@ class ShiftMarketplaceTest extends TestCase
         $this->actingAs($colleague->user)
             ->getJson('/api/marketplace/offers')
             ->assertOk()
+            ->assertJsonPath('data.0.id', (string) $offer['id'])
+            ->assertJsonPath('data.0.eligible_for_offered_place', true);
+        $this->actingAs($owner->user)->getJson('/api/marketplace/offers')->assertOk()->assertJsonCount(0, 'data');
+        $this->actingAs($owner->user)->getJson('/api/marketplace/offers/mine')->assertOk()
             ->assertJsonPath('data.0.id', (string) $offer['id']);
+        $this->actingAs($ineligible->user)->getJson('/api/marketplace/offers')->assertOk()
+            ->assertJsonPath('data.0.id', (string) $offer['id'])
+            ->assertJsonPath('data.0.eligible_for_offered_place', false);
     }
 
     public function test_named_exchange_requires_recipient_consent_before_head_nurse_approval_and_applies_atomically(): void
@@ -97,6 +106,52 @@ class ShiftMarketplaceTest extends TestCase
             ->assertJsonPath('data.assignments.0.employee_name', $recipient->user->name);
         $this->actingAs($owner->user)->getJson('/api/shifts?month=2027-01')->assertOk()
             ->assertJsonPath('data.0.colleagues.0.name', $recipient->user->name);
+    }
+
+    public function test_unrelated_employee_scheduling_violation_does_not_block_exchange(): void
+    {
+        [$first, $second] = $this->assignedEmployeesOnDifferentShifts();
+        $unrelated = ['employee' => $this->employee(), ...$this->slot('2027-01-10')];
+        $this->assign($unrelated, $unrelated['employee']);
+        $unrelated['employee']->update(['professional_role_id' => DB::table('professional_roles')->where('code', 'infirmier')->value('id')]);
+
+        $response = $this->actingAs($first['employee']->user)->postJson('/api/marketplace/requests', [
+            'kind' => 'named_swap', 'recipient_employee_id' => $second['employee']->id,
+            'legs' => [
+                ['occurrence_id' => $first['occurrence']->id, 'place_id' => (string) $first['place']->id, 'from_employee_id' => $first['employee']->id, 'to_employee_id' => $second['employee']->id],
+                ['occurrence_id' => $second['occurrence']->id, 'place_id' => (string) $second['place']->id, 'from_employee_id' => $second['employee']->id, 'to_employee_id' => $first['employee']->id],
+            ],
+        ]);
+
+        $response->assertCreated()->assertJsonPath('data.state', 'awaiting_recipient');
+    }
+
+    public function test_open_swap_eligible_shift_options_apply_the_earliest_shift_cutoff_and_full_exchange_validation(): void
+    {
+        $owner = $this->employee();
+        $offer = $this->offer($owner, 'open_swap');
+        $proposer = $this->employee();
+        $valid = ['employee' => $proposer, ...$this->slot('2027-01-10')];
+        $tooLate = ['employee' => $proposer, ...$this->slot('2027-01-01')];
+        $this->assign($valid, $proposer);
+        $this->assign($tooLate, $proposer);
+
+        $this->actingAs($proposer->user)->postJson("/api/marketplace/offers/{$offer['id']}/eligible-shifts", [
+            'candidates' => [
+                ['occurrence_id' => $valid['occurrence']->id, 'place_id' => (string) $valid['place']->id],
+                ['occurrence_id' => $tooLate['occurrence']->id, 'place_id' => (string) $tooLate['place']->id],
+            ],
+        ])->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.occurrence_id', $valid['occurrence']->id)
+            ->assertJsonPath('data.0.place_id', (string) $valid['place']->id);
+
+        $ineligible = $this->employee();
+        $badSlot = ['employee' => $ineligible, ...$this->slot('2027-01-11')];
+        $this->assign($badSlot, $ineligible);
+        $ineligible->update(['professional_role_id' => DB::table('professional_roles')->where('code', 'infirmier')->value('id')]);
+        $this->actingAs($ineligible->user)->postJson("/api/marketplace/offers/{$offer['id']}/eligible-shifts", [
+            'candidates' => [['occurrence_id' => $badSlot['occurrence']->id, 'place_id' => (string) $badSlot['place']->id]],
+        ])->assertOk()->assertJsonCount(0, 'data');
     }
 
     public function test_named_exchange_rejection_closes_request_without_changing_assignments(): void
