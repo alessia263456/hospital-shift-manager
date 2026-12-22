@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import Echo from 'laravel-echo'
 import Pusher from 'pusher-js'
 import { Moon, Sun, Sunset } from 'lucide-react'
@@ -72,16 +72,20 @@ export default function ShiftMarketplace({ user }: { user: User }) {
   const [ownedByOffer, setOwnedByOffer] = useState<Record<string, { shift: Shift; placeId: string }[]>>({})
   const [chainsByOffer, setChainsByOffer] = useState<Record<string, { legs: Leg[]; explanation: string }[]>>({})
   const [searchingOffer, setSearchingOffer] = useState<string | null>(null)
+  const refreshVersion = useRef(0)
 
   const refresh = useCallback(async () => {
+    const version = ++refreshVersion.current
+    setSearchingOffer(null)
     try {
       const shiftData = nurse ? [] as Shift[] : await api<Shift[]>(`/api/shifts?month=${month}`)
       const listing = nurse ? api<Request[]>('/requests?view=review') : api<Request[]>('/requests')
       const [requestData, offerData, ownOfferData] = await Promise.all([listing, nurse ? Promise.resolve([] as Offer[]) : api<Offer[]>('/offers'), nurse ? Promise.resolve([] as Offer[]) : api<Offer[]>('/offers/mine')])
+      if (version !== refreshVersion.current) return
       setShifts(shiftData); setRequests(requestData); setOffers([...offerData].sort((a, b) => a.date.localeCompare(b.date) || a.starts_local.localeCompare(b.starts_local) || a.id.localeCompare(b.id))); setMyOffers(ownOfferData); setEligibleByOffer({}); setOwnedByOffer({}); setChainsByOffer({}); setReciprocal({}); setError('')
       setSelectedRequestId((current) => current && requestData.some((request) => request.id === current) ? current : requestData[0]?.id ?? null)
-    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Datele nu au putut fi încărcate.') }
-    finally { setBusy(false) }
+    } catch (reason) { if (version === refreshVersion.current) setError(reason instanceof Error ? reason.message : 'Datele nu au putut fi încărcate.') }
+    finally { if (version === refreshVersion.current) setBusy(false) }
   }, [month, nurse])
   useEffect(() => { void Promise.resolve().then(refresh) }, [refresh])
 
@@ -160,25 +164,29 @@ export default function ShiftMarketplace({ user }: { user: User }) {
   }
 
   async function findExchange(offer: Offer) {
+    const version = refreshVersion.current
     setSearchingOffer(offer.id); setError(''); setNotice('')
     setEligibleByOffer((current) => ({ ...current, [offer.id]: [] }))
     setChainsByOffer((current) => ({ ...current, [offer.id]: [] }))
     setReciprocal((current) => ({ ...current, [offer.id]: '' }))
     try {
       const monthShifts = await api<Shift[]>(`/api/shifts?month=${offer.date.slice(0, 7)}`)
+      if (version !== refreshVersion.current) return
       const monthOwned = monthShifts.flatMap((shift) => shift.colleagues.filter((person) => person.employee_id === user.employeeId).map((person) => ({ shift, placeId: person.place_id }))).filter(({ shift }) => beforeSubmissionCutoff(shift))
       const candidates = monthOwned.map(({ shift, placeId }) => ({ occurrence_id: shift.id, place_id: placeId }))
       const direct = offer.kind === 'open_swap'
         ? await api<EligibleSlot[]>(`/offers/${offer.id}/eligible-shifts`, 'POST', { candidates })
         : []
+      if (version !== refreshVersion.current) return
       setOwnedByOffer((current) => ({ ...current, [offer.id]: monthOwned }))
       setEligibleByOffer((current) => ({ ...current, [offer.id]: direct.map((slot) => `${slot.occurrence_id}|${slot.place_id}`) }))
       if (direct.length) return
       const result = await api<{ legs: Leg[]; explanation: string }[]>('/chains/discover', 'POST', { offer_id: offer.id, candidates })
+      if (version !== refreshVersion.current) return
       setChainsByOffer((current) => ({ ...current, [offer.id]: result }))
       if (!result.length) setNotice('Nu ai ture eligibile pentru acest schimb.')
-    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Căutarea schimburilor în trei nu a reușit.') }
-    finally { setSearchingOffer(null) }
+    } catch (reason) { if (version === refreshVersion.current) setError(reason instanceof Error ? reason.message : 'Căutarea schimburilor în trei nu a reușit.') }
+    finally { if (version === refreshVersion.current) setSearchingOffer(null) }
   }
 
   async function proposeChain(offer: Offer, legs: Leg[]) {

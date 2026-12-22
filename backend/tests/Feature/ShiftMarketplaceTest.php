@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\CalendarClassificationProvider;
 use App\Services\ShiftOccurrenceSynchronizer;
 use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\December2026RosterSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -530,6 +531,64 @@ class ShiftMarketplaceTest extends TestCase
 
         $this->assertRosterAssignment($recipientSlot['place'], $recipient);
         $this->assertRosterAssignment($ownerSlot['place'], $owner);
+    }
+
+    public function test_december_30_chain_search_finishes_with_the_full_imported_roster(): void
+    {
+        Carbon::setTestNow('2026-12-01 08:00:00 Europe/Bucharest');
+        $source = json_decode(file_get_contents(database_path('seeders/data/december_2026_roster.json')), true, flags: JSON_THROW_ON_ERROR);
+        $mapping = [];
+        foreach ($source['employees'] as $label => $_) {
+            $role = match (true) {
+                $label === 'Asistent 1' => 'asistenta-sefa',
+                str_starts_with($label, 'Asistent ') => 'asistent-medical',
+                str_starts_with($label, 'Infirmier ') => 'infirmier',
+                str_starts_with($label, 'Îngrijitor ') => 'ingrijitor',
+                $label === 'Registrator' => 'registrator',
+                default => 'brancardier',
+            };
+            $user = $this->user('employee');
+            $employee = Employee::query()->create([
+                'user_id' => $user->id,
+                'professional_role_id' => DB::table('professional_roles')->where('code', $role)->value('id'),
+            ]);
+            $mapping[$label] = ['employee_id' => (int) $employee->id, 'professional_role_code' => $role];
+        }
+
+        $this->assertSame(253, app(December2026RosterSeeder::class)->seed($mapping)['imported_assignments']);
+        $rosterId = DB::table('monthly_rosters')->whereDate('roster_month', '2026-12-01')->value('id');
+        DB::table('monthly_rosters')->where('id', $rosterId)->update(['status' => 'published']);
+        DB::table('shift_occurrences')->whereIn('id', DB::table('roster_assignments')->where('monthly_roster_id', $rosterId)->select('shift_occurrence_id'))->update(['status' => 'published']);
+        $owner = Employee::query()->with('user')->findOrFail($mapping['Asistent 8']['employee_id']);
+        $middle = Employee::query()->with('user')->findOrFail($mapping['Asistent 3']['employee_id']);
+        $offeredAssignment = DB::table('roster_assignments as assignments')
+            ->join('shift_occurrences as occurrences', 'occurrences.id', '=', 'assignments.shift_occurrence_id')
+            ->join('shift_definitions as definitions', 'definitions.id', '=', 'occurrences.shift_definition_id')
+            ->where('assignments.employee_id', $owner->id)->whereDate('occurrences.roster_date', '2026-12-30')
+            ->where('definitions.code', 'weekday_night')->select('occurrences.id', 'assignments.place_key')->firstOrFail();
+        $offerResponse = $this->actingAs($owner->user)->postJson('/api/marketplace/offers', [
+            'kind' => 'open_swap', 'occurrence_id' => (int) $offeredAssignment->id, 'place_id' => (string) $offeredAssignment->place_key,
+        ]);
+        $this->assertSame(201, $offerResponse->status(), $offerResponse->getContent());
+        $offer = $offerResponse->json('data');
+        DB::table('roster_inputs')->insert([
+            'employee_id' => $owner->id, 'roster_date' => '2026-12-30', 'mark' => 'C', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $candidates = DB::table('roster_assignments as assignments')
+            ->join('shift_occurrences as occurrences', 'occurrences.id', '=', 'assignments.shift_occurrence_id')
+            ->where('assignments.employee_id', $middle->id)->where('assignments.monthly_roster_id', $rosterId)
+            ->whereDate('occurrences.roster_date', '>=', '2026-12-01')->whereDate('occurrences.roster_date', '<=', '2026-12-30')
+            ->get(['occurrences.id as occurrence_id', 'assignments.place_key as place_id'])
+            ->map(fn ($row): array => ['occurrence_id' => (int) $row->occurrence_id, 'place_id' => (string) $row->place_id])->all();
+
+        $started = hrtime(true);
+        $response = $this->actingAs($middle->user)->postJson('/api/marketplace/chains/discover', [
+            'offer_id' => $offer['id'], 'candidates' => $candidates,
+        ])->assertOk();
+        $responseMs = round((hrtime(true) - $started) / 1_000_000, 2);
+        fwrite(STDERR, 'MARKETPLACE_REAL_ROSTER_CHAIN_METRIC assignments=253 middle_candidates='.count($candidates).' response_ms='.$responseMs.PHP_EOL);
+        $this->assertNotEmpty($response->json('data'), 'The imported December 30 Asistent 8 scenario should retain a valid three-person alternative.');
+        $this->assertLessThan(30_000, $responseMs, 'The full imported-roster chain search must complete before the unchanged 30-second execution limit.');
     }
 
     public function test_december_30_chain_search_prunes_dense_cross_month_candidates_before_validation(): void

@@ -147,6 +147,47 @@ test('employee direct search results stop before chain discovery', async ({ page
   expect(chainCalled).toBe(false)
 })
 
+test('a refresh invalidates a pending offer search before its eligibility result can become stale', async ({ page }) => {
+  await mockMarketplace(page, 'employee')
+  const futureOffer = { ...offer, id: 'offer-future', kind: 'open_swap', date: '2027-02-12' }
+  const monthReads: string[] = []
+  const calls: string[] = []
+  let releaseFebruaryRead: (() => void) | undefined
+  let februaryReadFinished = false
+  await page.route('**/api/marketplace/offers', (route) => route.fulfill({ json: { data: [futureOffer] } }))
+  await page.route('**/api/shifts?month=*', async (route) => {
+    const month = new URL(route.request().url()).searchParams.get('month') ?? ''
+    monthReads.push(month)
+    if (month === '2027-02') {
+      await new Promise<void>((resolve) => { releaseFebruaryRead = resolve })
+      await route.fulfill({ json: { data: [shift], meta: { calendar: [] } } })
+      februaryReadFinished = true
+      return
+    }
+    await route.fulfill({ json: { data: [shift], meta: { calendar: [] } } })
+  })
+  await page.route('**/api/marketplace/offers/offer-future/eligible-shifts', async (route) => {
+    calls.push('direct')
+    await route.fulfill({ json: { data: [{ occurrence_id: shift.id, place_id: 'p-7' }] } })
+  })
+  await page.route('**/api/marketplace/chains/discover', async (route) => {
+    calls.push('chain')
+    await route.fulfill({ json: { data: [] } })
+  })
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Schimburi' }).click()
+  await page.locator('.marketplace-card').getByRole('button', { name: 'Caută o tură de schimb' }).click()
+  await expect.poll(() => releaseFebruaryRead !== undefined).toBe(true)
+  await page.getByRole('button', { name: /Solicitare nouă/ }).click()
+  await page.getByLabel('Luna graficului').fill('2027-03')
+  await expect.poll(() => monthReads).toContain('2027-03')
+  releaseFebruaryRead?.()
+  await expect.poll(() => februaryReadFinished).toBe(true)
+  await page.waitForTimeout(100)
+  expect(calls).toEqual([])
+  await expect(page.getByText('Eligibilitatea se verifică atunci când cauți un schimb.')).toBeVisible()
+})
+
 test('new request month selection stays inside the dialog and loads that month through the existing shift read', async ({ page }) => {
   await mockMarketplace(page, 'employee')
   const februaryShift = { ...shift, id: 42, roster_date: '2027-02-05' }
