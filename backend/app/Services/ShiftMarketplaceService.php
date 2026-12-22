@@ -27,10 +27,103 @@ final class ShiftMarketplaceService
         $employee = $this->employeeFor($actor);
         $this->closeOffersAtCutoff();
 
-        return ShiftMarketplaceOffer::query()->with(['owner.user', 'occurrence.definition', 'occurrence.version'])
+        $offers = ShiftMarketplaceOffer::query()->with(['owner.user', 'occurrence.definition', 'occurrence.version'])
             ->where('state', 'open')->orderBy('deadline_at')->limit(200)->get()
-            ->filter(fn (ShiftMarketplaceOffer $offer): bool => (int) $offer->owner_employee_id === (int) $employee->id || $this->eligibleToView($offer, $employee))
+            ->reject(fn (ShiftMarketplaceOffer $offer): bool => (int) $offer->owner_employee_id === (int) $employee->id);
+        return $offers->map(fn (ShiftMarketplaceOffer $offer): array => $this->offerData($offer, $employee))->values()->all();
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    public function myOffers(User $actor): array
+    {
+        $employee = $this->employeeFor($actor);
+        return ShiftMarketplaceOffer::query()->with(['owner.user', 'occurrence.definition', 'occurrence.version'])
+            ->where('owner_employee_id', $employee->id)->orderByDesc('created_at')->limit(200)->get()
             ->map(fn (ShiftMarketplaceOffer $offer): array => $this->offerData($offer))->values()->all();
+    }
+
+    /** @param array<int, array{occurrence_id: int, place_id: string}> $candidates */
+    public function eligibleOpenSwapShifts(User $actor, string $offerId, array $candidates): array
+    {
+        $employee = $this->employeeFor($actor);
+        $offer = ShiftMarketplaceOffer::query()->with('occurrence.version')->findOrFail($offerId);
+        if ($offer->state !== 'open' || $offer->kind !== 'open_swap' || (int) $offer->owner_employee_id === (int) $employee->id) return [];
+        $offeredLeg = [['occurrence_id' => (int) $offer->shift_occurrence_id, 'place_key' => (string) $offer->place_key, 'from_employee_id' => (int) $offer->owner_employee_id, 'to_employee_id' => (int) $employee->id]];
+        if (! $this->candidateLegsAreValid($offeredLeg, positionEligibilityOnly: true)) return [];
+        $eligible = [];
+        foreach ($candidates as $candidate) {
+            try {
+                $reciprocal = $this->currentSlot((int) $candidate['occurrence_id'], $candidate['place_id']);
+                if ((int) $reciprocal['assignment']->employee_id !== (int) $employee->id) continue;
+                $legs = [
+                    ['occurrence_id' => (int) $offer->shift_occurrence_id, 'place_key' => (string) $offer->place_key, 'from_employee_id' => (int) $offer->owner_employee_id, 'to_employee_id' => (int) $employee->id],
+                    ['occurrence_id' => (int) $candidate['occurrence_id'], 'place_key' => (string) $candidate['place_id'], 'from_employee_id' => (int) $employee->id, 'to_employee_id' => (int) $offer->owner_employee_id],
+                ];
+                if (! now('Europe/Bucharest')->lt($this->earliestStart($legs)->copy()->subHours(24))) continue;
+                if ($this->candidateLegsAreValid($legs)) $eligible[] = ['occurrence_id' => (int) $candidate['occurrence_id'], 'place_id' => (string) $candidate['place_id']];
+            } catch (\Throwable) {
+                continue;
+            }
+        }
+        return $eligible;
+    }
+
+    /** @param array<int, array{occurrence_id: int, place_id: string}> $reciprocalCandidates @return array<int, array{legs: array<int, array<string, mixed>>, explanation: string}> */
+    public function discoverChains(User $actor, string $offerId, array $reciprocalCandidates): array
+    {
+        $employee = $this->employeeFor($actor);
+        $offer = ShiftMarketplaceOffer::query()->with(['occurrence.version'])->findOrFail($offerId);
+        abort_unless($offer->state === 'open' && $offer->kind === 'open_swap' && (int) $offer->owner_employee_id !== (int) $employee->id, 409, 'Oferta nu mai este disponibilă pentru schimb.');
+
+        $allAssignments = MonthlyRoster::query()->where('status', 'published')->where('is_stale', false)
+            ->with(['assignments.employee.user', 'assignments.occurrence.definition', 'assignments.occurrence.version'])
+            ->get()->flatMap(fn (MonthlyRoster $roster) => $roster->assignments)->filter(fn ($assignment): bool => $assignment->employee !== null && $assignment->occurrence !== null)->values();
+        $firstLeg = ['occurrence_id' => (int) $offer->shift_occurrence_id, 'place_key' => (string) $offer->place_key, 'from_employee_id' => (int) $offer->owner_employee_id, 'to_employee_id' => (int) $employee->id];
+        $middleSlots = [];
+        foreach ($reciprocalCandidates as $candidate) {
+            try {
+                $slot = $this->currentSlot((int) $candidate['occurrence_id'], $candidate['place_id']);
+                if ((int) $slot['assignment']->employee_id === (int) $employee->id) $middleSlots[] = $slot;
+            } catch (\Throwable) {
+                continue;
+            }
+        }
+        foreach ($middleSlots as $slot) {
+            $direct = [$firstLeg, ['occurrence_id' => (int) $slot['occurrence']->id, 'place_key' => (string) $slot['assignment']->place_key, 'from_employee_id' => (int) $employee->id, 'to_employee_id' => (int) $offer->owner_employee_id]];
+            try {
+                $this->assertBeforeSubmissionCutoff($this->earliestStart($direct));
+                if ($this->candidateLegsAreValid($direct)) return [];
+            } catch (HttpException) {
+                // A direct exchange that misses the submission cutoff is not an eligible alternative.
+            }
+        }
+
+        $chains = [];
+        $seen = [];
+        foreach ($middleSlots as $middle) {
+            $middleOccurrence = $middle['occurrence'];
+            $secondLeg = ['occurrence_id' => (int) $middleOccurrence->id, 'place_key' => (string) $middle['assignment']->place_key, 'from_employee_id' => (int) $employee->id];
+            foreach ($allAssignments as $assignment) {
+                $thirdEmployeeId = (int) $assignment->employee_id;
+                if ($thirdEmployeeId === (int) $employee->id || $thirdEmployeeId === (int) $offer->owner_employee_id) continue;
+                $key = $assignment->shift_occurrence_id.':'.$assignment->place_key;
+                if (isset($seen[$key])) continue;
+                $thirdOccurrence = $assignment->occurrence;
+                $thirdLeg = ['occurrence_id' => (int) $assignment->shift_occurrence_id, 'place_key' => (string) $assignment->place_key, 'from_employee_id' => $thirdEmployeeId, 'to_employee_id' => (int) $offer->owner_employee_id, 'roster_date' => $thirdOccurrence->roster_date->toDateString()];
+                $legs = [$firstLeg, $secondLeg + ['to_employee_id' => $thirdEmployeeId], $thirdLeg];
+                try { $this->assertBeforeSubmissionCutoff($this->earliestStart($legs)); } catch (\Throwable) { continue; }
+                $reason = null;
+                if (! $this->candidateLegsAreValid($legs, reason: $reason)) continue;
+                $seen[$key] = true;
+                $details = [];
+                foreach ($legs as $leg) {
+                    $current = $this->currentSlot((int) $leg['occurrence_id'], (string) $leg['place_key']);
+                    $details[] = ['occurrence_id' => (int) $leg['occurrence_id'], 'place_id' => (string) $leg['place_key'], 'from_employee_id' => (int) $leg['from_employee_id'], 'to_employee_id' => (int) $leg['to_employee_id'], 'date' => $current['occurrence']->roster_date->toDateString(), 'shift_name' => $current['occurrence']->definition->name, 'starts_local' => substr((string) $current['occurrence']->version->starts_local, 0, 8), 'ends_local' => substr((string) $current['occurrence']->version->ends_local, 0, 8)];
+                }
+                $chains[] = ['legs' => $details, 'explanation' => 'Tura oferită merge la colegul care a trimis cererea; acesta cedează tura sa celui de-al treilea participant, care cedează tura lui proprietarului ofertei. Toate cele trei alocări sunt validate împreună.'];
+            }
+        }
+        return $chains;
     }
 
     /** @return array<int, array<string, mixed>> */
@@ -41,7 +134,6 @@ final class ShiftMarketplaceService
         } else {
             abort_unless($actor->application_role === 'employee', 403);
         }
-        $this->refreshApprovedInvalidations();
         $this->expireDueRequests();
         if ($review) {
             return ShiftMarketplaceRequest::query()->with(['offer', 'participants.employee.user', 'legs.occurrence.definition', 'legs.occurrence.version'])
@@ -61,7 +153,6 @@ final class ShiftMarketplaceService
     {
         abort_unless(in_array($actor->application_role, ['employee', 'head_nurse'], true), 403);
         $employee = $actor->application_role === 'employee' ? $this->employeeFor($actor) : null;
-        $this->refreshApprovedInvalidations();
         $this->expireDueRequests();
         $request = $this->loadRequest($requestId);
         abort_unless($actor->application_role === 'head_nurse' || $request->participants()->where('employee_id', $employee?->id)->exists(), 403);
@@ -365,7 +456,13 @@ final class ShiftMarketplaceService
             }
             $participants = $this->participantIds($request);
             $this->lockEmployees($participants);
-            if (! $this->legsStillCurrent($legs) || ! $this->candidateLegsAreValid($legs)) return $this->closeInvalidRequest($request, $actor, $participants);
+            $invalidationReason = null;
+            if (! $this->legsStillCurrent($legs)) {
+                $invalidationReason = 'Una dintre alocările publicate s-a schimbat după trimiterea solicitării.';
+            } elseif (! $this->candidateLegsAreValid($legs, reason: $invalidationReason)) {
+                $invalidationReason ??= 'Schimbul nu mai respectă regulile actuale ale graficului.';
+            }
+            if ($invalidationReason !== null) return $this->closeInvalidRequest($request, $actor, $participants, $invalidationReason);
             foreach ($legs as $leg) {
                 $month = substr($leg['roster_date'], 0, 7);
                 $roster = $rosters[$month];
@@ -466,14 +563,17 @@ final class ShiftMarketplaceService
     }
 
     /** @param array<int, array<string, mixed>> $legs */
-    private function candidateLegsAreValid(array $legs): bool
+    private function candidateLegsAreValid(array $legs, bool $positionEligibilityOnly = false, ?string &$reason = null): bool
     {
         try {
             $months = collect($legs)->map(fn (array $leg): string => substr($leg['roster_date'] ?? ShiftOccurrence::query()->findOrFail($leg['occurrence_id'])->roster_date->toDateString(), 0, 7))->unique()->values();
             $candidateByMonth = [];
             foreach ($months as $month) {
                 $roster = MonthlyRoster::query()->whereDate('roster_month', $month.'-01')->where('status', 'published')->where('is_stale', false)->first();
-                if ($roster === null) return false;
+                if ($roster === null) {
+                    $reason = 'Graficul publicat pentru una dintre lunile afectate nu mai este disponibil.';
+                    return false;
+                }
                 $candidateByMonth[$month] = $roster->assignments()->get()->mapWithKeys(fn ($row): array => [(string) $row->place_key => $row->employee_id === null ? null : (int) $row->employee_id])->all();
             }
             foreach ($legs as $leg) {
@@ -487,12 +587,44 @@ final class ShiftMarketplaceService
                     'after' => $this->boundarySide(Carbon::createFromFormat('!Y-m', $month)->addMonth()->format('Y-m'), $candidateByMonth),
                 ];
                 $snapshot = $this->snapshots->build($month, $assignments, $boundary, createMissingOccurrences: false);
-                if (! $this->validator->validate($snapshot)->isValid()) return false;
+                $result = $this->validator->validate($snapshot);
+                $participantIds = collect($legs)->flatMap(fn (array $leg): array => [(int) $leg['from_employee_id'], (int) $leg['to_employee_id']])->unique();
+                $affectedPlaceIds = collect($legs)->map(fn (array $leg): string => (string) $leg['place_key'])->all();
+                $affectedOccurrenceIds = collect($legs)->map(fn (array $leg): string => (string) $leg['occurrence_id'])->all();
+                $coverageOnly = [RosterRuleCode::PLACE_ID_DUPLICATE, RosterRuleCode::PLACE_UNFILLED, RosterRuleCode::PLACE_COUNT_MISMATCH, RosterRuleCode::STAFFING_OVERAGE];
+                $positionCodes = [RosterRuleCode::ROLE_MISMATCH, RosterRuleCode::QUALIFICATION_MISSING, RosterRuleCode::DESIGNATED_EMPLOYEE_REQUIRED, RosterRuleCode::HARD_MARK];
+                $findings = array_values(array_filter($result->hardViolations, function (RosterFinding $finding) use ($coverageOnly, $positionCodes, $positionEligibilityOnly, $affectedPlaceIds, $participantIds, $affectedOccurrenceIds): bool {
+                    if (in_array($finding->code, $coverageOnly, true)) return false;
+                    if ($positionEligibilityOnly) return $finding->placeId !== null && in_array($finding->placeId, $affectedPlaceIds, true) && in_array($finding->code, $positionCodes, true);
+                    return $participantIds->contains($finding->employeeId)
+                        || ($finding->placeId !== null && in_array($finding->placeId, $affectedPlaceIds, true))
+                        || ($finding->employeeId === null && $finding->placeId === null && $finding->occurrenceId !== null && in_array($finding->occurrenceId, $affectedOccurrenceIds, true));
+                }));
+                if ($findings !== []) {
+                    $reason = $this->findingMessage($findings[0]->code);
+                    return false;
+                }
             }
             return true;
         } catch (\Throwable) {
+            $reason = 'Graficul sau eligibilitatea nu au putut fi verificate. Reîncărcați datele și solicitați o nouă verificare.';
             return false;
         }
+    }
+
+    private function findingMessage(string $code): string
+    {
+        return match ($code) {
+            'assignment.role_mismatch' => 'Un participant nu are rolul profesional necesar pentru tura primită.',
+            'assignment.qualification_missing' => 'Un participant nu are calificarea necesară pentru tura primită.',
+            'planning.hard_mark' => 'Disponibilitatea unui participant s-a schimbat și exclude una dintre ture.',
+            'assignment.same_roster_date' => 'Un participant ar lucra două ture în aceeași zi.',
+            'assignment.overlap' => 'Turele unui participant se suprapun.',
+            'rest.minimum_interval', 'rest.after_five_days', 'rest.consecutive_workdays' => 'Schimbul ar încălca regulile de repaus sau zile consecutive.',
+            'hours.weekly_cap' => 'Schimbul ar depăși limita săptămânală de ore.',
+            'hours.monthly_cap' => 'Schimbul ar depăși limita lunară de ore.',
+            default => 'Schimbul nu respectă o regulă de eligibilitate, programare sau acoperire a turei.',
+        };
     }
 
     /** @param array<string, array<string, int|null>> $candidateByMonth @return array{state: string, assignments: array<int, array<string, mixed>>} */
@@ -563,9 +695,9 @@ final class ShiftMarketplaceService
     }
 
     /** @param array<int, int> $participants @return array<string, mixed> */
-    private function closeInvalidRequest(ShiftMarketplaceRequest $request, User $actor, array $participants): array
+    private function closeInvalidRequest(ShiftMarketplaceRequest $request, User $actor, array $participants, string $reason = 'Solicitarea nu mai respectă regulile actuale ale graficului.'): array
     {
-        $request->fill(['state' => 'invalid', 'decided_at' => now(), 'decided_by_user_id' => $actor->id, 'version' => $request->version + 1])->save();
+        $request->fill(['state' => 'invalid', 'invalidation_reason' => $reason, 'decided_at' => now(), 'decided_by_user_id' => $actor->id, 'version' => $request->version + 1])->save();
         if ($request->offer_id !== null) {
             $offer = $request->offer()->lockForUpdate()->first();
             $offer?->fill(['state' => 'closed', 'version' => $offer->version + 1])->save();
@@ -634,11 +766,11 @@ final class ShiftMarketplaceService
             'occurrence_id' => (int) $offer->shift_occurrence_id, 'place_key' => (string) $offer->place_key,
             'from_employee_id' => (int) $offer->owner_employee_id, 'to_employee_id' => (int) $employee->id,
         ]];
-        return $this->candidateLegsAreValid($legs);
+        return $this->candidateLegsAreValid($legs, positionEligibilityOnly: true);
     }
 
     /** @return array<string, mixed> */
-    private function offerData(ShiftMarketplaceOffer $offer): array
+    private function offerData(ShiftMarketplaceOffer $offer, ?Employee $viewer = null): array
     {
         $occurrence = $offer->occurrence;
         return [
@@ -649,6 +781,7 @@ final class ShiftMarketplaceService
             'shift_name' => $occurrence->definition->name, 'starts_local' => substr((string) $occurrence->version->starts_local, 0, 8),
             'ends_local' => substr((string) $occurrence->version->ends_local, 0, 8),
             'deadline_at' => $offer->deadline_at->toIso8601String(), 'cancelled_at' => $offer->cancelled_at?->toIso8601String(),
+            'eligible_for_offered_place' => $viewer === null ? null : $this->eligibleToView($offer, $viewer),
             'cancelled_by_user_id' => $offer->cancelled_by_user_id === null ? null : (int) $offer->cancelled_by_user_id,
             'version' => (int) $offer->version,
         ];
@@ -665,6 +798,12 @@ final class ShiftMarketplaceService
             'deadline_at' => $request->deadline_at->toIso8601String(), 'submitted_at' => $request->submitted_at->toIso8601String(),
             'manual_review_required' => (bool) $request->manual_review_required,
             'invalidation_reason' => $request->invalidation_reason,
+            'explanation' => $request->kind === 'chain_swap' ? 'Fiecare participant preia tura următorului participant din lanț; toate alocările se aplică împreună după acordul celor trei și aprobarea Asistentei șefe.' : null,
+            'validation' => $request->kind === 'chain_swap' ? [
+                'status' => in_array($request->state, ['pending_approval', 'approved'], true) ? 'passed_at_submission' : 'validated_at_submission',
+                'checked_at' => $request->submitted_at->toIso8601String(),
+                'checks' => ['rolul profesional și calificările', 'disponibilitatea participanților', 'repausul și limitele de programare', 'acoperirea cerințelor turelor'],
+            ] : null,
             'participants' => $request->participants->map(fn ($participant): array => [
                 'employee_id' => (int) $participant->employee_id, 'name' => $participant->employee?->user?->name,
                 'role' => $participant->role, 'consent' => $participant->consent,
@@ -728,11 +867,13 @@ final class ShiftMarketplaceService
                             break;
                         }
                     }
-                    if ($stillAssigned && $this->candidateLegsAreValid($legs)) continue;
+                    $reason = null;
+                    if ($stillAssigned && $this->candidateLegsAreValid($legs, reason: $reason)) continue;
+                    if (! $stillAssigned) $reason = 'Alocarea publicată nu mai corespunde schimbului aprobat.';
                     $updated = ShiftMarketplaceRequest::query()->whereKey($request->id)->where('state', 'approved')->where('manual_review_required', false)
                         ->update([
                             'manual_review_required' => true,
-                            'invalidation_reason' => 'Graficul sau eligibilitatea s-a schimbat după aprobarea schimbului.',
+                            'invalidation_reason' => $reason ?? 'Graficul sau eligibilitatea s-a schimbat după aprobarea schimbului.',
                             'invalidated_at' => now(),
                             'updated_at' => now(),
                         ]);

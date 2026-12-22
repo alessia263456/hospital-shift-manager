@@ -8,7 +8,6 @@ use App\Models\ShiftOccurrence;
 use App\Services\CalendarClassificationProvider;
 use App\Services\RosterCutoff;
 use App\Services\ShiftOccurrenceSynchronizer;
-use App\Services\ShiftMarketplaceService;
 use App\Services\StaffingRole;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
@@ -22,10 +21,10 @@ class ShiftOccurrenceController extends Controller
 {
     public function __construct(private readonly CalendarClassificationProvider $calendar) {}
 
-    public function index(Request $request, ShiftMarketplaceService $marketplace): JsonResponse
+    public function index(Request $request): JsonResponse
     {
         if ($request->user()?->application_role === 'employee') {
-            return $this->employeeIndex($request, $marketplace);
+            return $this->employeeIndex($request);
         }
         $this->authorizeHeadNurse($request);
         $data = $request->validate(['month' => ['required', 'date_format:Y-m']]);
@@ -43,10 +42,9 @@ class ShiftOccurrenceController extends Controller
         return response()->json(['data' => $occurrences->map(fn (ShiftOccurrence $occurrence): array => $this->serialize($occurrence, $this->calendar->forDate($occurrence->roster_date->toDateString())['metadata']))->values()->all(), 'meta' => ['calendar' => $calendar]]);
     }
 
-    private function employeeIndex(Request $request, ShiftMarketplaceService $marketplace): JsonResponse
+    private function employeeIndex(Request $request): JsonResponse
     {
         $data = $request->validate(['month' => ['required', 'date_format:Y-m']]);
-        $marketplace->refreshApprovedInvalidations();
         $start = Carbon::createFromFormat('Y-m-d', $data['month'].'-01')->startOfMonth();
         $end = $start->copy()->endOfMonth();
         $roster = MonthlyRoster::query()->whereDate('roster_month', $data['month'].'-01')->where('status', 'published')->first();

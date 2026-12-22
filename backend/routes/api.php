@@ -51,12 +51,15 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('/marketplace/requests', [ShiftMarketplaceController::class, 'requests']);
     Route::get('/marketplace/requests/{marketplaceRequest}', [ShiftMarketplaceController::class, 'show']);
     Route::post('/marketplace/offers', [ShiftMarketplaceController::class, 'createOffer']);
+    Route::get('/marketplace/offers/mine', [ShiftMarketplaceController::class, 'myOffers']);
+    Route::post('/marketplace/offers/{offer}/eligible-shifts', [ShiftMarketplaceController::class, 'eligibleOpenSwapShifts']);
     Route::post('/marketplace/offers/{offer}/proposals', [ShiftMarketplaceController::class, 'propose']);
     Route::post('/marketplace/offers/{offer}/cancel', [ShiftMarketplaceController::class, 'cancelOffer']);
     Route::post('/marketplace/proposals/{proposal}/accept', [ShiftMarketplaceController::class, 'acceptProposal']);
     Route::post('/marketplace/proposals/{proposal}/reject', [ShiftMarketplaceController::class, 'rejectProposal']);
     Route::post('/marketplace/proposals/{proposal}/withdraw', [ShiftMarketplaceController::class, 'withdrawProposal']);
     Route::post('/marketplace/requests', [ShiftMarketplaceController::class, 'createRequest']);
+    Route::post('/marketplace/chains/discover', [ShiftMarketplaceController::class, 'discoverChains']);
     Route::post('/marketplace/requests/{marketplaceRequest}/consent', [ShiftMarketplaceController::class, 'consent']);
     Route::post('/marketplace/requests/{marketplaceRequest}/reject', [ShiftMarketplaceController::class, 'reject']);
     Route::post('/marketplace/requests/{marketplaceRequest}/cancel', [ShiftMarketplaceController::class, 'cancelRequest']);

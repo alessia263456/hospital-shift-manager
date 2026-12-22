@@ -24,6 +24,8 @@
 - D-049 · Mutually exclusive planned leave categories · _superseded-by D-061_
 - D-065 · Use qualified substitutes for unexpected post-publication Head Nurse and Registrar vacancies · _superseded-by D-073_
 - D-067 · Monthly roster ownership, cutoff and safe assignment lifecycle · _superseded-by D-077_
+- D-023 · Shared marketplace for swaps and illness transfers · _superseded-by D-096_
+- D-084 · Marketplace request consent, cancellation and atomic approval · _superseded-by D-095_
 
 ---
 
@@ -159,3 +161,21 @@
 - **Why:** The project owner resolved Q-003 roster ownership and specified cutoff, correction, historical context and downstream conflict behavior for safe month-to-month scheduling.
 - **Evidence:** Project-owner answers and explicit approvals recorded in the Slice 5 planning conversation on 2026-12-15.
 - **Source:** project-owner-approved prototype decision; not a hospital-confirmed payroll policy · confidence high
+
+## D-023 · Shared marketplace for swaps and illness transfers
+- **Status:** superseded-by D-096
+- **Date:** 2026-12-07
+- **Confirmed:** 2026-12-19
+- **Rule:** Employees may submit a named-colleague swap or publish an open swap offer. An open transfer without a reciprocal shift is permitted only for illness. Eligible colleagues may view open offers and submit proposals in real time. Automatically validate every proposal against current scheduling rules and require one approval from the Head Nurse. Use one marketplace for swaps and transfers. Preserve approval deadlines, assignment history, concurrency protection and chain-swap functionality. Deadline behavior follows D-025 and D-041; chain consent and later invalidation behavior follow D-025 and D-080.
+- **Why:** The shared marketplace supports P47's open-offer requirements while retaining the hospital's named-swap practice and illness-only transfer exception.
+- **Evidence:** Project owner's answer to Q-010 on 2026-12-07 and role-mapping clarification on 2026-12-08.
+- **Source:** user · confidence high
+
+## D-084 · Marketplace request consent, cancellation and atomic approval
+- **Status:** superseded-by D-095
+- **Date:** 2026-12-21
+- **Confirmed:** 2026-12-21
+- **Rule:** A named exchange requires explicit acceptance by the selected colleague before Head Nurse review. Rejection closes it; assignments remain unchanged until Head Nurse approval. An open swap or illness-only transfer has at most one active proposal; the first eligible valid proposer reserves it. The offer owner accepts or rejects that proposal. Rejection or proposer withdrawal reopens a still-valid offer before its deadline. Acceptance sends it to Head Nurse approval; Head Nurse rejection closes the request and a new offer may be published. Offer owners may cancel offers, including while a proposal is pending. Proposers may withdraw before owner acceptance. Either participant may cancel an exchange awaiting Head Nurse approval. Any participant in a three-person exchange may cancel before approval. Employees cannot cancel approved exchanges. Notify affected participants of cancellation and withdrawal; cancellation never changes assignments. Three-person exchanges require every participant's consent and are validated and applied as one all-or-nothing transaction. At final approval, revalidation failure closes the request as invalid, notifies all participants and preserves all assignments. If an approved exchange later becomes invalid, retain the approved exchange and history, notify all original participants and the Head Nurse, and require manual review; never reverse automatically or bypass constraints. The submission cutoff is 24 hours before the earliest affected shift and applies to the actual proposal, not merely its offer. Participant consent and Head Nurse approval may occur inside the final 24 hours, but unapproved exchanges expire at the earliest affected shift start. Enforce both boundaries in backend mutations. Approved changes immediately update the published roster atomically and retain per-place assignment history. Illness transfers do not record leave, absence or payroll adjustments. Emergency replacement chains remain Head Nurse-initiated and managed and are outside this marketplace implementation.
+- **Why:** The project owner approved a complete consent, cancellation, deadline and transaction lifecycle for direct, open, illness-transfer and three-person marketplace exchanges.
+- **Evidence:** Project owner's explicit Shift Marketplace approval and clarifications on 2026-12-21, retaining D-023, D-025, D-041, D-079 and D-080.
+- **Source:** user · confidence high
