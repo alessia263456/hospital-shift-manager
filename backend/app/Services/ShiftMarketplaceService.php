@@ -28,7 +28,18 @@ final class ShiftMarketplaceService
         $this->closeOffersAtCutoff();
 
         $offers = ShiftMarketplaceOffer::query()->with(['owner.user', 'occurrence.definition', 'occurrence.version'])
-            ->where('state', 'open')->orderBy('deadline_at')->limit(200)->get()
+            ->where('state', 'open')->whereHas('occurrence', function ($query): void {
+                $query->whereDate('roster_date', '>=', now('Europe/Bucharest')->toDateString())
+                    ->whereExists(function ($publishedRoster): void {
+                        $publishedRoster->selectRaw('1')->from('monthly_rosters')
+                            ->join('roster_assignments', 'roster_assignments.monthly_roster_id', '=', 'monthly_rosters.id')
+                            ->whereColumn('monthly_rosters.roster_month', DB::raw("DATE_TRUNC('month', shift_occurrences.roster_date)::date"))
+                            ->where('monthly_rosters.status', 'published')->where('monthly_rosters.is_stale', false)
+                            ->whereColumn('roster_assignments.shift_occurrence_id', 'shift_occurrences.id')
+                            ->whereColumn('roster_assignments.place_key', 'shift_marketplace_offers.place_key');
+                    });
+            })
+            ->orderBy('deadline_at')->get()
             ->reject(fn (ShiftMarketplaceOffer $offer): bool => (int) $offer->owner_employee_id === (int) $employee->id);
         return $offers->map(fn (ShiftMarketplaceOffer $offer): array => $this->offerData($offer, $employee))->values()->all();
     }
@@ -74,8 +85,10 @@ final class ShiftMarketplaceService
         $employee = $this->employeeFor($actor);
         $offer = ShiftMarketplaceOffer::query()->with(['occurrence.version'])->findOrFail($offerId);
         abort_unless($offer->state === 'open' && $offer->kind === 'open_swap' && (int) $offer->owner_employee_id !== (int) $employee->id, 409, 'Oferta nu mai este disponibilă pentru schimb.');
+        $offerMonth = $offer->occurrence->roster_date->format('Y-m');
 
         $allAssignments = MonthlyRoster::query()->where('status', 'published')->where('is_stale', false)
+            ->whereDate('roster_month', $offerMonth.'-01')
             ->with(['assignments.employee.user', 'assignments.occurrence.definition', 'assignments.occurrence.version'])
             ->get()->flatMap(fn (MonthlyRoster $roster) => $roster->assignments)->filter(fn ($assignment): bool => $assignment->employee !== null && $assignment->occurrence !== null)->values();
         $firstLeg = ['occurrence_id' => (int) $offer->shift_occurrence_id, 'place_key' => (string) $offer->place_key, 'from_employee_id' => (int) $offer->owner_employee_id, 'to_employee_id' => (int) $employee->id];
@@ -83,7 +96,7 @@ final class ShiftMarketplaceService
         foreach ($reciprocalCandidates as $candidate) {
             try {
                 $slot = $this->currentSlot((int) $candidate['occurrence_id'], $candidate['place_id']);
-                if ((int) $slot['assignment']->employee_id === (int) $employee->id) $middleSlots[] = $slot;
+                if ($slot['occurrence']->roster_date->format('Y-m') === $offerMonth && (int) $slot['assignment']->employee_id === (int) $employee->id) $middleSlots[] = $slot;
             } catch (\Throwable) {
                 continue;
             }
@@ -566,7 +579,11 @@ final class ShiftMarketplaceService
     private function candidateLegsAreValid(array $legs, bool $positionEligibilityOnly = false, ?string &$reason = null): bool
     {
         try {
-            $months = collect($legs)->map(fn (array $leg): string => substr($leg['roster_date'] ?? ShiftOccurrence::query()->findOrFail($leg['occurrence_id'])->roster_date->toDateString(), 0, 7))->unique()->values();
+            $occurrenceIds = collect($legs)->pluck('occurrence_id')->unique()->values();
+            $occurrenceDates = ShiftOccurrence::query()->whereIn('id', $occurrenceIds)->pluck('roster_date', 'id')->map(fn ($date): string => Carbon::parse($date)->toDateString());
+            if ($occurrenceDates->count() !== $occurrenceIds->count()) return false;
+            $months = collect($legs)->map(fn (array $leg): string => substr($leg['roster_date'] ?? $occurrenceDates->get($leg['occurrence_id']), 0, 7))->unique()->values();
+            if ($months->count() !== 1) return false;
             $candidateByMonth = [];
             foreach ($months as $month) {
                 $roster = MonthlyRoster::query()->whereDate('roster_month', $month.'-01')->where('status', 'published')->where('is_stale', false)->first();
@@ -577,7 +594,7 @@ final class ShiftMarketplaceService
                 $candidateByMonth[$month] = $roster->assignments()->get()->mapWithKeys(fn ($row): array => [(string) $row->place_key => $row->employee_id === null ? null : (int) $row->employee_id])->all();
             }
             foreach ($legs as $leg) {
-                $date = $leg['roster_date'] ?? ShiftOccurrence::query()->findOrFail($leg['occurrence_id'])->roster_date->toDateString();
+                $date = $leg['roster_date'] ?? $occurrenceDates->get($leg['occurrence_id']);
                 $candidateByMonth[substr($date, 0, 7)][(string) $leg['place_key']] = (int) $leg['to_employee_id'];
             }
             foreach ($candidateByMonth as $month => $assignmentsByPlace) {

@@ -76,3 +76,85 @@ test('every three-person participant can cancel before Head Nurse approval', asy
   await page.getByRole('button', { name: 'Anulează solicitarea' }).click()
   await expect.poll(() => cancelled).toBe(true)
 })
+
+test('employee searches an offer on demand, checks direct candidates first, then falls back to chains', async ({ page }) => {
+  await mockMarketplace(page, 'employee')
+  const futureOffer = { ...offer, id: 'offer-future', kind: 'open_swap', date: '2027-02-12', eligible_for_offered_place: true }
+  const calls: string[] = []
+  const monthReads: string[] = []
+  page.on('request', (request) => { if (request.url().includes('/api/shifts?month=')) monthReads.push(new URL(request.url()).searchParams.get('month') ?? '') })
+  await page.route('**/api/marketplace/offers', (route) => route.fulfill({ json: { data: [futureOffer, { ...futureOffer, id: 'offer-earlier', date: '2027-01-08' }] } }))
+  await page.route('**/api/shifts?month=*', (route) => route.fulfill({ json: { data: [shift], meta: { calendar: [] } } }))
+  await page.route('**/api/marketplace/offers/offer-future/eligible-shifts', async (route) => {
+    calls.push(`direct:${new URL(route.request().url()).searchParams.get('month') ?? 'post'}`)
+    await route.fulfill({ json: { data: [] } })
+  })
+  await page.route('**/api/marketplace/chains/discover', async (route) => {
+    calls.push('chain')
+    await route.fulfill({ json: { data: [] } })
+  })
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Schimburi' }).click()
+  await expect(page.getByRole('heading', { name: 'Schimburi de ture' })).toBeVisible()
+  await expect(page.getByLabel('Luna')).toHaveCount(0)
+  const offerRows = page.locator('.marketplace-card')
+  await expect(offerRows.nth(0)).toContainText('8')
+  await expect(offerRows.nth(1)).toContainText('12')
+  await expect(page.getByRole('button', { name: 'Caută o tură de schimb' })).toHaveCount(2)
+  await expect.poll(() => calls).toEqual([])
+
+  await offerRows.nth(1).getByRole('button', { name: 'Caută o tură de schimb' }).click()
+  await expect.poll(() => monthReads).toContain('2027-02')
+  await expect.poll(() => calls).toEqual(['direct:post', 'chain'])
+  await expect(page.getByRole('status')).toContainText('Nu ai ture eligibile pentru acest schimb.')
+  await expect(page.getByText('Nu ai ture eligibile pentru acest schimb.')).toBeVisible()
+})
+
+test('employee request history merges an offer and its related request into one chronological entry', async ({ page }) => {
+  const ownedOffer = { ...offer, id: 'offer-owned', state: 'open', owner: { id: 8, name: 'Mara Ionescu' } }
+  const relatedRequest = { ...request, id: 'request-owned-offer', offer_id: 'offer-owned', kind: 'open_swap', state: 'awaiting_owner' }
+  await mockMarketplace(page, 'employee')
+  await page.route('**/api/marketplace/offers/mine', (route) => route.fulfill({ json: { data: [ownedOffer] } }))
+  await page.route('**/api/marketplace/requests', (route) => route.fulfill({ json: { data: [relatedRequest] } }))
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Schimburi' }).click()
+  await page.getByRole('tab', { name: /Solicitările mele/ }).click()
+  await expect(page.getByRole('heading', { name: 'Solicitările mele' })).toBeVisible()
+  await expect(page.locator('.marketplace-request')).toHaveCount(1)
+  await expect(page.locator('.marketplace-offer-row')).toHaveCount(0)
+  await expect(page.getByText('Așteaptă răspunsul proprietarului')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Acceptă propunerea' })).toBeVisible()
+})
+
+test('employee direct search results stop before chain discovery', async ({ page }) => {
+  await mockMarketplace(page, 'employee')
+  const openOffer = { ...offer, kind: 'open_swap', eligible_for_offered_place: true }
+  let chainCalled = false
+  await page.route('**/api/marketplace/offers', (route) => route.fulfill({ json: { data: [openOffer] } }))
+  await page.route('**/api/marketplace/offers/offer-1/eligible-shifts', (route) => route.fulfill({ json: { data: [{ occurrence_id: shift.id, place_id: 'p-7' }] } }))
+  await page.route('**/api/marketplace/chains/discover', async (route) => { chainCalled = true; await route.fulfill({ json: { data: [] } }) })
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Schimburi' }).click()
+  const offerCard = page.locator('.marketplace-card').first()
+  await offerCard.getByRole('button', { name: 'Caută o tură de schimb' }).click()
+  await expect(offerCard.getByRole('option', { name: /22 ian/ })).toHaveCount(1)
+  await expect(offerCard.getByRole('button', { name: 'Propune preluarea' })).toBeDisabled()
+  expect(chainCalled).toBe(false)
+})
+
+test('new request month selection stays inside the dialog and loads that month through the existing shift read', async ({ page }) => {
+  await mockMarketplace(page, 'employee')
+  const februaryShift = { ...shift, id: 42, roster_date: '2027-02-05' }
+  const monthReads: string[] = []
+  await page.route('**/api/shifts?month=*', async (route) => {
+    const month = new URL(route.request().url()).searchParams.get('month') ?? ''
+    monthReads.push(month)
+    await route.fulfill({ json: { data: month === '2027-02' ? [februaryShift] : [shift], meta: { calendar: [] } } })
+  })
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Schimburi' }).click()
+  await page.getByRole('button', { name: /Solicitare nouă/ }).click()
+  await page.getByLabel('Luna graficului').fill('2027-02')
+  await expect.poll(() => monthReads).toContain('2027-02')
+  await expect(page.getByLabel('Tura ta')).toContainText('5 feb.')
+})

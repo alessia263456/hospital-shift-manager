@@ -110,6 +110,27 @@ class ShiftMarketplaceTest extends TestCase
         $this->assertLessThan(100, $queryCount);
     }
 
+    public function test_marketplace_offer_listing_includes_more_than_two_hundred_future_published_offers(): void
+    {
+        $owner = $this->employee();
+        $viewer = $this->employee();
+        for ($index = 0; $index < 201; $index++) {
+            $date = Carbon::parse('2027-01-03')->addDays($index)->toDateString();
+            $slot = $this->slot($date);
+            $this->assign($slot, $owner);
+            DB::table('shift_marketplace_offers')->insert([
+                'id' => (string) \Illuminate\Support\Str::uuid(), 'kind' => 'open_swap', 'owner_employee_id' => $owner->id,
+                'shift_occurrence_id' => $slot['occurrence']->id, 'place_key' => (string) $slot['place']->id, 'state' => 'open',
+                'deadline_at' => Carbon::parse($date, 'Europe/Bucharest')->subDay(), 'version' => 1,
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+
+        $this->actingAs($viewer->user)->getJson('/api/marketplace/offers')->assertOk()->assertJsonCount(201, 'data')
+            ->assertJsonPath('data.0.date', '2027-01-03')
+            ->assertJsonPath('data.200.date', Carbon::parse('2027-01-03')->addDays(200)->toDateString());
+    }
+
     public function test_named_exchange_requires_recipient_consent_before_head_nurse_approval_and_applies_atomically(): void
     {
         [$first, $second] = $this->assignedEmployeesOnDifferentShifts();
@@ -175,12 +196,15 @@ class ShiftMarketplaceTest extends TestCase
         $this->assign($valid, $proposer);
         $this->assign($tooLate, $proposer);
 
-        $this->actingAs($proposer->user)->postJson("/api/marketplace/offers/{$offer['id']}/eligible-shifts", [
+        $directStarted = hrtime(true);
+        $directResponse = $this->actingAs($proposer->user)->postJson("/api/marketplace/offers/{$offer['id']}/eligible-shifts", [
             'candidates' => [
                 ['occurrence_id' => $valid['occurrence']->id, 'place_id' => (string) $valid['place']->id],
                 ['occurrence_id' => $tooLate['occurrence']->id, 'place_id' => (string) $tooLate['place']->id],
             ],
-        ])->assertOk()->assertJsonCount(1, 'data')
+        ]);
+        fwrite(STDERR, 'MARKETPLACE_DIRECT_SEARCH_METRIC candidates=2 response_ms='.round((hrtime(true) - $directStarted) / 1_000_000, 2).PHP_EOL);
+        $directResponse->assertOk()->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.occurrence_id', $valid['occurrence']->id)
             ->assertJsonPath('data.0.place_id', (string) $valid['place']->id);
 
@@ -422,12 +446,90 @@ class ShiftMarketplaceTest extends TestCase
             'employee_id' => $owner->id, 'roster_date' => '2027-01-07', 'mark' => 'C', 'created_at' => now(), 'updated_at' => now(),
         ]);
 
+        $chainStarted = hrtime(true);
+        $chainResponse = $this->actingAs($middle->user)->postJson('/api/marketplace/chains/discover', [
+            'offer_id' => $offer['id'],
+            'candidates' => [['occurrence_id' => $middleSlot['occurrence']->id, 'place_id' => (string) $middleSlot['place']->id]],
+        ]);
+        fwrite(STDERR, 'MARKETPLACE_CHAIN_SEARCH_METRIC month=2027-12 cross_month_assignments=8 response_ms='.round((hrtime(true) - $chainStarted) / 1_000_000, 2).PHP_EOL);
+        $chainResponse->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.legs.2.from_employee_id', $third->id)
+            ->assertJsonPath('data.0.legs.2.to_employee_id', $owner->id);
+    }
+
+    public function test_named_exchange_rejects_legs_in_different_calendar_months(): void
+    {
+        $first = ['employee' => $this->employee(), ...$this->slot('2027-01-04')];
+        $second = ['employee' => $this->employee(), ...$this->slot('2027-02-04')];
+        $this->assign($first, $first['employee']);
+        $this->assign($second, $second['employee']);
+
+        $this->actingAs($first['employee']->user)->postJson('/api/marketplace/requests', [
+            'kind' => 'named_swap',
+            'recipient_employee_id' => $second['employee']->id,
+            'legs' => [
+                ['occurrence_id' => $first['occurrence']->id, 'place_id' => (string) $first['place']->id, 'from_employee_id' => $first['employee']->id, 'to_employee_id' => $second['employee']->id],
+                ['occurrence_id' => $second['occurrence']->id, 'place_id' => (string) $second['place']->id, 'from_employee_id' => $second['employee']->id, 'to_employee_id' => $first['employee']->id],
+            ],
+        ])->assertStatus(409);
+
+        $this->assertDatabaseCount('shift_marketplace_requests', 0);
+    }
+
+    public function test_same_month_exchange_still_checks_rest_against_the_previous_month_boundary(): void
+    {
+        Carbon::setTestNow('2026-12-01 08:00:00 Europe/Bucharest');
+        $owner = $this->employee();
+        $recipient = $this->employee();
+        $nightSlot = $this->slot('2026-12-31', 'weekday_night');
+        $recipientSlot = $this->slot('2027-01-01');
+        $ownerSlot = $this->slot('2027-01-10');
+        $this->assign($nightSlot, $owner);
+        $this->assign($recipientSlot, $recipient);
+        $this->assign($ownerSlot, $owner);
+
+        $this->actingAs($owner->user)->postJson('/api/marketplace/requests', [
+            'kind' => 'named_swap',
+            'recipient_employee_id' => $recipient->id,
+            'legs' => [
+                ['occurrence_id' => $ownerSlot['occurrence']->id, 'place_id' => (string) $ownerSlot['place']->id, 'from_employee_id' => $owner->id, 'to_employee_id' => $recipient->id],
+                ['occurrence_id' => $recipientSlot['occurrence']->id, 'place_id' => (string) $recipientSlot['place']->id, 'from_employee_id' => $recipient->id, 'to_employee_id' => $owner->id],
+            ],
+        ])->assertStatus(409);
+
+        $this->assertRosterAssignment($recipientSlot['place'], $recipient);
+        $this->assertRosterAssignment($ownerSlot['place'], $owner);
+    }
+
+    public function test_december_30_chain_search_prunes_dense_cross_month_candidates_before_validation(): void
+    {
+        Carbon::setTestNow('2027-12-01 08:00:00 Europe/Bucharest');
+        $owner = $this->employee();
+        $middle = $this->employee();
+        $offered = $this->slot('2027-12-30');
+        $middleSlot = $this->slot('2027-12-24');
+        $sameMonthThird = $this->employee();
+        $sameMonthSlot = $this->slot('2027-12-18');
+        $this->assign($offered, $owner);
+        $this->assign($middleSlot, $middle);
+        $this->assign($sameMonthSlot, $sameMonthThird);
+        foreach (range(1, 8) as $index) {
+            $candidateEmployee = $this->employee();
+            $candidateSlot = $this->slot('2028-01-'.str_pad((string) ($index + 5), 2, '0', STR_PAD_LEFT));
+            $this->assign($candidateSlot, $candidateEmployee);
+        }
+        DB::table('roster_inputs')->insert([
+            'employee_id' => $owner->id, 'roster_date' => '2027-12-24', 'mark' => 'C', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $offer = $this->actingAs($owner->user)->postJson('/api/marketplace/offers', [
+            'kind' => 'open_swap', 'occurrence_id' => $offered['occurrence']->id, 'place_id' => (string) $offered['place']->id,
+        ])->assertCreated()->json('data');
+
         $this->actingAs($middle->user)->postJson('/api/marketplace/chains/discover', [
             'offer_id' => $offer['id'],
             'candidates' => [['occurrence_id' => $middleSlot['occurrence']->id, 'place_id' => (string) $middleSlot['place']->id]],
         ])->assertOk()->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.legs.2.from_employee_id', $third->id)
-            ->assertJsonPath('data.0.legs.2.to_employee_id', $owner->id);
+            ->assertJsonPath('data.0.legs.2.occurrence_id', $sameMonthSlot['occurrence']->id);
     }
 
     private function createNamedRequest(array $first, array $second): string
@@ -465,9 +567,9 @@ class ShiftMarketplaceTest extends TestCase
         return $response->json('data');
     }
 
-    private function slot(string $date): array
+    private function slot(string $date, string $shiftCode = 'weekday_morning'): array
     {
-        $definition = ShiftDefinition::query()->where('code', 'weekday_morning')->firstOrFail();
+        $definition = ShiftDefinition::query()->where('code', $shiftCode)->firstOrFail();
         $version = $definition->versions()->orderByDesc('version_number')->firstOrFail();
         $occurrence = ShiftOccurrence::query()->create([
             'roster_date' => $date,

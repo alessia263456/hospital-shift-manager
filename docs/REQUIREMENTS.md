@@ -69,6 +69,16 @@ Branch verification record (2026-12-06): frontend typecheck, lint, build to `/tm
 | FUN-28 | Admin leadership changes in the DS-007 profile editor automatically synchronize professional and application roles; Head Nurse may edit ordinary professions and qualifications | OK | D-024, D-040, D-056, D-089, D-093; implemented DS-007; `AccountManagementTest.php`, `StaffProfileManagementTest.php` | Derived role changes and leadership protections pass focused feature tests | On 2026-12-21, the owner manually verified employee profile editing in the local app. Automated tests verify Medic șef → `head_doctor`, Asistentă șefă → `head_nurse`, ordinary roles → `employee`, atomic updates and protected leadership transitions. Admin application-role assignment remains server-managed. |
 | FUN-29 | Admin may edit employee names and email addresses; email changes update the login identifier, enforce uniqueness, preserve employee/account identity and revoke existing sessions | OK | D-090, D-094; Q-011 answered; C-022; implemented DS-007/DS-014; `AccountManagementTest.php` | Duplicate-email rejection, stable employee/account IDs and session revocation pass focused feature tests | On 2026-12-21, the owner manually verified employee profile editing in the local app. Automated tests verify email uniqueness, identity preservation and session revocation on login-email changes. |
 
+## Shift marketplace follow-up · 2026-12-22
+
+The approved D-097/C-025 follow-up is implemented on `feat/shift-marketplace-follow-up`. The full isolated backend suite passed (176 tests, 1,679 assertions); `ShiftMarketplaceTest` passed all 22 tests (151 assertions), including same-month exchange enforcement, previous-month boundary rest, dense December 30 chain pruning, and the uncapped chronological offer list. The existing named two-person exchange and approval tests still pass. Candidate pruning retains `WholeRosterValidator` and does not increase execution timeouts.
+
+The focused Playwright marketplace run passed 11 mocked and isolated real-API tests. Real-API role verification covered Employee and Head Nurse. Twelve real-API captures cover both roles at 390px, 768px and 1440px in light and dark themes; files are under `docs/design/screens/implementation/DS-010.marketplace-*`. Frontend typecheck, lint and build passed.
+
+One local before/after page-load run measured Employee at 6,287ms / 12 requests before and 5,132ms / 12 after; Head Nurse at 3,177ms / 5 requests before and 3,014ms / 4 after. These are single-run local measurements. The real-API E2E seed had no active offers, so these numbers do not measure eligible-shift/chain-search savings for populated offer lists. Instrumented feature-test responses after pruning were 85ms for direct search and 128ms for the December chain fixture (8 cross-month assignments). A prior full E2E run had one unrelated roster-lifecycle assertion failure (expected 200, received 503); the focused marketplace run passed.
+
+Absence management and emergency replacements remain deferred. This evidence does not complete the broader FUN-09–FUN-14 requirements.
+
 ## P47 specific technical requirements
 
 | ID | Requirement | Status | Code (file:line) | Test (name) | Live proof (URL or step) |
