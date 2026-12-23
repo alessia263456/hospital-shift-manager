@@ -4,12 +4,12 @@ type User = { employeeId: number | null; role: string }
 type Colleague = { employee_id: number; place_id: string; name: string | null; professional_role?: string }
 type Shift = { id: number; roster_date: string; shift_code: string; shift_name: string; starts_local: string; ends_local: string; colleagues?: Colleague[] }
 type Response = { data: Shift[]; meta?: { calendar?: { date: string; holiday?: string | null }[] } }
-type Roster = { data: { status: string; assignments: { occurrence_id: number; employee_id: number; employee_name?: string; professional_role?: string }[] } }
+type PersonalMark = { date: string; mark: 'C' | 'L' }
+type Roster = { data: { status: string; assignments: { occurrence_id: number; employee_id: number; employee_name?: string; professional_role?: string }[]; personal_marks?: PersonalMark[] } }
 const labels = ['L', 'Ma', 'Mi', 'J', 'V', 'S', 'D']
 const shiftLabels: Record<string, string> = { weekday_morning: 'Tură de zi', weekday_afternoon: 'Tură de după-amiază', weekday_night: 'Tură de noapte', weekend_morning: 'Tură de zi', weekend_night: 'Tură de noapte' }
 const monthValue = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
 const shiftTone = (code: string) => code.includes('afternoon') ? 'green' : code.includes('night') ? 'red' : 'blue'
-const initials = (name: string) => name.split(/\s+/).map((part) => part[0]).slice(0, 2).join('').toLocaleUpperCase('ro')
 const shiftHours = (shift: Shift) => {
   const starts = new Date(`2000-01-01T${shift.starts_local}`).getTime()
   let ends = new Date(`2000-01-01T${shift.ends_local}`).getTime()
@@ -22,6 +22,7 @@ const api = async (month: string): Promise<Response> => {
   if (!response.ok) throw new Error(result.message || 'Calendarul nu a putut fi încărcat. Încearcă din nou.')
   return result
 }
+
 export default function EmployeeCalendar({ user }: { user: User }) {
   const [month, setMonth] = useState(() => monthValue(new Date()))
   const [mode, setMode] = useState<'personal' | 'department'>('personal')
@@ -32,20 +33,108 @@ export default function EmployeeCalendar({ user }: { user: User }) {
   const [error, setError] = useState('')
   const [today] = useState(() => new Date().toLocaleDateString('sv-SE'))
   const nurse = user.role === 'head_nurse'
-  const load = useCallback(async () => { setLoading(true); setError(''); try { const [shiftsResponse, rosterResponse] = await Promise.all([api(month), fetch(`/api/rosters?month=${month}`, { credentials: 'same-origin', headers: { Accept: 'application/json' } }).then(async (response) => { if (!response.ok) throw new Error('Graficul publicat nu a putut fi încărcat. Încearcă din nou.'); return await response.json() as Roster })]); setData(shiftsResponse); setRoster(rosterResponse.data) } catch (reason) { setError(reason instanceof Error ? reason.message : 'Calendarul nu a putut fi încărcat.') } finally { setLoading(false) } }, [month])
+  const load = useCallback(async () => {
+    setLoading(true)
+    setError('')
+    try {
+      const [shiftsResponse, rosterResponse] = await Promise.all([
+        api(month),
+        fetch(`/api/rosters?month=${month}`, { credentials: 'same-origin', headers: { Accept: 'application/json' } }).then(async (response) => {
+          if (!response.ok) throw new Error('Graficul publicat nu a putut fi încărcat. Încearcă din nou.')
+          return await response.json() as Roster
+        }),
+      ])
+      setData(shiftsResponse)
+      setRoster(rosterResponse.data)
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Calendarul nu a putut fi încărcat.')
+    } finally {
+      setLoading(false)
+    }
+  }, [month])
   useEffect(() => { void Promise.resolve().then(load) }, [load])
-  const days = useMemo(() => { const [year, m] = month.split('-').map(Number); const first = new Date(year, m - 1, 1); const count = new Date(year, m, 0).getDate(); return Array.from({ length: Math.ceil((count + ((first.getDay() + 6) % 7)) / 7) * 7 }, (_, i) => { const day = i - ((first.getDay() + 6) % 7) + 1; return day > 0 && day <= count ? `${month}-${String(day).padStart(2, '0')}` : '' }) }, [month])
+
+  const days = useMemo(() => {
+    const [year, m] = month.split('-').map(Number)
+    const first = new Date(year, m - 1, 1)
+    const count = new Date(year, m, 0).getDate()
+    return Array.from({ length: Math.ceil((count + ((first.getDay() + 6) % 7)) / 7) * 7 }, (_, i) => {
+      const day = i - ((first.getDay() + 6) % 7) + 1
+      return day > 0 && day <= count ? `${month}-${String(day).padStart(2, '0')}` : ''
+    })
+  }, [month])
   const shifts = data?.data ?? []
   const assignments = roster?.assignments ?? []
   const personal = shifts.filter((shift) => assignments.some((person) => person.occurrence_id === shift.id && person.employee_id === user.employeeId))
   const shown = mode === 'personal' ? personal : shifts.filter((shift) => roster?.status === 'published' && assignments.some((person) => person.occurrence_id === shift.id))
   const selectedDay = selected || (shown[0]?.roster_date ?? `${month}-01`)
   const dayShifts = shown.filter((shift) => shift.roster_date === selectedDay)
-  const week = Array.from({ length: 7 }, (_, offset) => { const date = new Date(`${selectedDay}T12:00:00`); date.setDate(date.getDate() - ((date.getDay() + 6) % 7) + offset); return date.toISOString().slice(0, 10) })
-  return <section className="employee-calendar" aria-labelledby="employee-calendar-title"><header className="employee-calendar-head"><div><h1 id="employee-calendar-title">Calendar</h1></div></header>
-    <div className="employee-calendar-tabs" role="tablist" aria-label="Tipul calendarului"><button role="tab" aria-selected={mode === 'personal'} onClick={() => setMode('personal')}>Calendar personal</button><button role="tab" aria-selected={mode === 'department'} onClick={() => setMode('department')}>Calendarul secției</button></div>
-    {mode === 'personal' && <div className="employee-calendar-toolbar"><button aria-label="Luna anterioară" onClick={() => setMonth((value) => { const [y, m] = value.split('-').map(Number); return monthValue(new Date(y, m - 2, 1)) })}>‹</button><strong>{new Date(`${month}-15T12:00:00`).toLocaleDateString('ro-RO', { month: 'long', year: 'numeric' })}</strong><button aria-label="Luna următoare" onClick={() => setMonth((value) => { const [y, m] = value.split('-').map(Number); return monthValue(new Date(y, m, 1)) })}>›</button></div>}
-    {error ? <div role="alert" className="calendar-message">{error} <button onClick={() => void load()}>Reîncearcă</button></div> : loading ? <div className="calendar-message" aria-live="polite">Se încarcă calendarul…</div> : <div className={`employee-calendar-layout ${mode}`}><div className="employee-month">{mode === 'personal' ? <><div className="employee-weekdays">{labels.map((label) => <span key={label}>{label}</span>)}</div><div className="employee-days">{days.map((day, index) => { const shift = shown.find((item) => item.roster_date === day); const weekday = day ? new Date(`${day}T12:00:00`).getDay() : 1; return <button key={day || `blank-${index}`} disabled={!day} aria-pressed={day === selectedDay} className={`${day === selectedDay ? 'selected ' : ''}${weekday === 0 || weekday === 6 ? 'weekend ' : ''}${day === today ? 'today ' : ''}${shift ? `tone-${shiftTone(shift.shift_code)}` : ''}`} onClick={() => day && setSelected(day)}>{day ? <span>{Number(day.slice(-2))}</span> : ''}</button> })}</div></> : <><div className="department-week-controls"><button aria-label="Săptămâna anterioară" onClick={() => setSelected(new Date(new Date(`${week[0]}T12:00:00`).getTime() - 86400000).toISOString().slice(0, 10))}>‹</button><strong>{new Date(`${week[0]}T12:00:00`).toLocaleDateString('ro-RO', { day: 'numeric', month: 'short' })} – {new Date(`${week[6]}T12:00:00`).toLocaleDateString('ro-RO', { day: 'numeric', month: 'short', year: 'numeric' })}</strong><button aria-label="Săptămâna următoare" onClick={() => setSelected(new Date(new Date(`${week[6]}T12:00:00`).getTime() + 86400000).toISOString().slice(0, 10))}>›</button></div><div className="employee-weekdays">{week.map((date, index) => <span key={date}>{labels[index]}<button aria-pressed={date === selectedDay} className={date === selectedDay ? 'selected' : ''} onClick={() => setSelected(date)}>{Number(date.slice(-2))}</button></span>)}</div></>}</div><section className="employee-day-details" aria-live="polite"><h2>{new Date(`${selectedDay}T12:00:00`).toLocaleDateString('ro-RO', { weekday: 'long', day: 'numeric', month: 'long' })}</h2>{mode === 'department' && roster?.status !== 'published' ? <p>Graficul secției nu a fost publicat pentru această lună.</p> : dayShifts.length ? dayShifts.map((shift) => { const people = assignments.filter((person) => person.occurrence_id === shift.id); const roles = [...new Set(people.map((person) => person.professional_role ?? 'Personal'))].sort((a, b) => a.localeCompare(b, 'ro')); return <article className={`calendar-shift tone-${shiftTone(shift.shift_code)}`} key={shift.id}><header><strong>{shiftLabels[shift.shift_code] ?? shift.shift_name ?? shift.shift_code}</strong><span className="duration">{shiftHours(shift)} ore</span></header><span>{shift.starts_local.slice(0, 5)}–{shift.ends_local.slice(0, 5)}</span>{mode === 'department' && <><span className="published">Grafic publicat</span>{roles.map((role) => <section className="calendar-role-group" key={role}><h3>{role}</h3><ul>{people.filter((person) => (person.professional_role ?? 'Personal') === role).map((person, index) => <li key={`${person.occurrence_id}-${person.employee_id}-${index}`}><i aria-hidden="true">{initials(person.employee_name ?? 'Angajat')}</i>{person.employee_name ?? 'Angajat'}{person.employee_id === user.employeeId ? <b>Tu</b> : null}</li>)}</ul></section>)}</>}</article> }) : <p>{mode === 'personal' ? 'Nu ai ture programate în această zi.' : 'Nu sunt ture publicate pentru această zi.'}</p>}</section></div>}
+  const markByDate = new Map((roster?.status === 'published' ? roster.personal_marks ?? [] : []).map((mark) => [mark.date, mark.mark]))
+  const selectedMark = roster?.status === 'published' ? markByDate.get(selectedDay) : undefined
+  const week = Array.from({ length: 7 }, (_, offset) => {
+    const date = new Date(`${selectedDay}T12:00:00`)
+    date.setDate(date.getDate() - ((date.getDay() + 6) % 7) + offset)
+    return date.toISOString().slice(0, 10)
+  })
+  const shiftPeople = (shift: Shift) => {
+    const byId = new Map<number, { employee_id: number; employee_name: string; professional_role: string }>()
+    for (const assignment of assignments) {
+      if (assignment.occurrence_id !== shift.id) continue
+      const colleague = shift.colleagues?.find((person) => person.employee_id === assignment.employee_id)
+      byId.set(assignment.employee_id, {
+        employee_id: assignment.employee_id,
+        employee_name: colleague?.name ?? assignment.employee_name ?? 'Angajat',
+        professional_role: colleague?.professional_role ?? assignment.professional_role ?? 'Personal',
+      })
+    }
+    return [...byId.values()]
+  }
+
+  return <section className={`employee-calendar ${mode}`} aria-labelledby="employee-calendar-title">
+    <header className="employee-calendar-head"><div><h1 id="employee-calendar-title">Calendar</h1></div></header>
+    <div className="employee-calendar-tabs" role="tablist" aria-label="Tipul calendarului">
+      <button role="tab" aria-selected={mode === 'personal'} onClick={() => setMode('personal')}>Calendar personal</button>
+      <button role="tab" aria-selected={mode === 'department'} onClick={() => setMode('department')}>Calendarul secției</button>
+    </div>
+    {mode === 'personal' && <div className="employee-calendar-toolbar">
+      <button aria-label="Luna anterioară" onClick={() => setMonth((value) => { const [y, m] = value.split('-').map(Number); return monthValue(new Date(y, m - 2, 1)) })}>‹</button>
+      <strong>{new Date(`${month}-15T12:00:00`).toLocaleDateString('ro-RO', { month: 'long', year: 'numeric' })}</strong>
+      <button aria-label="Luna următoare" onClick={() => setMonth((value) => { const [y, m] = value.split('-').map(Number); return monthValue(new Date(y, m, 1)) })}>›</button>
+    </div>}
+    {error ? <div role="alert" className="calendar-message">{error} <button onClick={() => void load()}>Reîncearcă</button></div> : loading ? <div className="calendar-message" aria-live="polite">Se încarcă calendarul…</div> : <div className={`employee-calendar-layout ${mode}`}>
+      <div className="employee-month">
+        {mode === 'personal' ? <>
+          <div className="employee-weekdays">{labels.map((label) => <span key={label}>{label}</span>)}</div>
+          <div className="employee-days">{days.map((day, index) => {
+            const shift = shown.find((item) => item.roster_date === day)
+            const mark = day ? markByDate.get(day) : undefined
+            const weekday = day ? new Date(`${day}T12:00:00`).getDay() : 1
+            return <button key={day || `blank-${index}`} disabled={!day} aria-pressed={day === selectedDay} className={`${day === selectedDay ? 'selected ' : ''}${weekday === 0 || weekday === 6 ? 'weekend ' : ''}${day === today ? 'today ' : ''}${shift ? `tone-${shiftTone(shift.shift_code)} ` : ''}${mark ? `mark-${mark}` : ''}`} onClick={() => day && setSelected(day)}>{day ? <span>{Number(day.slice(-2))}</span> : ''}</button>
+          })}</div>
+        </> : <>
+          <div className="department-week-controls">
+            <button aria-label="Săptămâna anterioară" onClick={() => setSelected(new Date(new Date(`${week[0]}T12:00:00`).getTime() - 86400000).toISOString().slice(0, 10))}>‹</button>
+            <strong>{new Date(`${week[0]}T12:00:00`).toLocaleDateString('ro-RO', { day: 'numeric', month: 'short' })} – {new Date(`${week[6]}T12:00:00`).toLocaleDateString('ro-RO', { day: 'numeric', month: 'short', year: 'numeric' })}</strong>
+            <button aria-label="Săptămâna următoare" onClick={() => setSelected(new Date(new Date(`${week[6]}T12:00:00`).getTime() + 86400000).toISOString().slice(0, 10))}>›</button>
+          </div>
+          <div className="employee-weekdays department-weekdays">{week.map((date, index) => <button key={date} aria-pressed={date === selectedDay} className={date === selectedDay ? 'selected' : ''} onClick={() => setSelected(date)}><span>{labels[index]}</span><strong>{Number(date.slice(-2))}</strong></button>)}</div>
+        </>}
+      </div>
+      <section className="employee-day-details" aria-live="polite">
+        <div className="calendar-day-heading"><h2>{new Date(`${selectedDay}T12:00:00`).toLocaleDateString('ro-RO', { weekday: 'long', day: 'numeric', month: 'long' })}</h2>{mode === 'department' && roster?.status === 'published' && <span className="published">Grafic publicat</span>}</div>
+        {mode === 'department' && roster?.status !== 'published' ? <p>Graficul secției nu a fost publicat pentru această lună.</p> : dayShifts.length ? <div className="calendar-shift-grid">{dayShifts.map((shift) => {
+          const people = mode === 'department' ? shiftPeople(shift) : []
+          const roles = [...new Set(people.map((person) => person.professional_role))].sort((a, b) => a.localeCompare(b, 'ro'))
+          return <article className={`calendar-shift tone-${shiftTone(shift.shift_code)}`} key={shift.id}>
+            <header><strong>{shiftLabels[shift.shift_code] ?? shift.shift_name ?? shift.shift_code}</strong><span className="duration">{shiftHours(shift)} ore</span></header>
+            <span>{shift.starts_local.slice(0, 5)}–{shift.ends_local.slice(0, 5)}</span>
+            {mode === 'department' && roles.map((role) => <section className="calendar-role-group" key={role}>
+              <h3>{role}</h3><ul>{people.filter((person) => person.professional_role === role).map((person) => <li className={person.employee_id === user.employeeId ? 'own' : ''} key={`${shift.id}-${person.employee_id}`}><span>{person.employee_name}</span>{person.employee_id === user.employeeId ? <b>Tu</b> : null}</li>)}</ul>
+            </section>)}
+          </article>
+        })}</div> : mode === 'personal' && selectedMark ? <p className={`calendar-day-status mark-${selectedMark}`}>{selectedMark === 'C' ? 'Concediu' : 'Liber'}</p> : <p>{mode === 'personal' ? 'Nu ai ture programate în această zi.' : 'Nu sunt ture publicate pentru această zi.'}</p>}
+      </section>
+    </div>}
     {nurse && <p className="employee-calendar-note">Poți consulta calendarul personal și graficul secției.</p>}
   </section>
 }

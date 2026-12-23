@@ -60,6 +60,38 @@ class RosterLifecycleTest extends TestCase
             ->getJson('/api/rosters?month=2027-13')->assertUnprocessable();
     }
 
+    public function test_employee_roster_read_exposes_only_own_published_leave_and_day_off_marks(): void
+    {
+        $employee = $this->employee();
+        $other = $this->employee();
+        MonthlyRoster::query()->create(['roster_month' => '2027-01-01', 'status' => 'published', 'version' => 1, 'is_stale' => false]);
+        DB::table('roster_inputs')->insert([
+            ['employee_id' => $employee->id, 'roster_date' => '2027-01-04', 'mark' => 'C', 'created_at' => now(), 'updated_at' => now()],
+            ['employee_id' => $employee->id, 'roster_date' => '2027-01-05', 'mark' => 'L', 'created_at' => now(), 'updated_at' => now()],
+            ['employee_id' => $other->id, 'roster_date' => '2027-01-06', 'mark' => 'C', 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        $this->actingAs($employee->user)->getJson('/api/rosters?month=2027-01')->assertOk()
+            ->assertJsonPath('data.status', 'published')
+            ->assertJsonPath('data.personal_marks.0.date', '2027-01-04')
+            ->assertJsonPath('data.personal_marks.0.mark', 'C')
+            ->assertJsonPath('data.personal_marks.1.date', '2027-01-05')
+            ->assertJsonPath('data.personal_marks.1.mark', 'L')
+            ->assertJsonMissing(['employee_id' => $other->id]);
+
+        $this->actingAs($this->user('head_doctor'))->getJson('/api/rosters?month=2027-01')->assertForbidden();
+    }
+
+    public function test_employee_roster_read_does_not_expose_planning_marks_for_unpublished_month(): void
+    {
+        $employee = $this->employee();
+        DB::table('roster_inputs')->insert(['employee_id' => $employee->id, 'roster_date' => '2027-01-04', 'mark' => 'C', 'created_at' => now(), 'updated_at' => now()]);
+
+        $this->actingAs($employee->user)->getJson('/api/rosters?month=2027-01')->assertOk()
+            ->assertJsonPath('data.status', 'unpublished')
+            ->assertJsonPath('data.personal_marks', []);
+    }
+
     public function test_head_nurse_can_read_an_empty_month_roster(): void
     {
         $this->actingAs($this->user('head_nurse'))
@@ -542,6 +574,10 @@ class RosterLifecycleTest extends TestCase
         $this->assertSame(200, $republished->status(), $republished->getContent());
         $republished->assertJsonPath('data.status', 'published');
         $this->assertSame($employee->id, collect($republished->json('data.assignments'))->first(fn (array $row): bool => $row['place_id'] === $place['place_id'])['employee_id']);
+        $headNurseRoster = $this->getJson('/api/rosters?month=2026-12')->assertOk()->json('data');
+        $namedAssignment = collect($headNurseRoster['assignments'])->first(fn (array $row): bool => $row['employee_id'] === $employee->id);
+        $this->assertSame($employee->user->name, $namedAssignment['employee_name']);
+        $this->assertSame('Asistent medical', $namedAssignment['professional_role']);
         $this->assertDatabaseMissing('roster_revisions', ['id' => $revision['id']]);
     }
 

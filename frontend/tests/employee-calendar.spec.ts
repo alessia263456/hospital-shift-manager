@@ -1,0 +1,88 @@
+import { expect, test, type Page } from '@playwright/test'
+
+const month = new Date().toLocaleDateString('sv-SE').slice(0, 7)
+const date = `${month}-10`
+const shifts = [
+  { id: 101, roster_date: date, shift_code: 'weekday_morning', shift_name: 'Tură de zi', starts_local: '07:00:00', ends_local: '15:00:00', colleagues: [{ employee_id: 7, place_id: 'p1', name: 'Ana Asistent', professional_role: 'Asistent medical' }, { employee_id: 8, place_id: 'p2', name: 'Mara Registrator', professional_role: 'Registrator' }] },
+  { id: 102, roster_date: date, shift_code: 'weekday_afternoon', shift_name: 'Tură de după-amiază', starts_local: '15:00:00', ends_local: '23:00:00', colleagues: [{ employee_id: 7, place_id: 'p1', name: 'Ana Asistent', professional_role: 'Asistent medical' }] },
+  { id: 103, roster_date: date, shift_code: 'weekday_night', shift_name: 'Tură de noapte', starts_local: '23:00:00', ends_local: '07:00:00', colleagues: [{ employee_id: 8, place_id: 'p1', name: 'Mara Registrator', professional_role: 'Registrator' }] },
+]
+
+async function openCalendar(page: Page, role: 'employee' | 'head_nurse', status = 'published') {
+  let authenticated = false
+  await page.route('**/sanctum/csrf-cookie', (route) => route.fulfill({ status: 204 }))
+  await page.route('**/login', (route) => { authenticated = true; return route.fulfill({ status: 204 }) })
+  await page.route('**/api/user', (route) => route.fulfill({ status: authenticated ? 200 : 401, contentType: 'application/json', body: JSON.stringify(authenticated ? { data: { id: 1, employee_id: 7, name: 'Ana Asistent', email: 'ana@example.test', application_role: role } } : { message: 'Unauthenticated.' }) }))
+  await page.route('**/api/marketplace/context', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: { employee_id: 7 } }) }))
+  await page.route('**/api/shifts?month=*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: role === 'head_nurse' ? shifts.map((shift) => ({ ...shift, colleagues: undefined })) : shifts }) }))
+  await page.route('**/api/rosters?month=*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: { status, assignments: status === 'published' ? shifts.flatMap((shift) => shift.colleagues.map((person) => ({ occurrence_id: shift.id, employee_id: person.employee_id, employee_name: person.name, professional_role: person.professional_role }))) : [], personal_marks: status === 'published' ? [{ date: `${month}-11`, mark: 'C' }, { date: `${month}-12`, mark: 'L' }] : [] } }) }))
+  await page.goto('/')
+  await page.getByLabel('Adresă de e-mail').fill('ana@example.test')
+  await page.getByLabel('Parolă', { exact: true }).fill('test-password')
+  await page.getByRole('button', { name: 'Autentificare' }).click()
+  await page.getByRole('link', { name: 'Calendar' }).click()
+  await expect(page.getByRole('heading', { name: 'Calendar' })).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Calendar personal' })).toBeVisible()
+  return page
+}
+
+test('shows published leave and day off with their distinct existing treatments', async ({ page }) => {
+  await openCalendar(page, 'employee')
+  await page.getByRole('button', { name: '12' }).click()
+  await expect(page.locator('.calendar-day-status')).toHaveText('Liber')
+  await expect(page.locator('.calendar-day-status')).toHaveClass(/mark-L/)
+  await page.getByRole('button', { name: '11' }).click()
+  await expect(page.locator('.calendar-day-status')).toHaveText('Concediu')
+  await expect(page.locator('.calendar-day-status')).toHaveClass(/mark-C/)
+  await expect(page.locator('.employee-days button[aria-pressed="true"] span')).toHaveCSS('border-radius', '50%')
+  await page.screenshot({ path: '../docs/design/screens/implementation/DS-009.remaining.personal.light.compact.png', fullPage: true })
+  await page.getByRole('button', { name: 'Schimbă tema' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await page.screenshot({ path: '../docs/design/screens/implementation/DS-009.remaining.personal.dark.compact.png', fullPage: true })
+})
+
+test('does not present a day off for an unpublished roster', async ({ page }) => {
+  await openCalendar(page, 'employee', 'unpublished')
+  await page.getByRole('button', { name: '11' }).click()
+  await expect(page.getByText('Nu ai ture programate în această zi.')).toBeVisible()
+  await expect(page.getByText('Liber', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('Concediu', { exact: true })).toHaveCount(0)
+})
+
+test('uses stable employee IDs for department names and renders full-width responsive shift cards', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await openCalendar(page, 'head_nurse')
+  await page.getByRole('button', { name: '11' }).click()
+  await expect(page.locator('.calendar-day-status')).toHaveText('Concediu')
+  await page.getByRole('tab', { name: 'Calendarul secției' }).click()
+  await page.getByRole('button', { name: '10' }).click()
+  await expect(page.getByText('Grafic publicat')).toHaveCount(1)
+  await expect(page.getByText('Ana Asistent').last()).toBeVisible()
+  await expect(page.getByText('Mara Registrator').last()).toBeVisible()
+  await expect(page.getByText('Tu', { exact: true })).toHaveCount(2)
+  await expect(page.locator('.calendar-shift')).toHaveCount(3)
+  await expect(page.locator('.calendar-shift.tone-blue')).toHaveCount(1)
+  await expect(page.locator('.calendar-shift.tone-green')).toHaveCount(1)
+  await expect(page.locator('.calendar-shift.tone-red')).toHaveCount(1)
+  await expect(page.locator('.calendar-role-group li i')).toHaveCount(0)
+  const cardRects = await page.locator('.calendar-shift').evaluateAll((cards) => cards.map((card) => { const rect = card.getBoundingClientRect(); return { x: rect.x, y: rect.y, width: rect.width } }))
+  expect(cardRects[0].y).toBe(cardRects[1].y)
+  expect(cardRects[0].width).toBeGreaterThan(290)
+
+  for (const theme of ['light', 'dark']) {
+    if (theme === 'dark') {
+      await page.getByRole('button', { name: 'Schimbă tema' }).click()
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    }
+    for (const width of [1440, 768, 390]) {
+      await page.setViewportSize({ width, height: 844 })
+      await expect(page.locator('.employee-weekdays.department-weekdays')).toBeVisible()
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+      await page.screenshot({ path: `../docs/design/screens/implementation/DS-009.remaining.department.${theme}.${width}.png`, fullPage: true })
+      if (width < 1000) {
+        const rows = await page.locator('.calendar-shift').evaluateAll((cards) => cards.map((card) => card.getBoundingClientRect().y))
+        expect(new Set(rows).size).toBe(3)
+      }
+    }
+  }
+})

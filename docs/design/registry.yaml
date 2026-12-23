@@ -127,7 +127,16 @@ designs:
       Reuses DS-013 shell and tokens, DS-008 classifications, staff ordering and roster
       markings. Includes month/week navigation, public holidays, empty and unpublished
       states, read-only colleague details and the existing own-shift entry point to
-      DS-010. Initial implementation uses the approved app shell, personal month grid, selected-day details, department Monday–Sunday strip and read-only published assignments. Data comes from /api/shifts plus the role-specific /api/rosters read. Screenshots and owner review remain pending; this status records code implementation, not visual acceptance.
+      DS-010. Initial implementation uses the approved app shell, personal month grid,
+      selected-day details, department Monday–Sunday strip and read-only published
+      assignments. Data comes from /api/shifts plus the role-specific /api/rosters
+      read. The remaining DS-009 implementation joins department assignments to names
+      by stable employee ID, presents full-width responsive weekly navigation and
+      side-by-side color-coded shift cards, and shows published C/L day status without
+      inferring Liber from missing data. Automated browser evidence is under
+      docs/design/screens/implementation/DS-009.remaining.* for employee/Head Nurse,
+      compact/intermediate/desktop and light/dark states. Implementation and rendered
+      checks are recorded; final visual acceptance remains pending manual owner review.
   - id: DS-007
     kind: screen
     status: implemented

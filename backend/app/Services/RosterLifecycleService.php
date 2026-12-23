@@ -50,7 +50,7 @@ final class RosterLifecycleService
         }
         $findings['audit_events'] = $roster->findings['audit_events'] ?? [];
         $hours = $this->scheduledHoursForMonth($roster, $month);
-        $roster->loadMissing(['assignments.employee.professionalRole', 'assignments.occurrence.version']);
+        $roster->loadMissing(['assignments.employee.user', 'assignments.employee.professionalRole', 'assignments.occurrence.version']);
         $now = Carbon::now('Europe/Bucharest');
         $reviewEmployees = $roster->assignments->filter(fn (RosterAssignment $assignment): bool => $assignment->employee?->removed_at !== null)
             ->map(fn (RosterAssignment $assignment): array => [
@@ -69,6 +69,8 @@ final class RosterLifecycleService
                 'occurrence_id' => (int) $assignment->shift_occurrence_id,
                 'place_id' => $assignment->place_key,
                 'employee_id' => $assignment->employee_id === null ? null : (int) $assignment->employee_id,
+                'employee_name' => $assignment->employee?->user?->name,
+                'professional_role' => $assignment->employee?->professionalRole?->name,
                 'source' => $assignment->source,
                 'source_label' => $assignment->source_label,
                 'is_overage' => (bool) $assignment->is_overage,
@@ -87,15 +89,16 @@ final class RosterLifecycleService
     }
 
     /** @return array<string, mixed> */
-    public function readPublishedForEmployee(string $month): array
+    public function readPublishedForEmployee(string $month, ?int $employeeId): array
     {
         $roster = MonthlyRoster::query()->whereDate('roster_month', $month.'-01')->where('status', 'published')->first();
-        if ($roster === null) return ['month' => $month, 'status' => 'unpublished', 'assignments' => []];
+        if ($roster === null) return ['month' => $month, 'status' => 'unpublished', 'assignments' => [], 'personal_marks' => []];
 
         return [
             'month' => $month,
             'status' => 'published',
             'version' => (int) $roster->version,
+            'personal_marks' => $this->publishedPersonalMarks($month, $employeeId),
             'assignments' => $roster->assignments()->whereNotNull('employee_id')->with(['employee.user', 'employee.professionalRole'])
                 ->orderBy('shift_occurrence_id')->orderBy('place_key')->get()->map(fn (RosterAssignment $assignment): array => [
                     'occurrence_id' => (int) $assignment->shift_occurrence_id,
@@ -105,6 +108,22 @@ final class RosterLifecycleService
                     'professional_role' => $assignment->employee?->professionalRole?->name,
                 ])->all(),
         ];
+    }
+
+    /** @return array<int, array{date: string, mark: string}> */
+    public function publishedPersonalMarks(string $month, ?int $employeeId): array
+    {
+        if ($employeeId === null || ! MonthlyRoster::query()->whereDate('roster_month', $month.'-01')->where('status', 'published')->exists()) {
+            return [];
+        }
+
+        return DB::table('roster_inputs')->where('employee_id', $employeeId)
+            ->whereBetween('roster_date', [$month.'-01', Carbon::parse($month.'-01')->endOfMonth()->toDateString()])
+            ->whereIn('mark', ['C', 'L'])->orderBy('roster_date')
+            ->get(['roster_date', 'mark'])->map(fn (object $input): array => [
+                'date' => Carbon::parse($input->roster_date)->toDateString(),
+                'mark' => (string) $input->mark,
+            ])->all();
     }
 
     /** @return array<string, mixed> */
