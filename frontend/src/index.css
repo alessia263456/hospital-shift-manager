@@ -841,8 +841,12 @@ html[data-theme="dark"] .roster-mark-badge--soft.roster-mark-badge--green { back
 .employee-days button.selected span { box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-accent-primary); }
 .employee-days button.today.selected span { box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-accent-primary), 0 0 0 6px var(--color-text-primary); }
 .employee-day-details h2 { margin-top: 0; text-transform: capitalize; }
-.calendar-day-heading { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-3); }
+.calendar-day-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-3); }
 .calendar-day-heading h2 { margin: 0; }
+.calendar-day-title.personal { display: grid; gap: var(--space-1); }
+.calendar-day-title.department { display: grid; gap: var(--space-1); }
+.calendar-day-special { min-width: 0; color: var(--color-text-secondary); font-size: var(--type-caption-size); line-height: var(--type-caption-line); overflow-wrap: anywhere; }
+.calendar-day-heading > .published { margin-left: auto; }
 .calendar-shift-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); align-items: start; gap: var(--space-3); }
 .employee-day-details .calendar-shift { min-width: 0; padding: 0 0 var(--space-2); border: thin solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); overflow: hidden; }
 .calendar-shift.tone-blue > header { background: color-mix(in srgb, var(--color-roster-blue) 18%, var(--color-surface)); }
@@ -871,6 +875,7 @@ html[data-theme="dark"] .roster-mark-badge--soft.roster-mark-badge--green { back
 .department-weekdays button[aria-pressed="true"] { border-color: var(--color-border); background: var(--color-selection); color: var(--color-text-primary); box-shadow: none; }
 .department-weekdays button span { padding: 0; color: inherit; font-size: var(--type-caption-size); }
 .department-weekdays button strong { font-size: 16px; }
+.calendar-special-marker { margin-left: 1px; font-size: 0.75em; line-height: 0; vertical-align: super; }
 .department-week-controls { margin-bottom: var(--space-2); }
 .department-week-controls strong { color: var(--color-text-secondary); text-align: center; }
 .employee-calendar-layout.department .employee-month { padding: var(--space-3); }

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { CalendarDate } from './types'
 
 type User = { employeeId: number | null; role: string }
 type Colleague = { employee_id: number; place_id: string; name: string | null; professional_role?: string }
 type Shift = { id: number; roster_date: string; shift_code: string; shift_name: string; starts_local: string; ends_local: string; colleagues?: Colleague[] }
-type Response = { data: Shift[]; meta?: { calendar?: { date: string; holiday?: string | null }[] } }
+type Response = { data: Shift[]; meta?: { calendar?: CalendarDate[] } }
 type PersonalMark = { date: string; mark: 'C' | 'L' }
 type Roster = { data: { status: string; assignments: { occurrence_id: number; employee_id: number; employee_name?: string; professional_role?: string }[]; personal_marks?: PersonalMark[] } }
 const labels = ['L', 'Ma', 'Mi', 'J', 'V', 'S', 'D']
@@ -78,6 +79,17 @@ export default function EmployeeCalendar({ user }: { user: User }) {
   const shown = mode === 'personal' ? personal : shifts.filter((shift) => roster?.status === 'published' && assignments.some((person) => person.occurrence_id === shift.id))
   const selectedDay = selected.startsWith(`${month}-`) ? selected : (shown[0]?.roster_date ?? `${month}-01`)
   const dayShifts = shown.filter((shift) => shift.roster_date === selectedDay)
+  const calendarByDate = new Map((data?.meta?.calendar ?? []).map((date) => [date.date, date]))
+  const dayNotices = (date: string) => {
+    const calendarDate = calendarByDate.get(date)
+    return [
+      calendarDate?.is_public_holiday ? `Sărbătoare legală: ${calendarDate.public_holiday_name ?? 'sărbătoare legală'}` : null,
+      calendarDate?.closure.is_closed ? 'Zi de închidere a secției' : null,
+    ].filter((notice): notice is string => notice !== null)
+  }
+  const selectedDayNotices = [
+    ...dayNotices(selectedDay),
+  ]
   const markByDate = new Map((roster?.status === 'published' ? roster.personal_marks ?? [] : []).map((mark) => [mark.date, mark.mark]))
   const selectedMark = roster?.status === 'published' ? markByDate.get(selectedDay) : undefined
   const week = Array.from({ length: 7 }, (_, offset) => {
@@ -117,8 +129,10 @@ export default function EmployeeCalendar({ user }: { user: User }) {
           <div className="employee-days">{days.map((day, index) => {
             const shift = shown.find((item) => item.roster_date === day)
             const mark = day ? markByDate.get(day) : undefined
+            const specialDay = day ? dayNotices(day).length > 0 : false
             const weekday = day ? new Date(`${day}T12:00:00`).getDay() : 1
-            return <button key={day || `blank-${index}`} disabled={!day} aria-pressed={day === selectedDay} className={`${day === selectedDay ? 'selected ' : ''}${weekday === 0 || weekday === 6 ? 'weekend ' : ''}${day === today ? 'today ' : ''}${shift ? `tone-${shiftTone(shift.shift_code)} ` : ''}${mark ? `mark-${mark}` : ''}`} onClick={() => day && selectDay(day)}>{day ? <span>{Number(day.slice(-2))}</span> : ''}</button>
+            const notices = day ? dayNotices(day) : []
+            return <button key={day || `blank-${index}`} disabled={!day} aria-pressed={day === selectedDay} aria-label={day ? `${new Date(`${day}T12:00:00`).toLocaleDateString('ro-RO', { day: 'numeric', month: 'long', year: 'numeric' })}${notices.length ? `, ${notices.join(', ')}` : ''}` : undefined} className={`${day === selectedDay ? 'selected ' : ''}${weekday === 0 || weekday === 6 ? 'weekend ' : ''}${day === today ? 'today ' : ''}${shift ? `tone-${shiftTone(shift.shift_code)} ` : ''}${mark ? `mark-${mark}` : ''}`} onClick={() => day && selectDay(day)}>{day ? <span>{Number(day.slice(-2))}{specialDay ? <sup className="calendar-special-marker" aria-hidden="true">*</sup> : null}</span> : ''}</button>
           })}</div>
         </> : <>
           <div className="department-week-controls">
@@ -126,11 +140,20 @@ export default function EmployeeCalendar({ user }: { user: User }) {
             <strong>{new Date(`${week[0]}T12:00:00`).toLocaleDateString('ro-RO', { day: 'numeric', month: 'short' })} – {new Date(`${week[6]}T12:00:00`).toLocaleDateString('ro-RO', { day: 'numeric', month: 'short', year: 'numeric' })}</strong>
             <button aria-label="Săptămâna următoare" onClick={() => selectDay(new Date(new Date(`${week[6]}T12:00:00`).getTime() + 86400000).toISOString().slice(0, 10))}>›</button>
           </div>
-          <div className="employee-weekdays department-weekdays">{week.map((date, index) => <button key={date} aria-pressed={date === selectedDay} className={date === selectedDay ? 'selected' : ''} onClick={() => selectDay(date)}><span>{labels[index]}</span><strong>{Number(date.slice(-2))}</strong></button>)}</div>
+          <div className="employee-weekdays department-weekdays">{week.map((date, index) => {
+            const notices = dayNotices(date)
+            return <button key={date} aria-pressed={date === selectedDay} aria-label={`${new Date(`${date}T12:00:00`).toLocaleDateString('ro-RO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${notices.length ? `, ${notices.join(', ')}` : ''}`} className={date === selectedDay ? 'selected' : ''} onClick={() => selectDay(date)}><span>{labels[index]}</span><strong>{Number(date.slice(-2))}{notices.length ? <sup className="calendar-special-marker" aria-hidden="true">*</sup> : null}</strong></button>
+          })}</div>
         </>}
       </div>
       <section className="employee-day-details" aria-live="polite">
-        <div className="calendar-day-heading"><h2>{new Date(`${selectedDay}T12:00:00`).toLocaleDateString('ro-RO', { weekday: 'long', day: 'numeric', month: 'long' })}</h2>{mode === 'department' && roster?.status === 'published' && <span className="published">Grafic publicat</span>}</div>
+        <div className="calendar-day-heading">
+          <div className={`calendar-day-title ${mode}`}>
+            <h2>{new Date(`${selectedDay}T12:00:00`).toLocaleDateString('ro-RO', { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
+            {selectedDayNotices.map((notice) => <span className="calendar-day-special" key={notice}>{notice}</span>)}
+          </div>
+          {mode === 'department' && roster?.status === 'published' && <span className="published">Grafic publicat</span>}
+        </div>
         {mode === 'department' && roster?.status !== 'published' ? <p>Graficul secției nu a fost publicat pentru această lună.</p> : dayShifts.length ? <div className="calendar-shift-grid">{dayShifts.map((shift) => {
           const people = roster?.status === 'published' ? shiftPeople(shift) : []
           const colleagues = people.filter((person) => person.employee_id !== user.employeeId)
