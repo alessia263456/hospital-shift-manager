@@ -231,3 +231,36 @@ test('new request month selection stays inside the dialog and loads that month t
   await expect.poll(() => monthReads).toContain('2027-02')
   await expect(page.getByLabel('Tura ta')).toContainText('5 feb.')
 })
+
+test('employee form keeps the future named exchange flow but hides chain and illness creation', async ({ page }) => {
+  await mockMarketplace(page, 'employee')
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Schimburi' }).click()
+  await page.getByRole('button', { name: /Solicitare nouă/ }).click()
+  const kind = page.getByLabel('Tipul solicitării')
+  await expect(kind.getByRole('option', { name: 'Schimb în trei' })).toHaveCount(0)
+  await expect(kind.getByRole('option', { name: 'Transfer pentru boală' })).toHaveCount(0)
+  await page.getByLabel('Luna graficului').fill('2027-01')
+  await kind.selectOption('named_swap')
+  await expect(page.getByLabel('Colegul')).toBeVisible()
+  await expect(page.getByLabel('Tura colegului')).toHaveCount(0)
+  await page.getByLabel('Colegul').selectOption('8')
+  await expect(page.getByLabel('Tura colegului')).toContainText('22 ian.')
+  await expect(page.getByLabel('Tura colegului')).toContainText('Tura de dimineață, 08:00–16:00')
+  await expect(page.getByLabel('Tura colegului')).not.toContainText('Angajat #8')
+})
+
+test('employee only sees requests that need their own response in the response section', async ({ page }) => {
+  await mockMarketplace(page, 'employee')
+  const incoming = { ...request, id: 'incoming', state: 'awaiting_recipient', owner_employee_id: 8, participants: [{ employee_id: 8, name: 'Mara Ionescu', role: 'owner', consent: 'accepted' }, { employee_id: 7, name: 'Ana Popescu', role: 'recipient', consent: 'pending' }] }
+  const outgoing = { ...request, id: 'outgoing', state: 'awaiting_owner', owner_employee_id: 8, proposer_employee_id: 7, participants: [{ employee_id: 8, name: 'Mara Ionescu', role: 'owner', consent: 'accepted' }, { employee_id: 7, name: 'Ana Popescu', role: 'proposer', consent: 'accepted' }] }
+  await page.route('**/api/marketplace/requests', (route) => route.fulfill({ json: { data: [incoming, outgoing] } }))
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Schimburi' }).click()
+  const responseSection = page.locator('.marketplace-needs-response')
+  await expect(responseSection.locator('.marketplace-request')).toHaveCount(1)
+  await expect(responseSection).toContainText('Mara Ionescu')
+  await expect(responseSection).not.toContainText('Așteaptă răspunsul proprietarului')
+  await page.getByRole('tab', { name: /Solicitările mele/ }).click()
+  await expect(page.locator('.marketplace-request')).toHaveCount(2)
+})

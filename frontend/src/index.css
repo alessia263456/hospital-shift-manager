@@ -327,10 +327,6 @@ a { text-decoration: none; }
 .marketplace-shift-tile.shift-afternoon .marketplace-date-tile { border-color: var(--color-roster-green); background: color-mix(in srgb, var(--color-roster-green) 18%, var(--color-surface)); }
 .marketplace-date-tile strong { display: block; margin: 0; padding: 0; border: 0; font-size: var(--type-component-size); line-height: 20px; }
 .marketplace-date-tile > span { font-size: var(--type-caption-size); font-weight: 700; line-height: 16px; }
-.marketplace-hour-marks { display: flex; gap: 2px; }
-.marketplace-hour-marks b { min-width: var(--space-4); padding: var(--space-1); border-radius: var(--radius-control); background: var(--color-roster-blue); color: var(--color-text-on-roster); text-align: center; font-size: var(--type-caption-size); }
-.marketplace-shift-tile.shift-night .marketplace-hour-marks b { background: var(--color-roster-red); }
-.marketplace-hour-marks b + b { background: var(--color-roster-green); }
 .marketplace-shift-tile > div:last-child { display: grid; gap: var(--space-1); min-width: 0; }
 .marketplace-shift-tile > div:last-child span, .marketplace-shift-tile small { color: var(--color-text-secondary); font-size: var(--type-caption-size); }
 .marketplace-eligibility { padding: var(--space-2); border-inline-start: 3px solid var(--color-border); background: var(--color-neutral); }
@@ -349,10 +345,17 @@ a { text-decoration: none; }
 .marketplace-empty span { max-width: calc(var(--space-6) * 14); color: var(--color-text-secondary); }
 .marketplace-offer-row { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3); border-bottom: thin solid var(--color-border); }
 .marketplace-offer-row > .marketplace-shift-tile { flex: 1; }
+.marketplace-history { display: grid; gap: var(--space-4); }
+.marketplace-history-filters { display: flex; gap: var(--space-3); }
+.marketplace-history-filters .marketplace-field { max-width: 16rem; }
+.marketplace-chain-details { display: grid; gap: var(--space-2); margin-block: var(--space-3); }
+.marketplace-chain-details p { padding: var(--space-2); border-radius: var(--radius-control); background: var(--color-neutral); }
+.marketplace-offer-error { margin: 0; padding: var(--space-2); }
+@media (min-width: 721px) and (max-width: 960px) { .marketplace-heading { align-items: flex-start; flex-direction: column; } .marketplace-heading > button { position: static; width: auto; } }
 @media (max-width: 720px) {
   .marketplace-page { padding: var(--space-4); padding-bottom: calc(var(--target-touch) * 3 + var(--space-5) + env(safe-area-inset-bottom)); }
   .marketplace-heading { align-items: flex-start; flex-direction: column; }
-  .marketplace-heading > button { position: fixed; z-index: 4; right: max(var(--space-4), env(safe-area-inset-right)); bottom: calc(64px + var(--space-3) + env(safe-area-inset-bottom)); left: max(var(--space-4), env(safe-area-inset-left)); width: auto; min-height: var(--target-touch); box-shadow: var(--shadow-elevated); }
+  .marketplace-heading > button { position: fixed; z-index: 4; right: max(var(--space-4), env(safe-area-inset-right)); bottom: calc(64px + var(--space-5) + env(safe-area-inset-bottom)); left: max(var(--space-4), env(safe-area-inset-left)); width: auto; min-height: var(--target-touch); box-shadow: var(--shadow-elevated); }
   .marketplace-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
   .marketplace-tabs button { justify-content: center; padding-inline: var(--space-2); }
   .marketplace-request-body { flex-direction: column; }
@@ -363,6 +366,8 @@ a { text-decoration: none; }
   .marketplace-dialog { padding: var(--space-4); }
   .marketplace-offer-row { align-items: flex-start; flex-wrap: wrap; }
   .marketplace-offer-row > .marketplace-shift-tile { flex-basis: 100%; }
+  .marketplace-history-filters { flex-direction: column; }
+  .marketplace-history-filters .marketplace-field { max-width: none; }
   .marketplace-chain-leg { line-height: var(--type-body-line); }
 }
 .staff-state { display: grid; min-height: calc(var(--target-touch) * 4); align-content: center; justify-items: center; gap: var(--space-2); padding: var(--space-5); border: thin solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); text-align: center; }
