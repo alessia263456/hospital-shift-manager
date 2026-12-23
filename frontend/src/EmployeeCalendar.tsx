@@ -33,6 +33,11 @@ export default function EmployeeCalendar({ user }: { user: User }) {
   const [error, setError] = useState('')
   const [today] = useState(() => new Date().toLocaleDateString('sv-SE'))
   const nurse = user.role === 'head_nurse'
+  const selectDay = (day: string) => {
+    setSelected(day)
+    const selectedMonth = day.slice(0, 7)
+    if (selectedMonth !== month) setMonth(selectedMonth)
+  }
   const load = useCallback(async () => {
     setLoading(true)
     setError('')
@@ -67,7 +72,7 @@ export default function EmployeeCalendar({ user }: { user: User }) {
   const assignments = roster?.assignments ?? []
   const personal = shifts.filter((shift) => assignments.some((person) => person.occurrence_id === shift.id && person.employee_id === user.employeeId))
   const shown = mode === 'personal' ? personal : shifts.filter((shift) => roster?.status === 'published' && assignments.some((person) => person.occurrence_id === shift.id))
-  const selectedDay = selected || (shown[0]?.roster_date ?? `${month}-01`)
+  const selectedDay = selected.startsWith(`${month}-`) ? selected : (shown[0]?.roster_date ?? `${month}-01`)
   const dayShifts = shown.filter((shift) => shift.roster_date === selectedDay)
   const markByDate = new Map((roster?.status === 'published' ? roster.personal_marks ?? [] : []).map((mark) => [mark.date, mark.mark]))
   const selectedMark = roster?.status === 'published' ? markByDate.get(selectedDay) : undefined
@@ -97,9 +102,9 @@ export default function EmployeeCalendar({ user }: { user: User }) {
       <button role="tab" aria-selected={mode === 'department'} onClick={() => setMode('department')}>Calendarul secției</button>
     </div>
     {mode === 'personal' && <div className="employee-calendar-toolbar">
-      <button aria-label="Luna anterioară" onClick={() => setMonth((value) => { const [y, m] = value.split('-').map(Number); return monthValue(new Date(y, m - 2, 1)) })}>‹</button>
+      <button aria-label="Luna anterioară" onClick={() => { setSelected(''); setMonth((value) => { const [y, m] = value.split('-').map(Number); return monthValue(new Date(y, m - 2, 1)) }) }}>‹</button>
       <strong>{new Date(`${month}-15T12:00:00`).toLocaleDateString('ro-RO', { month: 'long', year: 'numeric' })}</strong>
-      <button aria-label="Luna următoare" onClick={() => setMonth((value) => { const [y, m] = value.split('-').map(Number); return monthValue(new Date(y, m, 1)) })}>›</button>
+      <button aria-label="Luna următoare" onClick={() => { setSelected(''); setMonth((value) => { const [y, m] = value.split('-').map(Number); return monthValue(new Date(y, m, 1)) }) }}>›</button>
     </div>}
     {error ? <div role="alert" className="calendar-message">{error} <button onClick={() => void load()}>Reîncearcă</button></div> : loading ? <div className="calendar-message" aria-live="polite">Se încarcă calendarul…</div> : <div className={`employee-calendar-layout ${mode}`}>
       <div className="employee-month">
@@ -109,15 +114,15 @@ export default function EmployeeCalendar({ user }: { user: User }) {
             const shift = shown.find((item) => item.roster_date === day)
             const mark = day ? markByDate.get(day) : undefined
             const weekday = day ? new Date(`${day}T12:00:00`).getDay() : 1
-            return <button key={day || `blank-${index}`} disabled={!day} aria-pressed={day === selectedDay} className={`${day === selectedDay ? 'selected ' : ''}${weekday === 0 || weekday === 6 ? 'weekend ' : ''}${day === today ? 'today ' : ''}${shift ? `tone-${shiftTone(shift.shift_code)} ` : ''}${mark ? `mark-${mark}` : ''}`} onClick={() => day && setSelected(day)}>{day ? <span>{Number(day.slice(-2))}</span> : ''}</button>
+            return <button key={day || `blank-${index}`} disabled={!day} aria-pressed={day === selectedDay} className={`${day === selectedDay ? 'selected ' : ''}${weekday === 0 || weekday === 6 ? 'weekend ' : ''}${day === today ? 'today ' : ''}${shift ? `tone-${shiftTone(shift.shift_code)} ` : ''}${mark ? `mark-${mark}` : ''}`} onClick={() => day && selectDay(day)}>{day ? <span>{Number(day.slice(-2))}</span> : ''}</button>
           })}</div>
         </> : <>
           <div className="department-week-controls">
-            <button aria-label="Săptămâna anterioară" onClick={() => setSelected(new Date(new Date(`${week[0]}T12:00:00`).getTime() - 86400000).toISOString().slice(0, 10))}>‹</button>
+            <button aria-label="Săptămâna anterioară" onClick={() => selectDay(new Date(new Date(`${week[0]}T12:00:00`).getTime() - 86400000).toISOString().slice(0, 10))}>‹</button>
             <strong>{new Date(`${week[0]}T12:00:00`).toLocaleDateString('ro-RO', { day: 'numeric', month: 'short' })} – {new Date(`${week[6]}T12:00:00`).toLocaleDateString('ro-RO', { day: 'numeric', month: 'short', year: 'numeric' })}</strong>
-            <button aria-label="Săptămâna următoare" onClick={() => setSelected(new Date(new Date(`${week[6]}T12:00:00`).getTime() + 86400000).toISOString().slice(0, 10))}>›</button>
+            <button aria-label="Săptămâna următoare" onClick={() => selectDay(new Date(new Date(`${week[6]}T12:00:00`).getTime() + 86400000).toISOString().slice(0, 10))}>›</button>
           </div>
-          <div className="employee-weekdays department-weekdays">{week.map((date, index) => <button key={date} aria-pressed={date === selectedDay} className={date === selectedDay ? 'selected' : ''} onClick={() => setSelected(date)}><span>{labels[index]}</span><strong>{Number(date.slice(-2))}</strong></button>)}</div>
+          <div className="employee-weekdays department-weekdays">{week.map((date, index) => <button key={date} aria-pressed={date === selectedDay} className={date === selectedDay ? 'selected' : ''} onClick={() => selectDay(date)}><span>{labels[index]}</span><strong>{Number(date.slice(-2))}</strong></button>)}</div>
         </>}
       </div>
       <section className="employee-day-details" aria-live="polite">

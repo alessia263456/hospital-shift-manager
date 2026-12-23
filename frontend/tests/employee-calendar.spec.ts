@@ -14,8 +14,16 @@ async function openCalendar(page: Page, role: 'employee' | 'head_nurse', status 
   await page.route('**/login', (route) => { authenticated = true; return route.fulfill({ status: 204 }) })
   await page.route('**/api/user', (route) => route.fulfill({ status: authenticated ? 200 : 401, contentType: 'application/json', body: JSON.stringify(authenticated ? { data: { id: 1, employee_id: 7, name: 'Ana Asistent', email: 'ana@example.test', application_role: role } } : { message: 'Unauthenticated.' }) }))
   await page.route('**/api/marketplace/context', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: { employee_id: 7 } }) }))
-  await page.route('**/api/shifts?month=*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: role === 'head_nurse' ? shifts.map((shift) => ({ ...shift, colleagues: undefined })) : shifts }) }))
-  await page.route('**/api/rosters?month=*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: { status, assignments: status === 'published' ? shifts.flatMap((shift) => shift.colleagues.map((person) => ({ occurrence_id: shift.id, employee_id: person.employee_id, employee_name: person.name, professional_role: person.professional_role }))) : [], personal_marks: status === 'published' ? [{ date: `${month}-11`, mark: 'C' }, { date: `${month}-12`, mark: 'L' }] : [] } }) }))
+  await page.route('**/api/shifts?month=*', (route) => {
+    const requestedMonth = new URL(route.request().url()).searchParams.get('month') ?? month
+    const datedShifts = shifts.map((shift) => ({ ...shift, roster_date: `${requestedMonth}-10`, ...(role === 'head_nurse' ? { colleagues: undefined } : {}) }))
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: datedShifts }) })
+  })
+  await page.route('**/api/rosters?month=*', (route) => {
+    const requestedMonth = new URL(route.request().url()).searchParams.get('month') ?? month
+    const assignments = shifts.flatMap((shift) => shift.colleagues.map((person) => ({ occurrence_id: shift.id, employee_id: person.employee_id, employee_name: person.name, professional_role: person.professional_role })))
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: { status, assignments: status === 'published' ? assignments : [], personal_marks: status === 'published' ? [{ date: `${requestedMonth}-11`, mark: 'C' }, { date: `${requestedMonth}-12`, mark: 'L' }] : [] } }) })
+  })
   await page.goto('/')
   await page.getByLabel('Adresă de e-mail').fill('ana@example.test')
   await page.getByLabel('Parolă', { exact: true }).fill('test-password')
@@ -47,6 +55,26 @@ test('does not present a day off for an unpublished roster', async ({ page }) =>
   await expect(page.getByText('Nu ai ture programate în această zi.')).toBeVisible()
   await expect(page.getByText('Liber', { exact: true })).toHaveCount(0)
   await expect(page.getByText('Concediu', { exact: true })).toHaveCount(0)
+})
+
+test('reloads department shifts when moving December → January → December', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await openCalendar(page, 'head_nurse')
+  await page.getByRole('button', { name: '11' }).click()
+  await expect(page.locator('.calendar-day-status')).toHaveText('Concediu')
+
+  await page.getByRole('button', { name: 'Luna următoare' }).click()
+  await expect(page.getByText('ianuarie 2027')).toBeVisible()
+  await page.getByRole('tab', { name: 'Calendarul secției' }).click()
+  await expect(page.locator('.calendar-shift')).toHaveCount(3)
+  await expect(page.getByRole('heading', { name: /10 ianuarie/ })).toBeVisible()
+
+  await page.getByRole('tab', { name: 'Calendar personal' }).click()
+  await page.getByRole('button', { name: 'Luna anterioară' }).click()
+  await expect(page.getByText('decembrie 2026')).toBeVisible()
+  await page.getByRole('tab', { name: 'Calendarul secției' }).click()
+  await expect(page.locator('.calendar-shift')).toHaveCount(3)
+  await expect(page.getByRole('heading', { name: /10 decembrie/ })).toBeVisible()
 })
 
 test('uses stable employee IDs for department names and renders full-width responsive shift cards', async ({ page }) => {
