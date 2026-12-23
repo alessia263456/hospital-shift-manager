@@ -1,6 +1,6 @@
 # Plan — Shift Marketplace refinement
 
-**Status:** Complete · owner approved; commit and local `main` merge requested.
+**Status:** Complete · owner approved and merged into local `main` (`f4f9b24`).
 **Approved:** 2026-12-23, including clarification that illness-related transfer initiation belongs to the Head Nurse's future absence-management workflow. Preserve backend support; do not build that workflow in this session.
 **Branch:** `feat/shift-marketplace-refinement`
 **Project/worktree:** `/home/elena/Work/web2_proiecte/proiect2` (no separate worktree).
