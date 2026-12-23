@@ -845,10 +845,7 @@ html[data-theme="dark"] .roster-mark-badge--soft.roster-mark-badge--green { back
 .calendar-day-heading { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-3); }
 .calendar-day-heading h2 { margin: 0; }
 .calendar-shift-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); align-items: start; gap: var(--space-3); }
-.employee-day-details .calendar-shift { min-width: 0; padding: 0 0 var(--space-2); border: thin solid var(--color-border); border-top: 0; border-radius: var(--radius-card); overflow: hidden; }
-.calendar-shift.tone-blue { border-top: 3px solid var(--color-roster-blue); }
-.calendar-shift.tone-green { border-top: 3px solid var(--color-roster-green); }
-.calendar-shift.tone-red { border-top: 3px solid var(--color-roster-red); }
+.employee-day-details .calendar-shift { min-width: 0; padding: 0 0 var(--space-2); border: thin solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); overflow: hidden; }
 .calendar-shift.tone-blue > header { background: color-mix(in srgb, var(--color-roster-blue) 18%, var(--color-surface)); }
 .calendar-shift.tone-green > header { background: color-mix(in srgb, var(--color-roster-green) 18%, var(--color-surface)); }
 .calendar-shift.tone-red > header { background: color-mix(in srgb, var(--color-roster-red) 18%, var(--color-surface)); }
@@ -863,6 +860,8 @@ html[data-theme="dark"] .roster-mark-badge--soft.roster-mark-badge--green { back
 .employee-day-details ul { display: grid; gap: var(--space-1); margin: 0; padding: 0 var(--space-3); list-style: none; }
 .calendar-role-group { margin-top: var(--space-2); padding: var(--space-2) var(--space-3) 0; border-top: thin solid var(--color-border); }
 .calendar-role-group h3 { margin: 0; color: var(--color-text-secondary); font-size: var(--type-caption-size); line-height: var(--type-caption-line); }
+.calendar-colleagues { margin-top: var(--space-2); padding: var(--space-2) var(--space-3) 0; border-top: thin solid var(--color-border); }
+.calendar-colleagues h3 { margin: 0; color: var(--color-text-secondary); font-size: var(--type-caption-size); line-height: var(--type-caption-line); }
 .calendar-role-group li { padding: var(--space-1) var(--space-2); }
 .calendar-shift li span { color: var(--color-text-primary); }
 .calendar-day-status { margin: 0; padding: var(--space-3); border-inline-start: 4px solid; border-radius: var(--radius-control); font-weight: 600; }

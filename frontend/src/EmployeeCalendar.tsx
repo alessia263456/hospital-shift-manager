@@ -9,6 +9,10 @@ type Roster = { data: { status: string; assignments: { occurrence_id: number; em
 const labels = ['L', 'Ma', 'Mi', 'J', 'V', 'S', 'D']
 const shiftLabels: Record<string, string> = { weekday_morning: 'Tură de zi', weekday_afternoon: 'Tură de după-amiază', weekday_night: 'Tură de noapte', weekend_morning: 'Tură de zi', weekend_night: 'Tură de noapte' }
 const monthValue = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+const monthLabel = (month: string) => {
+  const label = new Date(`${month}-15T12:00:00`).toLocaleDateString('ro-RO', { month: 'long', year: 'numeric' })
+  return label[0].toLocaleUpperCase('ro-RO') + label.slice(1)
+}
 const shiftTone = (code: string) => code.includes('afternoon') ? 'green' : code.includes('night') ? 'red' : 'blue'
 const shiftHours = (shift: Shift) => {
   const starts = new Date(`2000-01-01T${shift.starts_local}`).getTime()
@@ -103,7 +107,7 @@ export default function EmployeeCalendar({ user }: { user: User }) {
     </div>
     {mode === 'personal' && <div className="employee-calendar-toolbar">
       <button aria-label="Luna anterioară" onClick={() => { setSelected(''); setMonth((value) => { const [y, m] = value.split('-').map(Number); return monthValue(new Date(y, m - 2, 1)) }) }}>‹</button>
-      <strong>{new Date(`${month}-15T12:00:00`).toLocaleDateString('ro-RO', { month: 'long', year: 'numeric' })}</strong>
+      <strong>{monthLabel(month)}</strong>
       <button aria-label="Luna următoare" onClick={() => { setSelected(''); setMonth((value) => { const [y, m] = value.split('-').map(Number); return monthValue(new Date(y, m, 1)) }) }}>›</button>
     </div>}
     {error ? <div role="alert" className="calendar-message">{error} <button onClick={() => void load()}>Reîncearcă</button></div> : loading ? <div className="calendar-message" aria-live="polite">Se încarcă calendarul…</div> : <div className={`employee-calendar-layout ${mode}`}>
@@ -128,11 +132,15 @@ export default function EmployeeCalendar({ user }: { user: User }) {
       <section className="employee-day-details" aria-live="polite">
         <div className="calendar-day-heading"><h2>{new Date(`${selectedDay}T12:00:00`).toLocaleDateString('ro-RO', { weekday: 'long', day: 'numeric', month: 'long' })}</h2>{mode === 'department' && roster?.status === 'published' && <span className="published">Grafic publicat</span>}</div>
         {mode === 'department' && roster?.status !== 'published' ? <p>Graficul secției nu a fost publicat pentru această lună.</p> : dayShifts.length ? <div className="calendar-shift-grid">{dayShifts.map((shift) => {
-          const people = mode === 'department' ? shiftPeople(shift) : []
+          const people = roster?.status === 'published' ? shiftPeople(shift) : []
+          const colleagues = people.filter((person) => person.employee_id !== user.employeeId)
           const roles = [...new Set(people.map((person) => person.professional_role))].sort((a, b) => a.localeCompare(b, 'ro'))
           return <article className={`calendar-shift tone-${shiftTone(shift.shift_code)}`} key={shift.id}>
             <header><strong>{shiftLabels[shift.shift_code] ?? shift.shift_name ?? shift.shift_code}</strong><span className="duration">{shiftHours(shift)} ore</span></header>
             <span>{shift.starts_local.slice(0, 5)}–{shift.ends_local.slice(0, 5)}</span>
+            {mode === 'personal' && colleagues.length > 0 && <section className="calendar-colleagues">
+              <h3>Colegi în tură</h3><ul>{colleagues.map((person) => <li key={`${shift.id}-${person.employee_id}`}><span>{person.employee_name}</span></li>)}</ul>
+            </section>}
             {mode === 'department' && roles.map((role) => <section className="calendar-role-group" key={role}>
               <h3>{role}</h3><ul>{people.filter((person) => person.professional_role === role).map((person) => <li className={person.employee_id === user.employeeId ? 'own' : ''} key={`${shift.id}-${person.employee_id}`}><span>{person.employee_name}</span>{person.employee_id === user.employeeId ? <b>Tu</b> : null}</li>)}</ul>
             </section>)}

@@ -2,6 +2,8 @@ import { expect, test, type Page } from '@playwright/test'
 
 const month = new Date().toLocaleDateString('sv-SE').slice(0, 7)
 const date = `${month}-10`
+const monthTitle = new Date(`${month}-15T12:00:00`).toLocaleDateString('ro-RO', { month: 'long', year: 'numeric' })
+const capitalizedMonthTitle = monthTitle[0].toLocaleUpperCase('ro-RO') + monthTitle.slice(1)
 const shifts = [
   { id: 101, roster_date: date, shift_code: 'weekday_morning', shift_name: 'Tură de zi', starts_local: '07:00:00', ends_local: '15:00:00', colleagues: [{ employee_id: 7, place_id: 'p1', name: 'Ana Asistent', professional_role: 'Asistent medical' }, { employee_id: 8, place_id: 'p2', name: 'Mara Registrator', professional_role: 'Registrator' }] },
   { id: 102, roster_date: date, shift_code: 'weekday_afternoon', shift_name: 'Tură de după-amiază', starts_local: '15:00:00', ends_local: '23:00:00', colleagues: [{ employee_id: 7, place_id: 'p1', name: 'Ana Asistent', professional_role: 'Asistent medical' }] },
@@ -36,6 +38,7 @@ async function openCalendar(page: Page, role: 'employee' | 'head_nurse', status 
 
 test('shows published leave and day off with their distinct existing treatments', async ({ page }) => {
   await openCalendar(page, 'employee')
+  await expect(page.locator('.employee-calendar-toolbar strong')).toHaveText(capitalizedMonthTitle)
   await page.getByRole('button', { name: '12' }).click()
   await expect(page.locator('.calendar-day-status')).toHaveText('Liber')
   await expect(page.locator('.calendar-day-status')).toHaveClass(/mark-L/)
@@ -48,6 +51,27 @@ test('shows published leave and day off with their distinct existing treatments'
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await page.screenshot({ path: '../docs/design/screens/implementation/DS-009.remaining.personal.dark.compact.png', fullPage: true })
 })
+
+for (const role of ['employee', 'head_nurse'] as const) {
+  test(`shows only assigned colleagues on personal shifts for ${role}`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await openCalendar(page, role)
+    await page.getByRole('button', { name: '10' }).click()
+    await expect(page.getByRole('heading', { name: 'Colegi în tură' })).toBeVisible()
+    await expect(page.locator('.calendar-colleagues').getByText('Mara Registrator', { exact: true })).toBeVisible()
+    await expect(page.locator('.calendar-colleagues').getByText('Ana Asistent', { exact: true })).toHaveCount(0)
+    await expect(page.locator('.calendar-colleagues li i')).toHaveCount(0)
+    await expect(page.locator('.calendar-shift').first()).toHaveCSS('border-top-width', '1px')
+    await page.screenshot({ path: `../docs/design/screens/implementation/DS-009.refinement.personal.${role}.light.compact.png`, fullPage: true })
+    await page.getByRole('button', { name: 'Schimbă tema' }).click()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    await expect(page.locator('.calendar-colleagues').getByText('Mara Registrator', { exact: true })).toBeVisible()
+    await expect(page.locator('.calendar-shift').first()).toHaveCSS('border-top-width', '1px')
+    await expect(page.locator('.calendar-shift').first()).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    await page.screenshot({ path: `../docs/design/screens/implementation/DS-009.refinement.personal.${role}.dark.compact.png`, fullPage: true })
+  })
+}
 
 test('does not present a day off for an unpublished roster', async ({ page }) => {
   await openCalendar(page, 'employee', 'unpublished')
@@ -105,6 +129,8 @@ test('uses stable employee IDs for department names and renders full-width respo
     for (const width of [1440, 768, 390]) {
       await page.setViewportSize({ width, height: 844 })
       await expect(page.locator('.employee-weekdays.department-weekdays')).toBeVisible()
+      await expect(page.locator('.calendar-shift').first()).toHaveCSS('border-top-width', '1px')
+      await expect(page.locator('.calendar-shift').first()).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
       await page.screenshot({ path: `../docs/design/screens/implementation/DS-009.remaining.department.${theme}.${width}.png`, fullPage: true })
       if (width < 1000) {

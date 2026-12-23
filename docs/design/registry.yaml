@@ -137,6 +137,12 @@ designs:
       docs/design/screens/implementation/DS-009.remaining.* for employee/Head Nurse,
       compact/intermediate/desktop and light/dark states. Implementation and rendered
       checks are recorded; final visual acceptance remains pending manual owner review.
+      The follow-up refinement capitalizes the personal month label, restores compact
+      colleague rows on published personal shifts (excluding the signed-in employee),
+      and gives both views' shift cards the shared surface fill, neutral outline,
+      rounded corners and soft shift-colored headers. Light/dark compact screenshots
+      for both roles are under
+      docs/design/screens/implementation/DS-009.refinement.personal.*.
   - id: DS-007
     kind: screen
     status: implemented
