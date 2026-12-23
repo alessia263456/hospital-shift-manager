@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import StaffDirectory from './StaffDirectory'
 import RosterPlanning from './RosterPlanning'
 import ShiftMarketplace from './ShiftMarketplace'
+import EmployeeCalendar from './EmployeeCalendar'
 import type { ApplicationRole } from './types'
 
 type Role = ApplicationRole
@@ -10,7 +11,7 @@ type CurrentUserResponse = { data: { id: number; employee_id?: number | null; na
 
 const navigation: Record<Role, string[]> = {
   employee: ['Acasă', 'Calendar', 'Schimburi'],
-  head_nurse: ['Panou', 'Planificare', 'Personal', 'Schimburi', 'Prezență', 'Pontaj lunar'],
+  head_nurse: ['Panou', 'Calendar', 'Planificare', 'Personal', 'Schimburi', 'Prezență', 'Pontaj lunar'],
   head_doctor: ['Panou', 'Graficul secției', 'Personal', 'Pontaj lunar'],
   admin: ['Panou', 'Personal', 'Conturi'],
 }
@@ -142,7 +143,7 @@ function ApplicationShell({ user, onLogout }: { user: User; onLogout: () => void
         <nav className="sidebar-nav" id="role-navigation" aria-label="Navigare principală">{items.map((item) => <a className="nav-link" href="#" key={item} aria-label={item} aria-current={activePage === item ? 'page' : undefined} onClick={(event) => { event.preventDefault(); setActivePage(item) }}><span className="nav-glyph"><NavigationIcon label={item}/></span><span className="nav-text">{item}</span></a>)}</nav>
         <div className="sidebar-spacer"/><div className="sidebar-account"><span className="avatar" aria-hidden="true">{initials}</span><div className="account-copy"><div className="account-name" title={user.name}>{user.name}</div><div className="account-role">{roleNames[user.role]}</div></div></div><button className="sidebar-logout" type="button" onClick={onLogout}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg><span className="logout-label">Deconectare</span></button>
       </aside>
-      <main className="desktop-main" aria-label="Conținut principal">{(activePage === 'Personal' && user.role !== 'employee') || (activePage === 'Conturi' && user.role === 'admin') ? <StaffDirectory role={user.role} mode={activePage === 'Conturi' ? 'accounts' : 'staff'}/> : null}{activePage === 'Planificare' && user.role === 'head_nurse' ? <RosterPlanning/> : null}{activePage === 'Schimburi' && (user.role === 'employee' || user.role === 'head_nurse') ? <ShiftMarketplace user={user}/> : null}<footer className="desktop-footer">© 2026 Grafic Smart.</footer></main>
+      <main className="desktop-main" aria-label="Conținut principal">{activePage === 'Calendar' && (user.role === 'employee' || user.role === 'head_nurse') ? <EmployeeCalendar user={user}/> : null}{(activePage === 'Personal' && user.role !== 'employee') || (activePage === 'Conturi' && user.role === 'admin') ? <StaffDirectory role={user.role} mode={activePage === 'Conturi' ? 'accounts' : 'staff'}/> : null}{activePage === 'Planificare' && user.role === 'head_nurse' ? <RosterPlanning/> : null}{activePage === 'Schimburi' && (user.role === 'employee' || user.role === 'head_nurse') ? <ShiftMarketplace user={user}/> : null}<footer className="desktop-footer">© 2026 Grafic Smart.</footer></main>
       <nav className="mobile-bottom-nav" aria-label="Navigare pe mobil">{items.slice(0, 3).map((item) => <a className="mobile-nav-link" href="#" key={item} aria-label={item} aria-current={activePage === item ? 'page' : undefined} onClick={(event) => { event.preventDefault(); setActivePage(item) }}><span className="mobile-nav-icon"><NavigationIcon label={item}/></span><span>{item}</span></a>)}</nav>
     </div>
     <button className="mobile-logout" type="button" onClick={onLogout}>Deconectare</button>
