@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\EmployeeContractController;
+use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\EmployeeQualificationAssignmentController;
 use App\Http\Controllers\HospitalClosurePeriodController;
@@ -18,6 +19,16 @@ Route::middleware('auth:sanctum')->get('/user', [SessionAuthController::class, '
 
 Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('/employees', [EmployeeController::class, 'index']);
+    Route::get('/attendance/code', [AttendanceController::class, 'code']);
+    Route::put('/attendance/code', [AttendanceController::class, 'updateCode']);
+    Route::middleware('throttle:attendance')->group(function (): void {
+        Route::post('/attendance/clock-in', [AttendanceController::class, 'clockIn']);
+        Route::post('/attendance/clock-out', [AttendanceController::class, 'clockOut']);
+    });
+    Route::get('/attendance', [AttendanceController::class, 'index']);
+    Route::get('/attendance/{attendance}', [AttendanceController::class, 'show']);
+    Route::patch('/attendance/{attendance}', [AttendanceController::class, 'correct']);
+    Route::post('/attendance/absences', [AttendanceController::class, 'absence']);
     Route::post('/employees', [EmployeeController::class, 'store']);
     Route::get('/employees/{employee}', [EmployeeController::class, 'show']);
     Route::patch('/employees/{employee}', [EmployeeController::class, 'update']);

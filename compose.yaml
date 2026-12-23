@@ -58,6 +58,31 @@ services:
     ports:
       - "8000:8000"
 
+  backend-scheduler:
+    build:
+      context: ./backend
+    working_dir: /var/www/html
+    command: sh -c "until test -f vendor/autoload.php; do sleep 1; done; exec php artisan schedule:work"
+    restart: unless-stopped
+    volumes:
+      - ./backend:/var/www/html
+    environment:
+      APP_ENV: local
+      APP_KEY: ${APP_KEY:-}
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_DATABASE: ${POSTGRES_DB:-shift_manager}
+      DB_USERNAME: ${POSTGRES_USER:-shift_manager}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the root .env file}
+      CACHE_STORE: database
+      QUEUE_CONNECTION: database
+    depends_on:
+      backend:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+
   solver:
     build:
       context: ./solver
