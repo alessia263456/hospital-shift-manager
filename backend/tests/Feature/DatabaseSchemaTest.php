@@ -41,6 +41,21 @@ class DatabaseSchemaTest extends TestCase
         $this->assertNull($column['default']);
     }
 
+    public function test_attendance_schema_retains_assignment_revision_and_correction_provenance(): void
+    {
+        $this->assertTrue(Schema::hasColumns('attendance_codes', ['id', 'encrypted_code', 'code_hash', 'local_date']));
+        $this->assertTrue(Schema::hasColumns('attendances', [
+            'employee_id', 'roster_assignment_id', 'monthly_roster_id', 'roster_version', 'shift_occurrence_id', 'place_key',
+            'assignment_snapshot', 'scheduled_starts_at', 'scheduled_ends_at', 'clocked_in_at', 'clocked_out_at',
+            'clock_out_estimated', 'verified', 'version',
+        ]));
+        $this->assertTrue(Schema::hasColumns('attendance_corrections', ['attendance_id', 'attendance_version', 'previous_values', 'replacement_values', 'actor_user_id', 'created_at']));
+        $this->assertTrue(Schema::hasColumns('attendance_absences', ['employee_id', 'roster_assignment_id', 'monthly_roster_id', 'roster_version', 'assignment_snapshot', 'reported_by_user_id']));
+        $this->assertContains('employees', array_column(Schema::getForeignKeys('attendances'), 'foreign_table'));
+        $this->assertContains('users', array_column(Schema::getForeignKeys('attendance_corrections'), 'foreign_table'));
+        $this->assertNotContains('roster_assignments', array_column(Schema::getForeignKeys('attendances'), 'foreign_table'));
+    }
+
     public function test_role_check_accepts_only_the_four_fixed_values(): void
     {
         foreach (['employee', 'head_nurse', 'head_doctor', 'admin'] as $index => $role) {
