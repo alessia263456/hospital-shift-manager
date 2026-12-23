@@ -143,6 +143,9 @@ designs:
       rounded corners and soft shift-colored headers. Light/dark compact screenshots
       for both roles are under
       docs/design/screens/implementation/DS-009.refinement.personal.*.
+      Concediu and Liber now share the same neutral calendar-circle treatment and
+      status fill. The department selected-day tile retains its neutral outline and
+      selection surface without a colored edge or inset stripe.
   - id: DS-007
     kind: screen
     status: implemented

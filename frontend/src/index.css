@@ -836,8 +836,7 @@ html[data-theme="dark"] .roster-mark-badge--soft.roster-mark-badge--green { back
 .employee-days button.tone-red span { background: var(--color-roster-red); color: var(--color-text-on-roster); }
 .employee-days button.weekend { background: var(--color-selection); }
 .employee-days button.today span { box-shadow: 0 0 0 2px var(--color-accent-primary); }
-.employee-days button.mark-C span { background: var(--color-roster-green); color: var(--color-text-on-roster); }
-.employee-days button.mark-L span { background: var(--color-neutral); box-shadow: inset 0 0 0 2px var(--color-text-secondary); }
+.employee-days button.mark-C span, .employee-days button.mark-L span { background: var(--color-neutral); box-shadow: inset 0 0 0 2px var(--color-text-secondary); }
 .employee-days button:disabled { border-color: transparent; }
 .employee-days button.selected span { box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-accent-primary); }
 .employee-days button.today.selected span { box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-accent-primary), 0 0 0 6px var(--color-text-primary); }
@@ -864,13 +863,12 @@ html[data-theme="dark"] .roster-mark-badge--soft.roster-mark-badge--green { back
 .calendar-colleagues h3 { margin: 0; color: var(--color-text-secondary); font-size: var(--type-caption-size); line-height: var(--type-caption-line); }
 .calendar-role-group li { padding: var(--space-1) var(--space-2); }
 .calendar-shift li span { color: var(--color-text-primary); }
-.calendar-day-status { margin: 0; padding: var(--space-3); border-inline-start: 4px solid; border-radius: var(--radius-control); font-weight: 600; }
-.calendar-day-status.mark-C { border-color: var(--color-roster-green); background: color-mix(in srgb, var(--color-roster-green) 18%, var(--color-surface)); }
-.calendar-day-status.mark-L { border-color: var(--color-roster-blue); background: color-mix(in srgb, var(--color-roster-blue) 18%, var(--color-surface)); }
+.calendar-day-status { margin: 0; padding: var(--space-3); border-radius: var(--radius-control); font-weight: 600; }
+.calendar-day-status.mark-C, .calendar-day-status.mark-L { background: color-mix(in srgb, var(--color-roster-blue) 18%, var(--color-surface)); }
 .department-weekdays { gap: var(--space-2); text-align: center; }
 .department-weekdays button { display: grid; min-width: 0; min-height: 68px; align-content: center; justify-items: center; gap: var(--space-1); border: thin solid transparent; border-radius: var(--radius-card); background: var(--color-surface); color: var(--color-text-secondary); }
 .department-weekdays button:hover { background: var(--color-selection); }
-.department-weekdays button[aria-pressed="true"] { border-color: var(--color-accent-primary); background: var(--color-selection); color: var(--color-text-primary); box-shadow: inset 0 -3px 0 var(--color-accent-primary); }
+.department-weekdays button[aria-pressed="true"] { border-color: var(--color-border); background: var(--color-selection); color: var(--color-text-primary); box-shadow: none; }
 .department-weekdays button span { padding: 0; color: inherit; font-size: var(--type-caption-size); }
 .department-weekdays button strong { font-size: 16px; }
 .department-week-controls { margin-bottom: var(--space-2); }
