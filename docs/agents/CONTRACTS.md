@@ -31,6 +31,7 @@
 - C-021 · Roster editing, temporary overages and published revisions · provided
 - C-022 · Employee account management API and lifecycle · provided
 - C-023 · Shift marketplace requests and atomic published exchanges · provided
+- C-024 · Head Nurse session employee association · provided
 - C-012 · Nager.Date v4 Romanian public-holiday source · external
 
 ## Provided
@@ -338,6 +339,16 @@
 - **Approval and invalidation:** Approval immediately updates published assignments visible through existing employee roster and calendar reads; no revision or republication is required. Preserve the published month state. On final revalidation failure, close as `invalid`, notify all participants and preserve assignments. If an already-approved exchange is later invalidated by roster, availability or employee changes, preserve its approved state and assignment history, notify all original participants and the Head Nurse, and flag it for manual review; never automatically reverse it or bypass constraints.
 - **Responses and live updates:** Document endpoint request/response shapes and explicit state values in `docs/API.md`. Authenticated employees receive eligible open offers and their own request history; the Head Nurse receives pending reviews and request history. Employee `/api/rosters?month=YYYY-MM` returns only published assignments and approved colleague fields, and Employee `/api/shifts?month=YYYY-MM` returns only published shifts and assigned colleagues without vacancies or shortage counts. Marketplace approval is immediately visible through both reads. Broadcast offer/request changes to authorized marketplace clients via Reverb; clients refetch the canonical API representation. Send cancellation/withdrawal and invalidation events only to affected participants (and, for later invalidation, the Head Nurse). Do not expose private health details or record sick leave.
 - **Evidence:** Project owner's explicit Shift Marketplace approval on 2026-12-21; D-023, D-025, D-041, D-079 and D-080; approved DS-010 mock and explicit frontend implementation authorization.
+- **Source:** user · confidence high
+
+### C-024 · Head Nurse session employee association
+- **Status:** approved
+- **Date:** 2026-12-23
+- **Confirmed:** 2026-12-23
+- **Interface:** `GET /api/user` returns the authenticated account identity and application role, with `employee_id` nullable. For `head_nurse`, it returns the ID of the employee record associated with that account, or null when no association exists.
+- **Consumers:** `SessionAuthController`, `SessionAuthenticationTest`, frontend session user loading and DS-009 personal calendar filtering.
+- **Rules:** Do not expose another employee's identifier or directory data. The field identifies only the signed-in Head Nurse's own employee record. Other roles receive null and retain their existing context behavior.
+- **Evidence:** Project owner's explicit approval on 2026-12-23 to include the authenticated Head Nurse's associated employee ID in `/api/user` for DS-009.
 - **Source:** user · confidence high
 
 ## External

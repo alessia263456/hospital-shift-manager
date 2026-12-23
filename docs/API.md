@@ -232,7 +232,7 @@ The endpoint returns `201` and the new contract object. Hours must be positive w
 |---|---|---|---|---|
 | GET /sanctum/csrf-cookie | Public | Empty | 204, sets CSRF cookie | — |
 | POST /login | Public, CSRF required | Email and password | 204, establishes session | 419 expired CSRF token, 422 invalid input or credentials |
-| GET /api/user | Authenticated | Empty | 200, current account ID, name, email and application role | 401 unauthenticated |
+| GET /api/user | Authenticated | Empty | 200, current account ID, nullable associated employee ID, name, email and application role; Head Nurse receives their own associated employee ID when present | 401 unauthenticated |
 | GET /api/employees | Head Nurse, Head Doctor or Admin (D-033) | Empty | 200, employee directory with IDs, names, login email, application role, professional role, fixed qualification assignments, and contract periods | 401 unauthenticated, 403 forbidden |
 | GET /api/employees/{id} | Head Nurse, Head Doctor or Admin (D-033) | Empty | 200, one profile with the same fields as a directory item | 401, 403, 404 |
 | PATCH /api/employees/{id} | Admin (name, email and all fields); Head Nurse (ordinary professional role and qualifications) | `name`, `email`, `professional_role_id`, `qualification_ids[]` | 200, updated profile; email change updates login identifier and revokes existing sessions; Admin professional-role changes atomically derive `employee`, `head_nurse` or `head_doctor` application role as specified in D-089 | 401, 403, 404, 409 if leadership coverage/successor rule would be violated, 422 for field validation/duplicate email |
