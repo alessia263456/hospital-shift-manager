@@ -38,17 +38,36 @@ test('employee marketplace shows open transfer and request history in mobile lay
 test('Head Nurse can review and approve a pending exchange', async ({ page }, testInfo) => {
   await mockMarketplace(page, 'head_nurse')
   let approved = false
+  const pendingChain = {
+    ...request,
+    kind: 'chain_swap',
+    state: 'pending_approval',
+    participants: [
+      { employee_id: 7, name: 'Ana Popescu', role: 'owner', consent: 'accepted' },
+      { employee_id: 8, name: 'Mara Ionescu', role: 'participant', consent: 'accepted' },
+      { employee_id: 9, name: 'Ioana Matei', role: 'participant', consent: 'accepted' },
+    ],
+    legs: [
+      { ...request.legs[0], from_employee_id: 7, to_employee_id: 8 },
+      { ...request.legs[0], occurrence_id: 42, place_id: 'p-9', from_employee_id: 8, to_employee_id: 9, date: '2027-01-24' },
+      { ...request.legs[0], occurrence_id: 43, place_id: 'p-10', from_employee_id: 9, to_employee_id: 7, date: '2027-01-26' },
+    ],
+    validation: { status: 'passed_at_submission', checked_at: '2027-01-21T08:00:00+02:00', checks: ['Repausul și limitele de programare'] },
+  }
   const shiftReads: string[] = []
   page.on('request', (request) => { if (request.url().includes('/api/shifts?month=')) shiftReads.push(request.url()) })
+  await page.route('**/api/marketplace/requests?view=review', (route) => route.fulfill({ json: { data: [approved ? { ...pendingChain, state: 'approved' } : pendingChain] } }))
   await page.route('**/api/marketplace/requests/request-1/approve', async (route) => {
     approved = true
     await route.fulfill({ json: { data: { ...request, state: 'approved' } } })
   })
   await page.goto('/')
   await page.getByRole('link', { name: 'Schimburi' }).click()
-  await expect(page.getByRole('heading', { name: 'Piața schimburilor' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Schimburi de ture' })).toBeVisible()
   await expect.poll(() => shiftReads).toHaveLength(0)
-  await expect(page.getByRole('heading', { name: /Tura de dimineață/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Schimb în lanț · 3 participanți' })).toBeVisible()
+  await expect(page.locator('.marketplace-comparison-row')).toHaveCount(3)
+  await expect(page.locator('.marketplace-validation')).toContainText('Validare la trimitere: reușită')
   await page.screenshot({ path: testInfo.outputPath('marketplace-head-nurse-desktop.png'), fullPage: true })
   await page.getByRole('button', { name: 'Schimbă tema' }).first().click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
@@ -57,6 +76,9 @@ test('Head Nurse can review and approve a pending exchange', async ({ page }, te
   await page.getByRole('button', { name: 'Aprobă schimbul' }).click()
   await expect.poll(() => approved).toBe(true)
   await expect(page.getByRole('status')).toContainText('graficul actualizat')
+  await page.getByRole('tab', { name: 'Istoric' }).click()
+  await page.getByRole('button', { name: /Schimb în lanț · 3 participanți/ }).click()
+  await expect(page.locator('.marketplace-validation')).toHaveCount(0)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.screenshot({ path: testInfo.outputPath('marketplace-head-nurse-mobile.png'), fullPage: true })
   await page.getByRole('button', { name: 'Schimbă tema' }).first().click()
@@ -72,6 +94,10 @@ test('every three-person participant can cancel before Head Nurse approval', asy
   await page.goto('/')
   await page.getByRole('link', { name: 'Schimburi' }).click()
   await page.getByRole('tab', { name: /Solicitările mele/ }).click()
+  await expect(page.locator('.marketplace-request-summary-header')).toContainText('Așteaptă răspuns de la: Mara Ionescu și Ioana Matei')
+  await page.locator('.marketplace-request-summary').click()
+  await expect(page.locator('.marketplace-comparison-row')).toHaveCount(3)
+  await expect(page.locator('.marketplace-request')).not.toContainText('Alternativa validă')
   await expect(page.getByRole('button', { name: 'Anulează solicitarea' })).toBeVisible()
   await page.getByRole('button', { name: 'Anulează solicitarea' }).click()
   await expect.poll(() => cancelled).toBe(true)
@@ -102,7 +128,7 @@ test('employee searches an offer on demand, checks direct candidates first, then
   await expect(offerRows.nth(0)).toContainText('8')
   await expect(offerRows.nth(1)).toContainText('12')
   await expect(page.getByRole('button', { name: 'Caută o tură de schimb' })).toHaveCount(3)
-  await expect(page.getByText('Eligibilitatea se verifică atunci când cauți un schimb.')).toHaveCount(3)
+  await expect(page.getByText('Eligibilitatea se verifică atunci când cauți un schimb.')).toHaveCount(0)
   await expect.poll(() => calls).toEqual([])
   const readsBeforeSearch = monthReads.length
   console.log('MARKETPLACE_SEARCH_REQUEST_METRIC offers=3 offers_listing_requests=1 before_click_exchange_requests=0 validator_invocations=0')
@@ -151,11 +177,13 @@ test('employee request history merges an offer and its related request into one 
   await page.goto('/')
   await page.getByRole('link', { name: 'Schimburi' }).click()
   await page.getByRole('tab', { name: /Solicitările mele/ }).click()
-  await expect(page.getByRole('heading', { name: 'Solicitările mele' })).toBeVisible()
-  await expect(page.locator('.marketplace-request')).toHaveCount(1)
+  await expect(page.getByRole('tab', { name: /Solicitările mele/ })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.locator('.marketplace-request-summary')).toHaveCount(1)
   await expect(page.locator('.marketplace-offer-row')).toHaveCount(0)
-  await expect(page.getByText('Așteaptă răspunsul proprietarului')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Acceptă propunerea' })).toBeVisible()
+  await expect(page.getByText('Așteaptă răspunsul tău')).toBeVisible()
+  await page.locator('.marketplace-request-summary').click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Acceptă propunerea' })).toBeVisible()
 })
 
 test('employee direct search results stop before chain discovery', async ({ page }) => {
@@ -212,7 +240,7 @@ test('a refresh invalidates a pending offer search before its eligibility result
   await expect.poll(() => februaryReadFinished).toBe(true)
   await page.waitForTimeout(100)
   expect(calls).toEqual([])
-  await expect(page.getByText('Eligibilitatea se verifică atunci când cauți un schimb.')).toBeVisible()
+  await expect(page.getByText('Eligibilitatea se verifică atunci când cauți un schimb.')).toHaveCount(0)
 })
 
 test('new request month selection stays inside the dialog and loads that month through the existing shift read', async ({ page }) => {
@@ -254,13 +282,134 @@ test('employee only sees requests that need their own response in the response s
   await mockMarketplace(page, 'employee')
   const incoming = { ...request, id: 'incoming', state: 'awaiting_recipient', owner_employee_id: 8, participants: [{ employee_id: 8, name: 'Mara Ionescu', role: 'owner', consent: 'accepted' }, { employee_id: 7, name: 'Ana Popescu', role: 'recipient', consent: 'pending' }] }
   const outgoing = { ...request, id: 'outgoing', state: 'awaiting_owner', owner_employee_id: 8, proposer_employee_id: 7, participants: [{ employee_id: 8, name: 'Mara Ionescu', role: 'owner', consent: 'accepted' }, { employee_id: 7, name: 'Ana Popescu', role: 'proposer', consent: 'accepted' }] }
+  let acceptedInline = false
+  await page.route('**/api/marketplace/requests/incoming/consent', async (route) => { acceptedInline = true; await route.fulfill({ json: { data: incoming } }) })
   await page.route('**/api/marketplace/requests', (route) => route.fulfill({ json: { data: [incoming, outgoing] } }))
   await page.goto('/')
   await page.getByRole('link', { name: 'Schimburi' }).click()
   const responseSection = page.locator('.marketplace-needs-response')
-  await expect(responseSection.locator('.marketplace-request')).toHaveCount(1)
+  await expect(responseSection.locator('.marketplace-request-summary')).toHaveCount(1)
+  await expect(responseSection.locator('.marketplace-request-card.needs-response')).toHaveCount(1)
   await expect(responseSection).toContainText('Mara Ionescu')
-  await expect(responseSection).not.toContainText('Așteaptă răspunsul proprietarului')
+  await expect(responseSection).toContainText('Așteaptă răspunsul tău')
+  await expect(responseSection.getByRole('button', { name: 'Acceptă' })).toBeVisible()
+  await expect(responseSection.getByRole('button', { name: 'Respinge' })).toBeVisible()
+  await responseSection.getByRole('button', { name: 'Acceptă' }).click()
+  await expect.poll(() => acceptedInline).toBe(true)
   await page.getByRole('tab', { name: /Solicitările mele/ }).click()
-  await expect(page.locator('.marketplace-request')).toHaveCount(2)
+  await expect(page.locator('.marketplace-request-summary')).toHaveCount(2)
+  await expect(page.locator('.marketplace-request-card.needs-response').first()).toBeVisible()
+  const responseCard = page.locator('.marketplace-request-card.needs-response').first()
+  await expect(responseCard).toHaveCSS('border-top-color', 'rgb(183, 121, 31)')
+  await expect(responseCard).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+  await page.getByRole('button', { name: 'Schimbă tema' }).first().click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await expect(responseCard).toHaveCSS('border-top-color', 'rgb(229, 180, 84)')
+  const darkSurface = await page.locator('html').evaluate((element) => { const probe = document.createElement('span'); probe.style.backgroundColor = 'var(--color-surface)'; element.append(probe); const color = getComputedStyle(probe).backgroundColor; probe.remove(); return color })
+  await expect(responseCard).toHaveCSS('background-color', darkSurface)
+  await page.getByRole('button', { name: 'Schimbă tema' }).first().click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  const details = page.locator('.marketplace-summary-detail').first()
+  await expect(details).toBeVisible()
+  const cardBox = await page.locator('.marketplace-request-card').first().boundingBox()
+  const detailsBox = await details.boundingBox()
+  expect(cardBox).not.toBeNull()
+  expect(detailsBox).not.toBeNull()
+  expect(Math.abs(cardBox!.x + cardBox!.width - detailsBox!.x - detailsBox!.width - 12)).toBeLessThan(3)
+  expect(Math.abs(cardBox!.y + cardBox!.height - detailsBox!.y - detailsBox!.height - 12)).toBeLessThan(3)
+  await expect(page.locator('.marketplace-request-card').first()).toContainText('Schimb cu Mara Ionescu')
+  await expect(page.locator('.marketplace-request-summary').first()).toHaveCSS('cursor', 'pointer')
+  const statusRight = await page.locator('.marketplace-request-summary-header .marketplace-status').evaluateAll((statuses) => statuses.map((status) => status.getBoundingClientRect().right))
+  expect(Math.abs(statusRight[0] - statusRight[1])).toBeLessThan(2)
+  await page.locator('.marketplace-request-summary').first().click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await expect(page.locator('.marketplace-comparison-row')).toHaveCount(2)
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Acceptă' })).toBeVisible()
+})
+
+test('Head Nurse history filters by shift date and shows participant exchange details', async ({ page }) => {
+  await mockMarketplace(page, 'head_nurse')
+  const chainRequest = {
+    ...request,
+    id: 'history-chain',
+    kind: 'chain_swap',
+    state: 'approved',
+    validation: { status: 'passed_at_submission', checked_at: '2027-01-21T08:00:00+02:00', checks: ['Repausul și limitele de programare'] },
+    participants: [
+      { employee_id: 7, name: 'Ana Popescu', role: 'owner', consent: 'accepted' },
+      { employee_id: 8, name: 'Mara Ionescu', role: 'participant', consent: 'accepted' },
+      { employee_id: 9, name: 'Ioana Matei', role: 'participant', consent: 'accepted' },
+    ],
+    legs: [
+      { ...request.legs[0], from_employee_id: 7, to_employee_id: 8 },
+      { ...request.legs[0], occurrence_id: 42, place_id: 'p-9', from_employee_id: 8, to_employee_id: 9, date: '2027-01-24', shift_name: 'Tura de seară', starts_local: '15:00:00', ends_local: '23:00:00' },
+      { ...request.legs[0], occurrence_id: 43, place_id: 'p-10', from_employee_id: 9, to_employee_id: 7, date: '2027-01-26', shift_name: 'Tura de noapte', starts_local: '23:00:00', ends_local: '07:00:00' },
+    ],
+  }
+  const laterRequest = { ...request, id: 'history-later', state: 'rejected', legs: [{ ...request.legs[0], date: '2027-02-02' }] }
+  await page.route('**/api/marketplace/requests*', (route) => route.fulfill({ json: { data: [chainRequest, laterRequest] } }))
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Schimburi' }).click()
+  await page.getByRole('tab', { name: 'Istoric' }).click()
+  await expect(page.locator('.marketplace-review-item')).toHaveCount(2)
+  await expect(page.locator('.marketplace-native-date-picker')).toHaveCount(2)
+  await page.getByRole('button', { name: 'Alege data: De la' }).click()
+  await page.keyboard.press('Escape')
+  await page.getByLabel('De la', { exact: true }).fill('20.01.2027')
+  await expect(page.getByLabel('De la', { exact: true })).toHaveAttribute('placeholder', 'zz.ll.aaaa')
+  await expect(page.getByLabel('De la', { exact: true })).toHaveCSS('min-height', '44px')
+  await page.getByLabel('Până la', { exact: true }).fill('31.01.2027')
+  await expect(page.locator('.marketplace-review-item')).toHaveCount(1)
+  await page.locator('.marketplace-review-item').click()
+  await expect(page.locator('.marketplace-request')).toContainText('Mara Ionescu')
+  await expect(page.locator('.marketplace-request')).toContainText('Tura de noapte')
+  await expect(page.locator('.marketplace-request')).toContainText('Aprobată')
+  await expect(page.locator('.marketplace-validation')).toHaveCount(0)
+  await expect(page.locator('.marketplace-request')).not.toContainText('Angajat #')
+  await expect(page.locator('.marketplace-shift-tile.shift-morning')).toHaveCount(2)
+  await expect(page.locator('.marketplace-shift-tile.shift-afternoon')).toHaveCount(2)
+  await expect(page.locator('.marketplace-shift-tile.shift-night')).toHaveCount(2)
+})
+
+test('exchange search errors stay inside the offer that failed', async ({ page }) => {
+  await mockMarketplace(page, 'employee')
+  const first = { ...offer, id: 'offer-first', kind: 'open_swap' }
+  const second = { ...offer, id: 'offer-second', kind: 'open_swap', date: '2027-01-24' }
+  const alternateShift = { ...shift, id: 42, roster_date: '2027-01-24' }
+  await page.route('**/api/marketplace/offers', (route) => route.fulfill({ json: { data: [first, second] } }))
+  await page.route('**/api/shifts?month=*', (route) => route.fulfill({ json: { data: [shift, alternateShift], meta: { calendar: [] } } }))
+  await page.route('**/api/marketplace/offers/offer-first/eligible-shifts', (route) => route.fulfill({ json: { data: [{ occurrence_id: shift.id, place_id: 'p-7' }, { occurrence_id: alternateShift.id, place_id: 'p-7' }] } }))
+  await page.route('**/api/marketplace/offers/offer-first/proposals', (route) => route.fulfill({ status: 422, json: { message: 'Graficul s-a modificat. Reîncarcă pagina.' } }))
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Schimburi' }).click()
+  const cards = page.locator('.marketplace-card')
+  await cards.nth(0).getByRole('button', { name: 'Caută o tură de schimb' }).click()
+  await cards.nth(0).getByLabel('Tura oferită în schimb').selectOption('41|p-7')
+  await cards.nth(0).getByRole('button', { name: 'Propune preluarea' }).click()
+  await expect(cards.nth(0).getByRole('alert')).toContainText('Graficul s-a modificat. Reîncarcă pagina.')
+  await expect(cards.nth(1).getByRole('alert')).toHaveCount(0)
+  await cards.nth(0).getByLabel('Tura oferită în schimb').selectOption('42|p-7')
+  await expect(cards.nth(0).getByRole('alert')).toHaveCount(0)
+})
+
+
+test('named exchange submission errors stay inside the request form', async ({ page }) => {
+  await mockMarketplace(page, 'employee')
+  await page.route('**/api/marketplace/requests', (route) => route.request().method() === 'POST' ? route.fulfill({ status: 422, json: { message: 'Schimbul propus nu respectă regulile actuale ale graficului. Reîncarcă' } }) : route.fulfill({ json: { data: [] } }))
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Schimburi' }).click()
+  await page.getByRole('button', { name: /Solicitare nouă/ }).click()
+  await expect(page.getByRole('dialog')).not.toContainText('PIAȚA SCHIMBURILOR')
+  await page.getByLabel('Luna graficului').fill('2027-01')
+  await page.getByLabel('Tipul solicitării').selectOption('named_swap')
+  await page.getByLabel('Tura ta').selectOption('41|p-7')
+  await page.getByLabel('Colegul').selectOption('8')
+  await page.getByLabel('Tura colegului').selectOption('41|p-8')
+  await page.getByRole('button', { name: 'Trimite solicitarea' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('alert')).toContainText('Nu s-a putut finaliza.')
+  await expect(dialog.getByRole('alert')).toContainText('Reîncarcă')
+  await expect(page.locator('.marketplace-page > .marketplace-alert')).toHaveCount(0)
+  await page.getByLabel('Luna graficului').fill('2027-02')
+  await expect(dialog.getByRole('alert')).toHaveCount(0)
 })

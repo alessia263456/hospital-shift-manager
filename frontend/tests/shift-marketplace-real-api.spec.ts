@@ -53,7 +53,7 @@ test('Head Nurse marketplace reads approval history from the isolated API withou
   })
   page.on('request', (request) => { if (request.url().includes('/api/shifts?month=')) employeeCalendarRequests.push(request.url()) })
   await signIn(page, 'head-nurse-e2e@example.test')
-  await expect(page.getByRole('heading', { name: 'Piața schimburilor' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Schimburi de ture' })).toBeVisible()
   await expect(page.getByText('Nu sunt solicitări de aprobat')).toBeVisible()
   await expect(page.getByRole('tab', { name: /Aprobări/ })).toBeVisible()
   await expect(page.getByText('Nu sunt solicitări de aprobat')).toBeVisible()
@@ -61,26 +61,100 @@ test('Head Nurse marketplace reads approval history from the isolated API withou
   console.log(`MARKETPLACE_REAL_PAGELOAD ${JSON.stringify({ role: 'head_nurse', wallMs: Date.now() - startedAt, requestCount: apiTimings.length, endpointTimings: apiTimings })}`)
 })
 
-test('Employee marketplace captures responsive light and dark real-API states @marketplace-real', async ({ page }) => {
+test('Employee marketplace captures responsive light and dark real-API states @marketplace-real', async ({ page, browser }) => {
+  test.setTimeout(60_000)
   expect(e2ePassword).not.toBe('')
-  await signIn(page, 'roster-source-asistent-2@example.test')
+  await signIn(page, 'roster-source-asistent-3@example.test')
   await expect(page.getByRole('heading', { name: 'Schimburi de ture' })).toBeVisible()
-  for (const [label, width, height] of [['compact', 390, 844], ['medium', 768, 1024], ['wide', 1440, 1000]] as const) {
-    await page.setViewportSize({ width, height })
-    await captureTheme(page, 'light', `DS-010.marketplace-employee.${label}.light.png`)
-    await captureTheme(page, 'dark', `DS-010.marketplace-employee.${label}.dark.png`)
-  }
-})
+  const transferResult = await page.evaluate(async () => {
+    const contextResponse = await fetch('/api/marketplace/context', { credentials: 'same-origin' }).then((response) => response.json())
+    const shiftsResponse = await fetch('/api/shifts?month=2026-12', { credentials: 'same-origin' }).then((response) => response.json())
+    const employeeId = contextResponse.data.employee_id as number
+    const shift = shiftsResponse.data.find((item: { roster_date: string; colleagues: { employee_id: number; place_id: string }[] }) => item.roster_date === '2026-12-26' && item.colleagues.some((person) => person.employee_id === employeeId))
+    const place = shift.colleagues.find((person: { employee_id: number }) => person.employee_id === employeeId)
+    const token = decodeURIComponent(document.cookie.split('; ').find((cookie) => cookie.startsWith('XSRF-TOKEN='))?.slice('XSRF-TOKEN='.length) ?? '')
+    const response = await fetch('/api/marketplace/offers', { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-XSRF-TOKEN': token }, body: JSON.stringify({ kind: 'illness_transfer', occurrence_id: shift.id, place_id: place.place_id }) })
+    return { status: response.status, data: await response.json() }
+  })
+  expect(transferResult.status).toBe(201)
+  const transferOfferId = transferResult.data.data.id as string
 
-test('Head Nurse marketplace captures responsive light and dark real-API states @marketplace-real', async ({ page }) => {
-  expect(e2ePassword).not.toBe('')
-  await signIn(page, 'head-nurse-e2e@example.test')
-  await expect(page.getByRole('heading', { name: 'Piața schimburilor' })).toBeVisible()
-  await expect(page.getByText('Nu sunt solicitări de aprobat')).toBeVisible()
-  for (const [label, width, height] of [['compact', 390, 844], ['medium', 768, 1024], ['wide', 1440, 1000]] as const) {
-    await page.setViewportSize({ width, height })
-    await captureTheme(page, 'light', `DS-010.marketplace-head-nurse.${label}.light.png`)
-    await captureTheme(page, 'dark', `DS-010.marketplace-head-nurse.${label}.dark.png`)
+  const recipientContext = await browser.newContext()
+  const nurseContext = await browser.newContext()
+  const recipientPage = await recipientContext.newPage()
+  const nursePage = await nurseContext.newPage()
+  try {
+    await signIn(recipientPage, 'roster-source-asistent-2@example.test')
+    const transferCard = recipientPage.locator('.marketplace-card').filter({ hasText: 'Transfer pentru boală' }).first()
+    await expect(transferCard).toContainText('Asistent 3')
+    await transferCard.getByRole('button', { name: 'Propune preluarea' }).click()
+    await expect(recipientPage.getByRole('status')).toContainText('Propunerea a fost trimisă proprietarului.')
+
+    const responseEntry = page.locator('.marketplace-needs-response')
+    await expect(responseEntry).toContainText('Așteaptă răspunsul tău')
+    await expect(responseEntry.getByRole('button', { name: 'Respinge' })).toBeVisible()
+    await responseEntry.getByRole('button', { name: 'Acceptă propunerea' }).click()
+    await expect(page.getByRole('status')).toContainText('Propunerea a fost acceptată.')
+    await page.getByRole('tab', { name: /Solicitările mele/ }).click()
+    await page.locator('.marketplace-request-summary').click()
+    await expect(page.getByRole('dialog')).toContainText('Zi de weekend / sărbătoare')
+    await page.getByRole('dialog').getByRole('button', { name: 'Închide' }).click()
+
+    await recipientPage.getByRole('tab', { name: /Solicitările mele/ }).click()
+    await expect(recipientPage.locator('.marketplace-request-summary-header')).toContainText('În așteptarea aprobării')
+
+    await signIn(nursePage, 'head-nurse-e2e@example.test')
+    await expect(nursePage.getByRole('heading', { name: 'Schimburi de ture' })).toBeVisible()
+    await expect(nursePage.getByRole('button', { name: /Schimb cu Asistent 2/ })).toBeVisible()
+    await nursePage.getByRole('button', { name: /Schimb cu Asistent 2/ }).click()
+    await expect(nursePage.getByRole('button', { name: 'Aprobă schimbul' })).toBeVisible()
+
+    for (const [label, width, height] of [['compact', 390, 844], ['medium', 768, 1024], ['wide', 1440, 1000]] as const) {
+      await page.setViewportSize({ width, height })
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+      await captureTheme(page, 'light', `DS-010.marketplace-employee.${label}.light.png`)
+      await captureTheme(page, 'dark', `DS-010.marketplace-employee.${label}.dark.png`)
+      await nursePage.setViewportSize({ width, height })
+      expect(await nursePage.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+      await captureTheme(nursePage, 'light', `DS-010.marketplace-head-nurse.${label}.light.png`)
+      await captureTheme(nursePage, 'dark', `DS-010.marketplace-head-nurse.${label}.dark.png`)
+    }
+
+    for (const width of [390, 630, 639, 640, 700, 720, 721, 768, 960, 961, 1024, 1440]) {
+      for (const responsivePage of [page, nursePage]) {
+        await responsivePage.setViewportSize({ width, height: 900 })
+        const layout = await responsivePage.evaluate(() => {
+          const main = document.querySelector('.desktop-main')!.getBoundingClientRect()
+          const element = document.querySelector('.marketplace-heading > button')
+          const marketplace = document.querySelector('.marketplace-page')!
+          const button = element?.getBoundingClientRect()
+          return { documentWidth: document.documentElement.scrollWidth, mainLeft: main.left, mainRight: main.right, buttonLeft: button?.left, buttonRight: button?.right, buttonHeight: button?.height, fixed: element ? getComputedStyle(element).position === 'fixed' : false, reservedBottom: Number.parseFloat(getComputedStyle(marketplace).paddingBottom) }
+        })
+        expect(layout.documentWidth, `document overflow at ${width}px`).toBeLessThanOrEqual(width)
+        if (layout.buttonLeft !== undefined && layout.buttonRight !== undefined && layout.buttonHeight !== undefined) {
+          expect(layout.buttonLeft, `button overlaps sidebar at ${width}px`).toBeGreaterThanOrEqual(layout.mainLeft)
+          expect(layout.buttonRight, `button leaves main content at ${width}px`).toBeLessThanOrEqual(layout.mainRight)
+          if (layout.fixed) expect(layout.reservedBottom, `button lacks content clearance at ${width}px`).toBeGreaterThanOrEqual(layout.buttonHeight)
+        }
+      }
+    }
+
+    await nursePage.getByRole('button', { name: 'Respinge' }).click()
+    await expect(nursePage.getByRole('status')).toContainText('Solicitarea a fost respinsă.')
+    await nursePage.getByRole('tab', { name: 'Istoric' }).click()
+    await nursePage.getByLabel('De la', { exact: true }).fill('20.12.2026')
+    await nursePage.getByLabel('Până la', { exact: true }).fill('31.12.2026')
+    await expect(nursePage.locator('.marketplace-review-item')).toHaveCount(1)
+    await nursePage.locator('.marketplace-review-item').click()
+    await expect(nursePage.locator('.marketplace-history-filters input[type="date"]')).toHaveCount(2)
+    await expect(nursePage.locator('.marketplace-validation')).toHaveCount(0)
+    await nursePage.setViewportSize({ width: 768, height: 1024 })
+    await captureTheme(nursePage, 'light', 'DS-010.marketplace-head-nurse-history.medium.light.png')
+    await captureTheme(nursePage, 'dark', 'DS-010.marketplace-head-nurse-history.medium.dark.png')
+  } finally {
+    expect(transferOfferId).not.toBe('')
+    await recipientContext.close()
+    await nurseContext.close()
   }
 })
 
@@ -110,7 +184,7 @@ test('a live Reverb offer event refreshes another employee marketplace without e
     await creator.getByRole('button', { name: /Solicitare nouă/ }).click()
     const shifts = creator.getByLabel('Tura ta')
     await expect.poll(() => shifts.locator('option').count()).toBeGreaterThan(1)
-    const futureShift = shifts.locator('option').filter({ hasText: /24 dec/i }).last()
+    const futureShift = shifts.locator('option').filter({ hasText: /26 dec/i }).last()
     const shiftValue = await futureShift.getAttribute('value')
     expect(shiftValue).toMatch(/^\d+\|.+/)
     await shifts.selectOption(shiftValue!)

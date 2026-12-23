@@ -467,6 +467,22 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 - **Implementation status:** complete on `feat/shift-marketplace-follow-up`; absence management and emergency replacements remain deferred. The approved scope is [`docs/agents/plans/shift-marketplace-follow-up.md`](agents/plans/shift-marketplace-follow-up.md).
 - **Discovered chain submission follow-up:** fixed the offer-owner-first result versus search-initiator-first request check without removing the initiator guard. The UI includes the source offer ID; the API canonicalizes leg order and atomically reserves that still-open offer after verifying its owner-to-searcher leg. The regression discovers the chain, rejects unauthorized/stale reservation attempts, records all participant consent, obtains Head Nurse approval and verifies the three assignments/history. The marketplace backend regressions passed 24 tests / 202 assertions, and the mocked marketplace Playwright file passed 9/9. Frontend typecheck and lint pass.
 
+## Progress update — 2026-12-23 · marketplace refinement acceptance
+
+- **Approved refinement:** implementation completed on `feat/shift-marketplace-refinement`; final owner approval is recorded below. Employee creation keeps named/open exchange choices and removes manual three-person and illness-transfer choices. Future shifts/offers are filtered; named selection is colleague-first; response-only cards, chain participant legs, offer-scoped errors, and selectable date-filtered Head Nurse history are verified. Automatic direct-first/chain search, consent, deadline, approval, validation, same-month behavior and real-time updates remain covered.
+- **Focused browser checks:** mocked `shift-marketplace.spec.ts` passed 13/13. Added history filter/detail, participant-name and shift-tone assertions, offer-specific error coverage, pending/approved validation wording, and corrected the prior stale UI assertions.
+- **Real backend and populated visuals:** isolated real-API marketplace suite passed 4/4. It exercised the retained backend illness-transfer endpoint through employee proposal and owner acceptance, showed the resulting pending request to the Head Nurse, then rejected it after capture. The two-session Reverb check observed 2 → 6 offer-list reads and no eager eligibility/chain calls. Twelve populated Employee/Head Nurse light/dark screenshots at 390px, 768px and 1440px are saved under `docs/design/screens/implementation/DS-010.marketplace-*` and were inspected. Viewport-width assertions pass at each size.
+- **Responsive correction:** screenshot review caught horizontal overflow in Head Nurse approvals at 768px. The review list/detail and comparison rows now stack at medium widths; populated captures show no horizontal overflow in light or dark mode.
+- **Requirements and design evidence:** DS-010 remains visually approved and its mock is unchanged. The registry, `docs/REQUIREMENTS.md`, and this daily plan now link the completed evidence. The owner reports successful normal two-person exchanges and a three-person exchange from Asistent 8 to Asistent 2; this remains owner-reported manual acceptance, not proof of the separate five-person live trial or Head Doctor validation.
+- **Checks:** `npm run typecheck`, `npm run lint`, and `git diff --check` passed. The previously recorded focused backend marketplace run passed 24 tests / 202 assertions; no backend code changed during this refinement continuation. The isolated e2e stack was used only with its disposable `postgres-test` database.
+- **Scope:** absence management and emergency replacements remain deferred. Q-017 and DOD-04/DOD-09 remain pending. Commit and merge were pending owner review at that checkpoint; final acceptance is recorded below.
+
+## Final frontend refinement update — 2026-12-23
+
+- Adjusted only the owner-reviewed marketplace UI details: employee response labels/actions/order/highlight/row alignment/Details affordance, DS-010 mobile and intermediate floating request button, approved Head Nurse history validation summary, and styled Romanian `dd.mm.yyyy` fields with native calendar pickers.
+- Mocked marketplace Playwright passed 13/13. The populated real-API responsive test passed 1/1 and regenerated light/dark screenshots for both roles at 390px, 768px and 1440px, plus populated Head Nurse history screenshots with Romanian date fields. At 12 widths spanning the 639px and 720px transitions, both roles had no horizontal overflow and the employee floating button stayed inside main content with reserved clearance.
+- Typecheck, lint and `git diff --check` passed. No backend/business-rule changes, commit or merge.
+
 ## Adaptive rules
 
 - After each numbered day, move unfinished checkboxes to the next available day and note the blocker; do not relabel work complete.
@@ -474,3 +490,16 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 - If user availability or hospital participants shift, preserve the fixed course gates and the Jan 8–10 buffer by reducing polish, not by removing mandatory functionality or evidence. Revisit estimates openly if that is no longer feasible.
 - Ask open business questions only when their slice starts: Q-011 at any unapproved account permission; Q-015 at warning/replacement behavior; Q-016 at publication notices; Q-006/Q-013 at attendance; Q-014 at overtime/12-hour payroll and reconciliation. Apply D-065 to post-publication substitution. TW-08 requires employer evidence. Do not resume the requirements interview.
 - Keep commits, CI, tests, API docs, decision/Q entries, candidate patterns and requirements evidence current throughout; deployment is automatic only after approved main merges.
+
+## Final owner marketplace card refinements — 2026-12-23
+
+- Made the final requested DS-010 adjustments: amber border-only response emphasis, consistent card title/status placement, actions inside their card, a bottom-right Details control, and local form/card error messages. Refreshed populated Employee and Head Nurse screenshots in both themes at compact, medium and wide sizes.
+- Mocked marketplace Playwright: 14/14 passed. Populated marketplace real-API checks: 4/4 passed after a readiness-wait rerun for the employee page-load case. Typecheck, lint and whitespace checks passed.
+- The broad 76-test E2E run had 69 passes and three failures: roster generation returned 503; the marketplace page-load check hit backend startup race and then passed on rerun; the Reverb check used a shift inside the 24-hour cutoff and passed after switching to a valid future shift. No unrelated screenshots were retained.
+
+
+## Owner acceptance and merge — 2026-12-23
+
+- The owner manually tested and approved the completed marketplace refinement and authorized committing all branch changes and merging into local `main`.
+- Final polish includes clearing field/card errors after relevant edits and removing the redundant `PIAȚA SCHIMBURILOR` label from the new-request dialog. The mocked marketplace suite passed 14/14; typecheck, lint, and `git diff --check` passed.
+- This commit and local merge complete the approved plan. No push or deployment was requested.
