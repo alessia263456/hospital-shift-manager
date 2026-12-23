@@ -826,11 +826,25 @@ html[data-theme="dark"] .roster-mark-badge--soft.roster-mark-badge--green { back
 .employee-weekdays, .employee-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; }
 .employee-weekdays span { padding: var(--space-2); color: var(--color-text-secondary); }
 .employee-days button { min-width: 0; min-height: 48px; border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text-primary); }
+.employee-days button { display: grid; place-items: center; border-color: transparent; background: transparent; }
+.employee-days button span { display: grid; width: 36px; height: 36px; place-items: center; border-radius: 50%; background: var(--color-neutral); }
+.employee-calendar { --color-roster-blue: #8096F9; --color-roster-green: #49C5A2; --color-text-on-roster: #282F59; }
+.employee-days button.tone-blue span { background: var(--color-roster-blue); color: var(--color-text-on-roster); }
+.employee-days button.tone-green span { background: var(--color-roster-green); color: var(--color-text-on-roster); }
+.employee-days button.tone-red span { background: var(--color-roster-red); color: var(--color-text-on-roster); }
+.employee-days button.weekend { background: var(--color-selection); }
+.employee-days button.today span { box-shadow: 0 0 0 2px var(--color-accent-primary); }
 .employee-days button:disabled { border-color: transparent; }
 .employee-days button.has-shift { background: var(--color-surface-elevated); font-weight: 700; }
 .employee-days button.selected { outline: 2px solid var(--color-accent-primary); outline-offset: -3px; }
 .employee-day-details h2 { margin-top: 0; text-transform: capitalize; }
 .employee-day-details article { display: grid; gap: var(--space-2); padding: var(--space-3) 0; border-top: thin solid var(--color-border); }
+.employee-day-details .calendar-shift { padding: var(--space-3); border: thin solid var(--color-border); border-top: 3px solid var(--color-accent-primary); border-radius: var(--radius-card); }
+.calendar-shift header { display: flex; justify-content: space-between; gap: var(--space-2); }
+.calendar-shift .duration, .calendar-shift .published { color: var(--color-text-secondary); font-size: var(--type-caption-size); }
+.calendar-shift li { display: flex; align-items: center; gap: var(--space-2); list-style: none; }
+.calendar-shift li i { display: grid; width: 28px; height: 28px; place-items: center; border-radius: 50%; background: var(--color-brand-panel); font-style: normal; }
+.calendar-shift li b { margin-left: auto; color: var(--color-accent-primary); }
 .employee-day-details article span, .calendar-message { color: var(--color-text-secondary); }
 .employee-day-details ul { margin: 0; padding-left: var(--space-4); }
 .calendar-role-group { border-top: thin solid var(--color-border); padding-top: var(--space-2); }

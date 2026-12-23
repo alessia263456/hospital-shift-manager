@@ -26,7 +26,7 @@ const applicationPath = (role: Role) => `/app/${role}`
 async function readCurrentUser(response: Response): Promise<User> {
   const { data } = await response.json() as CurrentUserResponse
   let employeeId = data.employee_id ?? null
-  if (employeeId === null && data.application_role === 'employee') {
+  if (employeeId === null && (data.application_role === 'employee' || data.application_role === 'head_nurse')) {
     const context = await fetch('/api/marketplace/context', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
     if (context.ok) employeeId = (await context.json() as { data: { employee_id: number | null } }).data.employee_id
   }

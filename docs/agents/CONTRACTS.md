@@ -33,6 +33,7 @@
 - C-023 · Shift marketplace requests and atomic published exchanges · provided · _superseded-by C-024_
 - C-024 · Marketplace visibility and participant-scoped exchange validation · provided · _superseded-by C-025_
 - C-025 · Same-month marketplace exchange search and participant-scoped validation · provided
+- C-026 · Head Nurse session employee association · provided
 - C-012 · Nager.Date v4 Romanian public-holiday source · external
 
 ## Provided
@@ -368,6 +369,14 @@
 - **Lifecycle and concurrency:** Preserve C-023 lifecycle as clarified by D-095 and D-098: consent, cancellation, deadline, atomic approval, assignment history, single active proposal, deterministic roster locking and Reverb refresh behavior. Employees cannot cancel approved exchanges. Approved exchanges update published assignments immediately.
 - **Emergency scope:** Illness-only marketplace transfers remain in scope under the existing approved rules. Absence management and Head Nurse-initiated emergency replacement chains remain outside this contract and implementation session.
 - **Evidence:** Project owner's approved follow-up plan and same-month clarification on 2026-12-22, with deferred offer eligibility confirmed on 2026-12-22 under D-098.
+### C-026 · Head Nurse session employee association
+- **Status:** approved
+- **Date:** 2026-12-23
+- **Confirmed:** 2026-12-23
+- **Interface:** `GET /api/user` returns the authenticated account identity and application role, with `employee_id` nullable. For `head_nurse`, it returns the ID of the employee record associated with that account, or null when no association exists.
+- **Consumers:** `SessionAuthController`, `SessionAuthenticationTest`, frontend session user loading and DS-009 personal calendar filtering.
+- **Rules:** Do not expose another employee's identifier or directory data. The field identifies only the signed-in Head Nurse's own employee record. Other roles receive null and retain their existing context behavior.
+- **Evidence:** Project owner's explicit approval on 2026-12-23 to include the authenticated Head Nurse's associated employee ID in `/api/user` for DS-009.
 - **Source:** user · confidence high
 
 ## External

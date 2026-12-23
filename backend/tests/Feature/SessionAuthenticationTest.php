@@ -34,6 +34,7 @@ class SessionAuthenticationTest extends TestCase
             ->assertOk()
             ->assertExactJson(['data' => [
                 'id' => $user->id,
+                'employee_id' => $user->employee()->value('id'),
                 'name' => $user->name,
                 'email' => $user->email,
                 'application_role' => 'head_nurse',

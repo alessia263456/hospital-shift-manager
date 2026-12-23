@@ -40,6 +40,7 @@ class SessionAuthController extends Controller
 
         return response()->json(['data' => [
             'id' => $user->id,
+            'employee_id' => $user->application_role === 'head_nurse' ? $user->employee()->value('id') : null,
             'name' => $user->name,
             'email' => $user->email,
             'application_role' => $user->application_role,
