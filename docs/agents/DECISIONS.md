@@ -79,6 +79,7 @@
 - D-092 · Password management remains Admin-only
 - D-093 · Derive application roles during employee creation
 - D-094 · Revoke sessions when login email changes
+- D-099 · Rotate and administer the shared attendance code
 - D-085 · Shared employee provisioning and administrator password resets
 - D-087 · Password reset procedure, audit and session revocation
 - D-095 · Marketplace request consent, cancellation and atomic approval
@@ -727,6 +728,15 @@
 - **Rule:** When Admin changes an employee's login email, update the existing user's login identifier and revoke all existing sessions belonging to that account in the same transaction. Preserve the existing employee and user identities and enforce unique email addresses. Do not store or log credentials.
 - **Why:** A change to the account's login identifier must take effect consistently across active sessions while retaining the existing account and employee history.
 - **Evidence:** Project owner's explicit approval of the revised Account Management plan on 2026-12-21.
+- **Source:** user · confidence high
+
+## D-099 · Rotate and administer the shared attendance code
+- **Status:** approved
+- **Date:** 2026-12-23
+- **Confirmed:** 2026-12-23
+- **Rule:** The shared department attendance code is rotated automatically at the Europe/Bucharest calendar-day boundary. Admin alone may view and manually set the active six-digit code. Signed-in employees use the active code for clock-in and clock-out. The code is not returned to other roles or written to application logs. This is project-approved prototype behavior; hospital confirmation remains open under Q-013.
+- **Why:** Provide a manageable, rotating shared code for the approved attendance prototype while keeping code access restricted to Admin.
+- **Evidence:** Project owner's approval of the Prezență backend plan on 2026-12-23.
 - **Source:** user · confidence high
 
 ## D-085 · Shared employee provisioning and administrator password resets

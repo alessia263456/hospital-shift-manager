@@ -226,15 +226,15 @@ Additional remaining owner effort is separate and estimated at **19–35 hours**
 - **Blocking questions:** Q-015 is answered by D-080. Preserve the existing D-025 chain timing, order, cutoff and fallback behavior.
 - **Effort:** 3–4h.
 
-#### Slice 14 — Attendance capture and correction · 2–3h
+#### Slice 14 — Attendance capture and correction · 2–3h · backend implemented in `feat/presence-backend` (verification pending)
 
 - **Outcome / dependencies:** signed-in employee records own clock-in/out with shared numeric code; Head Nurse records reported absences and corrects attendance within confirmed behavior. Slice 10 published roster and role access.
-- **Database/backend:** attendance entries associated with assignments; server-side ownership, numeric-code rate limiting and audit behavior only to the extent already approved. Keep missed-clock-out policy unresolved rather than inventing estimates.
-- **API contract:** clock-in/out, code validation, attendance read and correction routes with auth/validation/conflict responses.
+- **Database/backend:** Attendance, append-only corrections, reported absences and encrypted shared-code tables; assignment employee and roster-version snapshot; serialized code rotation, ownership checks and clock action locking; scheduled-end estimate flagged for Head Nurse verification under D-081; no inference when both timestamps are missing; Head Nurse corrections do not require a reason. No replacement chain or Pontaj behavior is added.
+- **API contract:** Implemented routes and payloads are documented in `docs/API.md`. Admin alone manages/views the six-digit shared code; code attendance remains prototype behavior under Q-013.
 - **Design / parallel mock:** owner extends DS-003 with attendance entry and prepares DS-011 Head Nurse attendance management while backend validation/tests proceed. Frontend after mock approval; do not edit the marketplace components in parallel.
-- **Tests / acceptance:** PHPUnit signed-in/own-assignment/code/duplicate/rate-limit/correction tests; Playwright records check-in and check-out with test code and verifies another employee cannot alter the record.
+- **Tests / acceptance:** `AttendanceTest.php` covers code access, clock-in/out, estimates, correction, absence and read role checks. Execution is pending because this worktree lacks installed Composer dependencies and network DNS prevented dependency installation. Playwright and frontend work are out of scope.
 - **Requirements:** FUN-16/23, DOD-05, HOSP-02/05, COM-06/07/08/14/15/22.
-- **Blocking questions:** Q-006 missed-clock-out procedure and Q-013 hospital confirmation of code attendance. Do not present the prototype code flow as hospital-confirmed.
+- **Blocking questions:** Q-013 hospital confirmation of code attendance remains pending; do not present prototype behavior as hospital-confirmed. Q-006 missed-clock-out behavior is confirmed under D-081.
 - **Effort:** 2–3h.
 
 #### Slice 15 — Payroll report, premium, overtime status and Head Doctor approval · 3–4h

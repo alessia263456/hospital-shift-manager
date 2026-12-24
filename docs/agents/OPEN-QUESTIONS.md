@@ -153,7 +153,7 @@
 
 ## Q-013 · Which QR or code procedure verifies clock-in and clock-out?
 - **Status:** open
-- **Blocks:** Attendance capture and verification.
+- **Blocks:** Hospital confirmation of the numeric-code attendance procedure; the project-approved prototype can be implemented and demonstrated while confirmation is pending.
 - **Who answers:** Project owner with hospital staff
 - **Interview evidence:** The Head Doctor says QR or numeric-code attendance would be permitted, although no such system is in place. Employee views vary; two employees describe it as a way to record presence rather than calculate hours, and another is unconvinced (`INTERVIEW.md:233-235,377-379,497-499,622-624`).
 - **Project-owner answer to question 110 (2026-12-08):** Use numeric-code entry to record clock-in and clock-out (D-042; approved by the project owner on 2026-12-08). This is the selected project behavior, not confirmation of current hospital policy.

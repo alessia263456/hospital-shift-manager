@@ -43,5 +43,9 @@ class AppServiceProvider extends ServiceProvider
 
             return Limit::perMinute(6)->by($email.'|'.$request->ip());
         });
+
+        RateLimiter::for('attendance', fn (Request $request): Limit => Limit::perMinute(12)
+            ->by('attendance|'.($request->user()?->id ?? $request->ip()))
+            ->response(fn (Request $request, array $headers) => response()->json(['message' => 'Ați încercat prea des. Reîncercați peste un minut.'], 429, $headers)));
     }
 }
