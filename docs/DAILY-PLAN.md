@@ -505,3 +505,11 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 - The owner manually tested and approved the completed marketplace refinement and authorized committing all branch changes and merging into local `main`.
 - Final polish includes clearing field/card errors after relevant edits and removing the redundant `PIAȚA SCHIMBURILOR` label from the new-request dialog. The mocked marketplace suite passed 14/14; typecheck, lint, and `git diff --check` passed.
 - This commit and local merge complete the approved plan. No push or deployment was requested.
+
+## Roster generation manual verification — 2026-12-24
+
+- The owner manually retested roster generation on `main` and reported satisfactory results. Production solver behavior and timeout remain unchanged.
+- The February coverage issue is intermittent. A replay of the saved February input fingerprint reached 251/252 places and 10/11 premium patterns in all three repetitions at 15, 20 and 30 seconds; an earlier saved run had 194/252 with 10/11 premiums. The separate no-boundary synthetic February diagnostic remained at 197/252 and 10/11 at all three budgets, so it did not reproduce the saved input and did not establish the attainable coverage for the manual case.
+- The warm-start experiment was unsuccessful and was stopped. It did not consistently improve the February diagnostic; the experimental branch and its failing February coverage assertion are not merged into `main`.
+- Investigation found no evidence of persistent CPU contention during serial benchmarks, though conditions during the original manual run were not captured. Planning-input saving is a separate awaited request and does not consume CP-SAT time. In a local profile it took 3.32 s; generation took 10.63 s end-to-end including an 8.16 s solver run, 14 ms independent validation and 1.65 s assignment persistence. Laravel's solver client has a 12 s response timeout, so direct 15–30 s solver runs do not all fit the current application path.
+- Further solver investigation is stopped at the owner's direction. No production timeout change, solver change, merge or deployment was made.
