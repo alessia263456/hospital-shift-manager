@@ -72,6 +72,7 @@ class ApplicationRoleMigrationTest extends TestCase
         DB::table('shift_definition_versions')->delete();
         DB::table('shift_definitions')->delete();
 
+        $this->attendanceMigration()->down();
         $this->marketplaceMigration()->down();
         $this->rosterEnhancementMigration()->down();
         $this->lifecycleMigration()->down();
@@ -140,6 +141,9 @@ class ApplicationRoleMigrationTest extends TestCase
 
     private function removeProductSchemaAndRoleColumn(): void
     {
+        if (Schema::hasTable('attendances')) {
+            $this->attendanceMigration()->down();
+        }
         if (Schema::hasTable('monthly_rosters')) {
             $this->marketplaceMigration()->down();
             $this->rosterEnhancementMigration()->down();
@@ -170,6 +174,14 @@ class ApplicationRoleMigrationTest extends TestCase
         }
 
         $this->assertSame(0, DB::table('users')->count());
+    }
+
+    private function attendanceMigration(): object
+    {
+        $paths = glob(database_path('migrations/*_create_attendance_tables.php'));
+        $this->assertNotEmpty($paths, 'The attendance migration must exist.');
+
+        return require end($paths);
     }
 
     private function accountManagementMigration(): object

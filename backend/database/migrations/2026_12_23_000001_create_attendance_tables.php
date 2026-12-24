@@ -55,7 +55,7 @@ return new class extends Migration
             $table->index(['attendance_id', 'id']);
         });
         DB::unprepared(<<<'SQL'
-            CREATE FUNCTION reject_attendance_correction_mutation() RETURNS trigger
+            CREATE OR REPLACE FUNCTION reject_attendance_correction_mutation() RETURNS trigger
             LANGUAGE plpgsql AS $$
             BEGIN
                 RAISE EXCEPTION 'attendance correction history is append-only';

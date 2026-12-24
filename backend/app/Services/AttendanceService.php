@@ -35,9 +35,11 @@ final class AttendanceService
     {
         return DB::transaction(function () use ($code): array {
             $row = $this->lockDailyCode();
-            $row->encrypted_code = Crypt::encryptString($code);
-            $row->code_hash = $this->codeHash($code);
-            $row->save();
+            DB::table('attendance_codes')->where('id', 1)->update([
+                'encrypted_code' => Crypt::encryptString($code),
+                'code_hash' => $this->codeHash($code),
+                'updated_at' => now(),
+            ]);
 
             return ['code' => $code, 'rotates_at' => Carbon::parse($row->local_date, self::TIMEZONE)->addDay()->startOfDay()->toIso8601String()];
         }, 3);
@@ -153,6 +155,7 @@ final class AttendanceService
             return AttendanceAbsence::query()->firstOrCreate(['roster_assignment_id' => $assignment->id], [
                 'employee_id' => $assignment->employee_id, 'monthly_roster_id' => $assignment->monthly_roster_id, 'roster_version' => $roster->version,
                 'shift_occurrence_id' => $assignment->shift_occurrence_id, 'place_key' => $assignment->place_key, 'reported_by_user_id' => $actor->id,
+                'reported_at' => Carbon::now(self::TIMEZONE),
                 'assignment_snapshot' => [
                     'employee_id' => (int) $assignment->employee_id,
                     'employee_name' => $assignment->employee->user->name,

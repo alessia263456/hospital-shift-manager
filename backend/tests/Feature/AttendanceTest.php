@@ -32,6 +32,22 @@ class AttendanceTest extends TestCase
         $this->actingAs($this->user('admin'))->putJson('/api/attendance/code', ['code' => '827364'])->assertOk()->assertJsonPath('data.code', '827364');
     }
 
+    public function test_admin_can_replace_an_existing_daily_code(): void
+    {
+        $admin = $this->user('admin');
+        $this->actingAs($admin)->getJson('/api/attendance/code')->assertOk();
+
+        $this->actingAs($admin)
+            ->putJson('/api/attendance/code', ['code' => '827364'])
+            ->assertOk()
+            ->assertJsonPath('data.code', '827364');
+
+        $this->actingAs($admin)
+            ->getJson('/api/attendance/code')
+            ->assertOk()
+            ->assertJsonPath('data.code', '827364');
+    }
+
     public function test_shared_code_rotates_on_the_europe_bucharest_day_boundary(): void
     {
         $this->actingAs($this->user('admin'))->putJson('/api/attendance/code', ['code' => '827364'])->assertOk();
@@ -66,6 +82,30 @@ class AttendanceTest extends TestCase
         $this->actingAs($user)->postJson('/api/attendance/clock-out', ['assignment_id' => $assignment, 'code' => '827364'])->assertOk();
         $this->assertDatabaseCount('attendance_corrections', 0);
         $this->assertNotSame((int) $employee->id, (int) $otherEmployee->id);
+    }
+
+    public function test_head_nurse_can_clock_in_and_out_for_their_own_published_assignment(): void
+    {
+        [$employee, $assignment] = $this->publishedAssignment();
+        $headNurse = $employee->user;
+        $headNurse->application_role = 'head_nurse';
+        $headNurse->save();
+        $this->actingAs($this->user('admin'))->putJson('/api/attendance/code', ['code' => '827364'])->assertOk();
+
+        $this->actingAs($headNurse)
+            ->postJson('/api/attendance/clock-in', ['assignment_id' => $assignment, 'code' => '827364'])
+            ->assertCreated();
+
+        Carbon::setTestNow('2026-12-14 16:00:00 Europe/Bucharest');
+        $this->actingAs($headNurse)
+            ->postJson('/api/attendance/clock-out', ['assignment_id' => $assignment, 'code' => '827364'])
+            ->assertOk();
+
+        $this->assertDatabaseHas('attendances', [
+            'roster_assignment_id' => $assignment,
+            'employee_id' => $employee->id,
+            'clock_out_estimated' => false,
+        ]);
     }
 
     public function test_head_nurse_can_estimate_correct_verify_and_record_absence_with_audit(): void
@@ -152,7 +192,7 @@ class AttendanceTest extends TestCase
         $row = $this->actingAs($this->user('head_nurse'))->getJson('/api/attendance?month=2027-03')->assertOk()->json('data.0.assignment');
         $this->assertSame('2027-03-28T00:00:00+02:00', $row['starts_at']);
         $this->assertSame('2027-03-28T08:00:00+03:00', $row['ends_at']);
-        $this->assertSame(7 * 3600, (int) Carbon::parse($row['ends_at'])->diffInSeconds(Carbon::parse($row['starts_at'])));
+        $this->assertSame(7 * 3600, (int) Carbon::parse($row['starts_at'])->diffInSeconds(Carbon::parse($row['ends_at'])));
     }
 
     public function test_scheduled_datetimes_follow_the_autumn_daylight_saving_transition(): void
@@ -161,7 +201,7 @@ class AttendanceTest extends TestCase
         $row = $this->actingAs($this->user('head_nurse'))->getJson('/api/attendance?month=2026-10')->assertOk()->json('data.0.assignment');
         $this->assertSame('2026-10-25T00:00:00+03:00', $row['starts_at']);
         $this->assertSame('2026-10-25T08:00:00+02:00', $row['ends_at']);
-        $this->assertSame(9 * 3600, (int) Carbon::parse($row['ends_at'])->diffInSeconds(Carbon::parse($row['starts_at'])));
+        $this->assertSame(9 * 3600, (int) Carbon::parse($row['starts_at'])->diffInSeconds(Carbon::parse($row['ends_at'])));
     }
 
     private function publishedAssignment(string $date = '2026-12-14', ?array $schedule = null): array
@@ -174,7 +214,7 @@ class AttendanceTest extends TestCase
             DB::table('shift_definition_versions')->where('id', $version->id)->update(['starts_local' => $schedule['starts'], 'ends_local' => $schedule['ends'], 'ends_next_day' => $schedule['overnight']]);
         }
         $occurrence = DB::table('shift_occurrences')->insertGetId([
-            'shift_definition_id' => $definition->id, 'shift_definition_version_id' => $version->id, 'roster_date' => $date, 'status' => 'published', 'created_by_user_id' => $this->user('head_nurse')->id, 'created_at' => now(), 'updated_at' => now(),
+            'shift_definition_id' => $definition->id, 'shift_definition_version_id' => $version->id, 'roster_date' => $date, 'status' => 'published', 'created_at' => now(), 'updated_at' => now(),
         ]);
         $month = substr($date, 0, 7).'-01';
         $roster = DB::table('monthly_rosters')->insertGetId(['roster_month' => $month, 'status' => 'published', 'version' => 3, 'published_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
@@ -188,6 +228,10 @@ class AttendanceTest extends TestCase
         static $sequence = 0;
         $sequence++;
 
-        return User::query()->create(['name' => ucfirst($role), 'email' => "attendance-{$role}-{$sequence}@example.test", 'password' => 'a-very-long-password-for-tests', 'application_role' => $role]);
+        $user = new User(['name' => ucfirst($role), 'email' => "attendance-{$role}-{$sequence}@example.test", 'password' => 'a-very-long-password-for-tests']);
+        $user->application_role = $role;
+        $user->save();
+
+        return $user;
     }
 }
