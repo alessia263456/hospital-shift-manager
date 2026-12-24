@@ -84,6 +84,7 @@
 - D-095 · Marketplace request consent, cancellation and atomic approval
 - D-097 · Marketplace exchanges stay within one calendar month
 - D-098 · Defer marketplace eligibility validation until employee action
+- D-099 · Premium-aware roster generation and current attainment
 
 ## D-001 · Standalone frontend and REST backend
 - **Status:** approved
@@ -124,8 +125,8 @@
 ## D-066 · OR-Tools CP-SAT month-wide scheduling sidecar
 - **Status:** approved
 - **Date:** 2026-12-15
-- **Confirmed:** 2026-12-18
-- **Rule:** Laravel remains P47's main backend and owns authentication, authorization, business data, persistence, lifecycle and independent whole-roster validation. A private, containerized OR-Tools CP-SAT sidecar performs complete month-wide scheduling optimization and is accessible only by Laravel over a private network. Pin the solver runtime and dependencies and include the service in Compose, CI and production deployment. Model the target month with relevant boundary assignments. Enforce every approved scheduling constraint strictly; maximize filled staffing places without relaxing a constraint, and return a valid partial roster when vacancies are necessary. Historical-only violations never make a subsequent month infeasible; boundary assignments still constrain target assignments where the rule spans the boundary. Do not persist a solver result that fails strict Laravel validation.
+- **Confirmed:** 2026-12-23
+- **Rule:** Laravel remains P47's main backend and owns authentication, authorization, business data, persistence, lifecycle and independent whole-roster validation. A private, containerized OR-Tools CP-SAT sidecar performs complete month-wide scheduling optimization and is accessible only by Laravel over a private network. Pin the solver runtime and dependencies and include the service in Compose, CI and production deployment. Model the target month with relevant boundary assignments. Enforce every approved scheduling constraint strictly; order objectives as total filled places, designated Head Nurse morning-place coverage, count of eligible employees meeting their complete premium pattern, then PD/PA/PN preferences; return a valid partial roster when vacancies are necessary. Historical-only violations never make a subsequent month infeasible; boundary assignments still constrain target assignments where the rule spans the boundary. Do not persist a solver result that fails strict Laravel validation.
 - **Why:** The project owner approved CP-SAT after reconsidering the earlier custom PHP search proposal; this replaces D-005's PHP generation implementation while retaining its React roster presentation.
 - **Evidence:** Project owner's explicit approval of the revised Slice 5 plan and D-005 → D-066 architecture change on 2026-12-15.
 - **Source:** project-owner-approved architecture · confidence high
@@ -133,8 +134,8 @@
 ## D-068 · Deterministic preference tie-breaks and honest solver optimality
 - **Status:** approved
 - **Date:** 2026-12-15
-- **Confirmed:** 2026-12-18
-- **Rule:** Apply all approved hard constraints before preferences. PD, PA and PN may be used only as deterministic tie-breakers among otherwise equally eligible and equally ranked candidates, after any approved workload-balancing rules. Do not add numeric preference weights, guarantees or new workload-balancing formulas. Generation must be deterministic for identical inputs and pinned solver configuration. Distinguish a proven maximum-coverage result from the best valid result found when search terminates without proof. The 10-second p95 generation target is a performance goal, not permission to weaken correctness or constraints.
+- **Confirmed:** 2026-12-23
+- **Rule:** Apply all approved hard constraints before objectives. Lexicographically maximize total filled places, designated Head Nurse morning-place coverage, completed premium patterns among eligible employees, then PD/PA/PN preference matches. A premium pattern is 5/5/5 or 4/4/4 after five qualifying `C` marks. Do not add numeric preference weights, guarantees or new workload-balancing formulas. Generation must be deterministic for identical inputs and pinned solver configuration. Distinguish a proven optimum across every objective tier from the best valid result found when search terminates without proof. The 10-second p95 generation target is a performance goal, not permission to weaken correctness or constraints.
 - **Why:** The owner approved this tie-break semantics and target while requiring truthful optimization reporting and correctness priority.
 - **Evidence:** Project-owner answers and explicit approval of the final Slice 5 plan on 2026-12-15.
 - **Source:** project-owner-approved prototype decision · confidence high
@@ -222,8 +223,8 @@
 ## D-012 · Monthly shift premium eligibility
 - **Status:** approved
 - **Date:** 2026-12-07
-- **Confirmed:** 2026-12-07
-- **Rule:** Evaluate the optional shift premium by calendar month. The reported minimum pattern is five morning, five afternoon and five night shifts. When an employee has at least five leave days in the month, the minimum pattern becomes four morning, four afternoon and four night shifts.
+- **Confirmed:** 2026-12-23
+- **Rule:** Evaluate the optional shift premium by calendar month. The minimum pattern is five morning, five afternoon and five night shifts, reduced to four of each after at least five explicit `Concediu` (`C`) marks recorded by the Head Nurse for that month. `L`, `E` and absent marks do not qualify. Count an 8-hour afternoon shift as one afternoon shift; a 12-hour day or night shift contributes one matching morning or night shift and four afternoon hours, with two such 12-hour shifts equaling one afternoon shift. The premium is not payroll calculation.
 - **Why:** The department's payroll eligibility includes a shift-pattern premium that depends on the monthly shift mix and leave.
 - **Evidence:** Head Doctor interview, `INTERVIEW.md:266-268`; the project owner confirmed the calendar-month payroll period and that exactly five leave days trigger the 4-4-4 minimum on 2026-12-07.
 - **Source:** user-confirmed hospital requirements · confidence high
@@ -772,4 +773,13 @@
 - **Rule:** Return all active future offers from published rosters to non-owner employees without running per-employee offered-position or exchange validation in the offers listing endpoint. Keep the existing `eligible_for_offered_place` response field as `null` for shape compatibility. Employees may open direct search for an offer; validate the offered position and reciprocal candidates then. Search for a three-person chain only after direct search returns no valid exchange. Validate illness-transfer eligibility on proposal submission. Always revalidate proposals and Head Nurse approvals with the existing participant-scoped whole-roster validator; an ineligible employee cannot create a valid proposal. Do not weaken role, qualification, availability, cutoff, rest, boundary or other applicable checks.
 - **Why:** Marketplace refreshes were invoking whole-roster eligibility validation once per active offer before the employee expressed interest, multiplying backend work and producing eligibility state the employee did not request.
 - **Evidence:** Project owner's explicit instruction on 2026-12-22 to verify and remove all initial-load per-offer eligibility calculations, with populated offer and validator invocation counts.
+- **Source:** user · confidence high
+
+## D-099 · Premium-aware roster generation and current attainment
+- **Status:** approved
+- **Date:** 2026-12-23
+- **Confirmed:** 2026-12-23
+- **Rule:** Each employee has an unchecked-by-default premium eligibility flag, editable only by the Head Nurse. Changing eligibility does not rewrite generated or published rosters; future generation uses the saved value. The roster hides `Ore` and `Ture` during initial planning and mark saving, then shows both from generation onward and refreshes them after each roster change. `Ture` is `DA` only when the current roster meets the eligible employee's monthly pattern; all other employees or unmet patterns show `NU`. `Ore` is based on current assignments and the existing configured-hour accounting.
+- **Why:** The Head Nurse needs to include eligible staff in premium-aware generation and see current roster attainment without changing hard constraints.
+- **Evidence:** Project-owner-approved [premium-aware roster generation plan](plans/premium-aware-roster-generation.md).
 - **Source:** user · confidence high

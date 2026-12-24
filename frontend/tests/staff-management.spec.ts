@@ -5,12 +5,12 @@ import type { EmployeeProfile } from '../src/types'
 const directoryFixture: EmployeeProfile[] = [
   {
     id: 1, name: 'Elena Popescu', email: 'elena@example.test', application_role: 'head_nurse',
-    professional_role: { id: 1, code: 'asistenta-sefa', name: 'Asistentă șefă' },
+    shift_premium_eligible: false, professional_role: { id: 1, code: 'asistenta-sefa', name: 'Asistentă șefă' },
     qualifications: [], contracts: [{ id: 11, weekly_hours: '40.00', effective_from: '2026-01-01', effective_to: null }],
   },
   {
     id: 2, name: 'Maria Popescu', email: 'maria@example.test', application_role: 'employee',
-    professional_role: { id: 3, code: 'asistent-medical', name: 'Asistent medical' },
+    shift_premium_eligible: false, professional_role: { id: 3, code: 'asistent-medical', name: 'Asistent medical' },
     qualifications: [{ id: 1, code: 'head_nurse_substitute', name: 'Înlocuitor asistentă șefă' }], contracts: [],
   },
 ]
@@ -41,6 +41,12 @@ async function signInAs(page: import('@playwright/test').Page, role: 'head_nurse
       return
     }
     if (route.request().url().endsWith('/password-reset')) { await route.fulfill({ status: 204 }); return }
+    if (route.request().url().endsWith('/shift-premium')) {
+      const employeeId = Number(route.request().url().split('/').at(-2))
+      const index = roster.findIndex((employee) => employee.id === employeeId)
+      roster[index].shift_premium_eligible = route.request().postDataJSON().shift_premium_eligible
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: roster[index] }) }); return
+    }
     if (route.request().method() === 'DELETE') {
       const employeeId = Number(route.request().url().split('/').pop())
       const index = roster.findIndex((employee) => employee.id === employeeId)
@@ -50,7 +56,7 @@ async function signInAs(page: import('@playwright/test').Page, role: 'head_nurse
     if (route.request().method() === 'POST') {
       const body = route.request().postDataJSON()
       const professionalRole = professionalRoles.find((item) => item.id === body.professional_role_id)!
-      const profile: EmployeeProfile = { id: 30, name: body.name, email: body.email, application_role: professionalRole.code === 'medic-sef' ? 'head_doctor' : professionalRole.code === 'asistenta-sefa' ? 'head_nurse' : 'employee', professional_role: professionalRole, qualifications: qualifications.filter((item) => body.qualification_ids.includes(item.id)), contracts: [] }
+      const profile: EmployeeProfile = { id: 30, name: body.name, email: body.email, application_role: professionalRole.code === 'medic-sef' ? 'head_doctor' : professionalRole.code === 'asistenta-sefa' ? 'head_nurse' : 'employee', shift_premium_eligible: false, professional_role: professionalRole, qualifications: qualifications.filter((item) => body.qualification_ids.includes(item.id)), contracts: [] }
       roster.push(profile)
       await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ data: profile }) }); return
     }
@@ -94,6 +100,7 @@ test('Head Nurse can view, edit and save a staff profile after confirmation', as
   await expect(page.getByLabel('Profesie')).toBeFocused()
   await page.getByLabel('Profesie').selectOption('3')
   await page.getByLabel('Înlocuitor registrator').check()
+  await page.getByLabel('Angajat eligibil pentru spor de tură').check()
   await page.getByRole('button', { name: 'Salvează' }).click()
   await expect(page.getByRole('alertdialog')).toContainText('Salvezi modificările?')
   await expect(page.getByRole('button', { name: 'Înapoi la editare' })).toBeFocused()

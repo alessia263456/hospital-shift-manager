@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 const users = [
   { role: 'employee', navigation: ['Acasă', 'Calendar', 'Schimburi'] },
-  { role: 'head_nurse', navigation: ['Panou', 'Planificare', 'Personal', 'Schimburi', 'Prezență', 'Pontaj lunar'] },
+  { role: 'head_nurse', navigation: ['Panou', 'Calendar', 'Planificare', 'Personal', 'Schimburi', 'Prezență', 'Pontaj lunar'] },
   { role: 'head_doctor', navigation: ['Panou', 'Graficul secției', 'Personal', 'Pontaj lunar'] },
   { role: 'admin', navigation: ['Panou', 'Personal', 'Conturi'] },
 ] as const

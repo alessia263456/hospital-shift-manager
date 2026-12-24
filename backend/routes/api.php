@@ -21,6 +21,7 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::post('/employees', [EmployeeController::class, 'store']);
     Route::get('/employees/{employee}', [EmployeeController::class, 'show']);
     Route::patch('/employees/{employee}', [EmployeeController::class, 'update']);
+    Route::patch('/employees/{employee}/shift-premium', [EmployeeController::class, 'updateShiftPremium']);
     Route::post('/employees/{employee}/password-reset', [EmployeeController::class, 'resetPassword']);
     Route::delete('/employees/{employee}', [EmployeeController::class, 'destroy']);
     Route::post('/employees/{employee}/contracts', [EmployeeContractController::class, 'store']);

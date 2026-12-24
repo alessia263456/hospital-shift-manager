@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { resolve } from 'node:path'
 
-const employees = [{ id: 1, name: 'Maria Popescu', email: 'maria@test', professional_role: { id: 1, code: 'asistent-medical', name: 'Asistent medical' }, qualifications: [], contracts: [] }, { id: 2, name: 'Medic Șef Test', email: 'doctor@test', professional_role: { id: 2, code: 'medic-sef', name: 'Medic șef' }, qualifications: [], contracts: [] }]
+const employees = [{ id: 1, name: 'Maria Popescu', email: 'maria@test', shift_premium_eligible: false, professional_role: { id: 1, code: 'asistent-medical', name: 'Asistent medical' }, qualifications: [], contracts: [] }, { id: 2, name: 'Medic Șef Test', email: 'doctor@test', shift_premium_eligible: false, professional_role: { id: 2, code: 'medic-sef', name: 'Medic șef' }, qualifications: [], contracts: [] }]
 const fixedPatterns = [
   { code: 'weekday_morning', name: 'Zi lucrătoare', starts_local: '07:00:00', ends_local: '15:00:00', ends_next_day: false, shift_period: 'morning', day_class: 'weekday' },
   { code: 'weekday_afternoon', name: 'După-amiază lucrătoare', starts_local: '15:00:00', ends_local: '23:00:00', ends_next_day: false, shift_period: 'afternoon', day_class: 'weekday' },
@@ -251,7 +251,7 @@ test('all planning badges are centered on their full calendar cells in both them
 })
 
 test('calendar groups professional roles in Romanian name order with full-width empty separators and stable marks', async ({ page }) => {
-  const employee = (id: number, name: string, code: string, roleName: string) => ({ id, name, email: `${id}@test`, professional_role: { id, code, name: roleName }, qualifications: [], contracts: [] })
+  const employee = (id: number, name: string, code: string, roleName: string) => ({ id, name, email: `${id}@test`, shift_premium_eligible: false, professional_role: { id, code, name: roleName }, qualifications: [], contracts: [] })
   const groupedEmployees = [
     employee(10, 'Maria Popescu', 'asistent-medical', 'Asistent medical'),
     employee(11, 'Elena Dumitru', 'asistenta-sefa', 'Asistentă șefă'),
@@ -304,7 +304,7 @@ test('calendar groups professional roles in Romanian name order with full-width 
         const cell = separator.locator('td')
         await expect(cell).toHaveText('')
         await expect(cell.locator('button, a, input, select')).toHaveCount(0)
-        await expect(cell).toHaveAttribute('colspan', String(new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate() + 2))
+        await expect(cell).toHaveAttribute('colspan', String(new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate() + 1))
         const metrics = await cell.evaluate((element) => {
           const rect = element.getBoundingClientRect()
           const style = getComputedStyle(element)

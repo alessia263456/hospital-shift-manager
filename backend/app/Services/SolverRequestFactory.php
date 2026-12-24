@@ -27,7 +27,7 @@ final class SolverRequestFactory
         }
         unset($occurrence);
         $canonical['calendar'] = $this->ordered($canonical['calendar'], ['local_date']);
-        $canonical['schema_version'] = 2;
+        $canonical['schema_version'] = 3;
         $canonical['configuration'] = $this->sortRecursively($configuration + ['max_time_seconds' => 10, 'random_seed' => 0]);
         $canonical['preserved_assignments'] = $this->ordered($canonical['preserved_assignments'] ?? [], ['place_id']);
         $canonical['rules'] = [
@@ -43,6 +43,8 @@ final class SolverRequestFactory
             'monthly_scheduled_hours_per_workday' => 8,
             'monthly_night_assignment_cap' => 5,
             'maximum_consecutive_night_assignments' => 3,
+            'premium_pattern' => ['ordinary' => [5, 5, 5], 'after_five_concediu' => [4, 4, 4], 'afternoon_hours_per_shift' => 8],
+            'objective_order' => ['filled_places', 'head_nurse_morning_places', 'completed_eligible_premium_patterns', 'preferences'],
         ];
         $canonical['input_fingerprint'] = hash('sha256', json_encode($canonical, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 

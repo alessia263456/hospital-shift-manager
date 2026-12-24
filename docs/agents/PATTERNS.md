@@ -19,6 +19,7 @@
 - PATTERN-011 · Serialize roster mutations through the month row · candidate
 - PATTERN-012 · Verify the previous source before replacing imported planning marks · candidate
 - PATTERN-013 · Serialize browser tests sharing an isolated database · candidate
+- PATTERN-014 · Recompute derived roster attainment from current assignments · candidate
 
 ## Patterns
 
@@ -153,3 +154,13 @@
 - **Why:** Parallel browser scenarios can overwrite each other's roster and planning state and produce misleading authorization, timeout, and API failures.
 - **Evidence:** The 2026-12-20 four-worker suite produced four shared-database failures; the correctly configured sequential rerun passed those scenarios and the final full suite.
 - **Source:** agent · confidence high
+
+### PATTERN-014 · Recompute derived roster attainment from current assignments
+- **Status:** candidate
+- **Date:** 2026-12-23
+- **Rule:** A roster status derived from assignments must be computed from the current validated roster snapshot whenever the lifecycle response is produced.
+- **How:** Reuse the canonical snapshot and the same configured shift-period data used by generation; return derived values with lifecycle responses so corrections, clearing and revisions cannot display frozen generation-time values.
+- **Example:** `RosterLifecycleService` derives monthly premium attainment from current assignments and saved `C` marks alongside validator-calculated scheduled hours.
+- **Why:** Manual corrections and publication revisions can change attainment after generation.
+- **Evidence:** Project-owner-approved premium-aware roster generation plan and the current roster response implementation.
+- **Source:** agent · confidence medium

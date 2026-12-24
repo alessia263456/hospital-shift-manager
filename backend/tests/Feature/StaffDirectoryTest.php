@@ -51,6 +51,7 @@ class StaffDirectoryTest extends TestCase
             'name' => 'Maria Popescu',
             'email' => 'maria@example.test',
             'application_role' => 'employee',
+            'shift_premium_eligible' => false,
             'professional_role' => [
                 'id' => $roleId,
                 'code' => 'assistant',

@@ -13,7 +13,7 @@ class Employee extends Model
 
     protected function casts(): array
     {
-        return ['removed_at' => 'datetime'];
+        return ['removed_at' => 'datetime', 'shift_premium_eligible' => 'boolean'];
     }
 
     public function user(): BelongsTo

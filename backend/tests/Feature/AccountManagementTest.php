@@ -101,6 +101,25 @@ class AccountManagementTest extends TestCase
         $this->assertDatabaseHas('users', ['id' => $target['user']->id, 'application_role' => 'employee']);
     }
 
+    public function test_only_head_nurse_can_change_premium_eligibility_and_profiles_expose_default(): void
+    {
+        $headNurse = $this->employee('head_nurse', 'Lead', 'lead-premium@example.test');
+        $target = $this->employee('employee', 'Staff', 'staff-premium@example.test');
+        $url = "/api/employees/{$target['employee_id']}/shift-premium";
+
+        $this->actingAs($headNurse['user'])->getJson("/api/employees/{$target['employee_id']}")
+            ->assertOk()->assertJsonPath('data.shift_premium_eligible', false);
+        $this->actingAs($target['user'])->patchJson($url, ['shift_premium_eligible' => true])->assertForbidden();
+        $admin = $this->user('admin');
+        $this->actingAs($admin)->patchJson($url, ['shift_premium_eligible' => true])->assertForbidden();
+        $doctor = $this->employee('head_doctor', 'Doctor', 'doctor-premium@example.test');
+        $this->actingAs($doctor['user'])->patchJson($url, ['shift_premium_eligible' => true])->assertForbidden();
+
+        $this->actingAs($headNurse['user'])->patchJson($url, ['shift_premium_eligible' => true])
+            ->assertOk()->assertJsonPath('data.shift_premium_eligible', true);
+        $this->assertDatabaseHas('employees', ['id' => $target['employee_id'], 'shift_premium_eligible' => true]);
+    }
+
     public function test_duplicate_email_edit_is_rejected_without_changing_profile_or_sessions(): void
     {
         $admin = $this->user('admin');

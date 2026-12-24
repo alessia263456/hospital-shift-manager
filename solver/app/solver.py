@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 from datetime import date, datetime, time, timedelta
+from time import perf_counter
 from ortools.sat.python import cp_model
 
-VERSION = 2
+VERSION = 3
 TIMEZONE = "Europe/Bucharest"
+OBJECTIVE_ORDER = ("coverage", "head_nurse", "premium", "preferences")
+PHASE_BUDGET_FRACTIONS = (0.45, 0.08, 0.24, 0.03)
 APPROVED_RULES = {
     "timezone": TIMEZONE,
     "hard_planning_marks": ["C", "L", "E"],
@@ -20,6 +23,8 @@ APPROVED_RULES = {
     "monthly_scheduled_hours_per_workday": 8,
     "monthly_night_assignment_cap": 5,
     "maximum_consecutive_night_assignments": 3,
+    "premium_pattern": {"ordinary": [5, 5, 5], "after_five_concediu": [4, 4, 4], "afternoon_hours_per_shift": 8},
+    "objective_order": ["filled_places", "head_nurse_morning_places", "completed_eligible_premium_patterns", "preferences"],
 }
 
 
@@ -157,6 +162,49 @@ def _preference_matches(employee: dict, occurrence: dict) -> bool:
     return preferred is not None and preferred == occurrence["shift_period"]
 
 
+def _premium_target(employee: dict, target_month: str) -> int:
+    qualifying_leave = sum(1 for mark in employee.get("planning_marks", [])
+        if mark.get("date", mark.get("roster_date", "")).startswith(target_month) and mark.get("mark") == "C")
+    return 4 if qualifying_leave >= 5 else 5
+
+
+def _premium_contribution(occurrence: dict) -> tuple[int, int, int]:
+    period = occurrence["shift_period"]
+    if period == "afternoon":
+        return (0, 2 if int(occurrence["configured_duration_hours"]) == 8 else 1, 0)
+    if period == "morning":
+        return (2, 1 if int(occurrence["configured_duration_hours"]) == 12 else 0, 0)
+    if period == "night":
+        return (0, 1 if int(occurrence["configured_duration_hours"]) == 12 else 0, 2)
+    return (0, 0, 0)
+
+
+def _apply_incumbent_hints(model: cp_model.CpModel, variables: list[cp_model.IntVar], incumbent: dict[int, int]) -> None:
+    model.clear_hints()
+    for variable in variables:
+        model.add_hint(variable, incumbent[variable.index])
+
+
+def _premium_completion_values(employees: dict, variables: dict, place_occurrence: dict,
+                               incumbent: dict[int, int], target_month: str) -> dict[str, int]:
+    counts: dict[str, dict[str, int]] = {}
+    for (place_id, employee_id), variable in variables.items():
+        occurrence = place_occurrence[place_id]
+        if not incumbent[variable.index] or not occurrence["roster_date"].startswith(target_month):
+            continue
+        employee_counts = counts.setdefault(employee_id, {"morning": 0, "afternoon": 0, "night": 0})
+        for period, units in zip(("morning", "afternoon", "night"), _premium_contribution(occurrence)):
+            employee_counts[period] += units
+    completed = {}
+    for employee_id, employee in employees.items():
+        target = _premium_target(employee, target_month)
+        employee_counts = counts.get(employee_id, {})
+        completed[employee_id] = int(bool(employee.get("shift_premium_eligible", False)) and all(
+            employee_counts.get(period, 0) >= target * 2 for period in ("morning", "afternoon", "night")
+        ))
+    return completed
+
+
 def _fixed_assignments(data: dict) -> list[dict]:
     result = []
     for side in ("before", "after"):
@@ -165,7 +213,18 @@ def _fixed_assignments(data: dict) -> list[dict]:
 
 
 def solve(data: dict) -> dict:
+    result, _ = _solve_with_objective_order(data, OBJECTIVE_ORDER, PHASE_BUDGET_FRACTIONS)
+    return result
+
+
+def _solve_with_objective_order(data: dict, objective_order: tuple[str, ...],
+                                phase_budget_fractions: tuple[float, ...] = PHASE_BUDGET_FRACTIONS) -> tuple[dict, list[dict]]:
+    if len(objective_order) != len(OBJECTIVE_ORDER) or set(objective_order) != set(OBJECTIVE_ORDER):
+        raise ValueError("unsupported diagnostic objective order")
+    if len(phase_budget_fractions) != len(OBJECTIVE_ORDER) or any(value <= 0 for value in phase_budget_fractions) or sum(phase_budget_fractions) > 1:
+        raise ValueError("invalid objective phase budget fractions")
     _validate(data)
+    solve_started = perf_counter()
     employees = {str(item["employee_id"]): item for item in sorted(data["employees"], key=lambda item: str(item["employee_id"]))}
     occurrences = sorted(data["occurrences"], key=lambda item: (item["roster_date"], str(item["occurrence_id"])))
     # These immutable values are used repeatedly while assembling weekly and
@@ -405,29 +464,134 @@ def solve(data: dict) -> dict:
 
     coverage = model.new_int_var(0, len(place_data), "filled_places")
     model.add(coverage == sum(all_vars))
-    model.maximize(coverage)
+    designated_terms = [variable for (place_id, employee_id), variable in variables.items()
+        if place_data[place_id].get("designated_role_code") == "asistenta-sefa"
+        and place_occurrence[place_id].get("shift_period") == "morning"]
+    head_nurse_coverage = model.new_int_var(0, len(designated_terms), "head_nurse_morning_coverage")
+    model.add(head_nurse_coverage == sum(designated_terms))
+
+    premium_completion = {}
+    for employee_id, employee in employees.items():
+        if not employee.get("shift_premium_eligible", False):
+            continue
+        target = _premium_target(employee, data["target_month"])
+        patterns = {"morning": [], "afternoon": [], "night": []}
+        for (place_id, candidate_id), variable in variables.items():
+            if candidate_id != employee_id:
+                continue
+            occurrence = place_occurrence[place_id]
+            if not occurrence["roster_date"].startswith(data["target_month"]):
+                continue
+            for period, units in zip(("morning", "afternoon", "night"), _premium_contribution(occurrence)):
+                if units:
+                    patterns[period].append(variable * units)
+        complete = model.new_bool_var(f"premium_complete_{employee_id}")
+        for period in ("morning", "afternoon", "night"):
+            model.add(sum(patterns[period]) >= target * 2).only_enforce_if(complete)
+        premium_completion[employee_id] = complete
+    premium_total = model.new_int_var(0, len(premium_completion), "completed_premium_patterns")
+    model.add(premium_total == sum(premium_completion.values()))
+
+    preference_terms = [variable for (place_id, employee_id), variable in variables.items()
+        if _preference_matches(employees[employee_id], place_occurrence[place_id])]
+    preference_total = model.new_int_var(0, len(preference_terms), "preference_matches")
+    model.add(preference_total == sum(preference_terms))
+    objective_vars = {
+        "coverage": coverage,
+        "head_nurse": head_nurse_coverage,
+        "premium": premium_total,
+        "preferences": preference_total,
+    }
+    objective_upper_bounds = {
+        "coverage": len(place_data),
+        "head_nurse": len(designated_terms),
+        "premium": len(premium_completion),
+        "preferences": len(preference_terms),
+    }
+
     if decision_order:
         model.add_decision_strategy(decision_order, cp_model.CHOOSE_FIRST, cp_model.SELECT_MAX_VALUE)
     solver = cp_model.CpSolver()
     max_seconds = float(data["configuration"].get("max_time_seconds", 10))
-    solver.parameters.max_time_in_seconds = max_seconds
     solver.parameters.num_search_workers = 1
     solver.parameters.random_seed = int(data["configuration"].get("random_seed", 0))
     solver.parameters.search_branching = cp_model.AUTOMATIC_SEARCH
-    status = solver.solve(model)
-    if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-        raise RuntimeError("no feasible solver result")
-    coverage_proven = status == cp_model.OPTIMAL
-    max_coverage = int(solver.value(coverage))
+    incumbent = None
+    objective_values = {}
+    phase_diagnostics = []
+    all_proven = True
+    rolled_budget_seconds = 0.0
 
-    result_solver = solver
+    def values_for(assignment: dict[int, int]) -> dict[str, int]:
+        premium_values = _premium_completion_values(employees, variables, place_occurrence, assignment, data["target_month"])
+        return {
+            "coverage": sum(assignment[variable.index] for variable in all_vars),
+            "head_nurse": sum(assignment[variable.index] for variable in designated_terms),
+            "premium": sum(premium_values.values()),
+            "preferences": sum(assignment[variable.index] for variable in preference_terms),
+        }
+
+    for phase_index, objective_name in enumerate(objective_order):
+        objective = objective_vars[objective_name]
+        model.maximize(objective)
+        model.clear_hints()
+        incumbent_metrics = None
+        if incumbent is not None:
+            _apply_incumbent_hints(model, all_vars, incumbent)
+            incumbent_metrics = values_for(incumbent)
+            employee_completion = _premium_completion_values(employees, variables, place_occurrence, incumbent, data["target_month"])
+            for name, variable in objective_vars.items():
+                model.add_hint(variable, incumbent_metrics[name])
+            for employee_id, complete in premium_completion.items():
+                model.add_hint(complete, employee_completion[employee_id])
+        phase_budget = max_seconds * phase_budget_fractions[phase_index] + rolled_budget_seconds
+        rolled_budget_seconds = 0.0
+        if incumbent_metrics is not None and incumbent_metrics[objective_name] >= objective_upper_bounds[objective_name]:
+            objective_value = incumbent_metrics[objective_name]
+            phase_diagnostics.append({
+                "objective": objective_name,
+                "status": "OPTIMAL",
+                "elapsed_ms": 0,
+                "allocated_ms": round(phase_budget * 1000),
+                "objective_value": objective_value,
+                "best_bound": objective_upper_bounds[objective_name],
+                "proof": "domain_upper_bound",
+            })
+            rolled_budget_seconds = phase_budget
+            model.add(objective == objective_value)
+            continue
+        solver.parameters.max_time_in_seconds = phase_budget
+        status = solver.solve(model)
+        phase = {
+            "objective": objective_name,
+            "status": solver.status_name(status),
+            "elapsed_ms": round(solver.wall_time * 1000),
+            "allocated_ms": round(phase_budget * 1000),
+            "objective_value": None,
+            "best_bound": None,
+            "proof": "solver" if status == cp_model.OPTIMAL else None,
+        }
+        if status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+            incumbent = {variable.index: int(solver.value(variable)) for variable in all_vars}
+            objective_values = values_for(incumbent)
+            phase["objective_value"] = objective_values[objective_name]
+            phase["best_bound"] = solver.best_objective_bound
+            all_proven = all_proven and status == cp_model.OPTIMAL
+        else:
+            if incumbent is None:
+                raise RuntimeError("no feasible solver result")
+            objective_values = values_for(incumbent)
+            phase["objective_value"] = objective_values[objective_name]
+            all_proven = False
+        if status == cp_model.OPTIMAL:
+            rolled_budget_seconds = max(0.0, phase_budget - solver.wall_time)
+        phase_diagnostics.append(phase)
+        model.add(objective == objective_values[objective_name])
 
     assigned = []
     for (place_id, employee_id), variable in variables.items():
-        if result_solver.value(variable):
-            value = place_data[place_id]["place_id"]
-            employee_value = employees[employee_id]["employee_id"]
-            assigned.append({"place_id": value, "employee_id": employee_value})
+        if incumbent[variable.index]:
+            assigned.append({"place_id": place_data[place_id]["place_id"], "employee_id": employees[employee_id]["employee_id"]})
     assigned.sort(key=lambda item: str(item["place_id"]))
     assigned_ids = {str(item["place_id"]) for item in assigned}
     unfilled = []
@@ -436,7 +600,9 @@ def solve(data: dict) -> dict:
             continue
         unfilled.append({"place_id": place["place_id"], "finding_code": "coverage.place_unfilled", "explanation": "Nu există un angajat eligibil disponibil pentru acest loc."})
     boundary_complete = all(data["boundary_context"].get(side, {}).get("state") == "complete" for side in ("before", "after"))
-    return {"schema_version": VERSION, "assignments": assigned, "unfilled_places": unfilled,
-            "status": "OPTIMAL" if coverage_proven else "FEASIBLE", "optimality_proven": coverage_proven,
-            "context_complete": boundary_complete, "input_fingerprint": data["input_fingerprint"],
-            "solver_identity": "python3.12.16+ortools9.15.6755", "elapsed_ms": round(solver.wall_time * 1000)}
+    result = {"schema_version": VERSION, "assignments": assigned, "unfilled_places": unfilled,
+              "status": "OPTIMAL" if all_proven else "FEASIBLE", "optimality_proven": all_proven,
+              "context_complete": boundary_complete, "input_fingerprint": data["input_fingerprint"],
+              "objective_values": {"filled_places": objective_values["coverage"], "head_nurse_morning_places": objective_values["head_nurse"], "completed_eligible_premium_patterns": objective_values["premium"]},
+              "solver_identity": "python3.12.16+ortools9.15.6755", "elapsed_ms": round((perf_counter() - solve_started) * 1000)}
+    return result, phase_diagnostics
