@@ -6,10 +6,10 @@ from datetime import date, datetime, time, timedelta
 from time import perf_counter
 from ortools.sat.python import cp_model
 
-VERSION = 3
+VERSION = 5
 TIMEZONE = "Europe/Bucharest"
-OBJECTIVE_ORDER = ("coverage", "head_nurse", "premium", "preferences")
-PHASE_BUDGET_FRACTIONS = (0.45, 0.08, 0.24, 0.03)
+OBJECTIVE_ORDER = ("head_nurse", "premium", "coverage", "preferences")
+PHASE_BUDGET_FRACTIONS = (0.08, 0.24, 0.57, 0.03)
 APPROVED_RULES = {
     "timezone": TIMEZONE,
     "hard_planning_marks": ["C", "L", "E"],
@@ -24,7 +24,7 @@ APPROVED_RULES = {
     "monthly_night_assignment_cap": 5,
     "maximum_consecutive_night_assignments": 3,
     "premium_pattern": {"ordinary": [5, 5, 5], "after_five_concediu": [4, 4, 4], "afternoon_hours_per_shift": 8},
-    "objective_order": ["filled_places", "head_nurse_morning_places", "completed_eligible_premium_patterns", "preferences"],
+    "objective_order": ["head_nurse_morning_places", "completed_eligible_premium_patterns", "filled_places", "preferences"],
 }
 
 
@@ -218,7 +218,8 @@ def solve(data: dict) -> dict:
 
 
 def _solve_with_objective_order(data: dict, objective_order: tuple[str, ...],
-                                phase_budget_fractions: tuple[float, ...] = PHASE_BUDGET_FRACTIONS) -> tuple[dict, list[dict]]:
+                                phase_budget_fractions: tuple[float, ...] = PHASE_BUDGET_FRACTIONS,
+                                initial_assignments: list[dict] | None = None) -> tuple[dict, list[dict]]:
     if len(objective_order) != len(OBJECTIVE_ORDER) or set(objective_order) != set(OBJECTIVE_ORDER):
         raise ValueError("unsupported diagnostic objective order")
     if len(phase_budget_fractions) != len(OBJECTIVE_ORDER) or any(value <= 0 for value in phase_budget_fractions) or sum(phase_budget_fractions) > 1:
@@ -521,6 +522,12 @@ def _solve_with_objective_order(data: dict, objective_order: tuple[str, ...],
     phase_diagnostics = []
     all_proven = True
     rolled_budget_seconds = 0.0
+    initial_selected = {
+        (str(item["place_id"]), str(item["employee_id"]))
+        for item in (initial_assignments or [])
+    }
+    if any(key not in variables for key in initial_selected):
+        raise ValueError("initial hint contains an ineligible assignment")
 
     def values_for(assignment: dict[int, int]) -> dict[str, int]:
         premium_values = _premium_completion_values(employees, variables, place_occurrence, assignment, data["target_month"])
@@ -544,6 +551,9 @@ def _solve_with_objective_order(data: dict, objective_order: tuple[str, ...],
                 model.add_hint(variable, incumbent_metrics[name])
             for employee_id, complete in premium_completion.items():
                 model.add_hint(complete, employee_completion[employee_id])
+        elif phase_index == 0 and initial_assignments is not None:
+            for (place_id, employee_id), variable in variables.items():
+                model.add_hint(variable, int((place_id, employee_id) in initial_selected))
         phase_budget = max_seconds * phase_budget_fractions[phase_index] + rolled_budget_seconds
         rolled_budget_seconds = 0.0
         if incumbent_metrics is not None and incumbent_metrics[objective_name] >= objective_upper_bounds[objective_name]:

@@ -21,19 +21,19 @@ class RosterOptimizationServiceTest extends TestCase
         $first = $factory->make($snapshot);
         $second = $factory->make($snapshot);
 
-        $this->assertSame(3, $first['schema_version']);
+        $this->assertSame(5, $first['schema_version']);
         $this->assertSame($first['input_fingerprint'], $second['input_fingerprint']);
         $this->assertSame('Europe/Bucharest', $first['timezone']);
         $this->assertSame([], $first['preserved_assignments']);
     }
 
-    public function test_solver_request_v3_carries_premium_eligibility_and_objective_order(): void
+    public function test_solver_request_v5_carries_premium_eligibility_and_objective_order(): void
     {
         $snapshot = Fixtures::snapshot();
         $snapshot['employees'][0]['shift_premium_eligible'] = true;
         $request = (new SolverRequestFactory)->make($snapshot);
         $this->assertTrue($request['employees'][0]['shift_premium_eligible']);
-        $this->assertSame(['filled_places', 'head_nurse_morning_places', 'completed_eligible_premium_patterns', 'preferences'], $request['rules']['objective_order']);
+        $this->assertSame(['head_nurse_morning_places', 'completed_eligible_premium_patterns', 'filled_places', 'preferences'], $request['rules']['objective_order']);
     }
 
     public function test_canonical_order_is_independent_of_input_collection_order(): void
@@ -65,7 +65,7 @@ class RosterOptimizationServiceTest extends TestCase
     {
         config(['services.roster_solver.url' => 'http://solver:8000']);
         Http::fake(fn ($request) => Http::response([
-            'schema_version' => 3,
+            'schema_version' => 5,
             'assignments' => [['place_id' => 'place-1', 'employee_id' => 1]],
             'unfilled_places' => [],
             'status' => 'OPTIMAL',
@@ -90,7 +90,7 @@ class RosterOptimizationServiceTest extends TestCase
             [Fixtures::occurrence(['staffing_places' => [['assigned_employee_id' => null]]])],
         );
         Http::fake(fn ($request) => Http::response([
-            'schema_version' => 3,
+            'schema_version' => 5,
             'assignments' => [['place_id' => 'place-1', 'employee_id' => 1]],
             'unfilled_places' => [],
             'status' => 'OPTIMAL',
@@ -109,7 +109,7 @@ class RosterOptimizationServiceTest extends TestCase
     {
         config(['services.roster_solver.url' => 'http://solver:8000']);
         Http::fake(fn ($request) => Http::response([
-            'schema_version' => 3,
+            'schema_version' => 5,
             'assignments' => [['place_id' => 'place-1', 'employee_id' => 1]],
             'unfilled_places' => [],
             'status' => 'FEASIBLE',
@@ -130,7 +130,16 @@ class RosterOptimizationServiceTest extends TestCase
     public function test_malformed_solver_response_is_rejected(): void
     {
         config(['services.roster_solver.url' => 'http://solver:8000']);
-        Http::fake(['solver:8000/v1/solve' => Http::response(['schema_version' => 1])]);
+        Http::fake(['solver:8000/v1/solve' => Http::response(['schema_version' => 3])]);
+
+        $this->expectException(RuntimeException::class);
+        (new PrivateSolverClient)->solve((new SolverRequestFactory)->make(Fixtures::snapshot()));
+    }
+
+    public function test_solver_client_rejects_v4_response_after_v5_upgrade(): void
+    {
+        config(['services.roster_solver.url' => 'http://solver:8000']);
+        Http::fake(['solver:8000/v1/solve' => Http::response(['schema_version' => 4])]);
 
         $this->expectException(RuntimeException::class);
         (new PrivateSolverClient)->solve((new SolverRequestFactory)->make(Fixtures::snapshot()));

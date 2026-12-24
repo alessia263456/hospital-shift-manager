@@ -113,3 +113,57 @@ None for the behavior specified above. The project owner has answered checkbox d
 ## Gate
 
 The D-066, D-068, and D-012 amendments and display behavior are approved by the project owner. No blocking questions remain. The plan was approved before this document was saved. During `/build`, record the confirmed ledger changes (using the date of the ledger edit), run `python3 docs/agents/tools/ledger-lint.py --fix`, then implement and verify.
+
+## Accepted actual-roster benchmark — 2026-12-24
+
+The project owner accepted the final diagnostic using the December 2026 roster’s employee distribution, source `C`/`L`/`E` marks, shift calendar and 8-/12-hour definitions, together with the approved project staffing demands. Asistent 1 was the designated Head Nurse; Asistenți 2–7 and all three infirmieri and three îngrijitori were Spor de tură eligible (12 employees).
+
+| Measure | Result | Proof |
+|---|---:|---|
+| Completed eligible premium patterns | 12/12 | OPTIMAL; all employees attained their target. |
+| Designated Head Nurse morning places | 18/21 | OPTIMAL; Asistent 1’s `E`, `L`, `L` marks make Dec 28–30 unavailable. |
+| Total staffing coverage | 246/267 | FEASIBLE; best bound 252, so overall optimality was not proven. |
+| Solver / end-to-end generation | 9.544s / 9.547s | Within the 10-second configured budget for this run. |
+
+The coverage bound requires at least 15 of 267 places to remain unfilled, but does not identify which 15. The known directly forced vacancies are `p-28-weekday_morning-asistenta-sefa-1`, `p-29-weekday_morning-asistenta-sefa-1`, and `p-30-weekday_morning-asistenta-sefa-1` (Head Nurse hard marks); `p-2-weekday_morning-brancardier-1` (brancardier `C`); `p-11-weekday_morning-registrator-1`, `p-21-weekday_morning-registrator-1`, `p-22-weekday_morning-registrator-1`, `p-23-weekday_morning-registrator-1`, and `p-24-weekday_morning-registrator-1` (registrator `C`); and `p-31-weekday_morning-asistent-medical-1` plus `p-31-weekday_morning-asistent-medical-2` (only one ordinary assistant is available for three required places). The solver returned these 21 unfilled places:
+
+```text
+p-10-weekday_afternoon-asistent-medical-1
+p-11-weekday_morning-registrator-1
+p-14-weekday_afternoon-asistent-medical-1
+p-14-weekday_night-asistent-medical-1
+p-16-weekday_afternoon-asistent-medical-1
+p-17-weekday_morning-ingrijitor-1
+p-17-weekday_night-asistent-medical-1
+p-2-weekday_morning-brancardier-1
+p-21-weekday_morning-registrator-1
+p-21-weekday_night-asistent-medical-1
+p-22-weekday_morning-registrator-1
+p-23-weekday_morning-registrator-1
+p-24-weekday_afternoon-ingrijitor-1
+p-24-weekday_morning-registrator-1
+p-28-weekday_morning-asistenta-sefa-1
+p-29-weekday_morning-asistenta-sefa-1
+p-30-weekday_morning-asistent-medical-3
+p-30-weekday_morning-asistenta-sefa-1
+p-31-weekday_morning-asistent-medical-1
+p-31-weekday_morning-asistent-medical-2
+p-7-weekday_afternoon-asistent-medical-1
+```
+
+The other vacancies are not individually classified as infeasible or searchable. The bound leaves a six-place gap from the current 246-place incumbent; additional search may close some or all of it, but the current proof does not establish that 252 is reachable.
+
+## Future improvement opportunity
+
+Broader eligible cohorts, especially nine eligible nurses, can exhaust the 10-second search budget before establishing useful premium or coverage incumbents. Earlier diagnostics returned FEASIBLE results with widely varying coverage and did not prove the premium maximum. Future solver work may improve feasible-start construction and search/bound progress for larger cohorts while preserving the approved objective order, all hard constraints and honest proof reporting. This is a future opportunity, not a change to the accepted production behavior.
+
+## Verification closeout — 2026-12-24
+
+- Backend PHPUnit suite completed inside the isolated `backend-test` service: 181 tests and 1,752 assertions (6 passed, 175 warnings). The canonical Composer wrapper timed out twice at its 300-second limit; running `php artisan test` directly in the same isolated service completed successfully in 378.93 seconds.
+- Solver integration test passed: 2 tests, 9 assertions.
+- Full Chromium E2E passed: 78 passed, 4 skipped, 9.1 minutes. The skipped cases are production-only.
+- Frontend typecheck, lint, and Vite build to `/tmp/premium-aware-roster-generation-dist` passed.
+- Ledger lint passed with informational suggestions to split long ledger indexes; `git diff --check` passed.
+- Initial standalone solver verification ran 35 tests; 34 passed and the realistic 20-employee benchmark failed its exact vacancy-ID assertion. After the approved clarification, the final full run passed all 35 tests. The repeated benchmark now checks every run for complete place accounting, unique and disjoint assignment/vacancy IDs covering all known places, unique employee/date assignments, 20/20 Head Nurse mornings, 6/6 premium attainment, at least 258/264 coverage, and honest FEASIBLE coverage status/bounds. The final five-run check returned 258/264, 20/20 and 6/6 on every run, with 9.640s p95. A preceding run measured 10.337s; the configured budget remains unchanged at 10 seconds. The accepted actual-roster diagnostic remained 9.544s solver / 9.547s end-to-end. The exact-repeatability assertion remains in the controlled fixture.
+
+The accepted actual-roster result above remains a separate final diagnostic under the 10-second production configuration. Version 5 is synchronized between `SolverRequestFactory`, `PrivateSolverClient`, and the solver. Laravel rejects a v4 response, the solver rejects a valid v4 request, and the real v5 integration path passed. The focused Laravel request/client tests passed (9 tests, 20 assertions; emitted existing test warnings); the lifecycle suite completed with 16 warnings and 216 assertions. One benchmark attempt before stabilizing its coverage-only baseline returned no incumbent in that diagnostic phase; the comparison now starts from a valid, non-locking hint from the production run, and the repeated benchmark passed. Independent whole-roster validation remains exercised by the backend unit and integration suites.

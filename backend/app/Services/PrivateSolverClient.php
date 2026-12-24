@@ -27,7 +27,7 @@ final class PrivateSolverClient
             throw new RuntimeException('Roster solver rejected the request (HTTP '.$response->status().')'.$detail.'.');
         }
         $result = $response->json();
-        if (! is_array($result) || ($result['schema_version'] ?? null) !== 3
+        if (! is_array($result) || ($result['schema_version'] ?? null) !== 5
             || ($result['input_fingerprint'] ?? null) !== ($request['input_fingerprint'] ?? null)
             || ! in_array($result['status'] ?? null, ['OPTIMAL', 'FEASIBLE'], true)
             || ! is_bool($result['optimality_proven'] ?? null)
