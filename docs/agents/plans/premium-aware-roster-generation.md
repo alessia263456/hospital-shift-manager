@@ -24,7 +24,7 @@ Use this objective order: maximize total filled places; among those solutions, m
 | Edit | `backend/app/Services/RosterOptimizationService.php`, `backend/app/Services/RosterLifecycleService.php` | Independently validate solver output; expose/persist result information and refresh current attainment and hours after roster edits. |
 | Edit | `frontend/src/RosterPlanning.tsx`, `frontend/src/types.ts`, `frontend/src/index.css` | Narrow **Personal**, rename **Ore repartizate** to **Ore**, and add **Ture** with `DA`/`NU`. Hide both columns during initial mark entry and save; show after generation and update them after each roster edit. Employees not eligible show `NU`. |
 | Edit | `docs/API.md` | Document eligibility behavior, permission, and response. |
-| Edit | `docs/agents/DECISIONS.md` | Record the approved amendments to D-066, D-068, D-012 and a new decision covering eligibility and display lifecycle. |
+| Edit | `docs/agents/DECISIONS.md` | Record the approved amendments to D-066, D-068, D-012 and D-100 covering eligibility and display lifecycle. |
 | Edit | `docs/agents/CONTRACTS.md` | Add a versioned solver/generation contract for inputs, priorities, accounting, and result semantics; amend the employee-account contract for the new property and permission. |
 | Edit | `docs/agents/PATTERNS.md` | Add a candidate practice if implementation establishes a reusable pattern for hierarchical objectives and current-roster attainment. |
 | Edit | `backend/tests/Feature/AccountManagementTest.php` or focused employee profile feature test | Cover default, persistence, profile response, and authorization. |
@@ -92,6 +92,7 @@ The repository `/plan` workflow was followed. Required ledger/context files, bus
 | D-061/D-062 | One monthly mark per employee/date; C/L/E restrictions and PD/PA/PN mappings. | Define qualifying marks and existing preference semantics. | Confirm; unchanged except the approved D-012 clarification. |
 | D-063 | Hard planning restrictions and partial roster generation. | Governs infeasible coverage and regeneration. | Confirm; unchanged. |
 | D-089/D-093 | Fixed application roles and role derivation. | Eligibility must not introduce roles or alter role behavior. | Confirm; unchanged. |
+| D-100 | Premium eligibility and current roster attainment. | Governs the Head Nurse eligibility flag and the generation-to-current-roster display lifecycle. | Confirm; unchanged. |
 | C-016 | Versioned solver boundary, canonical inputs, strict validation, determinism, truthful proof status. | Must evolve for the new input and objective/result semantics. | Add a successor version; retain existing protections. |
 | C-020/C-021 | Preparation and lifecycle behavior, protected assignments, manual edits and publication/revision rules. | New status and columns must follow roster lifecycle behavior. | Confirm; preserve. |
 | C-022 | Employee account management API and lifecycle. | Employee profile response and mutation permission are affected. | Amend or supersede with the new property and Head Nurse permission. |

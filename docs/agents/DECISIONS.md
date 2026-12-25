@@ -85,7 +85,7 @@
 - D-095 · Marketplace request consent, cancellation and atomic approval
 - D-097 · Marketplace exchanges stay within one calendar month
 - D-098 · Defer marketplace eligibility validation until employee action
-- D-099 · Premium-aware roster generation and current attainment
+- D-100 · Premium-aware roster generation and current attainment
 
 ## D-001 · Standalone frontend and REST backend
 - **Status:** approved
@@ -785,10 +785,10 @@
 - **Evidence:** Project owner's explicit instruction on 2026-12-22 to verify and remove all initial-load per-offer eligibility calculations, with populated offer and validator invocation counts.
 - **Source:** user · confidence high
 
-## D-099 · Premium-aware roster generation and current attainment
+## D-100 · Premium-aware roster generation and current attainment
 - **Status:** approved
 - **Date:** 2026-12-23
-- **Confirmed:** 2026-12-23
+- **Confirmed:** 2026-12-25
 - **Rule:** Each employee has an unchecked-by-default premium eligibility flag, editable only by the Head Nurse. Changing eligibility does not rewrite generated or published rosters; future generation uses the saved value. The roster hides `Ore` and `Ture` during initial planning and mark saving, then shows both from generation onward and refreshes them after each roster change. `Ture` is `DA` only when the current roster meets the eligible employee's monthly pattern; all other employees or unmet patterns show `NU`. `Ore` is based on current assignments and the existing configured-hour accounting.
 - **Why:** The Head Nurse needs to include eligible staff in premium-aware generation and see current roster attainment without changing hard constraints.
 - **Evidence:** Project-owner-approved [premium-aware roster generation plan](plans/premium-aware-roster-generation.md).
