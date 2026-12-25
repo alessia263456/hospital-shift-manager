@@ -19,6 +19,8 @@
 - PATTERN-011 · Serialize roster mutations through the month row · candidate
 - PATTERN-012 · Verify the previous source before replacing imported planning marks · candidate
 - PATTERN-013 · Serialize browser tests sharing an isolated database · candidate
+- PATTERN-014 · Recompute derived roster attainment from current assignments · candidate
+- PATTERN-015 · Use feasible roster assignments as solver hints · candidate
 
 ## Patterns
 
@@ -153,3 +155,23 @@
 - **Why:** Parallel browser scenarios can overwrite each other's roster and planning state and produce misleading authorization, timeout, and API failures.
 - **Evidence:** The 2026-12-20 four-worker suite produced four shared-database failures; the correctly configured sequential rerun passed those scenarios and the final full suite.
 - **Source:** agent · confidence high
+
+### PATTERN-014 · Recompute derived roster attainment from current assignments
+- **Status:** candidate
+- **Date:** 2026-12-23
+- **Rule:** A roster status derived from assignments must be computed from the current validated roster snapshot whenever the lifecycle response is produced.
+- **How:** Reuse the canonical snapshot and the same configured shift-period data used by generation; return derived values with lifecycle responses so corrections, clearing and revisions cannot display frozen generation-time values.
+- **Example:** `RosterLifecycleService` derives monthly premium attainment from current assignments and saved `C` marks alongside validator-calculated scheduled hours.
+- **Why:** Manual corrections and publication revisions can change attainment after generation.
+- **Evidence:** Project-owner-approved premium-aware roster generation plan and the current roster response implementation.
+- **Source:** agent · confidence medium
+
+### PATTERN-015 · Use feasible roster assignments as solver hints
+- **Status:** candidate
+- **Date:** 2026-12-24
+- **Rule:** A complete assignment set from a feasible roster may seed a later CP-SAT solve as hints, while every assignment remains movable under the model's hard constraints and objective tiers.
+- **How:** Add hints for the seeded assignment variables without adding equality constraints. Let the solver validate and improve the hinted solution under the normal unrestricted model.
+- **Example:** The 20-employee fixed-pattern witness reached 258/264 with all six premium patterns; passing its assignments as hints to a fresh unrestricted solve retained 20/20 Head Nurse mornings, 6/6 premiums and 258 coverage.
+- **Why:** A feasible premium-heavy roster can provide a useful starting point for coverage optimization without permanently locking the witness assignments.
+- **Evidence:** Five production benchmark repetitions and one unrestricted fixed-pattern witness-hint solve on 2026-12-24.
+- **Source:** agent · confidence medium

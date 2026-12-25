@@ -41,7 +41,9 @@ final class RosterLifecycleService
             'optimality_proven' => (bool) $run->optimality_proven,
             'elapsed_ms' => (int) $run->elapsed_ms,
         ]);
-        $validation = $this->validator->validate($this->snapshotWithAssignments($month, $roster));
+        $snapshot = $this->snapshotWithAssignments($month, $roster);
+        $validation = $this->validator->validate($snapshot);
+        $premiumAttainment = $this->premiumAttainment($snapshot, $month);
         $beforeGeneration = $roster->status === 'empty' || ($roster->runs->isEmpty() && $roster->source_provenance === null);
         $vacancies = $beforeGeneration ? [] : $this->decorateVacancies($roster, $validation->shortages);
         $findings = $this->serializeFindings($validation);
@@ -79,6 +81,7 @@ final class RosterLifecycleService
             'review_employees' => $reviewEmployees,
             'vacancies' => $vacancies,
             'monthly_scheduled_hours' => (object) $hours,
+            'premium_attainment' => (object) $premiumAttainment,
             'vacancies_fingerprint' => $run === null ? null : hash('sha256', json_encode($vacancies, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)),
             'warnings_fingerprint' => $this->warningsFingerprint($this->publicationWarnings($findings)),
             'findings' => $findings,
@@ -86,6 +89,35 @@ final class RosterLifecycleService
             'source_provenance' => $roster->source_provenance,
             'context_complete' => $validation->contextComplete,
         ];
+    }
+
+    private function premiumAttainment(array $snapshot, string $month): array
+    {
+        $counts = [];
+        foreach ($snapshot['occurrences'] as $occurrence) {
+            if (! str_starts_with($occurrence['roster_date'], $month)) continue;
+            foreach ($occurrence['staffing_places'] as $place) {
+                $employeeId = $place['assigned_employee_id'] ?? null;
+                if ($employeeId === null) continue;
+                $id = (string) $employeeId;
+                $period = $occurrence['shift_period'];
+                $isTwelveHours = (int) $occurrence['configured_duration_hours'] === 12;
+                $counts[$id][$period] = ($counts[$id][$period] ?? 0) + 1;
+                if ($isTwelveHours && in_array($period, ['morning', 'night'], true)) {
+                    $counts[$id]['afternoon'] = ($counts[$id]['afternoon'] ?? 0) + 0.5;
+                }
+            }
+        }
+        $result = [];
+        foreach ($snapshot['employees'] as $employee) {
+            $id = (string) $employee['employee_id'];
+            $leaveDays = count(array_filter($employee['planning_marks'], fn (array $mark): bool => str_starts_with($mark['date'], $month) && $mark['mark'] === 'C'));
+            $target = $leaveDays >= 5 ? 4 : 5;
+            $attainment = $counts[$id] ?? [];
+            $complete = ($attainment['morning'] ?? 0) >= $target && ($attainment['afternoon'] ?? 0) >= $target && ($attainment['night'] ?? 0) >= $target;
+            $result[$id] = ['eligible' => (bool) ($employee['shift_premium_eligible'] ?? false), 'attained' => (bool) ($employee['shift_premium_eligible'] ?? false) && $complete, 'morning' => $attainment['morning'] ?? 0, 'afternoon' => $attainment['afternoon'] ?? 0, 'night' => $attainment['night'] ?? 0, 'target' => $target];
+        }
+        return $result;
     }
 
     /** @return array<string, mixed> */
@@ -180,6 +212,7 @@ final class RosterLifecycleService
                     'solver_identity' => $solver['solver_identity'],
                     'solver_status' => $solver['status'],
                     'optimality_proven' => $solver['optimality_proven'],
+                    'objective_values' => $solver['objective_values'] ?? [],
                     'elapsed_ms' => $solver['elapsed_ms'],
                 ],
             ]);
@@ -1154,7 +1187,8 @@ final class RosterLifecycleService
 
     private function revisionResponse(string $month, MonthlyRoster $roster, object $revision, array $state): array
     {
-        $validation = $this->validator->validate($this->snapshotForState($month, $state));
+        $snapshot = $this->snapshotForState($month, $state);
+        $validation = $this->validator->validate($snapshot);
         $vacancies = $this->decorateVacancies($roster, $validation->shortages);
         $findings = $this->serializeFindings($validation);
 
@@ -1165,6 +1199,7 @@ final class RosterLifecycleService
             'inputs' => $state['inputs'],
             'vacancies' => $vacancies,
             'monthly_scheduled_hours' => (object) $validation->monthlyScheduledHours,
+            'premium_attainment' => (object) $this->premiumAttainment($snapshot, $month),
             'vacancies_fingerprint' => hash('sha256', json_encode($vacancies, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)),
             'warnings_fingerprint' => $this->warningsFingerprint($this->publicationWarnings($findings)),
             'findings' => $findings,

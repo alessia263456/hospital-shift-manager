@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class RosterAssignment extends Model
 {
@@ -27,5 +28,15 @@ class RosterAssignment extends Model
     public function occurrence(): BelongsTo
     {
         return $this->belongsTo(ShiftOccurrence::class, 'shift_occurrence_id');
+    }
+
+    public function attendance(): HasOne
+    {
+        return $this->hasOne(Attendance::class, 'roster_assignment_id');
+    }
+
+    public function reportedAbsence(): HasOne
+    {
+        return $this->hasOne(AttendanceAbsence::class, 'roster_assignment_id');
     }
 }

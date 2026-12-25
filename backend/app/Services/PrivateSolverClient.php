@@ -27,7 +27,7 @@ final class PrivateSolverClient
             throw new RuntimeException('Roster solver rejected the request (HTTP '.$response->status().')'.$detail.'.');
         }
         $result = $response->json();
-        if (! is_array($result) || ($result['schema_version'] ?? null) !== 2
+        if (! is_array($result) || ($result['schema_version'] ?? null) !== 5
             || ($result['input_fingerprint'] ?? null) !== ($request['input_fingerprint'] ?? null)
             || ! in_array($result['status'] ?? null, ['OPTIMAL', 'FEASIBLE'], true)
             || ! is_bool($result['optimality_proven'] ?? null)
@@ -39,6 +39,12 @@ final class PrivateSolverClient
             || ! is_array($result['assignments'] ?? null)
             || ! is_array($result['unfilled_places'] ?? null)) {
             throw new RuntimeException('Roster solver returned an invalid response.');
+        }
+        if (! is_array($result['objective_values'] ?? null)
+            || ! is_int($result['objective_values']['filled_places'] ?? null)
+            || ! is_int($result['objective_values']['head_nurse_morning_places'] ?? null)
+            || ! is_int($result['objective_values']['completed_eligible_premium_patterns'] ?? null)) {
+            throw new RuntimeException('Roster solver returned invalid objective values.');
         }
         foreach ($result['assignments'] as $assignment) {
             if (! is_array($assignment) || ! array_key_exists('place_id', $assignment) || ! array_key_exists('employee_id', $assignment)) {

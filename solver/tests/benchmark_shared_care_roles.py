@@ -92,7 +92,7 @@ def build_request():
             })
 
     payload = {
-        "schema_version": 2,
+        "schema_version": 5,
         "target_month": "2027-01",
         "timezone": "Europe/Bucharest",
         "employees": employees,
@@ -123,38 +123,43 @@ class RecordingCpSolver(solver_module.cp_model.CpSolver):
         RecordingCpSolver.latest = self
 
 
-solver_module.cp_model.CpSolver = RecordingCpSolver
-payload = build_request()
-start = perf_counter()
-result = solve(payload)
-end_to_end_ms = (perf_counter() - start) * 1000
-place_by_id = {
-    str(place["place_id"]): (occurrence, place)
-    for occurrence in payload["occurrences"]
-    for place in occurrence["staffing_places"]
-}
-shared_night_place_ids = {
-    place_id for place_id, (occurrence, place) in place_by_id.items()
-    if occurrence["is_night"] and "ingrijitor" in place["eligible_role_codes"]
-}
-filled_shared_nights = sum(
-    str(assignment["place_id"]) in shared_night_place_ids
-    for assignment in result["assignments"]
-)
-print({
-    "employees": len(payload["employees"]),
-    "infirmier_employees": sum(employee["professional_role_code"] == "infirmier" for employee in payload["employees"]),
-    "ingrijitor_employees": sum(employee["professional_role_code"] == "ingrijitor" for employee in payload["employees"]),
-    "occurrences": len(payload["occurrences"]),
-    "places": len(place_by_id),
-    "shared_care_night_places": len(shared_night_place_ids),
-    "filled_shared_care_nights": filled_shared_nights,
-    "assignments": len(result["assignments"]),
-    "vacancies": len(result["unfilled_places"]),
-    "status": result["status"],
-    "optimality_proven": result["optimality_proven"],
-    "objective_value": RecordingCpSolver.latest.objective_value,
-    "best_objective_bound": RecordingCpSolver.latest.best_objective_bound,
-    "cp_sat_elapsed_ms": result["elapsed_ms"],
-    "end_to_end_elapsed_ms": round(end_to_end_ms, 1),
-})
+def main():
+    solver_module.cp_model.CpSolver = RecordingCpSolver
+    payload = build_request()
+    start = perf_counter()
+    result = solve(payload)
+    end_to_end_ms = (perf_counter() - start) * 1000
+    place_by_id = {
+        str(place["place_id"]): (occurrence, place)
+        for occurrence in payload["occurrences"]
+        for place in occurrence["staffing_places"]
+    }
+    shared_night_place_ids = {
+        place_id for place_id, (occurrence, place) in place_by_id.items()
+        if occurrence["is_night"] and "ingrijitor" in place["eligible_role_codes"]
+    }
+    filled_shared_nights = sum(
+        str(assignment["place_id"]) in shared_night_place_ids
+        for assignment in result["assignments"]
+    )
+    print({
+        "employees": len(payload["employees"]),
+        "infirmier_employees": sum(employee["professional_role_code"] == "infirmier" for employee in payload["employees"]),
+        "ingrijitor_employees": sum(employee["professional_role_code"] == "ingrijitor" for employee in payload["employees"]),
+        "occurrences": len(payload["occurrences"]),
+        "places": len(place_by_id),
+        "shared_care_night_places": len(shared_night_place_ids),
+        "filled_shared_care_nights": filled_shared_nights,
+        "assignments": len(result["assignments"]),
+        "vacancies": len(result["unfilled_places"]),
+        "status": result["status"],
+        "optimality_proven": result["optimality_proven"],
+        "objective_value": RecordingCpSolver.latest.objective_value,
+        "best_objective_bound": RecordingCpSolver.latest.best_objective_bound,
+        "cp_sat_elapsed_ms": result["elapsed_ms"],
+        "end_to_end_elapsed_ms": round(end_to_end_ms, 1),
+    })
+
+
+if __name__ == "__main__":
+    main()
