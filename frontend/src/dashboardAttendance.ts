@@ -26,6 +26,11 @@ export function bucharestDate(date: Date) {
   return `${year}-${month}-${day}`
 }
 
+export function romanianDate(date: Date, options: Intl.DateTimeFormatOptions) {
+  const formatted = date.toLocaleDateString('ro-RO', { ...options, timeZone: options.timeZone ?? 'Europe/Bucharest' })
+  return formatted.replace(/(^|[\s,])([a-zăâîșț])/gu, (_, separator: string, letter: string) => separator + letter.toLocaleUpperCase('ro-RO'))
+}
+
 export function bucharestGreeting(date: Date) {
   const hour = Number(bucharestParts(date).hour)
   return hour >= 5 && hour < 12 ? 'Bună dimineața!' : hour >= 12 && hour < 18 ? 'Bună ziua!' : 'Bună seara!'

@@ -1,6 +1,6 @@
 # Plan — DS-003 and DS-004 visual and loading refinements
 
-**Status:** Approved on 2026-12-25; implementation deferred at the owner's request.
+**Status:** Implemented on `feat/dashboard-visual-refinement` on 2026-12-25; pending owner review.
 **Base:** local `main` at `9663c20`
 
 ## Size
@@ -34,7 +34,7 @@ Keep the existing dashboard card geometry, approved illustrations and token set.
 | Change | `backend/tests/Feature/ShiftMarketplaceTest.php` | Assert participant names and decision timestamp on the authenticated request history response after approval. |
 | Change | `frontend/tests/employee-dashboard.spec.ts`, `frontend/tests/head-nurse-dashboard.spec.ts` | Cover content, pluralization, date capitalization, loading skeletons and the schedule states in both themes and responsive sizes. |
 | Change | `docs/design/mocks/DS-003.html`, `docs/design/registry.yaml` | Align the DS-003 mock with the owner-approved copy and colleague placement, and record visual versus functional evidence separately. |
-| Change | `docs/design/screens/implementation/DS-003.*.png`, `docs/design/screens/implementation/DS-004.*.png` | Refresh 390px, 768px and 1440px light/dark captures after implementation. |
+| Change | `docs/design/screens/implementation/DS-003.*.png`, `docs/design/screens/implementation/DS-004.*.png` | Refresh 390px, 768px and 1440px light/dark captures after implementation, including DS-003 free-day state. |
 | Change | `docs/agents/DECISIONS.md`, `docs/agents/DECISIONS-SUPERSEDED.md`, `docs/agents/CONTRACTS.md` | Record the approved D-103 and C-027 entries using ledger lint; preserve superseded entries. |
 | Add | `docs/agents/plans/dashboard-visual-refinement.md` | This plan and verification evidence. |
 
@@ -98,4 +98,15 @@ No attendance behavior changes, schedule/API queries, new dashboard cards, new d
 
 ## Gate
 
-The owner approved this plan and both proposals on 2026-12-25. The plan and approved knowledge entries are committed; implementation is intentionally deferred at the owner's request. No application code changes have been made.
+The owner approved this plan and both proposals on 2026-12-25. D-103 and C-027 were already recorded as confirmed before implementation.
+
+## Implementation and verification
+
+- Removed scheduled-colleague labels from DS-003 while keeping marketplace partner names. The request response now includes nullable ISO-8601 `decided_at`, sourced from the persisted model field; no migration was added.
+- Updated dashboard copy, marketplace count wording, request status/date display, Romanian date capitalization, loading skeletons, week legend markers and persistent today outline. The unchanged day-off PNG is fit without cropping and blended at its top/left edges in CSS.
+- Refreshed DS-003 and DS-004 captures at 390px, 768px and 1440px in light and dark themes. Added six DS-003 free-day captures. Visual inspection confirmed the free-day image edge blends into the hero and the DS-004 calendar illustration remains present.
+- Focused Chromium dashboard specs: 14 passed. The day-off screenshot refresh spec: 1 passed after the final edge treatment.
+- Focused isolated PHPUnit marketplace approval test: 1 passed, 25 assertions.
+- `npm run typecheck`, `npm run lint`, and `npm run build` passed after the final CSS edge adjustment. Oxlint reported React purity warnings in the existing attendance action render code.
+- `python3 docs/agents/tools/ledger-lint.py` and `git diff --check` passed. Full backend and end-to-end suites were not run.
+- The updated captures await the owner's visual re-check.

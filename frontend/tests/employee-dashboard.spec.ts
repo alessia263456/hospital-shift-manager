@@ -15,6 +15,10 @@ type Fixture = {
   clockedInAt?: string | null
   clockedOutAt?: string | null
   failOffers?: boolean
+  offerCount?: number
+  delayReads?: boolean
+  requestState?: string
+  decidedAt?: string | null
 }
 
 async function openHome(page: Page, fixture: Fixture = {}) {
@@ -38,8 +42,8 @@ async function openHome(page: Page, fixture: Fixture = {}) {
   await page.route('**/api/marketplace/context', (route) => route.fulfill({ json: { data: { employee_id: 7 } } }))
   await page.route('**/api/shifts?month=*', (route) => route.fulfill({ json: { data: shiftDate ? [{ id: occurrenceId, roster_date: shiftDate, shift_code: fixture.shiftCode ?? 'weekday_morning', shift_name: fixture.shiftName ?? 'Tură de zi', starts_local: starts, ends_local: ends, ends_next_day: fixture.endsNextDay ?? false, colleagues: [{ employee_id: 8, place_id: 'p-8', name: 'Mara Ionescu', professional_role: 'Asistent medical' }] }] : [] } }))
   await page.route('**/api/rosters?month=*', (route) => route.fulfill({ json: { data: { status: 'published', assignments: shiftDate ? [{ occurrence_id: occurrenceId, employee_id: 7, employee_name: 'Ana Asistent', professional_role: 'Asistent medical' }, { occurrence_id: occurrenceId, employee_id: 8, employee_name: 'Mara Ionescu', professional_role: 'Asistent medical' }] : [], personal_marks: [] } } }))
-  await page.route('**/api/marketplace/offers', (route) => fixture.failOffers ? route.fulfill({ status: 503, json: { message: 'Serviciul nu este disponibil.' } }) : route.fulfill({ json: { data: [{ id: 'offer-1', kind: 'open_swap', date, shift_name: 'Tură de zi', owner: { name: 'Mara Ionescu' } }] } }))
-  await page.route('**/api/marketplace/requests*', (route) => route.fulfill({ json: { data: [{ id: 'request-1', kind: 'named_swap', state: 'pending_approval' }] } }))
+  await page.route('**/api/marketplace/offers', async (route) => { if (fixture.delayReads) await new Promise((resolve) => setTimeout(resolve, 500)); return fixture.failOffers ? route.fulfill({ status: 503, json: { message: 'Serviciul nu este disponibil.' } }) : route.fulfill({ json: { data: Array.from({ length: fixture.offerCount ?? 1 }, (_, index) => ({ id: `offer-${index}`, kind: 'open_swap', date, shift_name: 'Tură de zi', owner: { name: 'Mara Ionescu' } })) } }) })
+  await page.route('**/api/marketplace/requests*', async (route) => { if (fixture.delayReads) await new Promise((resolve) => setTimeout(resolve, 500)); return route.fulfill({ json: { data: [{ id: 'request-1', kind: 'named_swap', state: fixture.requestState ?? 'pending_approval', decided_at: fixture.decidedAt ?? null, participants: [{ employee_id: 7, name: 'Ana Asistent' }, { employee_id: 8, name: 'Mara Ionescu' }] }] } }) })
   await page.route('**/api/attendance?month=*', (route) => route.fulfill({ json: { month, data: shiftDate ? [{ employee: { id: 7, name: 'Ana Asistent' }, assignment: { id: assignmentId, roster_date: shiftDate, shift: fixture.shiftName ?? 'Tură de zi', starts_at: `${shiftDate}T${starts}+02:00`, ends_at: `${shiftDate}T${ends}+02:00` }, attendance: clockedInAt ? { clocked_in_at: clockedInAt, clocked_out_at: clockedOutAt } : null, status: clockedOutAt ? 'complete' : clockedInAt ? 'incomplete' : 'awaiting_clock_in' }] : [] } }))
   await page.route('**/api/attendance/clock-*', async (route) => {
     const body = route.request().postDataJSON() as { assignment_id?: number; code?: string }
@@ -67,8 +71,17 @@ test('Employee dashboard renders API values and permits its eligible check-in an
   await expect(page.getByRole('heading', { name: 'Zile de concediu' })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Solicitări de schimb recente' })).toBeVisible()
   await expect(page.getByText('În așteptarea aprobării')).toBeVisible()
-  await expect(page.locator('.employee-home-meta')).toContainText('Mara Ionescu')
-  await expect(page.locator('.employee-home-meta')).not.toContainText('MI')
+  await expect(page.locator('.employee-home-meta')).not.toContainText('Mara Ionescu')
+  await expect(page.locator('.employee-home-activity')).toContainText('Schimb cu Mara Ionescu')
+  await expect(page.locator('.employee-home-activity')).toContainText('În așteptarea aprobării')
+  await expect(page.locator('.employee-home-market')).toContainText('1 schimb disponibil')
+  await expect(page.locator('.employee-home-market')).not.toContainText('oferte disponibile')
+  await expect(page.locator('.employee-home-date')).toContainText('Luni, 14 Decembrie')
+  await expect(page.locator('.employee-home-day').first().locator('span')).toHaveText('Lu')
+  await expect(page.locator('.employee-home-legend .legend-work')).toHaveCSS('background-color', 'rgb(73, 197, 162)')
+  await expect(page.locator('.employee-home-legend .legend-free')).toBeVisible()
+  await expect(page.locator('.employee-home-day.today.work b')).toHaveCSS('outline-style', 'solid')
+  await expect(page.locator('.employee-home-activity time')).toHaveCount(0)
   await expect(page.locator('.employee-home-week-detail')).toHaveCount(0)
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 })
@@ -111,7 +124,48 @@ test('Employee dashboard shows a free day today and separates tomorrow’s next 
   await expect(hero).not.toContainText('Tură de zi')
   await expect(page.locator('.employee-home-week-detail')).toContainText('Următoarea tură')
   await expect(page.locator('.employee-home-week-detail')).toContainText('15:00')
+  await expect(page.locator('.employee-home-day.today:not(.work) b')).toHaveCSS('outline-style', 'solid')
   await expect(page.locator('.employee-home-actions button')).toHaveCount(0)
+  for (const width of [390, 768, 1440]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 })
+    for (const theme of ['light', 'dark'] as const) {
+      await page.evaluate((value) => { document.documentElement.dataset.theme = value }, theme)
+      await page.screenshot({ path: resolve(process.env.SCREENSHOT_DIR ?? resolve(process.cwd(), '../docs/design/screens/implementation'), `DS-003.dayoff.${width}.${theme}.png`), fullPage: true })
+    }
+  }
+})
+
+test('Employee dashboard shows neutral loading skeletons and no false schedule or offer data', async ({ page }) => {
+  const date = '2026-12-14'
+  await page.clock.install({ time: new Date(`${date}T08:15:00+02:00`) })
+  await page.route('**/api/user', (route) => route.fulfill({ status: 200, json: { data: { id: 1, employee_id: 7, name: 'Ana Asistent', application_role: 'employee' } } }))
+  await page.route('**/api/shifts?month=*', async (route) => { await new Promise((resolve) => setTimeout(resolve, 500)); return route.fulfill({ json: { data: [] } }) })
+  await page.route('**/api/rosters?month=*', async (route) => { await new Promise((resolve) => setTimeout(resolve, 500)); return route.fulfill({ json: { data: { status: 'published', assignments: [] } } }) })
+  await page.route('**/api/marketplace/offers', async (route) => { await new Promise((resolve) => setTimeout(resolve, 500)); return route.fulfill({ json: { data: [] } }) })
+  await page.route('**/api/marketplace/requests*', async (route) => { await new Promise((resolve) => setTimeout(resolve, 500)); return route.fulfill({ json: { data: [] } }) })
+  await page.route('**/api/attendance?month=*', async (route) => { await new Promise((resolve) => setTimeout(resolve, 500)); return route.fulfill({ json: { data: [] } }) })
+  await page.goto('/')
+  await expect(page.locator('.employee-home-skeleton').first()).toBeVisible()
+  await expect(page.locator('.employee-home-hero')).not.toHaveClass(/hero-dayoff/)
+  await expect(page.locator('.employee-home-art')).not.toBeVisible()
+  await expect(page.locator('.employee-home-week')).not.toContainText('unassigned')
+  await expect(page.locator('.employee-home-skeleton')).toHaveCount(0, { timeout: 3000 })
+})
+
+test('Employee marketplace count uses Romanian singular and plural forms', async ({ page }) => {
+  for (const [count, expected] of [[0, '0 schimburi disponibile'], [1, '1 schimb disponibil'], [2, '2 schimburi disponibile'], [20, '20 de schimburi disponibile']] as const) {
+    const countPage = await page.context().newPage()
+    await openHome(countPage, { offerCount: count })
+    await expect(countPage.locator('.employee-home-market')).toContainText(expected)
+    await countPage.close()
+  }
+})
+
+test('Employee marketplace request shows a Bucharest approval date only after approval', async ({ page }) => {
+  await openHome(page, { requestState: 'approved', decidedAt: '2026-12-13T23:30:00+00:00' })
+  await expect(page.locator('.employee-home-activity')).toContainText('Schimb cu Mara Ionescu')
+  await expect(page.locator('.employee-home-activity')).toContainText('Aprobată')
+  await expect(page.locator('.employee-home-activity time')).toHaveText('14 Decembrie')
 })
 
 test('Employee greeting follows Bucharest time instead of the shift start', async ({ page }) => {
