@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { bucharestDate, bucharestGreeting, eligibleAttendanceAction } from './dashboardAttendance'
 import './employee-dashboard.css'
 
@@ -29,6 +29,7 @@ export default function EmployeeDashboard({ user }: { user: User }) {
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [dialog, setDialog] = useState<'clock-in' | 'clock-out' | null>(null)
+  const attendanceDialog = useRef<HTMLDialogElement>(null)
   const [code, setCode] = useState('')
   const [feedback, setFeedback] = useState('')
   useEffect(() => {
@@ -50,6 +51,12 @@ export default function EmployeeDashboard({ user }: { user: User }) {
     }).finally(() => { if (alive) setLoading(false) })
     return () => { alive = false }
   }, [month])
+  useEffect(() => {
+    const element = attendanceDialog.current
+    if (!element) return
+    if (dialog && !element.open) element.showModal()
+    if (!dialog && element.open) element.close()
+  }, [dialog])
   const assigned = shifts?.filter((shift) => assignments?.some((item) => item.occurrence_id === shift.id && item.employee_id === user.employeeId)) ?? []
   const nextShift = assigned.find((shift) => shift.roster_date > today)
   const activeOvernight = attendance.find((row) => row.assignment.roster_date < today && row.assignment.ends_at.startsWith(today) && row.attendance?.clocked_in_at && !row.attendance.clocked_out_at)
@@ -83,6 +90,6 @@ export default function EmployeeDashboard({ user }: { user: User }) {
       <section className="employee-home-card employee-home-market"><header><div><h2>Piața de schimburi</h2><p>Oportunități în secție</p></div><a href="#schimburi" onClick={(event) => { event.preventDefault(); document.querySelector<HTMLAnchorElement>('.sidebar-nav a[aria-label="Schimburi"]')?.click() }}>Deschide →</a></header><div className="employee-home-count"><strong>{errors.offers ? '—' : offers?.length ?? '—'}</strong><span>schimburi disponibile</span></div><p>{loading ? 'Se încarcă oportunitățile…' : errors.offers ? 'Ofertele nu au putut fi încărcate. Încearcă din nou.' : `${offers?.length ?? 0} oferte disponibile`}</p></section>
       <section className="employee-home-card employee-home-activity"><header><div><h2>Solicitări de schimb recente</h2><p>Piața de schimburi</p></div></header>{requests === null ? <p>{loading ? 'Se încarcă solicitările…' : 'Solicitările de schimb nu au putut fi încărcate.'}</p> : requests.length ? <ul>{requests.slice(0, 2).map((request) => <li key={request.id}><span>{request.kind === 'chain_swap' ? 'Schimb în lanț' : 'Solicitare de schimb'}</span><b>{request.state ? activityStateLabels[request.state] ?? 'Înregistrată' : 'Înregistrată'}</b></li>)}</ul> : <p>Nu ai solicitări recente de schimburi.</p>}</section>
     </div>
-    {!dialog && feedback && <p className="employee-attendance-result" role="status">{feedback}</p>}<dialog open={!!dialog} className="employee-attendance-dialog" onCancel={() => setDialog(null)}><form onSubmit={submitAttendance}><h2>{dialog === 'clock-in' ? 'Înregistrează intrarea' : 'Înregistrează ieșirea'}</h2><p>Introdu codul numeric comun al secției pentru a înregistra prezența.</p><label htmlFor="employee-attendance-code">Cod numeric</label><input id="employee-attendance-code" aria-label="Cod numeric" value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="off" required/><p>Codul este furnizat de secție.</p>{dialog && feedback && <div role="status">{feedback}</div>}<footer><button type="button" onClick={() => setDialog(null)}>Anulează</button><button type="submit" disabled={busy || code.length !== 6}>{busy ? 'Se înregistrează…' : 'Confirmă'}</button></footer></form></dialog>
+    {!dialog && feedback && <p className="employee-attendance-result" role="status">{feedback}</p>}<dialog ref={attendanceDialog} className="employee-attendance-dialog" onCancel={() => setDialog(null)} onClose={() => setDialog(null)}><form onSubmit={submitAttendance}><h2>{dialog === 'clock-in' ? 'Înregistrează intrarea' : 'Înregistrează ieșirea'}</h2><p>Introdu codul numeric comun al secției pentru a înregistra prezența.</p><label htmlFor="employee-attendance-code">Cod numeric</label><input id="employee-attendance-code" aria-label="Cod numeric" value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="off" required/><p>Codul este furnizat de secție.</p>{dialog && feedback && <div role="status">{feedback}</div>}<footer><button type="button" onClick={() => setDialog(null)}>Anulează</button><button type="submit" disabled={busy || code.length !== 6}>{busy ? 'Se înregistrează…' : 'Confirmă'}</button></footer></form></dialog>
   </section>
 }

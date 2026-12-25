@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { bucharestDate, eligibleAttendanceAction } from './dashboardAttendance'
 import './head-nurse-dashboard.css'
 
@@ -23,6 +23,7 @@ export default function HeadNurseDashboard({ user }: { user: User }) {
   const [errors, setErrors] = useState({ roster: false, shifts: false, attendance: false, requests: false })
   const [loading, setLoading] = useState(true)
   const [dialog, setDialog] = useState<'clock-in' | 'clock-out' | null>(null)
+  const attendanceDialog = useRef<HTMLDialogElement>(null)
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [feedback, setFeedback] = useState('')
@@ -40,6 +41,12 @@ export default function HeadNurseDashboard({ user }: { user: User }) {
     }).finally(() => { if (alive) setLoading(false) })
     return () => { alive = false }
   }, [month, today, user.employeeId])
+  useEffect(() => {
+    const element = attendanceDialog.current
+    if (!element) return
+    if (dialog && !element.open) element.showModal()
+    if (!dialog && element.open) element.close()
+  }, [dialog])
   const todayShifts = shifts?.filter((shift) => shift.roster_date === today) ?? []
   const attendanceAction = !loading && !errors.attendance && attendance ? eligibleAttendanceAction(attendance.map((row) => ({ ...row, employeeId: row.employee.id })), user.employeeId, new Date()) : null
   async function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -56,6 +63,6 @@ export default function HeadNurseDashboard({ user }: { user: User }) {
       <div className="head-home-stack"><article className="head-home-summary head-home-honey"><p>{requests === null ? '—' : waiting ?? 0}</p><h2>Schimburi de aprobat</h2>{errors.requests ? <p className="head-home-unavailable">Solicitările de schimb nu au putut fi încărcate.</p> : <a href="#schimburi" onClick={(event) => { event.preventDefault(); document.querySelector<HTMLAnchorElement>('.sidebar-nav a[aria-label="Schimburi"]')?.click() }}>Deschide cererile →</a>}</article><article className="head-home-summary head-home-lavender"><p>{needingReview === undefined ? '—' : needingReview}</p><h2>Prezențe de verificat</h2><p className="head-home-unavailable">{errors.attendance ? 'Datele de prezență nu au putut fi încărcate.' : 'Revizuirea detaliată nu este disponibilă încă.'}</p><div className="head-home-own-clock">{errors.attendance ? <span>Starea pontării nu a putut fi verificată.</span> : attendanceAction ? <button type="button" onClick={() => { setDialog(attendanceAction.type); setFeedback('') }}>{attendanceAction.type === 'clock-out' ? 'Înregistrează ieșirea' : 'Înregistrează intrarea'}</button> : <span>Nu ai o acțiune de pontare disponibilă acum.</span>}</div></article></div>
       <section className="head-home-card head-home-coverage"><header><div><h2>Acoperirea de azi</h2><p>{todayShort} · ture din grafic</p></div><a href="#planificare" onClick={(event) => { event.preventDefault(); document.querySelector<HTMLAnchorElement>('.sidebar-nav a[aria-label="Planificare"]')?.click() }}>Vezi graficul</a></header>{loading ? <p>Se încarcă acoperirea…</p> : errors.shifts || errors.roster ? <p>Acoperirea nu a putut fi încărcată.</p> : todayShifts.length ? <div className="head-home-coverage-list">{todayShifts.map((shift) => { const count = roster?.assignments.filter((item) => item.occurrence_id === shift.id).length ?? 0; const open = roster?.vacancies?.filter((vacancy) => vacancy.roster_date === shift.roster_date && vacancy.shift_code === shift.shift_code).length ?? 0; return <div key={shift.id}><strong>{shift.shift_name}</strong><span>{shift.starts_local.slice(0, 5)} – {shift.ends_local.slice(0, 5)}</span><b>{count} {open ? `· ${open} locuri neacoperite` : 'angajați'}</b></div> })}</div> : <p>Nu sunt ture programate astăzi.</p>}</section>
       <aside className="head-home-card head-home-replacement"><span aria-hidden="true">!</span><div><h2>Înlocuire în curs</h2><p>Gestionarea lanțurilor de înlocuire nu este disponibilă încă.</p></div></aside></div>
-    {!dialog && feedback && <p className="head-attendance-result" role="status">{feedback}</p>}<dialog open={!!dialog} className="head-attendance-dialog" onCancel={() => setDialog(null)}><form onSubmit={submit}><h2>{dialog === 'clock-in' ? 'Înregistrează intrarea' : 'Înregistrează ieșirea'}</h2><p>Introdu codul numeric comun al secției pentru a înregistra prezența.</p><label htmlFor="head-attendance-code">Cod numeric</label><input id="head-attendance-code" aria-label="Cod numeric" value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="off" required/>{dialog && feedback && <div role="status">{feedback}</div>}<footer><button type="button" onClick={() => setDialog(null)}>Anulează</button><button type="submit" disabled={busy || code.length !== 6}>{busy ? 'Se înregistrează…' : 'Confirmă'}</button></footer></form></dialog>
+    {!dialog && feedback && <p className="head-attendance-result" role="status">{feedback}</p>}<dialog ref={attendanceDialog} className="head-attendance-dialog" onCancel={() => setDialog(null)} onClose={() => setDialog(null)}><form onSubmit={submit}><h2>{dialog === 'clock-in' ? 'Înregistrează intrarea' : 'Înregistrează ieșirea'}</h2><p>Introdu codul numeric comun al secției pentru a înregistra prezența.</p><label htmlFor="head-attendance-code">Cod numeric</label><input id="head-attendance-code" aria-label="Cod numeric" value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="off" required/>{dialog && feedback && <div role="status">{feedback}</div>}<footer><button type="button" onClick={() => setDialog(null)}>Anulează</button><button type="submit" disabled={busy || code.length !== 6}>{busy ? 'Se înregistrează…' : 'Confirmă'}</button></footer></form></dialog>
   </section>
 }
