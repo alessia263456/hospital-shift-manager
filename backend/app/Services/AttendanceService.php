@@ -91,17 +91,17 @@ final class AttendanceService
                         'ends_local' => (string) $assignment->occurrence->version->ends_local,
                         'ends_next_day' => (bool) $assignment->occurrence->version->ends_next_day,
                     ],
-                    'scheduled_starts_at' => $starts,
-                    'scheduled_ends_at' => $ends,
-                    'clocked_in_at' => Carbon::now(self::TIMEZONE),
+                    'scheduled_starts_at' => $starts->copy()->utc(),
+                    'scheduled_ends_at' => $ends->copy()->utc(),
+                    'clocked_in_at' => Carbon::now('UTC'),
                 ]);
 
                 return $attendance;
             }
             abort_if($attendance === null || $attendance->clocked_in_at === null, 409, 'Înregistrați pontarea de intrare înainte de ieșire.');
             abort_if($attendance->clocked_out_at !== null, 409, 'Pontarea de ieșire pentru această tură a fost deja înregistrată.');
-            abort_if(Carbon::now(self::TIMEZONE)->lt($attendance->clocked_in_at), 422, 'Ora de ieșire trebuie să fie după ora de intrare.');
-            $attendance->clocked_out_at = Carbon::now(self::TIMEZONE);
+            abort_if(Carbon::now('UTC')->lt($attendance->clocked_in_at), 422, 'Ora de ieșire trebuie să fie după ora de intrare.');
+            $attendance->clocked_out_at = Carbon::now('UTC');
             $attendance->clock_out_estimated = false;
             $attendance->save();
 
@@ -111,7 +111,7 @@ final class AttendanceService
 
     public function estimateMissingClockOuts(): int
     {
-        return Attendance::query()->whereNotNull('clocked_in_at')->whereNull('clocked_out_at')->where('scheduled_ends_at', '<=', Carbon::now(self::TIMEZONE))->update([
+        return Attendance::query()->whereNotNull('clocked_in_at')->whereNull('clocked_out_at')->where('scheduled_ends_at', '<=', Carbon::now('UTC'))->update([
             'clocked_out_at' => DB::raw('scheduled_ends_at'), 'clock_out_estimated' => true, 'verified' => false, 'updated_at' => now(), 'version' => DB::raw('version + 1'),
         ]);
     }
@@ -120,22 +120,22 @@ final class AttendanceService
     {
         return DB::transaction(function () use ($attendance, $data, $actor): Attendance {
             $attendance = Attendance::query()->whereKey($attendance->id)->lockForUpdate()->firstOrFail();
-            $previous = ['clocked_in_at' => $attendance->clocked_in_at?->toIso8601String(), 'clocked_out_at' => $attendance->clocked_out_at?->toIso8601String(), 'clock_out_estimated' => $attendance->clock_out_estimated, 'verified' => $attendance->verified];
+            $previous = ['clocked_in_at' => $this->localTimestamp($attendance->clocked_in_at), 'clocked_out_at' => $this->localTimestamp($attendance->clocked_out_at), 'clock_out_estimated' => $attendance->clock_out_estimated, 'verified' => $attendance->verified];
             $clockOutCorrected = array_key_exists('clocked_out_at', $data);
-            foreach (['clocked_in_at', 'clocked_out_at'] as $field) if (array_key_exists($field, $data)) $attendance->{$field} = $data[$field] === null ? null : Carbon::parse($data[$field]);
+            foreach (['clocked_in_at', 'clocked_out_at'] as $field) if (array_key_exists($field, $data)) $attendance->{$field} = $data[$field] === null ? null : Carbon::parse($data[$field])->utc();
             if (array_key_exists('verified', $data)) {
                 $attendance->verified = (bool) $data['verified'];
-                $attendance->verified_at = $attendance->verified ? Carbon::now(self::TIMEZONE) : null;
+                $attendance->verified_at = $attendance->verified ? Carbon::now('UTC') : null;
                 $attendance->verified_by_user_id = $attendance->verified ? $actor->id : null;
             }
             if ($clockOutCorrected) $attendance->clock_out_estimated = false;
             abort_if($attendance->clocked_in_at === null && $attendance->clocked_out_at !== null, 422, 'Înregistrați sau corectați ora de intrare înainte de ora de ieșire.');
             abort_if($attendance->clocked_in_at !== null && $attendance->clocked_out_at !== null && $attendance->clocked_out_at->lte($attendance->clocked_in_at), 422, 'Ora de ieșire trebuie să fie după ora de intrare.');
             abort_if($attendance->verified && ($attendance->clocked_in_at === null || $attendance->clocked_out_at === null), 422, 'Verificați înregistrarea doar după ce ambele ore sunt completate.');
-            $replacement = ['clocked_in_at' => $attendance->clocked_in_at?->toIso8601String(), 'clocked_out_at' => $attendance->clocked_out_at?->toIso8601String(), 'clock_out_estimated' => $attendance->clock_out_estimated, 'verified' => $attendance->verified];
+            $replacement = ['clocked_in_at' => $this->localTimestamp($attendance->clocked_in_at), 'clocked_out_at' => $this->localTimestamp($attendance->clocked_out_at), 'clock_out_estimated' => $attendance->clock_out_estimated, 'verified' => $attendance->verified];
             if ($previous !== $replacement) {
                 $attendance->version++;
-                $attendance->last_corrected_at = Carbon::now(self::TIMEZONE);
+                $attendance->last_corrected_at = Carbon::now('UTC');
                 AttendanceCorrection::query()->create(['attendance_id' => $attendance->id, 'attendance_version' => $attendance->version, 'previous_values' => $previous, 'replacement_values' => $replacement, 'actor_user_id' => $actor->id]);
             }
             $attendance->save();
@@ -178,7 +178,12 @@ final class AttendanceService
 
     public function attendanceData(Attendance $attendance): array
     {
-        return ['id' => (int) $attendance->id, 'employee_id' => (int) $attendance->employee_id, 'assignment' => $attendance->assignment_snapshot, 'scheduled_starts_at' => $attendance->scheduled_starts_at->toIso8601String(), 'scheduled_ends_at' => $attendance->scheduled_ends_at->toIso8601String(), 'clocked_in_at' => $attendance->clocked_in_at?->toIso8601String(), 'clocked_out_at' => $attendance->clocked_out_at?->toIso8601String(), 'clock_out_estimated' => (bool) $attendance->clock_out_estimated, 'verified' => (bool) $attendance->verified, 'verified_at' => $attendance->verified_at?->toIso8601String(), 'verified_by_user_id' => $attendance->verified_by_user_id === null ? null : (int) $attendance->verified_by_user_id, 'last_corrected_at' => $attendance->last_corrected_at?->toIso8601String(), 'version' => (int) $attendance->version, 'corrections' => $attendance->corrections->map(fn ($c) => ['version' => $c->attendance_version, 'previous' => $c->previous_values, 'replacement' => $c->replacement_values, 'actor_user_id' => (int) $c->actor_user_id, 'created_at' => $c->created_at->toIso8601String()])->all()];
+        return ['id' => (int) $attendance->id, 'employee_id' => (int) $attendance->employee_id, 'assignment' => $attendance->assignment_snapshot, 'scheduled_starts_at' => $this->localTimestamp($attendance->scheduled_starts_at), 'scheduled_ends_at' => $this->localTimestamp($attendance->scheduled_ends_at), 'clocked_in_at' => $this->localTimestamp($attendance->clocked_in_at), 'clocked_out_at' => $this->localTimestamp($attendance->clocked_out_at), 'clock_out_estimated' => (bool) $attendance->clock_out_estimated, 'verified' => (bool) $attendance->verified, 'verified_at' => $this->localTimestamp($attendance->verified_at), 'verified_by_user_id' => $attendance->verified_by_user_id === null ? null : (int) $attendance->verified_by_user_id, 'last_corrected_at' => $this->localTimestamp($attendance->last_corrected_at), 'version' => (int) $attendance->version, 'corrections' => $attendance->corrections->map(fn ($c) => ['version' => $c->attendance_version, 'previous' => $c->previous_values, 'replacement' => $c->replacement_values, 'actor_user_id' => (int) $c->actor_user_id, 'created_at' => $this->localTimestamp($c->created_at)])->all()];
+    }
+
+    private function localTimestamp(?\DateTimeInterface $timestamp): ?string
+    {
+        return $timestamp === null ? null : Carbon::instance($timestamp)->setTimezone(self::TIMEZONE)->toIso8601String();
     }
 
     private function lockDailyCode(): object

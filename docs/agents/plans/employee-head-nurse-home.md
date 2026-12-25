@@ -1,9 +1,9 @@
 # Employee and Head Nurse dashboard implementation plan
 
-**Status:** Dashboard implementation is integrated with the current local `main`. Dashboard regression checks pass; attendance verification and ledger identity cleanup remain blocked as documented below.
-**Worktree:** `/home/elena/Work/worktrees/employee-home-current`  
-**Branch:** `employee-home`  
-**Baseline:** local `main` at `533e484` (integrated by merge commit `403912c`)
+**Status:** Correction implemented in the approved `fix/dashboard-integration` worktree. Focused dashboard and attendance regressions pass. Broader functional verification is recorded separately from successful manual visual review below.
+**Worktree:** `/home/elena/Work/worktrees/fix-dashboard-integration`
+**Branch:** `fix/dashboard-integration`
+**Baseline:** local `main` at `65c5bd7`
 **Screens:** DS-003 Employee dashboard; DS-004 Head Nurse dashboard
 
 ## Scope and assessment
@@ -103,5 +103,18 @@ Leave balance and a general activity feed are out of scope. Detailed attendance 
 - The isolated backend test service completed `composer run test` with exit status 0: **6 passed, 1,853 assertions, 189 warnings**. The focused Employee/Head Nurse attendance API run also completed without failures but reported two warnings. The duplicate ledger identifier is corrected: shared attendance code rotation/admin access remains D-099, and premium-aware roster generation is D-100. Its historical rule, date, rationale and evidence remain in the ledger, and the premium-aware plan now references D-100. Ledger lint passes after the correction. No attendance backend files were modified.
 - DS-011 detailed attendance review and emergency replacement management remain deferred. Employee leave balance and general activity feed remain unavailable/out of scope. Marketplace requests are labeled as the activity source.
 
-**Acceptance status:** The local-main integration, 68 selected dashboard regressions, eight real-API roster workflows, frontend checks/build, and visual inspection of all 12 viewport/theme combinations are complete. Focused API tests pass for both roles only with a six-hour test-clock advance; near-term API clock-out failed for the Head Nurse, and the same real API interval has not been checked for Employee. Attendance timestamp handling remains an outstanding backend issue for the owner to address separately. The D-099/D-100 ledger correction is complete and lint passes. No merge into `main` or push was performed.
+**Acceptance status (historical implementation):** The evidence above describes the earlier `employee-home` integration and its state at that time. The current correction and verification status is below.
+
+## Dashboard correction and current verification
+
+- Removed the Employee leave balance card. Removed unsupported general recent activity; the remaining activity card is explicitly limited to marketplace requests. Reflowed the lower cards to use the available width while preserving approved tokens, illustrations and main layout.
+- Employee and Head Nurse dashboard reads now settle independently. Successful resources remain visible when another endpoint fails, and failed resources display unavailable/error states rather than fabricated zero values. This fixes the UI all-or-nothing behavior.
+- Added mocked Playwright regressions for partial dashboard failures and remaining marketplace activity. Focused isolated dashboard E2E selection passed: **4 passed**.
+- Added an attendance regression for clock-out one minute after clock-in. It first reproduced the prior `422` and passed after the timestamp correction. `AttendanceTest.php` passes: **14 tests, 99 assertions, 14 warnings**. Warnings are emitted by existing file-loading setup in the tests.
+- The broader isolated `composer run test` attempt did not finish cleanly: its output included a failure in the unrelated `AccountManagementTest` case `removed employee cannot sign in`. The focused AttendanceTest result is reported separately and remains green.
+- Attendance database timestamps and schedule instants are now normalized to UTC for persistence and comparison. Attendance API timestamps and correction history serialize in Europe/Bucharest, preserving the local offset including daylight-saving changes. The six-hour test jump that had concealed the short-interval bug is no longer needed for the new regression.
+- The dashboard server error was not reproducible from the available local code-level diagnostic, and no failing request URL, response body or Laravel trace was supplied. The identified frontend cause was a single failed request blanking all dashboard information; independent failure handling now preserves the successful data. The specific backend endpoint/source of the reported 500 remains unverified.
+- Manual visual review: successful for DS-003 and DS-004 at **390px, 768px and 1440px** in light and dark themes. Updated dashboard screenshots are persisted under `docs/design/screens/implementation`. This records visual review only, not real-API acceptance.
+- Functional status: focused mocked dashboard tests (**4 passed**) and the attendance feature regression pass. A broader isolated E2E run had **two unrelated marketplace real-API failures**; therefore the full suite is not recorded as passing. The full backend test attempt also reported the AccountManagementTest failure above. No dashboard request 500 was reproduced during the available verification.
+- Ledger lint passed after the dashboard scope decision and candidate resource-isolation pattern were recorded. No push or merge into `main` was performed.
 

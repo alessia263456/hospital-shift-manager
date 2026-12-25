@@ -79,8 +79,10 @@ class AttendanceController extends Controller
         });
         $currentAttendanceIds = $assignments->filter(fn ($assignment) => $assignment->attendance === null || (int) $assignment->attendance->employee_id === (int) $assignment->employee_id)->pluck('id');
         $currentAbsenceIds = $assignments->filter(fn ($assignment) => $assignment->reportedAbsence === null || (int) $assignment->reportedAbsence->employee_id === (int) $assignment->employee_id)->pluck('id');
+        $monthStart = Carbon::createFromFormat('!Y-m', $data['month'], 'Europe/Bucharest')->startOfMonth()->utc();
+        $monthEnd = Carbon::createFromFormat('!Y-m', $data['month'], 'Europe/Bucharest')->endOfMonth()->utc();
         $historical = Attendance::query()->with(['employee.user', 'corrections'])
-            ->whereBetween('scheduled_starts_at', [Carbon::createFromFormat('!Y-m', $data['month'], 'Europe/Bucharest')->startOfMonth(), Carbon::createFromFormat('!Y-m', $data['month'], 'Europe/Bucharest')->endOfMonth()])
+            ->whereBetween('scheduled_starts_at', [$monthStart, $monthEnd])
             ->when($currentAttendanceIds->isNotEmpty(), fn ($query) => $query->whereNotIn('roster_assignment_id', $currentAttendanceIds))
             ->when($employeeId !== null, fn ($query) => $query->where('employee_id', $employeeId))
             ->orderBy('scheduled_starts_at')->orderBy('id')->get()->map(function (Attendance $record): array {
@@ -88,7 +90,7 @@ class AttendanceController extends Controller
 
                 return [
                     'employee' => ['id' => (int) $record->employee_id, 'name' => $record->employee->user->name, 'professional_role' => $snapshot['professional_role'] ?? null],
-                    'assignment' => ['id' => (int) $record->roster_assignment_id, 'roster_version' => (int) $record->roster_version, 'roster_date' => $snapshot['roster_date'], 'shift' => $snapshot['shift'] ?? null, 'starts_at' => $record->scheduled_starts_at->toIso8601String(), 'ends_at' => $record->scheduled_ends_at->toIso8601String()],
+                    'assignment' => ['id' => (int) $record->roster_assignment_id, 'roster_version' => (int) $record->roster_version, 'roster_date' => $snapshot['roster_date'], 'shift' => $snapshot['shift'] ?? null, 'starts_at' => $record->scheduled_starts_at->setTimezone('Europe/Bucharest')->toIso8601String(), 'ends_at' => $record->scheduled_ends_at->setTimezone('Europe/Bucharest')->toIso8601String()],
                     'attendance' => $this->attendance->attendanceData($record),
                     'absence' => null,
                     'status' => $record->clocked_in_at === null || $record->clocked_out_at === null ? 'incomplete' : ($record->clock_out_estimated && ! $record->verified ? 'requires_verification' : 'complete'),

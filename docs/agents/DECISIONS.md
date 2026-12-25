@@ -17,7 +17,6 @@
 - D-070 · Closure-date occurrence creation and shared validation boundary
 - D-071 · Seeded roster provenance and clearing generated draft assignments
 - D-072 · Head Nurse eligibility for regular assistant staffing places
-- D-078 · Employee dashboard mock scope and visual treatment
 - D-006 · Single-instance deployment and manual backups
 - D-007 · Automated release from main
 - D-008 · Key-only public SSH deployment access
@@ -86,6 +85,7 @@
 - D-097 · Marketplace exchanges stay within one calendar month
 - D-098 · Defer marketplace eligibility validation until employee action
 - D-100 · Premium-aware roster generation and current attainment
+- D-101 · Employee dashboard scope correction
 
 ## D-001 · Standalone frontend and REST backend
 - **Status:** approved
@@ -144,12 +144,11 @@
 ## D-069 · Configured scheduled-hour accounting across daylight-saving changes
 - **Status:** approved
 - **Date:** 2026-12-15
-- **Confirmed:** 2026-12-18
+- **Confirmed:** 2026-12-25
 - **Rule:** Scheduled-hour limits use each shift's configured duration and are unaffected by daylight-saving time changes. An 8-hour shift counts as 8 scheduled hours and a 12-hour shift counts as 12, even when the elapsed interval is respectively 7 or 9 hours, or 11 or 13 hours. For weekly and monthly caps, split the configured scheduled hours at local calendar boundaries in Europe/Bucharest according to the local scheduled interval; the split portions must sum exactly to the configured duration without adding or losing hours. Use actual timestamps and elapsed time for mandatory rest and overlap detection. This clarifies D-044's scheduled-hour accounting and preserves its local month-splitting rule.
 - **Why:** Hospital staff confirmed that daylight-saving changes do not affect scheduled-hour accounting; actual elapsed time continues to govern rest and overlap.
 - **Evidence:** Project owner's confirmation after consulting hospital staff on 2026-12-15.
 - **Source:** hospital-confirmed scheduling requirement · confidence high
-
 ## D-070 · Closure-date occurrence creation and shared validation boundary
 - **Status:** approved
 - **Date:** 2026-12-15
@@ -176,15 +175,6 @@
 - **Why:** The project owner clarified the Head Nurse's regular assistant eligibility for the four non-S1 shift patterns.
 - **Evidence:** Project owner's explicit approval of Slice 5D plan amendment on 2026-12-18.
 - **Source:** user · confidence high
-## D-078 · Employee dashboard mock scope and visual treatment
-- **Status:** approved
-- **Date:** 2026-12-18
-- **Confirmed:** 2026-12-18
-- **Rule:** DS-003's mobile-first employee dashboard mock retains its current/upcoming shift, colleagues, clock-in/clock-out actions and shared numeric-code attendance dialog, and adds a personalized greeting and date, weekly personal calendar, remaining leave balance, shift marketplace summary and recent schedule/request activity. Preserve the existing application shell, navigation, typography and design-system foundations. The mock may use a colorful asymmetric bento layout, screen-specific accent surfaces, and distinct papercraft hero illustrations for morning, afternoon, night, day-off and leave states. Theme and hero-state controls are temporary mock-preview controls only. This decision authorizes the design mock and its adjacent illustration assets; implementation in frontend source, routes, runtime assets or backend requires separate explicit approval.
-- **Why:** The project owner approved the DS-003 mock scope and expressly limited this task to visual review before any frontend implementation.
-- **Evidence:** Project owner's approved scope adjustment on 2026-12-18.
-- **Source:** project-owner-approved design scope · confidence high
-
 ## D-006 · Single-instance deployment and manual backups
 - **Status:** approved
 - **Date:** 2026-12-05
@@ -439,21 +429,19 @@
 ## D-042 · Record attendance using a numeric code
 - **Status:** approved
 - **Date:** 2026-12-08
-- **Confirmed:** 2026-12-15
+- **Confirmed:** 2026-12-25
 - **Rule:** Staff record attendance by entering a numeric code. This decision does not specify how the code is issued, presented, changed or validated.
 - **Why:** The project owner selected numeric-code attendance for the school project.
 - **Evidence:** Project owner's answer C to question 110 on 2026-12-08.
 - **Source:** user · confidence high
-
 ## D-043 · Use a shared attendance code for signed-in employees
 - **Status:** approved
 - **Date:** 2026-12-08
-- **Confirmed:** 2026-12-15
+- **Confirmed:** 2026-12-25
 - **Rule:** Use one numeric attendance code shared by the department. Employees must be signed in to record attendance with it. Code generation, presentation, rotation and validation remain unspecified.
 - **Why:** The project owner selected the shared-code option for the school project.
 - **Evidence:** Project owner's answer A to question 111 on 2026-12-08.
 - **Source:** user · confidence high
-
 ## D-025 · Head Nurse approval for shift changes and replacement chains
 - **Status:** approved
 - **Date:** 2026-12-07
@@ -466,12 +454,11 @@
 ## D-045 · Confirmed screen inventory and role-responsive experience
 - **Status:** approved
 - **Date:** 2026-12-08
-- **Confirmed:** 2026-12-08
+- **Confirmed:** 2026-12-25
 - **Rule:** Use the project-owner-confirmed DS-002–DS-013 inventory and scopes in `docs/design/registry.yaml`; DS-001 remains unchanged. Keep DS-002–DS-012 as user workflow screens and DS-013 as the shared application-shell component. Each role has a distinct dashboard. The whole Employee experience is mobile-first; management interfaces are desktop-first and responsive. Reuse a screen across implementation slices where appropriate; dialogs, drawers, actions and workflow states are part of their owning screen, not separate screens. Registry entries remain inactive until their mocks exist.
 - **Why:** The confirmed inventory groups screens by actual user workflows and gives the design and implementation plans stable screen references.
 - **Evidence:** Project owner's confirmed inventory and instruction on 2026-12-08.
 - **Source:** user · confidence high
-
 ## D-046 · Initialize the anonymized roster with a dedicated production seed script
 - **Status:** approved
 - **Date:** 2026-12-08
@@ -484,12 +471,11 @@
 ## D-047 · Powder Blue & Deep Blue visual identity
 - **Status:** approved
 - **Date:** 2026-12-09
-- **Confirmed:** 2026-12-09
+- **Confirmed:** 2026-12-25
 - **Rule:** Use the Powder Blue & Deep Blue semantic color mapping in `docs/design/DESIGN.md` across Hospital Shift Manager (Grafic Smart). Use powder blue for large brand surfaces, deep blue for primary and interactive accents, and soft lilac as a complementary accent. Keep the roster semantic colors unchanged. This is a color-only identity change; preserve screen and component layouts, dimensions, typography, spacing, radii, shadows, motion, breakpoints, copy and behavior. The repository's design tokens and mocks remain the source of truth for Figma.
 - **Why:** The project owner approved a new global color direction and supplied a login visual reference while explicitly preserving all non-color design decisions.
 - **Evidence:** Project owner's explicit approval of the Powder Blue & Deep Blue palette and plan on 2026-12-09.
 - **Source:** user · confidence high
-
 ## D-051 · Application password policy and Argon2id hashing
 - **Status:** approved
 - **Date:** 2026-12-09
@@ -645,11 +631,11 @@
 ## D-081 · Estimated attendance records and correction history
 - **Status:** approved
 - **Date:** 2026-12-19
+- **Confirmed:** 2026-12-25
 - **Rule:** When clock-out is missing, estimate it at the scheduled shift end and flag the record for review. The Head Nurse may correct clock-in and clock-out, preserving the original timestamps and correction audit history. Hospital staff confirmed the estimate, review flag and audit-preserving Head Nurse correction. Additional project-approved prototype details are to distinguish estimated from confirmed hours, preview elapsed worked duration before saving, support overnight intervals, recalculate monthly totals after a correction, and not require a correction reason. Compare planned and worked hours over the same elapsed period. Do not treat incomplete records as zero, classify differences automatically as payable overtime or deductions, classify future shifts as missing attendance, or combine CO and CM with worked hours. Shift premium eligibility is based on the published roster and documented rules. Payroll reporting conventions and reconciliation remain unresolved under Q-014.
 - **Why:** The attendance review needs transparent estimated records and auditable corrections while payroll treatment remains unresolved.
 - **Evidence:** Project owner's DS-011 requirements on 2026-12-19 and confirmation with hospital staff on 2026-12-19 that missing clock-outs use the scheduled shift end, are flagged for review, and may be corrected by the Head Nurse with audit history preserved.
 - **Source:** user-confirmed hospital behavior for the estimate, review flag and correction audit; other listed details are project-approved prototype behavior · confidence high
-
 
 ## D-082 · Attendance export and 12-hour payroll reporting
 - **Status:** approved
@@ -792,4 +778,13 @@
 - **Rule:** Each employee has an unchecked-by-default premium eligibility flag, editable only by the Head Nurse. Changing eligibility does not rewrite generated or published rosters; future generation uses the saved value. The roster hides `Ore` and `Ture` during initial planning and mark saving, then shows both from generation onward and refreshes them after each roster change. `Ture` is `DA` only when the current roster meets the eligible employee's monthly pattern; all other employees or unmet patterns show `NU`. `Ore` is based on current assignments and the existing configured-hour accounting.
 - **Why:** The Head Nurse needs to include eligible staff in premium-aware generation and see current roster attainment without changing hard constraints.
 - **Evidence:** Project-owner-approved [premium-aware roster generation plan](plans/premium-aware-roster-generation.md).
+- **Source:** user · confidence high
+
+## D-101 · Employee dashboard scope correction
+- **Status:** approved
+- **Date:** 2026-12-25
+- **Confirmed:** 2026-12-25
+- **Rule:** DS-003 keeps its personalized greeting and date, current/upcoming shift, colleagues, shared numeric-code attendance actions, weekly personal calendar and shift marketplace summary. Do not show an employee leave-balance card or a general recent activity feed. Supported marketplace request activity may remain when clearly labeled as marketplace requests. Preserve the existing application shell, typography, visual tokens and all five approved papercraft hero illustrations. Reflow remaining cards to avoid empty grid space. This supersedes D-078's inclusion of the leave-balance card and general schedule activity in the approved DS-003 mock scope.
+- **Why:** The project owner manually reviewed DS-003 and confirmed that leave balance is out of scope and general activity is unsupported; the remaining supported dashboard data should use the existing visual style without leaving layout gaps.
+- **Evidence:** Project owner's explicit approval of the dashboard correction plan on 2026-12-25.
 - **Source:** user · confidence high

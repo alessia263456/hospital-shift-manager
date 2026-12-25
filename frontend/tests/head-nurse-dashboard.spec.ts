@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { resolve } from 'node:path'
 
-async function openHome(page: Page) {
+async function openHome(page: Page, failRequests = false) {
   let signedIn = false
   const month = new Date().toLocaleDateString('sv-SE').slice(0, 7)
   const today = new Date().toLocaleDateString('sv-SE')
@@ -11,7 +11,7 @@ async function openHome(page: Page) {
   await page.route('**/login', async (route) => { signedIn = true; await route.fulfill({ status: 204 }) })
   await page.route('**/api/shifts?month=*', (route) => route.fulfill({ json: { data: [{ id: 51, roster_date: today, shift_code: 'weekday_morning', shift_name: 'Tură de zi', starts_local: '07:00:00', ends_local: '15:00:00' }] } }))
   await page.route('**/api/rosters?month=*', (route) => route.fulfill({ json: { data: { status: 'published', assignments: [{ occurrence_id: 51, employee_id: 7, employee_name: 'Elena Popescu', professional_role: 'Asistentă șefă' }], vacancies: [] } } }))
-  await page.route('**/api/marketplace/requests?view=review', (route) => route.fulfill({ json: { data: [{ id: 'request-1', kind: 'named_swap', state: 'pending_approval' }] } }))
+  await page.route('**/api/marketplace/requests?view=review', (route) => failRequests ? route.fulfill({ status: 503, json: { message: 'Serviciul nu este disponibil.' } }) : route.fulfill({ json: { data: [{ id: 'request-1', kind: 'named_swap', state: 'pending_approval' }] } }))
   await page.route('**/api/attendance?month=*', (route) => route.fulfill({ json: { month, data: [{ employee: { id: 7, name: 'Elena Popescu' }, assignment: { id: 51, roster_date: today, shift: 'Tură de zi', starts_at: `${today}T07:00:00+02:00`, ends_at: `${today}T15:00:00+02:00` }, attendance: null, status: 'awaiting_clock_in' }, { employee: { id: 9, name: 'Mara Ionescu' }, assignment: { id: 52, roster_date: today, shift: 'Tură de zi', starts_at: `${today}T07:00:00+02:00`, ends_at: `${today}T15:00:00+02:00` }, attendance: { clock_out_estimated: true, verified: false }, status: 'requires_verification' }] } }))
   await page.route('**/api/attendance/clock-*', async (route) => { const body = route.request().postDataJSON() as { assignment_id?: number; code?: string }; attendanceCalls.push({ path: new URL(route.request().url()).pathname, assignment_id: body.assignment_id }); if (body.code === '111111') return route.fulfill({ status: 422, json: { message: 'Codul de prezență este invalid sau a expirat.' } }); await route.fulfill({ status: route.request().url().endsWith('clock-in') ? 201 : 200, json: { data: { id: 9, clocked_in_at: new Date().toISOString(), clocked_out_at: new Date().toISOString() } } }) })
   await page.goto('/')
@@ -58,4 +58,12 @@ test('Head Nurse dashboard keeps department review separate from personal clock-
   await expect(page.getByRole('status')).toContainText('ieșire a fost înregistrată')
   expect(attendanceCalls).toEqual([{ path: '/api/attendance/clock-in', assignment_id: 51 }, { path: '/api/attendance/clock-in', assignment_id: 51 }, { path: '/api/attendance/clock-out', assignment_id: 51 }])
   expect(codeReads).toEqual([])
+})
+
+test('Head Nurse dashboard keeps roster data visible when marketplace requests fail', async ({ page }) => {
+  await openHome(page, true)
+  await expect(page.getByRole('heading', { name: /Bună, Elena/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Grafic publicat' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Acoperirea de azi' })).toBeVisible()
+  await expect(page.locator('.head-home-honey')).toContainText('nu au putut fi încărcate')
 })

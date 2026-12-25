@@ -21,6 +21,7 @@
 - PATTERN-013 · Serialize browser tests sharing an isolated database · candidate
 - PATTERN-014 · Recompute derived roster attainment from current assignments · candidate
 - PATTERN-015 · Use feasible roster assignments as solver hints · candidate
+- PATTERN-016 · Isolate independent dashboard resource failures · candidate
 
 ## Patterns
 
@@ -174,4 +175,14 @@
 - **Example:** The 20-employee fixed-pattern witness reached 258/264 with all six premium patterns; passing its assignments as hints to a fresh unrestricted solve retained 20/20 Head Nurse mornings, 6/6 premiums and 258 coverage.
 - **Why:** A feasible premium-heavy roster can provide a useful starting point for coverage optimization without permanently locking the witness assignments.
 - **Evidence:** Five production benchmark repetitions and one unrestricted fixed-pattern witness-hint solve on 2026-12-24.
+- **Source:** agent · confidence medium
+
+### PATTERN-016 · Isolate independent dashboard resource failures
+- **Status:** candidate
+- **Date:** 2026-12-25
+- **Rule:** A failed API read for one independently rendered dashboard section must not hide data from successful reads or present the failed value as zero.
+- **How:** Settle independent reads separately, track errors by resource, and render an explicit unavailable state in the affected section while keeping successful sections visible.
+- **Example:** Employee and Head Nurse dashboards retain roster and attendance information when a marketplace request fails.
+- **Why:** Multi-source dashboards remain useful when one backend resource is temporarily unavailable.
+- **Evidence:** Focused Playwright regressions for mocked 503 responses in the DS-003 and DS-004 dashboard tests.
 - **Source:** agent · confidence medium

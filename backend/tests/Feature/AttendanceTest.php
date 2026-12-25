@@ -108,6 +108,28 @@ class AttendanceTest extends TestCase
         ]);
     }
 
+    public function test_clock_out_uses_local_wall_time_after_a_recent_clock_in(): void
+    {
+        [$employee, $assignment] = $this->publishedAssignment();
+        $this->actingAs($this->user('admin'))->putJson('/api/attendance/code', ['code' => '827364'])->assertOk();
+
+        Carbon::setTestNow('2026-12-14 08:15:00 Europe/Bucharest');
+        $clockIn = $this->actingAs($employee->user)
+            ->postJson('/api/attendance/clock-in', ['assignment_id' => $assignment, 'code' => '827364'])
+            ->assertCreated();
+
+        Carbon::setTestNow('2026-12-14 08:16:00 Europe/Bucharest');
+        $clockOut = $this->actingAs($employee->user)
+            ->postJson('/api/attendance/clock-out', ['assignment_id' => $assignment, 'code' => '827364'])
+            ->assertOk();
+
+        $this->assertSame('2026-12-14T08:15:00+02:00', $clockIn->json('data.clocked_in_at'));
+        $this->assertSame('2026-12-14T08:16:00+02:00', $clockOut->json('data.clocked_out_at'));
+        $this->assertSame('2026-12-14T07:00:00+02:00', $clockOut->json('data.scheduled_starts_at'));
+        $this->assertSame('2026-12-14T15:00:00+02:00', $clockOut->json('data.scheduled_ends_at'));
+        $this->assertEquals(60, Carbon::parse($clockOut->json('data.clocked_in_at'))->diffInSeconds(Carbon::parse($clockOut->json('data.clocked_out_at'))));
+    }
+
     public function test_head_nurse_can_estimate_correct_verify_and_record_absence_with_audit(): void
     {
         [$employee, $assignment] = $this->publishedAssignment();

@@ -360,6 +360,7 @@
 ### C-025 · Same-month marketplace exchange search and participant-scoped validation
 - **Status:** approved
 - **Date:** 2026-12-22
+- **Confirmed:** 2026-12-25
 - **Interface:** Laravel REST API under `/api`, using same-origin Sanctum session authentication. Maintain handwritten TypeScript types and PHPUnit response contract tests.
 - **Consumers:** Employee and Head Nurse DS-010 marketplace views, existing monthly published shift reads, API routes/controllers, `ShiftMarketplaceService`, `WholeRosterValidator`, assignment history and Reverb events.
 - **Visibility and ordering:** Employee marketplace offers show all active future open offers across published months in chronological shift order, without truncating the offer list at the existing 200-row cap. Do not calculate per-employee eligibility while listing offers; preserve `eligible_for_offered_place` as `null` for response-shape compatibility. Keep offers visible. The server validates eligibility when direct exchange search runs or when an illness-transfer proposal is submitted, and revalidates proposals and approvals. Keep the Employee's owned offers and request history together in one `Solicitările mele` list, preserving lifecycle states and permitted actions without duplicate entries. The month selector is removed from the offers view.
@@ -373,7 +374,7 @@
 ### C-026 · Head Nurse session employee association
 - **Status:** approved
 - **Date:** 2026-12-23
-- **Confirmed:** 2026-12-23
+- **Confirmed:** 2026-12-25
 - **Interface:** `GET /api/user` returns the authenticated account identity and application role, with `employee_id` nullable. For `head_nurse`, it returns the ID of the employee record associated with that account, or null when no association exists.
 - **Consumers:** `SessionAuthController`, `SessionAuthenticationTest`, frontend session user loading and DS-009 personal calendar filtering.
 - **Rules:** Do not expose another employee's identifier or directory data. The field identifies only the signed-in Head Nurse's own employee record. Other roles receive null and retain their existing context behavior.
@@ -381,7 +382,6 @@
 - **Source:** user · confidence high
 
 ## External
-
 ### C-012 · Nager.Date v4 Romanian public-holiday source
 - **Status:** approved
 - **Confirmed:** 2026-12-13

@@ -29,6 +29,7 @@
 - D-086 · Logical employee removal without application restoration · _superseded-by D-088_
 - D-023 · Shared marketplace for swaps and illness transfers · _superseded-by D-096_
 - D-096 · Marketplace visibility and participant-scoped validation · _superseded-by D-098_
+- D-078 · Employee dashboard mock scope and visual treatment · _superseded-by D-101_
 
 ---
 
@@ -204,3 +205,11 @@
 - **Why:** Whole-roster findings unrelated to the participants were hiding offers and rejecting exchanges that do not alter staffing counts.
 - **Evidence:** Project owner's explicit approval of all-offer visibility and participant-scoped validation on 2026-12-21, and implementation-plan approval for chain discovery on 2026-12-22.
 - **Source:** user · confidence high
+
+## D-078 · Employee dashboard mock scope and visual treatment
+- **Status:** superseded-by D-101
+- **Date:** 2026-12-18
+- **Rule:** DS-003's mobile-first employee dashboard mock retains its current/upcoming shift, colleagues, clock-in/clock-out actions and shared numeric-code attendance dialog, and adds a personalized greeting and date, weekly personal calendar, remaining leave balance, shift marketplace summary and recent schedule/request activity. Preserve the existing application shell, navigation, typography and design-system foundations. The mock may use a colorful asymmetric bento layout, screen-specific accent surfaces, and distinct papercraft hero illustrations for morning, afternoon, night, day-off and leave states. Theme and hero-state controls are temporary mock-preview controls only. This decision authorizes the design mock and its adjacent illustration assets; implementation in frontend source, routes, runtime assets or backend requires separate explicit approval.
+- **Why:** The project owner approved the DS-003 mock scope and expressly limited this task to visual review before any frontend implementation.
+- **Evidence:** Project owner's approved scope adjustment on 2026-12-18.
+- **Source:** project-owner-approved design scope · confidence high
