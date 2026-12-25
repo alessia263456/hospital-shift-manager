@@ -30,6 +30,7 @@
 - D-023 · Shared marketplace for swaps and illness transfers · _superseded-by D-096_
 - D-096 · Marketplace visibility and participant-scoped validation · _superseded-by D-098_
 - D-078 · Employee dashboard mock scope and visual treatment · _superseded-by D-101_
+- D-101 · Employee dashboard scope correction · _superseded-by D-103_
 
 ---
 
@@ -213,3 +214,11 @@
 - **Why:** The project owner approved the DS-003 mock scope and expressly limited this task to visual review before any frontend implementation.
 - **Evidence:** Project owner's approved scope adjustment on 2026-12-18.
 - **Source:** project-owner-approved design scope · confidence high
+
+## D-101 · Employee dashboard scope correction
+- **Status:** superseded-by D-103
+- **Date:** 2026-12-25
+- **Rule:** DS-003 keeps its personalized greeting and date, current/upcoming shift, colleagues, shared numeric-code attendance actions, weekly personal calendar and shift marketplace summary. Do not show an employee leave-balance card or a general recent activity feed. Supported marketplace request activity may remain when clearly labeled as marketplace requests. Preserve the existing application shell, typography, visual tokens and all five approved papercraft hero illustrations. Reflow remaining cards to avoid empty grid space. This supersedes D-078's inclusion of the leave-balance card and general schedule activity in the approved DS-003 mock scope.
+- **Why:** The project owner manually reviewed DS-003 and confirmed that leave balance is out of scope and general activity is unsupported; the remaining supported dashboard data should use the existing visual style without leaving layout gaps.
+- **Evidence:** Project owner's explicit approval of the dashboard correction plan on 2026-12-25.
+- **Source:** user · confidence high

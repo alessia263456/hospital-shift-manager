@@ -32,7 +32,8 @@
 - C-022 · Employee account management API and lifecycle · provided
 - C-023 · Shift marketplace requests and atomic published exchanges · provided · _superseded-by C-024_
 - C-024 · Marketplace visibility and participant-scoped exchange validation · provided · _superseded-by C-025_
-- C-025 · Same-month marketplace exchange search and participant-scoped validation · provided
+- C-025 · Same-month marketplace exchange search and participant-scoped validation · provided · _superseded-by C-027_
+- C-027 · Marketplace request decision timestamps · provided
 - C-026 · Head Nurse session employee association · provided
 - C-012 · Nager.Date v4 Romanian public-holiday source · external
 
@@ -358,9 +359,8 @@
 - **Source:** user · confidence high
 
 ### C-025 · Same-month marketplace exchange search and participant-scoped validation
-- **Status:** approved
+- **Status:** superseded-by C-027
 - **Date:** 2026-12-22
-- **Confirmed:** 2026-12-25
 - **Interface:** Laravel REST API under `/api`, using same-origin Sanctum session authentication. Maintain handwritten TypeScript types and PHPUnit response contract tests.
 - **Consumers:** Employee and Head Nurse DS-010 marketplace views, existing monthly published shift reads, API routes/controllers, `ShiftMarketplaceService`, `WholeRosterValidator`, assignment history and Reverb events.
 - **Visibility and ordering:** Employee marketplace offers show all active future open offers across published months in chronological shift order, without truncating the offer list at the existing 200-row cap. Do not calculate per-employee eligibility while listing offers; preserve `eligible_for_offered_place` as `null` for response-shape compatibility. Keep offers visible. The server validates eligibility when direct exchange search runs or when an illness-transfer proposal is submitted, and revalidates proposals and approvals. Keep the Employee's owned offers and request history together in one `Solicitările mele` list, preserving lifecycle states and permitted actions without duplicate entries. The month selector is removed from the offers view.
@@ -371,6 +371,16 @@
 - **Lifecycle and concurrency:** Preserve C-023 lifecycle as clarified by D-095 and D-098: consent, cancellation, deadline, atomic approval, assignment history, single active proposal, deterministic roster locking and Reverb refresh behavior. Employees cannot cancel approved exchanges. Approved exchanges update published assignments immediately.
 - **Emergency scope:** Illness-only marketplace transfers remain in scope under the existing approved rules. Absence management and Head Nurse-initiated emergency replacement chains remain outside this contract and implementation session.
 - **Evidence:** Project owner's approved follow-up plan and same-month clarification on 2026-12-22, with deferred offer eligibility confirmed on 2026-12-22 under D-098.
+
+### C-027 · Marketplace request decision timestamps
+- **Status:** approved
+- **Date:** 2026-12-25
+- **Confirmed:** 2026-12-25
+- **Interface:** Laravel REST API under `/api`, using same-origin Sanctum session authentication. Maintain handwritten TypeScript types and PHP response contract tests.
+- **Consumers:** Employee DS-003 recent marketplace request card, `ShiftMarketplaceService::requestData`, `docs/API.md`, and marketplace response tests.
+- **Rules:** All C-025 request lifecycle, participant visibility, authorization, validation, concurrency and same-month exchange rules remain in force. `GET /api/marketplace/requests` and the authorized Head Nurse `view=review` response include nullable ISO-8601 `decided_at` for each request, sourced from the existing persisted decision timestamp. The field is null when no decision timestamp exists. DS-003 displays its Bucharest-local calendar date only when the request state is `approved`; do not infer an approval date from `submitted_at`.
+- **Evidence:** The owner-approved DS-003/DS-004 visual-refinement plan on 2026-12-25. The request model already casts the persisted `decided_at` field; this response addition requires no database migration.
+- **Source:** user · confidence high
 ### C-026 · Head Nurse session employee association
 - **Status:** approved
 - **Date:** 2026-12-23

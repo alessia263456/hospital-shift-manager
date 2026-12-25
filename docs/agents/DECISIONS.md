@@ -85,8 +85,8 @@
 - D-097 · Marketplace exchanges stay within one calendar month
 - D-098 · Defer marketplace eligibility validation until employee action
 - D-100 · Premium-aware roster generation and current attainment
-- D-101 · Employee dashboard scope correction
 - D-102 · Employee dashboard greeting follows Bucharest time
+- D-103 · Remove schedule-colleague names from the Employee dashboard
 
 ## D-001 · Standalone frontend and REST backend
 - **Status:** approved
@@ -781,15 +781,6 @@
 - **Evidence:** Project-owner-approved [premium-aware roster generation plan](plans/premium-aware-roster-generation.md).
 - **Source:** user · confidence high
 
-## D-101 · Employee dashboard scope correction
-- **Status:** approved
-- **Date:** 2026-12-25
-- **Confirmed:** 2026-12-25
-- **Rule:** DS-003 keeps its personalized greeting and date, current/upcoming shift, colleagues, shared numeric-code attendance actions, weekly personal calendar and shift marketplace summary. Do not show an employee leave-balance card or a general recent activity feed. Supported marketplace request activity may remain when clearly labeled as marketplace requests. Preserve the existing application shell, typography, visual tokens and all five approved papercraft hero illustrations. Reflow remaining cards to avoid empty grid space. This supersedes D-078's inclusion of the leave-balance card and general schedule activity in the approved DS-003 mock scope.
-- **Why:** The project owner manually reviewed DS-003 and confirmed that leave balance is out of scope and general activity is unsupported; the remaining supported dashboard data should use the existing visual style without leaving layout gaps.
-- **Evidence:** Project owner's explicit approval of the dashboard correction plan on 2026-12-25.
-- **Source:** user · confidence high
-
 ## D-102 · Employee dashboard greeting follows Bucharest time
 - **Status:** approved
 - **Date:** 2026-12-25
@@ -797,4 +788,13 @@
 - **Rule:** DS-003 selects its time-of-day greeting from the current time in Europe/Bucharest, independent of the employee's shift start: 05:00–11:59 uses “Bună dimineața”, 12:00–17:59 uses “Bună ziua”, and 18:00–04:59 uses “Bună seara”.
 - **Why:** The project owner requested the greeting reflect the actual local time when the dashboard is opened and confirmed these ranges.
 - **Evidence:** Project owner's explicit selection in the DS-003/DS-004 manual-review follow-up plan on 2026-12-25.
+- **Source:** user · confidence high
+
+## D-103 · Remove schedule-colleague names from the Employee dashboard
+- **Status:** approved
+- **Date:** 2026-12-25
+- **Confirmed:** 2026-12-25
+- **Rule:** DS-003 does not display names or initials for scheduled colleagues anywhere on the dashboard. Names of employees involved in marketplace requests remain visible as request partner names. Preserve D-101's remaining scope: personalized greeting and date, current/upcoming shift, shared numeric-code attendance actions, weekly personal calendar, supported marketplace request activity, no leave-balance card or general recent activity feed, existing shell, visual tokens and all five approved papercraft hero illustrations; reflow remaining cards without empty grid space.
+- **Why:** The project owner requested all schedule-colleague names be removed from DS-003 and confirmed that marketplace request partner names remain.
+- **Evidence:** Project owner's explicit approval of the dashboard visual-refinement plan on 2026-12-25.
 - **Source:** user · confidence high
