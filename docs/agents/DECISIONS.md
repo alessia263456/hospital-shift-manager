@@ -86,6 +86,7 @@
 - D-098 · Defer marketplace eligibility validation until employee action
 - D-100 · Premium-aware roster generation and current attainment
 - D-101 · Employee dashboard scope correction
+- D-102 · Employee dashboard greeting follows Bucharest time
 
 ## D-001 · Standalone frontend and REST backend
 - **Status:** approved
@@ -787,4 +788,13 @@
 - **Rule:** DS-003 keeps its personalized greeting and date, current/upcoming shift, colleagues, shared numeric-code attendance actions, weekly personal calendar and shift marketplace summary. Do not show an employee leave-balance card or a general recent activity feed. Supported marketplace request activity may remain when clearly labeled as marketplace requests. Preserve the existing application shell, typography, visual tokens and all five approved papercraft hero illustrations. Reflow remaining cards to avoid empty grid space. This supersedes D-078's inclusion of the leave-balance card and general schedule activity in the approved DS-003 mock scope.
 - **Why:** The project owner manually reviewed DS-003 and confirmed that leave balance is out of scope and general activity is unsupported; the remaining supported dashboard data should use the existing visual style without leaving layout gaps.
 - **Evidence:** Project owner's explicit approval of the dashboard correction plan on 2026-12-25.
+- **Source:** user · confidence high
+
+## D-102 · Employee dashboard greeting follows Bucharest time
+- **Status:** approved
+- **Date:** 2026-12-25
+- **Confirmed:** 2026-12-25
+- **Rule:** DS-003 selects its time-of-day greeting from the current time in Europe/Bucharest, independent of the employee's shift start: 05:00–11:59 uses “Bună dimineața”, 12:00–17:59 uses “Bună ziua”, and 18:00–04:59 uses “Bună seara”.
+- **Why:** The project owner requested the greeting reflect the actual local time when the dashboard is opened and confirmed these ranges.
+- **Evidence:** Project owner's explicit selection in the DS-003/DS-004 manual-review follow-up plan on 2026-12-25.
 - **Source:** user · confidence high

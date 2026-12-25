@@ -130,6 +130,28 @@ class AttendanceTest extends TestCase
         $this->assertEquals(60, Carbon::parse($clockOut->json('data.clocked_in_at'))->diffInSeconds(Carbon::parse($clockOut->json('data.clocked_out_at'))));
     }
 
+    public function test_overnight_shift_allows_clock_out_after_local_midnight_and_scheduled_end(): void
+    {
+        [$employee, $assignment] = $this->publishedAssignment('2026-12-14', ['starts' => '23:00:00', 'ends' => '07:00:00', 'overnight' => true]);
+        $this->actingAs($this->user('admin'))->putJson('/api/attendance/code', ['code' => '827364'])->assertOk();
+
+        Carbon::setTestNow('2026-12-14 23:15:00 Europe/Bucharest');
+        $this->actingAs($employee->user)
+            ->postJson('/api/attendance/clock-in', ['assignment_id' => $assignment, 'code' => '827364'])
+            ->assertCreated();
+
+        Carbon::setTestNow('2026-12-15 07:01:00 Europe/Bucharest');
+        $this->actingAs($this->user('admin'))->putJson('/api/attendance/code', ['code' => '827364'])->assertOk();
+        $clockOut = $this->actingAs($employee->user)
+            ->postJson('/api/attendance/clock-out', ['assignment_id' => $assignment, 'code' => '827364'])
+            ->assertOk();
+
+        $this->assertSame('2026-12-14T23:15:00+02:00', $clockOut->json('data.clocked_in_at'));
+        $this->assertSame('2026-12-15T07:01:00+02:00', $clockOut->json('data.clocked_out_at'));
+        $this->assertSame('2026-12-14T23:00:00+02:00', $clockOut->json('data.scheduled_starts_at'));
+        $this->assertSame('2026-12-15T07:00:00+02:00', $clockOut->json('data.scheduled_ends_at'));
+    }
+
     public function test_head_nurse_can_estimate_correct_verify_and_record_absence_with_audit(): void
     {
         [$employee, $assignment] = $this->publishedAssignment();
