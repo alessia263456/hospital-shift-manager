@@ -56,16 +56,20 @@ test('Head Nurse can review and approve a pending exchange', async ({ page }, te
   }
   const shiftReads: string[] = []
   page.on('request', (request) => { if (request.url().includes('/api/shifts?month=')) shiftReads.push(request.url()) })
+  await page.route('**/api/rosters?month=*', (route) => route.fulfill({ json: { data: { status: 'published' } } }))
+  await page.route('**/api/attendance?month=*', (route) => route.fulfill({ json: { data: [] } }))
   await page.route('**/api/marketplace/requests?view=review', (route) => route.fulfill({ json: { data: [approved ? { ...pendingChain, state: 'approved' } : pendingChain] } }))
   await page.route('**/api/marketplace/requests/request-1/approve', async (route) => {
     approved = true
     await route.fulfill({ json: { data: { ...request, state: 'approved' } } })
   })
   await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Grafic publicat' })).toBeVisible()
+  const dashboardShiftReadCount = shiftReads.length
   await page.getByRole('link', { name: 'Schimburi' }).click()
   await expect(page.getByRole('heading', { name: 'Schimburi de ture' })).toBeVisible()
-  await expect.poll(() => shiftReads).toHaveLength(0)
   await expect(page.getByRole('heading', { name: 'Schimb în lanț · 3 participanți' })).toBeVisible()
+  expect(shiftReads).toHaveLength(dashboardShiftReadCount)
   await expect(page.locator('.marketplace-comparison-row')).toHaveCount(3)
   await expect(page.locator('.marketplace-validation')).toContainText('Validare la trimitere: reușită')
   await page.screenshot({ path: testInfo.outputPath('marketplace-head-nurse-desktop.png'), fullPage: true })
@@ -76,6 +80,7 @@ test('Head Nurse can review and approve a pending exchange', async ({ page }, te
   await page.getByRole('button', { name: 'Aprobă schimbul' }).click()
   await expect.poll(() => approved).toBe(true)
   await expect(page.getByRole('status')).toContainText('graficul actualizat')
+  expect(shiftReads).toHaveLength(dashboardShiftReadCount)
   await page.getByRole('tab', { name: 'Istoric' }).click()
   await page.getByRole('button', { name: /Schimb în lanț · 3 participanți/ }).click()
   await expect(page.locator('.marketplace-validation')).toHaveCount(0)

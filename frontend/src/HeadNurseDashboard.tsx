@@ -1,0 +1,51 @@
+import { useEffect, useState } from 'react'
+import './head-nurse-dashboard.css'
+
+type User = { employeeId: number | null; name: string }
+type AttendanceRow = { employee: { id: number; name: string }; assignment: { id: number; roster_date: string; shift: string; starts_at: string; ends_at: string }; attendance: { clocked_in_at?: string | null; clocked_out_at?: string | null; clock_out_estimated?: boolean; verified?: boolean } | null; status: string }
+type Roster = { status: string; assignments: { occurrence_id: number; employee_id: number; employee_name?: string; professional_role?: string }[]; vacancies?: { roster_date?: string; shift_code?: string; shift_name?: string }[] }
+type Shift = { id: number; roster_date: string; shift_code: string; shift_name: string; starts_local: string; ends_local: string }
+type Request = { id: string; state: string; kind: string }
+const monthNow = () => new Date().toLocaleDateString('sv-SE').slice(0, 7)
+async function read<T>(path: string): Promise<T> { const response = await fetch(path, { credentials: 'same-origin', headers: { Accept: 'application/json' } }); const body = await response.json().catch(() => ({})); if (!response.ok) throw new Error(body.message || 'Datele nu au putut fi încărcate. Încearcă din nou.'); return body }
+async function csrf(): Promise<Record<string, string>> { await fetch('/sanctum/csrf-cookie', { credentials: 'same-origin' }); const token = document.cookie.split('; ').find((item) => item.startsWith('XSRF-TOKEN='))?.split('=').slice(1).join('='); return token ? { 'X-XSRF-TOKEN': decodeURIComponent(token) } : {} }
+export default function HeadNurseDashboard({ user }: { user: User }) {
+  const [month] = useState(monthNow)
+  const [today] = useState(() => new Date().toLocaleDateString('sv-SE'))
+  const [displayDate] = useState(() => new Date().toLocaleDateString('ro-RO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))
+  const [monthDisplay] = useState(() => new Date(`${month}-15T12:00:00`).toLocaleDateString('ro-RO', { month: 'long', year: 'numeric' }))
+  const [todayShort] = useState(() => new Date().toLocaleDateString('ro-RO', { day: 'numeric', month: 'long' }))
+  const [roster, setRoster] = useState<Roster | null>(null)
+  const [shifts, setShifts] = useState<Shift[] | null>(null)
+  const [attendance, setAttendance] = useState<AttendanceRow[] | null>(null)
+  const [requests, setRequests] = useState<Request[] | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [dialog, setDialog] = useState<'clock-in' | 'clock-out' | null>(null)
+  const [code, setCode] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [feedback, setFeedback] = useState('')
+  const [clockedIn, setClockedIn] = useState(false)
+  useEffect(() => {
+    let alive = true
+    Promise.all([read<{ data: Roster }>(`/api/rosters?month=${month}`), read<{ data: Shift[] }>(`/api/shifts?month=${month}`), read<{ data: AttendanceRow[] }>(`/api/attendance?month=${month}`), read<{ data: Request[] }>('/api/marketplace/requests?view=review')]).then(([r, s, a, q]) => { if (!alive) return; setRoster(r.data); setShifts(s.data); setAttendance(a.data); setRequests(q.data); const own = a.data.find((row) => row.employee.id === user.employeeId && row.assignment.roster_date === today); setClockedIn(!!own?.attendance?.clocked_in_at && !own.attendance.clocked_out_at) }).catch((reason: unknown) => { if (alive) setError(reason instanceof Error ? reason.message : 'Datele nu au putut fi încărcate.') }).finally(() => { if (alive) setLoading(false) })
+    return () => { alive = false }
+  }, [month, today, user.employeeId])
+  const todayShifts = shifts?.filter((shift) => shift.roster_date === today) ?? []
+  const currentOwn = attendance?.find((row) => row.employee.id === user.employeeId && row.assignment.roster_date === today)
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (!currentOwn) return
+    setBusy(true); setFeedback('')
+    try { const headers = await csrf(); const response = await fetch(`/api/attendance/${dialog}`, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...headers }, body: JSON.stringify({ assignment_id: currentOwn.assignment.id, code }) }); const result = await response.json().catch(() => ({})); if (!response.ok) throw new Error(result.message || 'Pontarea nu a putut fi înregistrată. Verifică codul și încearcă din nou.'); setClockedIn(dialog === 'clock-in'); setFeedback(dialog === 'clock-in' ? 'Pontarea de intrare a fost înregistrată.' : 'Pontarea de ieșire a fost înregistrată.'); setDialog(null); setCode('') } catch (reason) { setFeedback(reason instanceof Error ? reason.message : 'Pontarea nu a putut fi înregistrată.') } finally { setBusy(false) }
+  }
+  const waiting = requests?.filter((request) => ['pending_review', 'awaiting_head_nurse', 'awaiting_approval'].includes(request.state)).length
+  const needingReview = attendance?.filter((row) => row.status === 'requires_verification').length
+  const statusText = roster?.status === 'published' ? 'Grafic publicat' : roster?.status === 'draft' ? 'Proiect de grafic' : 'Nu există un grafic salvat'
+  return <section className="head-home" aria-labelledby="head-home-title"><header className="head-home-welcome"><h1 id="head-home-title">Bună, {user.name.split(' ')[0]}!</h1><p>{displayDate}</p></header>{error && <p className="head-home-error" role="alert">{error}</p>}
+    <div className="head-home-grid"><section className="head-home-card head-home-hero"><div className="head-home-hero-copy"><p className="head-home-eyebrow">Planificare · {monthDisplay}</p><h2>{loading ? 'Se încarcă graficul…' : statusText}</h2><p>Revizuiește acoperirea și continuă planificarea.</p><span className="head-home-status">{loading ? 'Se încarcă datele publicate…' : statusText}</span><a href="#planificare" aria-label="Continuă în editorul de ture" onClick={(event) => { event.preventDefault(); document.querySelector<HTMLAnchorElement>('.sidebar-nav a[aria-label="Planificare"]')?.click() }}>Continuă planificarea <span aria-hidden="true">→</span></a></div><img src="/DS-004-calendar.png" alt="Calendar de hârtie geometrică cu o zi evidențiată"/></section>
+      <div className="head-home-stack"><article className="head-home-summary head-home-honey"><p>{requests === null ? '—' : waiting ?? 0}</p><h2>Schimburi de aprobat</h2><a href="#schimburi" onClick={(event) => { event.preventDefault(); document.querySelector<HTMLAnchorElement>('.sidebar-nav a[aria-label="Schimburi"]')?.click() }}>Deschide cererile →</a></article><article className="head-home-summary head-home-lavender"><p>{needingReview === undefined ? '—' : needingReview}</p><h2>Prezențe de verificat</h2><p className="head-home-unavailable">Revizuirea detaliată nu este disponibilă încă.</p><div className="head-home-own-clock">{currentOwn ? <button type="button" onClick={() => { setDialog(clockedIn ? 'clock-out' : 'clock-in'); setFeedback('') }}>{clockedIn ? 'Înregistrează ieșirea' : 'Înregistrează intrarea'}</button> : <span>Nu ai o tură personală activă astăzi.</span>}</div></article></div>
+      <section className="head-home-card head-home-coverage"><header><div><h2>Acoperirea de azi</h2><p>{todayShort} · ture din grafic</p></div><a href="#planificare" onClick={(event) => { event.preventDefault(); document.querySelector<HTMLAnchorElement>('.sidebar-nav a[aria-label="Planificare"]')?.click() }}>Vezi graficul</a></header>{shifts === null || roster === null ? <p>Se încarcă acoperirea…</p> : todayShifts.length ? <div className="head-home-coverage-list">{todayShifts.map((shift) => { const count = roster.assignments.filter((item) => item.occurrence_id === shift.id).length; const open = roster.vacancies?.filter((vacancy) => vacancy.roster_date === shift.roster_date && vacancy.shift_code === shift.shift_code).length ?? 0; return <div key={shift.id}><strong>{shift.shift_name}</strong><span>{shift.starts_local.slice(0, 5)} – {shift.ends_local.slice(0, 5)}</span><b>{count} {open ? `· ${open} locuri neacoperite` : 'angajați'}</b></div> })}</div> : <p>Nu sunt ture programate astăzi.</p>}</section>
+      <aside className="head-home-card head-home-replacement"><span aria-hidden="true">!</span><div><h2>Înlocuire în curs</h2><p>Gestionarea lanțurilor de înlocuire nu este disponibilă încă.</p></div></aside></div>
+    {!dialog && feedback && <p className="head-attendance-result" role="status">{feedback}</p>}<dialog open={!!dialog} className="head-attendance-dialog" onCancel={() => setDialog(null)}><form onSubmit={submit}><h2>{dialog === 'clock-in' ? 'Înregistrează intrarea' : 'Înregistrează ieșirea'}</h2><p>Introdu codul numeric comun al secției pentru a înregistra prezența.</p><label htmlFor="head-attendance-code">Cod numeric</label><input id="head-attendance-code" aria-label="Cod numeric" value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="off" required/>{dialog && feedback && <div role="status">{feedback}</div>}<footer><button type="button" onClick={() => setDialog(null)}>Anulează</button><button type="submit" disabled={busy || code.length !== 6}>{busy ? 'Se înregistrează…' : 'Confirmă'}</button></footer></form></dialog>
+  </section>
+}

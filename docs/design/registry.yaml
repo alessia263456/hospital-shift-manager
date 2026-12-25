@@ -66,13 +66,15 @@ designs:
   - id: DS-003
     kind: screen
     status: approved
+    source: frontend/src/EmployeeDashboard.tsx, frontend/src/employee-dashboard.css
     mock: docs/design/mocks/DS-003.html
-    notes: Approved mobile-first employee dashboard mock with a responsive bento layout, five papercraft shift/day-state hero variants, mock numeric-code attendance dialog, personal week, leave balance, marketplace summary and recent activity. Theme and hero-state controls are mock-only; frontend implementation is not approved by this entry.
+    notes: Implemented in the existing shell with the approved responsive bento layout and exact five papercraft hero assets. Live shift/week/colleague and marketplace values use existing APIs; both own-assignment clock actions use the shared numeric code. Leave balance is shown unavailable and activity is labeled as marketplace requests. The mocked and combined real-API Chromium dashboard specs passed, including Employee and Head Nurse clock-in/out. All 12 light/dark captures at 390px, 768px and 1440px were visually reviewed against DS-003 and persisted under docs/design/screens/implementation. Dashboard real-API specs pass against merged local main; full-suite blockers are documented in docs/agents/plans/employee-head-nurse-home.md.
   - id: DS-004
     kind: screen
     status: approved
+    source: frontend/src/HeadNurseDashboard.tsx, frontend/src/head-nurse-dashboard.css
     mock: docs/design/mocks/DS-004.html
-    notes: Approved by the project owner on 2026-12-18. Desktop-first responsive Head Nurse dashboard with illustrative roster planning, shift-approval and attendance-review summaries, today's coverage and an active replacement-chain alert. Preview states are mock-only.
+    notes: Approved by the project owner on 2026-12-18. Implemented the desktop-first responsive dashboard with the approved calendar illustration and bento composition, live roster/coverage/marketplace counts, a distinct department verification count, and the Head Nurse's own clock actions. DS-011 detailed review and emergency replacement chains are explicitly unavailable. Mocked and combined real-API Chromium dashboard specs passed, including Head Nurse clock-in/out. All 12 light/dark captures at 390px, 768px and 1440px were visually reviewed against DS-004 and persisted under docs/design/screens/implementation; the tablet breakpoint hides the sidebar and uses the mobile nav. Dashboard real-API specs pass against merged local main; full-suite blockers are documented in docs/agents/plans/employee-head-nurse-home.md.
   - id: DS-005
     kind: screen
     status: approved
