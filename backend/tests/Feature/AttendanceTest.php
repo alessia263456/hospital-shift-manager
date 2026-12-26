@@ -173,6 +173,63 @@ class AttendanceTest extends TestCase
         }
     }
 
+    public function test_head_nurse_can_manually_create_verified_attendance_when_both_punches_are_missing(): void
+    {
+        [$employee, $assignment] = $this->publishedAssignment();
+        $headNurse = $this->user('head_nurse');
+        Carbon::setTestNow('2026-12-14 16:00:00 Europe/Bucharest');
+
+        $response = $this->actingAs($headNurse)->postJson('/api/attendance/manual', [
+            'assignment_id' => $assignment,
+            'clocked_in_at' => '2026-12-14T07:05:00+02:00',
+            'clocked_out_at' => '2026-12-14T15:10:00+02:00',
+            'verified' => true,
+        ])->assertCreated()
+            ->assertJsonPath('data.employee_id', (int) $employee->id)
+            ->assertJsonPath('data.clocked_in_at', '2026-12-14T07:05:00+02:00')
+            ->assertJsonPath('data.clocked_out_at', '2026-12-14T15:10:00+02:00')
+            ->assertJsonPath('data.verified', true)
+            ->assertJsonPath('data.verified_by_user_id', (int) $headNurse->id)
+            ->assertJsonCount(1, 'data.corrections');
+
+        $recordId = $response->json('data.id');
+        $this->assertDatabaseHas('attendance_corrections', [
+            'attendance_id' => $recordId,
+            'attendance_version' => 1,
+            'actor_user_id' => $headNurse->id,
+        ]);
+        $this->assertSame(null, $response->json('data.corrections.0.previous.clocked_in_at'));
+        $this->assertSame('2026-12-14T07:05:00+02:00', $response->json('data.corrections.0.replacement.clocked_in_at'));
+        $this->assertDatabaseCount('attendances', 1);
+    }
+
+    public function test_manual_attendance_requires_head_nurse_ended_assignment_valid_order_and_explicit_verification(): void
+    {
+        [$employee, $assignment] = $this->publishedAssignment();
+        $payload = [
+            'assignment_id' => $assignment,
+            'clocked_in_at' => '2026-12-14T07:05:00+02:00',
+            'clocked_out_at' => '2026-12-14T15:10:00+02:00',
+            'verified' => true,
+        ];
+        $this->actingAs($employee->user)->postJson('/api/attendance/manual', $payload)->assertForbidden();
+        $this->actingAs($this->user('head_doctor'))->postJson('/api/attendance/manual', $payload)->assertForbidden();
+
+        $headNurse = $this->user('head_nurse');
+        $this->actingAs($headNurse)->postJson('/api/attendance/manual', [...$payload, 'clocked_out_at' => '2026-12-14T06:55:00+02:00'])->assertUnprocessable();
+        $this->actingAs($headNurse)->postJson('/api/attendance/manual', [...$payload, 'verified' => false])->assertUnprocessable();
+        $this->assertDatabaseCount('attendances', 0);
+
+        Carbon::setTestNow('2026-12-14 14:59:59 Europe/Bucharest');
+        $this->actingAs($headNurse)->postJson('/api/attendance/manual', $payload)->assertUnprocessable();
+        $this->assertDatabaseCount('attendances', 0);
+
+        Carbon::setTestNow('2026-12-14 16:00:00 Europe/Bucharest');
+        $this->actingAs($headNurse)->postJson('/api/attendance/manual', $payload)->assertCreated();
+        $this->actingAs($headNurse)->postJson('/api/attendance/manual', $payload)->assertStatus(409);
+        $this->assertDatabaseCount('attendances', 1);
+    }
+
     public function test_attendance_reads_check_roles_on_month_and_direct_lookup(): void
     {
         [$employee, $assignment] = $this->publishedAssignment();

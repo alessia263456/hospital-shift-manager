@@ -1,6 +1,6 @@
 # Plan A — Prezență și codul zilnic Admin
 
-- **Status:** Approved by both workstream owners on 2026-12-26; no production implementation started.
+- **Status:** Approved by both workstream owners on 2026-12-26; implementation started on 2026-12-26.
 - **Branch/worktree:** `plan/presence-pontaj` · `/home/elena/Work/worktrees/presence-pontaj`
 - **Base:** local `main` at `ecae95927c58fea0c8e9bca7cdc94ddf1ec3c413` (2026-12-26)
 - **Sequential successor:** [Plan B — Pontaj](pontaj-plan-b.md) starts only after Plan A verification and C-028 provider integration.
@@ -96,7 +96,7 @@ docker compose -p p47-presence-pontaj run --build --rm backend-test composer run
 E2E_HEAD_NURSE_PASSWORD="$(openssl rand -base64 32)" docker compose -p p47-presence-pontaj run --build --rm frontend-e2e
 ```
 
-No PHPUnit, migration-cycle or browser command runs in the development `backend` service. These are plans only; no tests have been run in this planning turn.
+No PHPUnit, migration-cycle or browser command runs in the development `backend` service. The implementation and verification progress is recorded below.
 
 ## Design and knowledge
 
@@ -114,3 +114,12 @@ Plan A is approved. A1 is complete. A2 (Admin card) and provider-independent par
 ## Gate
 
 Approved 2026-12-26. C-028 is accepted by both workstreams. This approval records the implementation plan but does not itself start implementation; a separate `/build` instruction is required. Once started, A2 may proceed without waiting for provider code, while absence-consuming work observes the integration prerequisites above. This does not authorize merge or push.
+
+## Implementation progress — 2026-12-26
+
+- **A1:** Complete. C-028 remains approved and unchanged.
+- **A2:** Implemented in `AdminDashboard.tsx`: Admin-only daily code read, copy success/failure feedback, explicit two-step replacement, cancel, rotation-boundary refresh and visible-tab refresh. The DS-005 mock and registry were updated. Light/dark screenshots at 390px, 768px and 1440px are under `docs/design/screens/implementation/DS-005.*.png` and were visually reviewed.
+- **Provider-independent A3 backend:** Added `POST /api/attendance/manual` for a Head Nurse to enter and verify timestamps after an ended published shift when no attendance row exists. It uses existing attendance tables and appends the initial before/after record to correction history; it creates no absence model. The two focused PHPUnit cases passed with 21 assertions.
+- **A3:** Provider-independent DS-011 implementation is in place: Head Nurse monthly summary, employee search, review filter, chronological shift rows, planned/worked totals, incomplete/estimated states, correction preview/history, audited correction and verified manual entry. CO/CM amounts, classified absence-only dates, effective replacement context and D-012 eligibility remain explicitly unavailable until C-028 reads arrive. The UI shows placeholders instead of inferring those values. DS-011 remains `approved` in the design registry pending provider integration and complete acceptance.
+- **Still outstanding:** C-028 `GET /api/absences` and classified attendance fields; provider-backed effective replacement assignment/history reads; CO/CM/E/Ab. month aggregation, off-shift leave dates and D-012 premium calculation; real-API provider contract verification. The absence-search worktree remains at its planning commit with no provider implementation available to integrate. Q-014 remains open for external hospital-timesheet reconciliation. Plan B has not started.
+- **Verification note:** Combined Admin code, Admin dashboard and DS-011 Playwright specs passed 12 cases; the earlier broader Admin/dashboard selection passed 15 cases with 1 production-only case skipped. DS-011's three focused monthly-review, mobile and screenshot cases passed. The full backend suite passed 200 tests / 1,929 assertions in the isolated Compose project. Frontend typecheck and production build passed; lint completed with 3 warnings in existing `HeadNurseDashboard.tsx`, `EmployeeDashboard.tsx` and `StaffDirectory.tsx` code. The full 109-case Playwright command did not finish: an existing dashboard real-API case failed at 30 seconds, then the roster-input real-API case stalled for three minutes before interruption. A later broad grep also matched an unrelated marketplace-real test that timed out; the dedicated DS-011 spec passed. `git diff --check` and ledger lint pass.

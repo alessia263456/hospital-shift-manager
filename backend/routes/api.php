@@ -26,6 +26,7 @@ Route::middleware('auth:sanctum')->group(function (): void {
         Route::post('/attendance/clock-out', [AttendanceController::class, 'clockOut']);
     });
     Route::get('/attendance', [AttendanceController::class, 'index']);
+    Route::post('/attendance/manual', [AttendanceController::class, 'manual']);
     Route::get('/attendance/{attendance}', [AttendanceController::class, 'show']);
     Route::patch('/attendance/{attendance}', [AttendanceController::class, 'correct']);
     Route::post('/attendance/absences', [AttendanceController::class, 'absence']);
