@@ -72,6 +72,7 @@ class ApplicationRoleMigrationTest extends TestCase
         DB::table('shift_definition_versions')->delete();
         DB::table('shift_definitions')->delete();
 
+        $this->emergencyReplacementMigration()->down();
         $this->classifiedAbsenceMigration()->down();
         $this->attendanceMigration()->down();
         $this->marketplaceMigration()->down();
@@ -142,6 +143,9 @@ class ApplicationRoleMigrationTest extends TestCase
 
     private function removeProductSchemaAndRoleColumn(): void
     {
+        if (Schema::hasTable('emergency_replacement_chains')) {
+            $this->emergencyReplacementMigration()->down();
+        }
         if (Schema::hasTable('classified_absences')) {
             $this->classifiedAbsenceMigration()->down();
         }
@@ -192,6 +196,14 @@ class ApplicationRoleMigrationTest extends TestCase
     {
         $paths = glob(database_path('migrations/*_create_classified_absences.php'));
         $this->assertNotEmpty($paths, 'The classified-absence migration must exist.');
+
+        return require end($paths);
+    }
+
+    private function emergencyReplacementMigration(): object
+    {
+        $paths = glob(database_path('migrations/*_create_emergency_replacement_chains.php'));
+        $this->assertNotEmpty($paths, 'The emergency-replacement migration must exist.');
 
         return require end($paths);
     }

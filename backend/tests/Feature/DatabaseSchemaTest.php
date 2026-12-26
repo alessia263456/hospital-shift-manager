@@ -56,6 +56,30 @@ class DatabaseSchemaTest extends TestCase
         $this->assertNotContains('roster_assignments', array_column(Schema::getForeignKeys('attendances'), 'foreign_table'));
     }
 
+    public function test_pontaj_persists_unique_month_and_immutable_version_snapshots(): void
+    {
+        $this->assertTrue(Schema::hasColumns('pontaj_reports', ['report_month', 'status', 'current_version', 'last_actor_user_id']));
+        $this->assertTrue(Schema::hasColumns('pontaj_report_versions', ['pontaj_report_id', 'version', 'status', 'snapshot', 'source_fingerprint', 'submitted_by_user_id', 'submitted_at']));
+        $this->assertTrue(Schema::hasColumns('pontaj_report_returns', ['pontaj_report_version_id', 'returned_by_user_id', 'returned_at', 'reason']));
+        $this->assertTrue(Schema::hasColumns('pontaj_report_approvals', ['pontaj_report_version_id', 'approved_by_user_id', 'approved_at']));
+        $this->assertContains('pontaj_reports', array_column(Schema::getForeignKeys('pontaj_report_versions'), 'foreign_table'));
+    }
+
+    public function test_emergency_replacement_chains_keep_ordered_offers_and_append_only_history(): void
+    {
+        $this->assertTrue(Schema::hasColumns('emergency_replacement_chains', [
+            'classified_absence_id', 'classified_absence_assignment_id', 'started_by_user_id', 'status', 'current_position', 'version',
+        ]));
+        $this->assertTrue(Schema::hasColumns('emergency_replacement_offers', [
+            'emergency_replacement_chain_id', 'candidate_employee_id', 'position', 'state', 'offered_at', 'deadline_at', 'responded_at', 'reviewed_at', 'version',
+        ]));
+        $this->assertTrue(Schema::hasColumns('emergency_replacement_history', [
+            'emergency_replacement_chain_id', 'emergency_replacement_offer_id', 'actor_user_id', 'event', 'details', 'created_at',
+        ]));
+        $trigger = DB::selectOne("select 1 from pg_trigger where tgname = 'emergency_replacement_history_append_only' and not tgisinternal");
+        $this->assertNotNull($trigger);
+    }
+
     public function test_role_check_accepts_only_the_four_fixed_values(): void
     {
         foreach (['employee', 'head_nurse', 'head_doctor', 'admin'] as $index => $role) {
