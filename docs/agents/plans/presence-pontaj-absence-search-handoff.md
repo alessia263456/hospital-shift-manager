@@ -6,13 +6,15 @@
 
 ## Worktree and commit state
 
-The absence-search worktree was clean at `feat/stage-a-absence-search` commit `1290552` (`feat(absence): add classified absence provider and roster integration`). Its Plan A1 remains partially accepted until the consumer report-state guard is integrated and joint source-lock tests pass.
+The absence-search implementation baseline is `feat/stage-a-absence-search` commit `1290552` (`feat(absence): add classified absence provider and roster integration`). Its latest local commit is `d7b90fe docs(absence): record Pontaj guard handoff`; Plan A1 remains partially accepted until the consumer report-state guard is integrated and joint source-lock tests pass.
 
-The consumer worktree is `plan/presence-pontaj` and is clean at:
+The consumer implementation chain in `plan/presence-pontaj` is:
 
 1. `5361191 feat(absence): add classified absence provider and roster integration` — provider integration available to the consumer branch.
 2. `13e95b4 feat(attendance): complete classified monthly review integration` — Plan A.
 3. `62850c5 feat(pontaj): implement versioned monthly report workflow` — Plan B and the report-state guards below.
+
+The consumer worktree's latest local commit is `f3fd56c docs(presence): record C-028 handoff and pending acceptance`.
 
 The provider branches have distinct commit IDs and histories. Do not cherry-pick the consumer chain blindly onto the absence-search branch while its A2/B work is in progress. Reconcile shared-file changes after that work is ready, preserving the provider branch's latest implementation.
 
