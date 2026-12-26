@@ -314,6 +314,15 @@ class ShiftMarketplaceTest extends TestCase
         $offer = $this->offer($owner, 'illness_transfer');
         $this->assertDatabaseMissing('roster_inputs', ['employee_id' => $owner->id, 'mark' => 'C']);
 
+        $this->actingAs($owner->user)->getJson('/api/marketplace/offers/mine')
+            ->assertOk()->assertJsonPath('data.0.id', (string) $offer['id']);
+        $cancelled = $this->actingAs($owner->user)->postJson("/api/marketplace/offers/{$offer['id']}/cancel")
+            ->assertOk()->assertJsonPath('data.state', 'cancelled');
+        $this->assertIsString($cancelled->json('data.cancelled_at'));
+        $history = $this->actingAs($owner->user)->getJson('/api/marketplace/offers/mine')
+            ->assertOk()->assertJsonPath('data.0.state', 'cancelled');
+        $this->assertIsString($history->json('data.0.cancelled_at'));
+
         $colleague = $this->employee();
         $this->actingAs($colleague->user)->getJson('/api/marketplace/offers')->assertOk();
         $this->assertSame('illness_transfer', $offer['kind']);
