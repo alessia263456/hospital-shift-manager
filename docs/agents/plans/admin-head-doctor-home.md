@@ -1,6 +1,6 @@
 # Admin and Head Doctor dashboard implementation plan
 
-**Status:** Approved by the project owner on 2026-12-24; implementation not started.  
+**Status:** Implemented in this worktree; verification completed with the limitations recorded below.
 **Worktree:** `/home/elena/Work/worktrees/admin-doctor-home`  
 **Branch:** `admin-doctor-home`  
 **Baseline:** local `main` at `102e7ae646b5758dbcc2a6a8dbf89ea315109476`  
@@ -67,6 +67,18 @@ Build in this worktree only. Keep styles and tests dashboard-specific. `frontend
 ## Deferred work summary
 
 DS-012 monthly report and approval integrations remain deferred. Their status, dates, counts and actions must not be represented as implemented until the separate report feature exists and its unresolved Q-014 rules are resolved.
+
+## Implementation and verification evidence (2026-12-24)
+
+- Added role-specific Admin and Head Doctor home components and scoped dashboard styles. App shell routing is limited to the two requested roles; Employee and Head Nurse dashboard components were not changed. `EmployeeCalendar` now opens in a read-only department mode for Head Doctor.
+- Admin reads the authorized employee directory and derives its count and missing-current-contract notice from returned records. Loading, request failure and an empty directory have explicit states; a failed request is not rendered as zero.
+- Corrected C-021 access narrowly: Head Doctor roster reads return published department assignments only, with no draft, planning inputs, findings or personal marks. The shift index uses the published-only path for Head Doctor. Mutations remain Head Nurse-only. Added feature tests for these read and denial boundaries and updated `docs/API.md`.
+- Reused the exact approved DS-005 and DS-006 illustration files. Captures for both dashboards at 390px, 768px and 1440px in light and dark themes are in `docs/design/screens/implementation/DS-005.*.png` and `DS-006.*.png`. All twelve captures were visually inspected against the approved mocks; no remaining dashboard-specific illustration, card placement, responsive or color discrepancy was observed. The existing app shell remains the shared shell.
+- Frontend dashboard Playwright specs passed in the full E2E run, including all twelve screenshot captures. Existing employee calendar tests also passed. The full E2E run did not complete: the isolated API fixture seeder exited because it did not receive its required browser-test password; downstream API E2E cases then failed or timed out. An unrelated existing auth-shell navigation assertion also failed. Therefore the full frontend suite is not verified green.
+- Focused backend Head Doctor roster and published-shift authorization tests completed with 2 tests and 19 assertions, both reported as warnings by the test runner and with no failures. The full isolated backend suite failed (21 failed, 155 warnings, 6 passed); failures include the test schema missing the existing `employees.removed_at` column. This prevents claiming a green backend suite and needs environment/schema investigation before a clean full-suite result.
+- Final frontend checks ran inside the isolated E2E container using the existing frontend dependency installation: lint passed with 0 warnings and 0 errors; typecheck passed; production build passed and bundled the two approved illustration assets.
+- Repository pre-work `git fetch --all --prune && git pull --ff-only` was attempted but blocked because the linked worktree Git metadata is read-only in this environment. No merge, rebase or push was performed.
+- Remaining deferred integrations: DS-012 monthly report API and workflow; all report aggregation/status/review actions; unanswered Q-014 attendance reconciliation and eligibility rules. These remain unrepresented in the Head Doctor UI.
 
 ## Knowledge used
 

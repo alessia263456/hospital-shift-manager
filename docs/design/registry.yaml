@@ -75,14 +75,16 @@ designs:
     notes: Approved by the project owner on 2026-12-18. Desktop-first responsive Head Nurse dashboard with illustrative roster planning, shift-approval and attendance-review summaries, today's coverage and an active replacement-chain alert. Preview states are mock-only.
   - id: DS-005
     kind: screen
-    status: approved
+    status: implemented
     mock: docs/design/mocks/DS-005.html
-    notes: Approved by the project owner on 2026-12-18. Desktop-first responsive Admin dashboard with illustrative personnel and account-management summaries and a conditional missing-current-contract alert. Preview data is mock-only.
+    source: frontend/src/AdminDashboard.tsx
+    notes: Approved by the project owner on 2026-12-18. Implemented the responsive Admin dashboard with live employee count, a missing-current-contract alert derived only from returned employee contracts, and existing Personal/Conturi destinations. Loading and failed requests do not show fabricated counts. The exact approved personnel illustration is used. Light/dark implementation captures at 390px, 768px and 1440px are under docs/design/screens/implementation/DS-005.*.png and were visually reviewed against the approved mock. Account provisioning and full account management remain in DS-014.
   - id: DS-006
     kind: screen
-    status: approved
+    status: implemented
     mock: docs/design/mocks/DS-006.html
-    notes: Approved by the project owner on 2026-12-18. Desktop-first responsive single-department Head Doctor dashboard with an illustrative monthly-timesheet review status and links to the department roster and staff directory. Preview data is mock-only.
+    source: frontend/src/HeadDoctorDashboard.tsx
+    notes: Approved by the project owner on 2026-12-18. Implemented the responsive single-department Head Doctor dashboard with the exact approved timesheet illustration, explicit unavailable copy for the deferred DS-012 monthly report integration, and existing roster/staff destinations. Head Doctor roster and shift reads are restricted to published data; planning inputs and mutations remain unavailable. Light/dark implementation captures at 390px, 768px and 1440px are under docs/design/screens/implementation/DS-006.*.png and were visually reviewed against the approved mock. Q-014 remains open; report statuses, aggregations and review actions are deferred.
   - id: DS-001
     kind: screen
     status: implemented

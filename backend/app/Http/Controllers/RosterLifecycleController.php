@@ -14,13 +14,15 @@ class RosterLifecycleController extends Controller
 {
     public function show(Request $request, RosterLifecycleService $rosters): JsonResponse
     {
-        abort_unless(in_array($request->user()?->application_role, ['employee', 'head_nurse'], true), 403);
+        abort_unless(in_array($request->user()?->application_role, ['employee', 'head_nurse', 'head_doctor'], true), 403);
         $data = $request->validate(['month' => ['required', 'date_format:Y-m']]);
         $user = $request->user();
         $employeeId = $user->employee?->id;
-        $roster = $user->application_role === 'employee'
-            ? $rosters->readPublishedForEmployee($data['month'], $employeeId === null ? null : (int) $employeeId)
-            : $rosters->read($data['month']);
+        $roster = match ($user->application_role) {
+            'employee' => $rosters->readPublishedForEmployee($data['month'], $employeeId === null ? null : (int) $employeeId),
+            'head_doctor' => $rosters->readPublishedForDepartment($data['month']),
+            default => $rosters->read($data['month']),
+        };
         if ($user->application_role === 'head_nurse') {
             $roster['personal_marks'] = $rosters->publishedPersonalMarks($data['month'], $employeeId === null ? null : (int) $employeeId);
         }

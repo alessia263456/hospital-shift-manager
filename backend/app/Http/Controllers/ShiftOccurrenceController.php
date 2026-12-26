@@ -23,8 +23,8 @@ class ShiftOccurrenceController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        if ($request->user()?->application_role === 'employee') {
-            return $this->employeeIndex($request);
+        if (in_array($request->user()?->application_role, ['employee', 'head_doctor'], true)) {
+            return $this->publishedIndex($request);
         }
         $this->authorizeHeadNurse($request);
         $data = $request->validate(['month' => ['required', 'date_format:Y-m']]);
@@ -42,7 +42,7 @@ class ShiftOccurrenceController extends Controller
         return response()->json(['data' => $occurrences->map(fn (ShiftOccurrence $occurrence): array => $this->serialize($occurrence, $this->calendar->forDate($occurrence->roster_date->toDateString())['metadata']))->values()->all(), 'meta' => ['calendar' => $calendar]]);
     }
 
-    private function employeeIndex(Request $request): JsonResponse
+    private function publishedIndex(Request $request): JsonResponse
     {
         $data = $request->validate(['month' => ['required', 'date_format:Y-m']]);
         $start = Carbon::createFromFormat('Y-m-d', $data['month'].'-01')->startOfMonth();

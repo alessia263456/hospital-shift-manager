@@ -30,7 +30,7 @@ const api = async (month: string): Promise<Response> => {
 
 export default function EmployeeCalendar({ user }: { user: User }) {
   const [month, setMonth] = useState(() => monthValue(new Date()))
-  const [mode, setMode] = useState<'personal' | 'department'>('personal')
+  const [mode, setMode] = useState<'personal' | 'department'>(() => user.role === 'head_doctor' ? 'department' : 'personal')
   const [selected, setSelected] = useState('')
   const [data, setData] = useState<Response | null>(null)
   const [roster, setRoster] = useState<Roster['data'] | null>(null)
@@ -112,11 +112,11 @@ export default function EmployeeCalendar({ user }: { user: User }) {
   }
 
   return <section className={`employee-calendar ${mode}`} aria-labelledby="employee-calendar-title">
-    <header className="employee-calendar-head"><div><h1 id="employee-calendar-title">Calendar</h1></div></header>
-    <div className="employee-calendar-tabs" role="tablist" aria-label="Tipul calendarului">
+    <header className="employee-calendar-head"><div><h1 id="employee-calendar-title">{user.role === 'head_doctor' ? 'Calendarul secției' : 'Calendar'}</h1></div></header>
+    {user.role !== 'head_doctor' && <div className="employee-calendar-tabs" role="tablist" aria-label="Tipul calendarului">
       <button role="tab" aria-selected={mode === 'personal'} onClick={() => setMode('personal')}>Calendar personal</button>
       <button role="tab" aria-selected={mode === 'department'} onClick={() => setMode('department')}>Calendarul secției</button>
-    </div>
+    </div>}
     {mode === 'personal' && <div className="employee-calendar-toolbar">
       <button aria-label="Luna anterioară" onClick={() => { setSelected(''); setMonth((value) => { const [y, m] = value.split('-').map(Number); return monthValue(new Date(y, m - 2, 1)) }) }}>‹</button>
       <strong>{monthLabel(month)}</strong>

@@ -52,9 +52,7 @@ class RosterLifecycleTest extends TestCase
             ->assertJsonPath('data.status', 'unpublished')
             ->assertJsonPath('data.assignments', []);
 
-        foreach (['head_doctor', 'admin'] as $role) {
-            $this->actingAs($this->user($role))->getJson('/api/rosters?month=2027-01')->assertForbidden();
-        }
+        $this->actingAs($this->user('admin'))->getJson('/api/rosters?month=2027-01')->assertForbidden();
 
         $this->actingAs($this->user('head_nurse'))
             ->getJson('/api/rosters?month=2027-13')->assertUnprocessable();
@@ -79,7 +77,76 @@ class RosterLifecycleTest extends TestCase
             ->assertJsonPath('data.personal_marks.1.mark', 'L')
             ->assertJsonMissing(['employee_id' => $other->id]);
 
-        $this->actingAs($this->user('head_doctor'))->getJson('/api/rosters?month=2027-01')->assertForbidden();
+    }
+
+    public function test_head_doctor_reads_only_published_department_assignments_without_planning_inputs_or_mutation_access(): void
+    {
+        $employee = $this->employee();
+        $published = MonthlyRoster::query()->create(['roster_month' => '2027-01-01', 'status' => 'published', 'version' => 3, 'is_stale' => false]);
+        $publishedPlace = $this->place('2027-01-04', 'weekday_morning');
+        DB::table('shift_occurrences')->where('id', $publishedPlace->shift_occurrence_id)->update(['status' => 'published']);
+        $published->assignments()->create([
+            'shift_occurrence_id' => $publishedPlace->shift_occurrence_id,
+            'place_key' => (string) $publishedPlace->id,
+            'employee_id' => $employee->id,
+            'source' => 'generated',
+        ]);
+        DB::table('roster_inputs')->insert([
+            'employee_id' => $employee->id, 'roster_date' => '2027-01-04', 'mark' => 'PD', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->actingAs($this->user('head_doctor'))->getJson('/api/rosters?month=2027-01')->assertOk()
+            ->assertJsonPath('data.status', 'published')
+            ->assertJsonPath('data.version', 3)
+            ->assertJsonCount(1, 'data.assignments')
+            ->assertJsonPath('data.assignments.0.employee_id', $employee->id)
+            ->assertJsonPath('data.assignments.0.employee_name', $employee->user->name)
+            ->assertJsonMissingPath('data.personal_marks')
+            ->assertJsonMissingPath('data.findings')
+            ->assertJsonMissing(['mark' => 'PD']);
+
+        $draft = MonthlyRoster::query()->create(['roster_month' => '2027-02-01', 'status' => 'draft', 'version' => 1, 'is_stale' => false]);
+        $draftPlace = $this->place('2027-02-04', 'weekday_morning');
+        $draft->assignments()->create([
+            'shift_occurrence_id' => $draftPlace->shift_occurrence_id,
+            'place_key' => (string) $draftPlace->id,
+            'employee_id' => $employee->id,
+            'source' => 'generated',
+        ]);
+        $this->actingAs($this->user('head_doctor'))->getJson('/api/rosters?month=2027-02')->assertOk()
+            ->assertJsonPath('data.status', 'unpublished')
+            ->assertJsonPath('data.assignments', []);
+
+        $doctor = $this->user('head_doctor');
+        $this->actingAs($doctor)->getJson('/api/shifts?month=2027-01')->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $publishedPlace->shift_occurrence_id);
+        $this->actingAs($doctor)->getJson('/api/shifts?month=2027-02')->assertOk()->assertJsonCount(0, 'data');
+        $this->actingAs($doctor)->postJson('/api/shifts', [
+            'date' => '2027-02-05', 'shift_code' => 'weekday_morning',
+        ])->assertForbidden();
+        $this->actingAs($doctor)->patchJson('/api/shifts/'.$publishedPlace->shift_occurrence_id, [
+            'date' => '2027-02-05', 'shift_code' => 'weekday_morning',
+        ])->assertForbidden();
+
+        $forbiddenMutations = [
+            $this->postJson('/api/rosters/generate', ['month' => '2027-02']),
+            $this->putJson('/api/rosters/2027-02/preparation', ['entries' => [], 'manual_assignments' => []]),
+            $this->postJson('/api/rosters/2027-02/clear-generated'),
+            $this->postJson('/api/rosters/2027-02/assignments', []),
+            $this->postJson('/api/rosters/2027-02/undo'),
+            $this->postJson('/api/rosters/2027-01/revisions'),
+            $this->postJson('/api/rosters/2027-01/revisions/1/assignments', []),
+            $this->postJson('/api/rosters/2027-01/revisions/1/undo'),
+            $this->putJson('/api/rosters/2027-01/revisions/1/inputs', ['entries' => []]),
+            $this->deleteJson('/api/rosters/2027-01/revisions/1'),
+            $this->postJson('/api/rosters/2027-01/revisions/1/republish', []),
+            $this->postJson('/api/rosters/2027-01/conflicts/preview', []),
+            $this->postJson('/api/rosters/2027-01/conflicts/resolve', []),
+            $this->patchJson('/api/rosters/2027-02/assignments/'.$draftPlace->id, []),
+            $this->postJson('/api/rosters/publish', ['month' => '2027-02']),
+        ];
+        foreach ($forbiddenMutations as $response) $response->assertForbidden();
     }
 
     public function test_employee_roster_read_does_not_expose_planning_marks_for_unpublished_month(): void
