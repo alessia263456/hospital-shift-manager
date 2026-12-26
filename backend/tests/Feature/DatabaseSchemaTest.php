@@ -56,6 +56,15 @@ class DatabaseSchemaTest extends TestCase
         $this->assertNotContains('roster_assignments', array_column(Schema::getForeignKeys('attendances'), 'foreign_table'));
     }
 
+    public function test_pontaj_persists_unique_month_and_immutable_version_snapshots(): void
+    {
+        $this->assertTrue(Schema::hasColumns('pontaj_reports', ['report_month', 'status', 'current_version', 'last_actor_user_id']));
+        $this->assertTrue(Schema::hasColumns('pontaj_report_versions', ['pontaj_report_id', 'version', 'status', 'snapshot', 'source_fingerprint', 'submitted_by_user_id', 'submitted_at']));
+        $this->assertTrue(Schema::hasColumns('pontaj_report_returns', ['pontaj_report_version_id', 'returned_by_user_id', 'returned_at', 'reason']));
+        $this->assertTrue(Schema::hasColumns('pontaj_report_approvals', ['pontaj_report_version_id', 'approved_by_user_id', 'approved_at']));
+        $this->assertContains('pontaj_reports', array_column(Schema::getForeignKeys('pontaj_report_versions'), 'foreign_table'));
+    }
+
     public function test_role_check_accepts_only_the_four_fixed_values(): void
     {
         foreach (['employee', 'head_nurse', 'head_doctor', 'admin'] as $index => $role) {

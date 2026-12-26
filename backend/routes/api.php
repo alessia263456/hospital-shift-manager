@@ -6,6 +6,7 @@ use App\Http\Controllers\ClassifiedAbsenceController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\EmployeeQualificationAssignmentController;
 use App\Http\Controllers\HospitalClosurePeriodController;
+use App\Http\Controllers\PayrollReportController;
 use App\Http\Controllers\ProfessionalRoleController;
 use App\Http\Controllers\QualificationController;
 use App\Http\Controllers\RosterInputController;
@@ -37,6 +38,10 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('/absences/{absence}', [ClassifiedAbsenceController::class, 'show']);
     Route::patch('/absences/{absence}', [ClassifiedAbsenceController::class, 'update']);
     Route::post('/absences/{absence}/cancel', [ClassifiedAbsenceController::class, 'cancel']);
+    Route::get('/payroll-reports', [PayrollReportController::class, 'index']);
+    Route::post('/payroll-reports/submit', [PayrollReportController::class, 'submit']);
+    Route::post('/payroll-reports/return', [PayrollReportController::class, 'return']);
+    Route::post('/payroll-reports/approve', [PayrollReportController::class, 'approve']);
     Route::post('/employees', [EmployeeController::class, 'store']);
     Route::get('/employees/{employee}', [EmployeeController::class, 'show']);
     Route::patch('/employees/{employee}', [EmployeeController::class, 'update']);

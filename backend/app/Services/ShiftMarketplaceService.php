@@ -490,6 +490,9 @@ final class ShiftMarketplaceService
                 'roster_date' => $leg->occurrence->roster_date->toDateString(),
             ])->all();
             $participants = $this->participantIds($snapshot);
+            foreach (collect($legs)->map(fn (array $leg): string => substr($leg['roster_date'], 0, 7))->unique()->sort() as $month) {
+                app(PayrollReportService::class)->assertSourcesWritable($month);
+            }
             try {
                 $rosters = $this->lockRostersForLegs($legs);
             } catch (HttpException) {

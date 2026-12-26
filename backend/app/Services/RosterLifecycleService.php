@@ -1097,6 +1097,7 @@ final class RosterLifecycleService
 
     private function lockRoster(string $month): MonthlyRoster
     {
+        app(PayrollReportService::class)->assertSourcesWritable($month);
         $this->cutoff->lockMonth($month);
 
         return MonthlyRoster::query()->whereDate('roster_month', $month.'-01')->lockForUpdate()->firstOrFail()->load('runs');

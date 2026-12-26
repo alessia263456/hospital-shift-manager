@@ -1,6 +1,6 @@
 # Plan B — Pontaj lunar
 
-- **Status:** Approved by the project owner on 2026-12-26; production implementation has not started.
+- **Status:** Approved and implemented in this worktree on 2026-12-26. Isolated backend, real-API browser, responsive screenshot and landscape-PDF checks are recorded below. Hospital reconciliation (Q-014) and provider-branch guard reconciliation remain open.
 - **Branch/worktree:** `plan/presence-pontaj` · `/home/elena/Work/worktrees/presence-pontaj`
 - **Base:** local `main` at `ecae95927c58fea0c8e9bca7cdc94ddf1ec3c413` (2026-12-26); implementation follows completed Plan A in this same worktree.
 - **Predecessor:** [Plan A — Prezență și codul zilnic Admin](presence-plan-a.md). Plan B starts only after Plan A, C-028 provider integration and Plan A verification are complete.
@@ -92,6 +92,14 @@ Reuse Plan A’s monthly attendance calculation and the agreed C-028 absence/eff
 
 Exact provider mutation file paths are selected after Plan A/C-028 integration; no guessed provider service names or edits in the other worktree.
 
+## Implementation progress — 2026-12-26
+
+- **B1/B2:** Added immutable monthly report versions and append-only return/approval events. Snapshot data includes employee identities, effective published assignments, attendance, classified absences, planning inputs, monthly totals and premium eligibility. Submit/resubmit, reasoned return, final approval, source-fingerprint checks and transaction-scoped month locks are implemented. Report input mutation guards cover attendance, provider-owned classified absences, roster inputs, roster lifecycle writes and approved marketplace assignments.
+- **B3:** Added the shared Head Nurse/Head Doctor DS-012 screen, responsive employee summaries and browser print/PDF styling. The print output uses a continuous landscape table with repeated headings, report state/version and an unapproved label before approval. No PDF dependency or compensation fields were added.
+- **Calculation boundary:** Plan A's monthly calculator is TypeScript-only. Immutable report snapshots are produced inside the Laravel transaction from locked database sources, following the same approved monthly rules. A feature assertion keeps the unverified-estimate difference behavior aligned with DS-011; complete month and hospital reconciliation remain Q-014.
+- **B4 verification:** The full isolated backend suite passed **214 tests / 2,019 assertions** with a disposable test-only `APP_KEY`. The first run exposed a missing `APP_KEY` in the test environment (213 passed, 1 existing account test failed); rerunning with the disposable key passed. After the final summary alignment, `PayrollReportTest.php` passed **8 tests / 40 assertions**. The isolated migration-cycle passed after updating its rollback depth from six to eight migrations so it still recreates the legacy reference-data fixture. The DS-012 real-API Chromium test passed **1/1**. Light/dark screenshots at 390px, 768px and 1440px were captured and visually inspected. A saved landscape PDF was inspected: it is two pages, all 18 seeded employee rows are present in print preview, and the unapproved label is at the top; CSS sets the table head to repeat across pages. Typecheck and production build pass; Vite reports a large-chunk advisory. `git diff --check` and ledger lint pass.
+- **Dependencies:** The provider mutation guards were added to the C-028 integration in this worktree; the separate absence-search worktree was inspected and left untouched. Reconcile those consumer-side guards with the provider branch before a later integration. Q-014 stays open; no real payroll benchmark was available, so accountant-format acceptance is still pending. No ledger entries changed.
+
 ## Tests and isolated resources
 
 Use the dedicated Compose project **`p47-presence-pontaj`** for all backend and browser tests in this worktree. Its `postgres-test`, internal network and named volumes are project-scoped and separate from the parallel absence-search session. Do not run these commands under `p47-local`. Run the database-dependent commands serially inside this project.
@@ -115,7 +123,7 @@ docker compose -p p47-presence-pontaj run --build --rm backend-test composer run
 E2E_HEAD_NURSE_PASSWORD="$(openssl rand -base64 32)" docker compose -p p47-presence-pontaj run --build --rm frontend-e2e
 ```
 
-The unique Compose project name gives separate test containers, volume and internal network from the parallel session; the E2E API clears config and verifies the disposable database before migration reset. Do not run PHPUnit or migration-cycle through the development backend service. No test commands have been run in this planning turn.
+The unique Compose project name gives separate test containers, volume and internal network from other worktrees; the E2E API clears config and verifies the disposable database before migration reset. PHPUnit, focused tests and real-API browser checks ran sequentially. The backend test service used the already-installed lockfile-matched vendor tree read-only because the worktree did not contain vendor and package network access was unavailable. The e2e backend image was rebuilt from this worktree so the test used the new routes. Do not run PHPUnit or migration-cycle through the development backend service.
 
 ## Design and knowledge
 
@@ -132,4 +140,4 @@ Main risks are snapshot drift through a non-attendance mutation path, inconsiste
 
 ## Gate
 
-Approved 2026-12-26 as Plan A's sequential successor. A separate `/build` instruction is required to start implementation. Plan B begins only after Plan A's independent verification is complete and the provider implementation is integrated; report locks must cover attendance, provider-owned classified-absence mutations, and relevant roster/replacement mutations. This does not authorize merge or push.
+Approved 2026-12-26 as Plan A's sequential successor and implemented after Plan A verification. Report locks cover attendance, provider-owned classified-absence mutations and relevant roster/replacement mutations in this consumer worktree. This does not authorize merge or push.
