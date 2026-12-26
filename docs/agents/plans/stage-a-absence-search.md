@@ -1,6 +1,6 @@
 # Plan — Stage A: classified absences and emergency replacement backend
 
-- **Status:** Approved for sequential delivery on 2026-12-26; C-028 was accepted by both workstream owners on 2026-12-26. Planning only: implementation has not started. A1 is ready to begin.
+- **Status:** Approved for sequential delivery on 2026-12-26; C-028 was accepted by both workstream owners on 2026-12-26. A1 is partially accepted pending the shared Pontaj report-state guard and joint integration tests; A2 and B have not started.
 - **Branch:** `feat/stage-a-absence-search`
 - **Worktree:** `/home/elena/Work/worktrees/stage-a-absence-search`
 - **Base:** local `main` at `ecae95927c58fea0c8e9bca7cdc94ddf1ec3c413`.
@@ -159,4 +159,14 @@ D-104–D-113 are recorded as confirmed decisions in `docs/agents/DECISIONS.md`.
 
 ## Gate
 
-The staged plan and C-028 are approved. Implementation is not started by this planning commit. The next authorized implementation step is A1 only, in this worktree, after the fresh implementation conversation reviews the plan and verifies the worktree is clean. A2 starts only after A1 acceptance; B starts only after A2 acceptance. Follow the ownership and shared-file coordination above. No merge or push is authorized by this plan.
+The staged plan and C-028 are approved. A1 is the active implementation stage in this worktree; A2 starts only after A1 acceptance, and B starts only after A2 acceptance. Follow the ownership and shared-file coordination above. No merge or push is authorized by this plan.
+
+## A1 build update — 2026-12-26
+
+- Added grouped absence/day/assignment persistence with append-only history, stable source IDs and versions, Head Nurse preview/create/edit/cancel routes, and the `Ab.` legacy adapter. Legacy reads retain their response fields; existing legacy rows are linked and repeated active reports return the same IDs.
+- Active classifications feed the whole-roster validator, roster/Planificare read overlays and effective vacancy fields. Conflicting assignment and planning-mark writes are rejected; manual `C` plus classified `CO` remains one premium-threshold date. Cancellation leaves assignment vacancies intact.
+- Updated `docs/API.md` and `docs/DATABASE.md`. No A2 replacement-chain or B frontend work was started.
+- **Outstanding integration dependency:** the coordinated `presence-pontaj` worktree has no Pontaj report lifecycle or shared report-state guard yet. Provider mutations do not currently enforce submitted/approved report locks, and joint stale-snapshot/concurrency tests cannot run until that consumer boundary exists. The consumer's approved Plan B identifies those locks as a later integrated dependency; this is the remaining C-028 acceptance gap for A1.
+- **Verification:** focused classified-absence tests pass (5 tests, 44 assertions); full isolated backend suite passes (203 tests, 1,955 assertions). Migration-cycle passed fresh migration, legacy-style upgrade/reference reconciliation, repeated migration, and guarded disposable-database cleanup after its rollback span was updated for the two additional migrations.
+- **Acceptance review:** grouped classified absence lifecycle, legacy `Ab.` adaptation, active Planificare/validator overlays, effective-roster vacancy and source IDs/versions are implemented and verified. A1 remains **partially accepted** because C-028 requires provider mutation boundaries to enforce submitted/approved Pontaj locks and stale snapshot checks; the consumer lifecycle/guard does not yet exist in `presence-pontaj`, so its joint lock and concurrency tests remain outstanding.
+- **A2 dependency review:** A2 can use the current absence and assignment source models, but cannot be completed independently of the missing Pontaj guard. Chain approval changes the effective assignment and source version; implementing it without the shared guard would either bypass report protections or require temporary provider logic. Keep A2 unstarted until the consumer supplies the agreed guard and a testable report lifecycle boundary.

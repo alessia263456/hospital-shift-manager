@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\Attendance;
-use App\Models\AttendanceAbsence;
 use App\Models\AttendanceCorrection;
 use App\Models\Employee;
 use App\Models\MonthlyRoster;
@@ -141,38 +140,6 @@ final class AttendanceService
             $attendance->save();
 
             return $attendance->load('corrections');
-        }, 3);
-    }
-
-    public function reportAbsence(int $assignmentId, User $actor): AttendanceAbsence
-    {
-        return DB::transaction(function () use ($assignmentId, $actor): AttendanceAbsence {
-            $assignment = RosterAssignment::query()->findOrFail($assignmentId);
-            $roster = MonthlyRoster::query()->whereKey($assignment->monthly_roster_id)->lockForUpdate()->firstOrFail();
-            $assignment = RosterAssignment::query()->with(['employee.user', 'employee.professionalRole', 'occurrence.version.definition'])->whereKey($assignmentId)->lockForUpdate()->firstOrFail();
-            abort_unless($roster->status === 'published' && $assignment->occurrence?->status === 'published' && $assignment->employee_id !== null, 422, 'Absența poate fi raportată doar pentru o tură publicată și atribuită.');
-
-            return AttendanceAbsence::query()->firstOrCreate(['roster_assignment_id' => $assignment->id], [
-                'employee_id' => $assignment->employee_id, 'monthly_roster_id' => $assignment->monthly_roster_id, 'roster_version' => $roster->version,
-                'shift_occurrence_id' => $assignment->shift_occurrence_id, 'place_key' => $assignment->place_key, 'reported_by_user_id' => $actor->id,
-                'reported_at' => Carbon::now(self::TIMEZONE),
-                'assignment_snapshot' => [
-                    'employee_id' => (int) $assignment->employee_id,
-                    'employee_name' => $assignment->employee->user->name,
-                    'professional_role' => $assignment->employee->professionalRole->name,
-                    'roster_assignment_id' => (int) $assignment->id,
-                    'monthly_roster_id' => (int) $assignment->monthly_roster_id,
-                    'roster_version' => (int) $roster->version,
-                    'shift_occurrence_id' => (int) $assignment->shift_occurrence_id,
-                    'place_key' => $assignment->place_key,
-                    'roster_date' => $assignment->occurrence->roster_date->toDateString(),
-                    'shift_version_id' => (int) $assignment->occurrence->shift_definition_version_id,
-                    'shift' => $assignment->occurrence->version->definition->name,
-                    'starts_local' => (string) $assignment->occurrence->version->starts_local,
-                    'ends_local' => (string) $assignment->occurrence->version->ends_local,
-                    'ends_next_day' => (bool) $assignment->occurrence->version->ends_next_day,
-                ],
-            ]);
         }, 3);
     }
 

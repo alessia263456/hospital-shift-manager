@@ -6,6 +6,7 @@ use App\Models\Employee;
 use App\Models\RosterInput;
 use App\Models\ShiftOccurrence;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 final class RosterSnapshotBuilder
@@ -37,6 +38,10 @@ final class RosterSnapshotBuilder
         if ($planningInputs !== null) {
             $marks = collect($planningInputs)->map(fn (array $input): RosterInput => new RosterInput(['employee_id' => $input['employee_id'], 'roster_date' => $input['date'], 'mark' => $input['mark']]))->groupBy('employee_id');
         }
+        $classifiedMarks = DB::table('classified_absence_days')->join('classified_absences', 'classified_absences.id', '=', 'classified_absence_days.classified_absence_id')
+            ->where('classified_absences.status', 'active')->where('classified_absence_days.status', 'active')
+            ->whereBetween('absence_date', [$start->toDateString(), $end->toDateString()])->get(['classified_absences.employee_id', 'absence_date', 'classification'])
+            ->groupBy('employee_id');
         $employeesById = $allEmployees->keyBy(fn (Employee $employee): string => (string) $employee->id);
         $locksByPlace = collect($seedAssignments ?? $preservedAssignments)->keyBy(fn (array $assignment): string => (string) $assignment['place_id']);
         $occurrences = ShiftOccurrence::query()
@@ -89,7 +94,15 @@ final class RosterSnapshotBuilder
             'qualification_codes' => $employee->qualifications->pluck('code')->sort()->values()->all(),
             'planning_marks' => $marks->get($employee->id, collect())->map(fn (RosterInput $input): array => [
                 'date' => $input->roster_date->toDateString(), 'mark' => $input->mark,
-            ])->values()->all(),
+            ])->concat($classifiedMarks->get($employee->id, collect())->map(fn (object $absence): array => [
+                'date' => Carbon::parse($absence->absence_date)->toDateString(),
+                'mark' => match ($absence->classification) {
+                    'CO' => 'C',
+                    'CM' => 'L',
+                    default => 'E',
+                },
+                'classified_absence' => $absence->classification,
+            ]))->values()->all(),
         ])->all();
         $employeesByProfessionalRole = $employees->map(fn (Employee $employee): array => [
             'employee_id' => (int) $employee->id,
