@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import type { ApplicationRole, EmployeeProfile, ProfessionalRole, Qualification } from './types'
 
-type Props = { role: ApplicationRole; mode?: 'staff' | 'accounts' }
+type Props = { role: ApplicationRole; mode?: 'staff' | 'accounts'; openCreateOnMount?: boolean; onCreateDialogOpened?: () => void }
 type Dialog = { kind: 'edit' | 'details' | 'reset' | 'remove'; employee: EmployeeProfile } | { kind: 'confirm'; employee: EmployeeProfile } | { kind: 'create' | 'bulk' | 'bulk-confirm' } | { kind: 'success'; employee: EmployeeProfile } | { kind: 'bulk-success'; updatedEmployees: number } | null
 type BulkAssignment = { employee_id: number; qualification_ids: number[] }
 
-function StaffDirectory({ role, mode = 'staff' }: Props) {
+function StaffDirectory({ role, mode = 'staff', openCreateOnMount = false, onCreateDialogOpened }: Props) {
   const [employees, setEmployees] = useState<EmployeeProfile[]>([])
   const [roles, setRoles] = useState<ProfessionalRole[]>([])
   const [qualifications, setQualifications] = useState<Qualification[]>([])
@@ -141,11 +141,17 @@ function StaffDirectory({ role, mode = 'staff' }: Props) {
     setDialog({ kind: 'edit', employee })
   }
 
-  function openCreate() {
+  const openCreate = useCallback(() => {
     setEditorName(''); setEditorEmail(''); setEditorRoleId(''); setEditorQualificationIds([])
     setNewPassword(''); setConfirmPassword(''); setContractHours(''); setContractStart(''); setDialogError('')
     setDialog({ kind: 'create' })
-  }
+  }, [])
+
+  useEffect(() => {
+    if (!openCreateOnMount) return
+    openCreate()
+    onCreateDialogOpened?.()
+  }, [onCreateDialogOpened, openCreate, openCreateOnMount])
 
   async function submitAccountAction(kind: 'create' | 'reset' | 'remove', employee?: EmployeeProfile) {
     if (kind === 'remove' && !employee) return
