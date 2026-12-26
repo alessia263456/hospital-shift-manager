@@ -12,7 +12,7 @@
 
 ## Approved behavior recorded for this plan
 
-The following project-owner decisions were supplied on 2026-12-26 and recorded as approved decisions D-104–D-113. D-104–D-111 are also recorded in the parallel `presence-pontaj` worktree; preserve the same IDs and reconcile duplicate documentation changes when integrating branches.
+The following project-owner decisions were supplied on 2026-12-26 and recorded as approved decisions D-104–D-111. The parallel `presence-pontaj` worktree carries the same IDs; preserve them and reconcile duplicate documentation changes when integrating branches.
 
 - Absence classes are `CO`, `CM`, `E` and `Ab.`. CO/CM are separate from worked time and each CO or CM leave date contributes 8 leave hours. Only CO counts toward the D-012 premium threshold. Never infer CM from a reported absence.
 - Classified periods may cross months. Include shifts by the shift's Europe/Bucharest roster start date. Reject overlapping classified periods for the same employee.
@@ -31,7 +31,7 @@ Keep one grouped absence parent with durable per-date/per-assignment rows so sea
 
 For Planificare, expose active classified absence as an effective-date overlay rather than adding new values to the fixed monthly planning-mark catalogue. Treat a classified `CO` plus a manual `C` for the same employee/date as one effective CO date; preserve the manual source if the classified record is cancelled. `CM` and `Ab.` remain distinct from `C`, while their active dates still block assignment. A classified `E` is surfaced as the same effective event date without creating a second planning mark. Reject assignment/manual override attempts that conflict with an active classified date.
 
-When recording an absence against a published assignment, retain the original holder in the absence snapshot and assignment history, and expose the effective place as uncovered until an approved replacement fills it. Editing/cancelling makes the employee available again but does not restore the former assignment; the Head Nurse makes any new assignment manually. This preserves history and avoids silently restoring a potentially stale assignment (D-113).
+When recording an absence against a published assignment, retain the original holder in the absence snapshot and assignment history, and expose the effective place as uncovered until an approved replacement fills it. Editing/cancelling makes the employee available again but does not restore the former assignment; the Head Nurse makes any new assignment manually. This preserves history and avoids silently restoring a potentially stale assignment.
 
 Offer expiry is persisted as a deadline, checked synchronously on every response/approval, and advanced by a scheduled catch-up command. Existing local/production Compose runs Laravel's scheduler; there is no queue worker service to depend on. Each assignment has its own chain and at most one active offer. Bulk launch validates all selected assignments and ordered candidates, then creates every selected chain in one transaction.
 
@@ -145,9 +145,9 @@ The parallel `presence-pontaj` worktree consumes C-028. Its Plan A owns attendan
 | D-015, D-061–D-063 | Existing approved leave and fixed planning marks; no employee request workflow. | Preserve marks and keep classified-period source separate. | Confirmed 2026-12-26; unchanged |
 | D-025, D-041, D-065 | Head Nurse chain authority, offer expiry/cutoff and qualified substitution. | Existing offer and candidate eligibility constraints. | Confirmed 2026-12-26; unchanged |
 | D-028, D-029, D-075 | Attendance correction/reporting and manual planning behavior. | Legacy compatibility and Planificare integration. | Confirmed 2026-12-26; classified dates take precedence only on active dates |
-| D-079 | Grouped date-range reports, preview, bulk independent chains and per-shift approval. | Core absence/replacement behavior. | Confirmed 2026-12-26; unchanged except as extended by D-112 |
+| D-079 | Grouped date-range reports, preview, bulk independent chains and per-shift approval. | Core absence/replacement behavior. | Confirmed 2026-12-26; unchanged |
 | D-081–D-083 | Attendance history, no CO/CM work-hour inclusion, 12-hour reporting and Pontaj lifecycle. | Attendance/Pontaj compatibility. | Confirmed 2026-12-26; unchanged |
-| D-104–D-113 | Classified categories, reporting attribution, effective roster, report locks, overlap/edit/cancel rules, manual reassignment after cancellation, candidate order and atomic launch. | Approved classification and Stage A decisions. | Confirmed 2026-12-26 |
+| D-104–D-111 | Classified categories, reporting attribution, effective roster, report locks, overlap/edit/cancel rules, candidate order and atomic launch. | Approved classification and Stage A decisions. | Confirmed 2026-12-26 |
 | C-025 | Marketplace exchange contract excludes emergency absence/replacement. | Keep chain domain separate from marketplace exchange objects. | Confirmed 2026-12-26; unchanged |
 | C-028 | Classified absence/effective-assignment provider and Pontaj consumer boundary. | Shared IDs, fields, source versions and state guards are the accepted build contract. | Confirmed 2026-12-26 by both workstream owners |
 | Q-004 | Offer remains open 10 minutes. | Preserve offer deadline. | Confirmed 2026-12-26; answered |
@@ -155,7 +155,7 @@ The parallel `presence-pontaj` worktree consumes C-028. Its Plan A owns attendan
 
 ## Decision and contract records
 
-D-104–D-113 are recorded as confirmed decisions in `docs/agents/DECISIONS.md`. The parallel worktree also has D-104–D-111; retain the shared IDs and reconcile identical additions when integrating documentation. C-028 is approved in `docs/agents/CONTRACTS.md` and accepted by both workstream owners. That provider contract is canonical; the consumer links to it.
+D-104–D-111 are recorded as confirmed decisions in `docs/agents/DECISIONS.md` and preserved in the parallel worktree. C-028 is approved in `docs/agents/CONTRACTS.md` and accepted by both workstream owners. That provider contract is canonical; the consumer links to it.
 
 ## Gate
 

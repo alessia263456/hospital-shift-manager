@@ -1,16 +1,33 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { ChevronLeft, ChevronRight, Clock3, Search, ShieldCheck } from 'lucide-react'
-import { formatDuration, summarizeAttendance, type AttendanceRow } from './attendance-month'
+import { formatDuration, summarizeAttendance, type AttendanceRow, type ClassifiedAbsenceMonth, type EmployeeIdentity, type RosterInputMonth } from './attendance-month'
 import './attendance-review.css'
 
 type AttendanceResponse = { month: string; data: AttendanceRow[] }
 type Editor = { row: AttendanceRow; clockIn: string; clockOut: string; verified: boolean }
+type AttendanceReviewSources = { absences: ClassifiedAbsenceMonth[]; rosterInputs: RosterInputMonth[]; employees: EmployeeIdentity[] }
 const attendanceLoadError = 'Înregistrările de prezență nu au putut fi încărcate. Încearcă din nou.'
 
 async function fetchMonthRows(month: string) {
   const response = await fetch(`/api/attendance?month=${month}`, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
   if (!response.ok) throw new Error(attendanceLoadError)
   return (await response.json() as AttendanceResponse).data
+}
+
+async function fetchReviewSources(month: string): Promise<AttendanceReviewSources | null> {
+  async function optionalData<T>(url: string): Promise<T[] | null> {
+    try {
+      const response = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+      if (!response.ok) return null
+      return (await response.json() as { data: T[] }).data
+    } catch { return null }
+  }
+  const [absences, rosterInputs, employees] = await Promise.all([
+    optionalData<ClassifiedAbsenceMonth>(`/api/absences?month=${month}`),
+    optionalData<RosterInputMonth>(`/api/roster-inputs?month=${month}`),
+    optionalData<EmployeeIdentity>('/api/employees'),
+  ])
+  return absences && rosterInputs && employees ? { absences, rosterInputs, employees } : null
 }
 
 async function csrfHeaders(): Promise<Record<string, string>> {
@@ -69,6 +86,7 @@ function reviewLabel(row: AttendanceRow, now: number) {
 export default function AttendanceReview() {
   const [month, setMonth] = useState(monthNow)
   const [rows, setRows] = useState<AttendanceRow[]>([])
+  const [sources, setSources] = useState<AttendanceReviewSources | null>(null)
   const [loading, setLoading] = useState(true)
   const [now, setNow] = useState(0)
   const [error, setError] = useState('')
@@ -82,6 +100,7 @@ export default function AttendanceReview() {
   async function load(nextMonth = month) {
     try {
       setRows(await fetchMonthRows(nextMonth))
+      setSources(await fetchReviewSources(nextMonth))
       setNow(Date.now())
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Înregistrările de prezență nu au putut fi încărcate.')
@@ -90,15 +109,15 @@ export default function AttendanceReview() {
 
   useEffect(() => {
     let active = true
-    void fetchMonthRows(month).then((result) => {
-      if (active) { setRows(result); setNow(Date.now()) }
+    void Promise.all([fetchMonthRows(month), fetchReviewSources(month)]).then(([result, reviewSources]) => {
+      if (active) { setRows(result); setSources(reviewSources); setNow(Date.now()) }
     }).catch((reason: unknown) => {
       if (active) setError(reason instanceof Error ? reason.message : attendanceLoadError)
     }).finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [month])
 
-  const employees = useMemo(() => summarizeAttendance(rows, now), [rows, now])
+  const employees = useMemo(() => summarizeAttendance(rows, now, sources ?? undefined), [rows, now, sources])
   const filtered = employees.filter((person) => person.employee.name.toLocaleLowerCase('ro').includes(query.toLocaleLowerCase('ro')) && (!onlyReview || person.reviewCount > 0))
   const selected = selectedEmployee === null ? null : employees.find((person) => person.employee.id === selectedEmployee) ?? null
 
@@ -139,12 +158,12 @@ export default function AttendanceReview() {
     {loading && <div className="attendance-review-loading" role="status" aria-label="Se încarcă prezențele">Se încarcă înregistrările lunii…</div>}
     {!loading && !error && !selected && <>
       <div className="attendance-review-toolbar"><label className="attendance-search"><Search aria-hidden="true"/><span className="sr-only">Caută angajat</span><input type="search" placeholder="Caută angajat" value={query} onChange={(event) => setQuery(event.target.value)}/></label><div className="attendance-review-filters" role="group" aria-label="Filtrează angajații"><button type="button" aria-pressed={!onlyReview} onClick={() => setOnlyReview(false)}>Toți</button><button type="button" aria-pressed={onlyReview} onClick={() => setOnlyReview(true)}>Necesită verificare <span>{employees.reduce((sum, person) => sum + person.reviewCount, 0)}</span></button></div></div>
-      {filtered.length === 0 ? <div className="attendance-review-empty">{employees.length ? 'Niciun angajat nu corespunde filtrului.' : 'Nu există ture publicate pentru această lună.'}</div> : <div className="attendance-summary-list"><div className="attendance-summary-heading" aria-hidden="true"><span>Angajat</span><span>Planificat</span><span>Lucrat</span><span>Diferență</span><span>CO</span><span>CM</span><span>Spor tură</span></div>{filtered.map((person) => <button className="attendance-summary-row" type="button" key={person.employee.id} onClick={() => { setSelectedEmployee(person.employee.id); setFeedback('') }}><span className="attendance-summary-name"><strong>{person.employee.name}</strong><small>{person.employee.professional_role}</small>{person.reviewCount > 0 && <em>{person.reviewCount} de verificat</em>}</span><span data-label="Planificat">{formatDuration(person.planned)}</span><span data-label="Lucrat">{formatDuration(person.worked)}{person.estimated > 0 && <small className="attendance-estimated-mark">*</small>}</span><span data-label="Diferență">{formatDuration(person.difference)}</span><span data-label="CO">{person.leaveHours ? formatDuration(person.leaveHours.CO) : '—'}</span><span data-label="CM">{person.leaveHours ? formatDuration(person.leaveHours.CM) : '—'}</span><span data-label="Spor tură">{person.premiumEligible === null ? '—' : person.premiumEligible ? 'Da' : 'Nu'}</span></button>)}</div>}
-      <p className="attendance-review-note">* Include ore estimate. Înregistrările incomplete nu sunt tratate ca zero; diferența rămâne necalculată până la completare. Datele CO, CM și eligibilitatea sporului sunt afișate când sursa de absențe clasificată este disponibilă.</p>
+      {filtered.length === 0 ? <div className="attendance-review-empty">{employees.length ? 'Niciun angajat nu corespunde filtrului.' : 'Nu există ture publicate sau absențe clasificate pentru această lună.'}</div> : <div className="attendance-summary-list"><div className="attendance-summary-heading" aria-hidden="true"><span>Angajat</span><span>Planificat</span><span>Lucrat</span><span>Diferență</span><span>CO</span><span>CM</span><span>E</span><span>Ab.</span><span>Spor tură</span></div>{filtered.map((person) => <button className="attendance-summary-row" type="button" key={person.employee.id} onClick={() => { setSelectedEmployee(person.employee.id); setFeedback('') }}><span className="attendance-summary-name"><strong>{person.employee.name}</strong><small>{person.employee.professional_role}</small>{person.reviewCount > 0 && <em>{person.reviewCount} de verificat</em>}</span><span data-label="Planificat">{formatDuration(person.planned)}</span><span data-label="Lucrat">{formatDuration(person.worked)}{person.estimated > 0 && <small className="attendance-estimated-mark">*</small>}</span><span data-label="Diferență">{formatDuration(person.difference)}</span><span data-label="CO">{person.leaveHours ? formatDuration(person.leaveHours.CO) : '—'}</span><span data-label="CM">{person.leaveHours ? formatDuration(person.leaveHours.CM) : '—'}</span><span data-label="E">{person.absenceDays?.E ?? '—'}</span><span data-label="Ab.">{person.absenceDays?.['Ab.'] ?? '—'}</span><span data-label="Spor tură">{person.premiumEligible === null ? '—' : person.premiumEligible ? 'Da' : 'Nu'}</span></button>)}</div>}
+      <p className="attendance-review-note">* Include ore estimate. Înregistrările incomplete nu sunt tratate ca zero; diferența rămâne necalculată până la completare. CO și CM reprezintă 8 ore separate pe dată; E și Ab. sunt afișate ca număr de date. Sporul urmează D-012 și se bazează pe graficul publicat și marcajele C.</p>
     </>}
 
     {!loading && !error && selected && <section className="attendance-person-review" aria-label={`Înregistrările lunare ale angajatului ${selected.employee.name}`}>
-      <button className="attendance-back" type="button" onClick={() => setSelectedEmployee(null)}>‹ Înapoi la listă</button><header><div><p className="attendance-review-eyebrow">Prezență · {monthLabel(month)}</p><h2>{selected.employee.name}</h2><p>{selected.employee.professional_role}</p></div><div className="attendance-person-totals"><span>Planificat <strong>{formatDuration(selected.planned)} h</strong></span><span>Lucrat <strong>{formatDuration(selected.worked)} h</strong></span><span>Diferență <strong>{formatDuration(selected.difference)} h</strong></span></div></header>
+      <button className="attendance-back" type="button" onClick={() => setSelectedEmployee(null)}>‹ Înapoi la listă</button><header><div><p className="attendance-review-eyebrow">Prezență · {monthLabel(month)}</p><h2>{selected.employee.name}</h2><p>{selected.employee.professional_role}</p></div><div className="attendance-person-totals"><span>Planificat <strong>{formatDuration(selected.planned)} h</strong></span><span>Lucrat <strong>{formatDuration(selected.worked)} h</strong></span><span>Diferență <strong>{formatDuration(selected.difference)} h</strong></span><span>CO <strong>{selected.leaveHours ? formatDuration(selected.leaveHours.CO) : '—'} h</strong></span><span>CM <strong>{selected.leaveHours ? formatDuration(selected.leaveHours.CM) : '—'} h</strong></span><span>E <strong>{selected.absenceDays?.E ?? '—'} zile</strong></span><span>Ab. <strong>{selected.absenceDays?.['Ab.'] ?? '—'} zile</strong></span><span>Spor tură <strong>{selected.premiumEligible === null ? '—' : selected.premiumEligible ? 'Da' : 'Nu'}</strong></span></div></header>
       <h3>Înregistrări zilnice</h3>
       {selected.rows.length === 0 ? <div className="attendance-review-empty">Nu există înregistrări pentru această lună.</div> : <div className="attendance-record-list">{selected.rows.map((row) => {
         const ended = Date.parse(row.assignment.ends_at) <= now

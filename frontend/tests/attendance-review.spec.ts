@@ -19,6 +19,12 @@ async function openReview(page: Page) {
   await page.route('**/api/rosters?month=*', (route) => route.fulfill({ json: { data: { status: 'published', assignments: [], vacancies: [] } } }))
   await page.route('**/api/marketplace/requests?view=review', (route) => route.fulfill({ json: { data: [] } }))
   await page.route('**/api/attendance?month=*', (route) => route.fulfill({ json: { month, data: rows } }))
+  await page.route('**/api/absences?month=*', (route) => route.fulfill({ json: { data: [
+    { id: 31, employee_id: 8, version: 1, days: [{ id: 3101, date: '2026-12-01', classification: 'CO', version: 1, status: 'active' }, { id: 3102, date: '2026-12-02', classification: 'CO', version: 1, status: 'active' }, { id: 3103, date: '2026-12-03', classification: 'CM', version: 1, status: 'active' }, { id: 3104, date: '2026-12-04', classification: 'E', version: 1, status: 'active' }, { id: 3105, date: '2026-12-05', classification: 'E', version: 1, status: 'active' }, { id: 3106, date: '2026-12-06', classification: 'Ab.', version: 1, status: 'active' }], assignments: [] },
+    { id: 32, employee_id: 9, version: 1, days: [{ id: 3201, date: '2026-12-05', classification: 'CO', version: 1, status: 'active' }], assignments: [] },
+  ] } }))
+  await page.route('**/api/roster-inputs?month=*', (route) => route.fulfill({ json: { data: ['2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09'].map((date) => ({ employee_id: 9, date, mark: 'C' })) } }))
+  await page.route('**/api/employees', (route) => route.fulfill({ json: { data: rows.map((row) => ({ id: row.employee.id, name: row.employee.name, professional_role: { name: row.employee.professional_role } })) } }))
   await page.route('**/api/attendance/manual', async (route) => {
     mutations.push({ method: route.request().method(), url: new URL(route.request().url()).pathname, body: route.request().postDataJSON() as Record<string, unknown> })
     await route.fulfill({ status: 201, json: { data: { id: 92 } } })
@@ -41,7 +47,10 @@ async function openReview(page: Page) {
 test('Head Nurse reviews monthly records and preserves manual verification through the existing API', async ({ page }) => {
   const mutations = await openReview(page)
   await expect(page.locator('.attendance-summary-row').filter({ hasText: 'Mara Ionescu' })).toContainText('1 de verificat')
-  await expect(page.locator('.attendance-review-note')).toContainText('sursa de absențe clasificată')
+  await expect(page.locator('.attendance-summary-row').filter({ hasText: 'Mara Ionescu' })).toContainText('16:00')
+  await expect(page.locator('.attendance-summary-row').filter({ hasText: 'Mara Ionescu' })).toContainText('8:00')
+  await expect(page.locator('.attendance-summary-row').filter({ hasText: 'Mara Ionescu' }).locator('[data-label="Ab."]')).toHaveText('1')
+  await expect(page.locator('.attendance-review-note')).toContainText('marcajele C')
 
   await page.getByRole('button', { name: /Mara Ionescu/ }).click()
   await expect(page.getByRole('heading', { name: 'Înregistrări zilnice' })).toBeVisible()
