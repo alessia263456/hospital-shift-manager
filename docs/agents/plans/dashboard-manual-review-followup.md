@@ -1,6 +1,6 @@
 # Plan — DS-003 and DS-004 manual review follow-up
 
-**Status:** Implemented on 2026-12-25; functional verification complete, awaiting the owner's visual re-check.
+**Status:** Done; functional verification complete and the owner manually inspected and approved the updated dashboards on 2026-12-26.
 **Worktree:** `/home/elena/Work/worktrees/fix-dashboard-integration`
 **Branch:** `fix/dashboard-integration`
 **Base:** local `main` at `edeab24`
@@ -76,6 +76,6 @@ No new attendance workflow, permission change, API contract change, dashboard re
 - `backend/tests/Feature/AttendanceTest.php`: **15 tests, 107 assertions, no failures** in the isolated backend-test service. PHPUnit reported 15 existing warnings from file-backed fixtures.
 - `npm run typecheck`: passed, including after the dialog correction.
 - The Vite production build passed to `/tmp/p47-dashboard-dialog-build`. The default `frontend/dist` output could not be cleaned because old E2E container files there are owned by `nobody`; no source files were affected.
-- Refreshed DS-003 and DS-004 captures at 390px, 768px and 1440px in light and dark themes. The updated captures were inspected for preserved layout, illustration and design tokens. This inspection is implementation evidence, not owner approval.
-- The owner's earlier successful manual visual review of DS-003 and DS-004 remains distinct from this follow-up's functional verification. The owner should visually re-check the updated captures and dashboard after this local merge. No push was performed.
+- Refreshed DS-003 and DS-004 captures at 390px, 768px and 1440px in light and dark themes. The implementation-time inspection confirmed preserved layout, illustrations and design tokens; the owner's later approval is recorded below.
+- On 2026-12-26, the owner manually inspected the updated DS-003 and DS-004 dashboards and captures and approved all changes. Functional verification remains recorded separately above. No push was performed.
 - A broader `composer run test` attempt was stopped after it surfaced the unrelated `AccountManagementTest::removed employee cannot sign in` failure. The focused attendance suite above completed separately; the full backend suite remains unverified.

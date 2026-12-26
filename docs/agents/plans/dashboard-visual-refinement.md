@@ -1,6 +1,6 @@
 # Plan — DS-003 and DS-004 visual and loading refinements
 
-**Status:** Implemented on `feat/dashboard-visual-refinement` on 2026-12-25; pending owner review.
+**Status:** Done; owner manually inspected and approved the DS-003 and DS-004 changes on 2026-12-26.
 **Base:** local `main` at `9663c20`
 
 ## Size
@@ -109,4 +109,4 @@ The owner approved this plan and both proposals on 2026-12-25. D-103 and C-027 w
 - Focused isolated PHPUnit marketplace approval test: 1 passed, 25 assertions.
 - `npm run typecheck`, `npm run lint`, and `npm run build` passed after the final CSS edge adjustment. Oxlint reported React purity warnings in the existing attendance action render code.
 - `python3 docs/agents/tools/ledger-lint.py` and `git diff --check` passed. Full backend and end-to-end suites were not run.
-- The updated captures await the owner's visual re-check.
+- On 2026-12-26, the owner manually inspected the updated DS-003 and DS-004 dashboard screens and captures and approved the completed changes.

@@ -1,6 +1,6 @@
 # Plan — DS-003 calendar visual parity and copy corrections
 
-**Status:** Implemented on `fix/ds003-calendar-visual-parity` on 2026-12-25; pending owner review.
+**Status:** Done; owner manually inspected and approved the DS-003 visual corrections on 2026-12-26.
 **Base:** local `main` at `3a34af3`
 
 ## Size
@@ -64,3 +64,5 @@ No new tokens, colors, assets, API fields, migrations, cards, or layout changes.
 - Focused Employee dashboard Playwright suite: 10 passed. It refreshed 390px, 768px and 1440px light/dark dashboard captures and 390px/1440px approved-request captures.
 - `npm run typecheck`, `npm run lint`, `npm run build`, `python3 docs/agents/tools/ledger-lint.py` and `git diff --check`: passed. Oxlint reports existing React purity warnings in attendance action render code.
 - Full backend and end-to-end suites were not run.
+
+- Owner visual review: manually inspected and approved all DS-003 corrections on 2026-12-26.
