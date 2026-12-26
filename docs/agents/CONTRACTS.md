@@ -32,7 +32,8 @@
 - C-022 · Employee account management API and lifecycle · provided
 - C-023 · Shift marketplace requests and atomic published exchanges · provided · _superseded-by C-024_
 - C-024 · Marketplace visibility and participant-scoped exchange validation · provided · _superseded-by C-025_
-- C-025 · Same-month marketplace exchange search and participant-scoped validation · provided
+- C-025 · Same-month marketplace exchange search and participant-scoped validation · provided · _superseded-by C-027_
+- C-027 · Marketplace request decision timestamps · provided
 - C-026 · Head Nurse session employee association · provided
 - C-012 · Nager.Date v4 Romanian public-holiday source · external
 
@@ -231,14 +232,14 @@
 
 ### C-016 · OR-Tools solver service boundary
 - **Status:** approved
-- **Confirmed:** 2026-12-18
-- **Interface:** Version 2 private backend-to-solver request/response over the Compose private network. The solver has no public port and accepts calls only from Laravel.
+- **Confirmed:** 2026-12-24
+- **Interface:** Version 5 private backend-to-solver request/response over the Compose private network. The solver has no public port and accepts calls only from Laravel. Version 4 requests and responses are incompatible and must be rejected.
 - **Consumers:** Laravel solver client and independent whole-roster validator; private OR-Tools service; Compose, CI and production deployment.
-- **Request:** Stable, versioned data includes target roster month, timezone, occurrences, staffing requirements and stable places; employee roles, qualifications and planning marks; approved rule configuration; relevant boundary assignments; preserved locks carrying prior manual exception codes and weekly exception baseline hours; deterministic run configuration and input fingerprint. Replaced and fallback places retain their normalized representation. Identifiers and collections are canonically ordered. Do not send credentials or unrelated personal data.
+- **Request:** Stable, versioned data includes target roster month, timezone, occurrences, staffing requirements and stable places; employee roles, qualifications, premium eligibility and planning marks; approved rule configuration; relevant boundary assignments; preserved locks carrying prior manual exception codes and weekly exception baseline hours; deterministic run configuration and input fingerprint. Replaced and fallback places retain their normalized representation. Identifiers and collections are canonically ordered. Do not send credentials or unrelated personal data.
 - **Response:** Versioned assignments and unfilled places with stable rule/finding codes and Romanian vacancy explanations, solver status, proof/optimality status, input fingerprint, pinned solver identity and elapsed time. Status distinguishes proven maximum (`OPTIMAL`) from a valid best result without proof (`FEASIBLE`/time-limited); no response may claim proven maximum without solver proof. An unavailable prior-month context is disclosed and is not represented as fully checked.
-- **Rules:** Solver generation remains strict across all approved scheduling rules and maximizes filled places subject to those rules; it never relaxes them. Historical-only violations are not constraints on a subsequent month, while relevant boundary assignments continue to constrain target assignments. Existing manual corrections and their acknowledged permitted exceptions may be preserved during regeneration without adding violations or extending an exception. Preferences only break ties among otherwise equally eligible/equally ranked candidates and carry no numeric weights or guarantees. Laravel independently validates strict generated assignments and persists nothing that fails validation. Identical canonical input and pinned deterministic configuration must produce stable output. The 10-second p95 is a target; correctness takes priority.
+- **Rules:** Solver generation remains strict across all approved scheduling rules and never relaxes them. Version 5 lexicographically maximizes designated Head Nurse morning-place coverage, completed premium patterns among eligible employees, total filled places, then PD/PA/PN preference matches. A premium pattern is 5/5/5, or 4/4/4 after five explicit Head Nurse-entered `C` marks for the month; `L`, `E` and absent marks do not qualify. A 12-hour day/night shift counts as one morning/night shift and four afternoon hours; two such shifts equal one afternoon shift. Return objective values and report `OPTIMAL` only when every objective tier is proven. Historical-only violations are not constraints on a subsequent month, while relevant boundary assignments continue to constrain target assignments. Existing manual corrections and their acknowledged permitted exceptions may be preserved during regeneration without adding violations or extending an exception. Preferences are the final objective and carry no numeric weights or guarantees. Laravel independently validates strict generated assignments and persists nothing that fails validation. Identical inputs are canonically ordered and deterministic solver settings are pinned. Exact assignment repeatability is retained for controlled fixtures; assignment and vacancy identities may vary between wall-clock-limited `FEASIBLE` results. Each result must still satisfy all hard constraints, preserve established higher-priority objective values during lower-tier optimization, and report objective values, bounds and proof status truthfully. The 10-second p95 is a target; correctness takes priority.
 - **Versioning and failures:** Contract changes are explicit and versioned. Malformed input, incompatible contract version, solver failure or timeout cannot result in invalid persistence. Logs exclude credentials and unnecessary personal data.
-- **Evidence:** Project owner's approval of D-066 and the Slice 5 master plan, including the normalized fallback-place representation amendment, on 2026-12-15.
+- **Evidence:** Project owner's approval of D-066 and the Slice 5 master plan, including the normalized fallback-place representation amendment, on 2026-12-15; version 4 objective hierarchy approved on 2026-12-24; version 5 compatibility and time-limited assignment-repeatability clarification approved on 2026-12-24.
 - **Source:** project-owner-approved architecture · confidence high
 
 ### C-017 · Monthly roster generation and lifecycle API
@@ -314,16 +315,17 @@
 
 ### C-022 · Employee account management API and lifecycle
 - **Status:** approved
-- **Date:** 2026-12-21
+- **Date:** 2026-12-23
 - **Interface:** Laravel REST API under `/api`, using same-origin Sanctum session authentication and CSRF protection for mutations. Maintain handwritten frontend types and PHPUnit response-contract tests.
 - **Consumers:** DS-007 staff management and DS-014 account management; employee profile/account provisioning and authentication services; roster snapshot and lifecycle responses; PostgreSQL employee, account-event and session persistence; PHPUnit and Playwright coverage.
-- **Directory and authorization:** `GET /api/employees` and `GET /api/employees/{id}` are available to `head_nurse`, `head_doctor` and `admin`; exclude logically removed employees. Include `application_role` from the linked user. Admin alone may create employees, edit employee names/email, edit any professional role, assign qualifications, reset eligible passwords and logically remove employees. Head Nurse may edit ordinary professional roles and qualifications only. Head Doctor is read-only. No application role may be granted or modified as `admin` through the app.
+- **Directory and authorization:** `GET /api/employees` and `GET /api/employees/{id}` are available to `head_nurse`, `head_doctor` and `admin`; exclude logically removed employees. Include `application_role` from the linked user and `shift_premium_eligible` (boolean, default false). Admin alone may create employees, edit employee names/email, edit any professional role, assign qualifications, reset eligible passwords and logically remove employees. Head Nurse may edit ordinary professional roles and qualifications only. Head Doctor is read-only. No application role may be granted or modified as `admin` through the app.
 - **Atomic provisioning:** `POST /api/employees` accepts employee name, unique email, `professional_role_id`, `qualification_ids[]`, Admin-set initial `password` and `password_confirmation`; optional `weekly_hours` and `effective_from` must be supplied together and create the initial contract period in the same transaction. Create employee and user account in one transaction. Derive `users.application_role` from the professional-role code: `medic-sef` → `head_doctor`, `asistenta-sefa` → `head_nurse`, all other ordinary codes → `employee`. The first Head Doctor remains server-provisioned through Artisan (D-040), which creates the first employee/account pair together; application creation of that first leadership account is rejected. No standalone account or account-linking operation exists. Password rules follow D-051; no email invitation or forced password change.
 - **Profile editing:** `PATCH /api/employees/{id}` accepts name/email for Admin, and professional role/complete `qualification_ids[]` set for Admin or Head Nurse. Validate email uniqueness against `users.email`; email is the login identifier. Preserve employee/user IDs and all business relationships. Professional role and derived application role update atomically. Head Nurse requests cannot change name/email or grant/revoke leadership roles. A changed email revokes all sessions for that linked user in the same transaction. The first active Head Doctor cannot be created through the application by either provisioning or promotion; the last active Head Nurse/Head Doctor cannot be removed or replaced without an assigned successor holding both matching roles.
 - **Password reset:** `POST /api/employees/{id}/password-reset` is Admin-only for active `employee`, `head_nurse` and `head_doctor` accounts. Request fields are `password` and `password_confirmation`; success returns `204`. Admin verifies the holder in person outside the app, privately hands over the replacement password, and records the reset event without plaintext. Hash with Argon2id and revoke every existing session for the target account. Do not force a password change. Admin-account reset remains server-administrator-only.
 - **Logical removal:** `DELETE /api/employees/{id}` is Admin-only for active non-Admin accounts and returns `204`. Set the employee's `removed_at` and `removed_by_user_id`; revoke all linked sessions. Removed accounts cannot sign in and are excluded from directories, profile-management views and future roster-generation candidates. Preserve all employee, account, qualification, contract, roster and history records; restoration and independent activation/deactivation are not supported. Reject removal/replacement that would leave no active Head Nurse or Head Doctor.
 - **Future assignments:** Preserve existing assignment rows when an employee is removed. Roster assignment payloads expose `requires_review: true` when the assigned employee is logically removed and the shift has not started in `Europe/Bucharest`; otherwise false. `review_employees` supplies the minimal employee ID, name and professional role needed to render assignments held by removed employees in the Head Nurse roster. Head Nurse roster views visibly mark flagged future assignments; existing roster correction controls can clear the flag by reassigning or clearing the place. Do not add a separate assignment-review queue, notification or restoration workflow.
 - **Persistence:** Add nullable `employees.removed_at` and `removed_by_user_id` with restrictive FK. Add append-only `employee_account_events` rows for successful password resets and removals, containing employee ID, actor user ID, event type and timestamp only; never store the password or email contents. Future-assignment review is derived from removal state and existing roster assignment/occurrence data, without rewriting historical assignments or storing redundant per-assignment flags. Revoke sessions by deleting all `sessions` rows for the target user under the configured database session driver. On email change, update the existing `users.email` and delete all target sessions in the same transaction.
+- **Premium eligibility:** Only `head_nurse` may update `shift_premium_eligible` through `PATCH /api/employees/{id}/shift-premium`; Employee, Head Doctor and Admin receive `403`. Eligibility edits do not rewrite existing rosters and are included in later generation snapshots.
 - **Errors and validation:** Return `401` unauthenticated and `403` forbidden. Return `404` for missing or removed employees. Return `409` for protected leadership removal/replacement, first Head Doctor application provisioning, or reset of an unavailable/ineligible target. Return `422` for malformed profile fields, duplicate email, invalid qualification IDs, mismatched password confirmation or D-051 policy failure. A failed operation makes no partial profile/account/session/audit changes.
 - **Evidence:** Project owner's approved Account Management plan and explicit Q-020 resolution on 2026-12-21, consistent with D-024, D-051, D-085, D-087–D-094.
 ### C-023 · Shift marketplace requests and atomic published exchanges
@@ -357,7 +359,7 @@
 - **Source:** user · confidence high
 
 ### C-025 · Same-month marketplace exchange search and participant-scoped validation
-- **Status:** approved
+- **Status:** superseded-by C-027
 - **Date:** 2026-12-22
 - **Interface:** Laravel REST API under `/api`, using same-origin Sanctum session authentication. Maintain handwritten TypeScript types and PHPUnit response contract tests.
 - **Consumers:** Employee and Head Nurse DS-010 marketplace views, existing monthly published shift reads, API routes/controllers, `ShiftMarketplaceService`, `WholeRosterValidator`, assignment history and Reverb events.
@@ -369,10 +371,20 @@
 - **Lifecycle and concurrency:** Preserve C-023 lifecycle as clarified by D-095 and D-098: consent, cancellation, deadline, atomic approval, assignment history, single active proposal, deterministic roster locking and Reverb refresh behavior. Employees cannot cancel approved exchanges. Approved exchanges update published assignments immediately.
 - **Emergency scope:** Illness-only marketplace transfers remain in scope under the existing approved rules. Absence management and Head Nurse-initiated emergency replacement chains remain outside this contract and implementation session.
 - **Evidence:** Project owner's approved follow-up plan and same-month clarification on 2026-12-22, with deferred offer eligibility confirmed on 2026-12-22 under D-098.
+
+### C-027 · Marketplace request decision timestamps
+- **Status:** approved
+- **Date:** 2026-12-25
+- **Confirmed:** 2026-12-25
+- **Interface:** Laravel REST API under `/api`, using same-origin Sanctum session authentication. Maintain handwritten TypeScript types and PHP response contract tests.
+- **Consumers:** Employee DS-003 recent marketplace request card, `ShiftMarketplaceService::requestData`, `docs/API.md`, and marketplace response tests.
+- **Rules:** All C-025 request lifecycle, participant visibility, authorization, validation, concurrency and same-month exchange rules remain in force. `GET /api/marketplace/requests` and the authorized Head Nurse `view=review` response include nullable ISO-8601 `decided_at` for each request, sourced from the existing persisted decision timestamp. The field is null when no decision timestamp exists. DS-003 displays its Bucharest-local calendar date only when the request state is `approved`; do not infer an approval date from `submitted_at`.
+- **Evidence:** The owner-approved DS-003/DS-004 visual-refinement plan on 2026-12-25. The request model already casts the persisted `decided_at` field; this response addition requires no database migration.
+- **Source:** user · confidence high
 ### C-026 · Head Nurse session employee association
 - **Status:** approved
 - **Date:** 2026-12-23
-- **Confirmed:** 2026-12-23
+- **Confirmed:** 2026-12-25
 - **Interface:** `GET /api/user` returns the authenticated account identity and application role, with `employee_id` nullable. For `head_nurse`, it returns the ID of the employee record associated with that account, or null when no association exists.
 - **Consumers:** `SessionAuthController`, `SessionAuthenticationTest`, frontend session user loading and DS-009 personal calendar filtering.
 - **Rules:** Do not expose another employee's identifier or directory data. The field identifies only the signed-in Head Nurse's own employee record. Other roles receive null and retain their existing context behavior.
@@ -380,7 +392,6 @@
 - **Source:** user · confidence high
 
 ## External
-
 ### C-012 · Nager.Date v4 Romanian public-holiday source
 - **Status:** approved
 - **Confirmed:** 2026-12-13

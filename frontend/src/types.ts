@@ -8,12 +8,13 @@ export type EmployeeProfile = {
   name: string
   email: string
   application_role: ApplicationRole
+  shift_premium_eligible: boolean
   professional_role: ProfessionalRole
   qualifications: Qualification[]
   contracts: EmployeeContract[]
 }
 
-export type RosterEmployee = Pick<EmployeeProfile, 'id' | 'name' | 'professional_role'>
+export type RosterEmployee = Pick<EmployeeProfile, 'id' | 'name' | 'professional_role' | 'shift_premium_eligible'>
 export type RosterInputMark = 'C' | 'L' | 'E' | 'PD' | 'PA' | 'PN'
 export type RosterInput = { employee_id: number; date: string; mark: RosterInputMark }
 export type RosterInputResponse = { data: RosterInput[] }
@@ -77,6 +78,7 @@ export type MonthlyRoster = {
   review_employees?: RosterEmployee[]
   vacancies: RosterVacancy[]
   monthly_scheduled_hours: Record<string, number>
+  premium_attainment?: Record<string, { eligible: boolean; attained: boolean; morning: number; afternoon: number; night: number; target: number }>
   vacancies_fingerprint: string | null
   warnings_fingerprint: string | null
   findings: RosterValidationFindings

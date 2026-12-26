@@ -11,7 +11,25 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Facades\Schedule;
 use Illuminate\Validation\Rules\Password;
+
+Schedule::command('attendance:estimate-missing-clock-outs')->everyMinute()->withoutOverlapping();
+Schedule::command('attendance:rotate-code')->dailyAt('00:00')->timezone('Europe/Bucharest')->withoutOverlapping();
+
+Artisan::command('attendance:rotate-code', function (\App\Services\AttendanceService $service): int {
+    $service->rotateDailyCode();
+    $this->info('Attendance code rotated for the current local day.');
+
+    return Command::SUCCESS;
+})->purpose('Rotate the shared attendance code at the Europe/Bucharest day boundary');
+
+Artisan::command('attendance:estimate-missing-clock-outs', function (\App\Services\AttendanceService $service): int {
+    $count = $service->estimateMissingClockOuts();
+    $this->info("Estimated clock-outs: {$count}.");
+
+    return Command::SUCCESS;
+})->purpose('Estimate scheduled-end clock-outs that require Head Nurse verification');
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());

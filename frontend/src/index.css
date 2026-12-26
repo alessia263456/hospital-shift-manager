@@ -655,13 +655,15 @@ html[data-theme="dark"] .roster-mark-badge--soft.roster-mark-badge--green { back
 .roster-calendar { min-width: 0; overflow: hidden; }
 .roster-grid-wrap { width: 100%; max-width: 100%; min-height: 0; overflow: auto; overscroll-behavior: contain; background: var(--color-surface); }
 .roster-grid { border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: var(--type-data-size); line-height: var(--type-data-line); }
-.roster-grid .roster-employee-col { width: 220px; }
+.roster-grid .roster-employee-col { width: 180px; }
 .roster-grid .roster-hours-col { width: 100px; }
+.roster-grid .roster-premium-col { width: 56px; }
 .roster-grid .roster-day-col { width: 46px; }
 .roster-grid th, .roster-grid td { box-sizing: border-box; height: 40px; padding: var(--space-1); border-inline-end: thin solid color-mix(in srgb, var(--color-text-secondary) 18%, var(--color-surface)); border-bottom: thin solid color-mix(in srgb, var(--color-text-secondary) 18%, var(--color-surface)); text-align: center; vertical-align: middle; }
 .roster-grid thead th { position: sticky; z-index: 2; top: 0; height: 56px; background: var(--color-surface); font-weight: 600; }
 .roster-grid thead th:first-child { z-index: 4; left: 0; padding-inline: var(--space-3); background: var(--color-selection); text-align: left; }
-.roster-grid thead th.roster-hours-heading { position: sticky; z-index: 4; left: 220px; padding-inline: var(--space-1); background: var(--color-selection); font-size: var(--type-caption-size); }
+.roster-grid thead th.roster-hours-heading { position: sticky; z-index: 4; left: 180px; padding-inline: var(--space-1); background: var(--color-selection); font-size: var(--type-caption-size); }
+.roster-grid thead th.roster-premium-heading { padding-inline: var(--space-1); background: var(--color-selection); font-size: var(--type-caption-size); }
 .roster-grid thead th strong { display: block; font-size: var(--type-data-size); font-weight: 700; font-variant-numeric: tabular-nums; }
 .roster-grid .roster-weekday { display: block; color: var(--color-text-secondary); font-size: var(--type-caption-size); line-height: var(--type-caption-line); text-transform: capitalize; }
 .roster-day-markers { display: flex; justify-content: center; gap: 2px; height: var(--space-3); line-height: var(--space-3); }
@@ -670,7 +672,8 @@ html[data-theme="dark"] .roster-mark-badge--soft.roster-mark-badge--green { back
 .roster-closure-marker svg { display: block; width: 14px; height: 14px; stroke: currentColor; stroke-width: 2; }
 .roster-holiday-marker:focus-visible, .roster-closure-marker:focus-visible { outline: 2px solid var(--color-accent-primary); outline-offset: 2px; }
 .roster-grid tbody th { position: sticky; z-index: 1; left: 0; padding-inline: var(--space-3); background: var(--color-surface); text-align: left; }
-.roster-grid tbody td.roster-hours-cell { position: sticky; z-index: 1; left: 220px; background: var(--color-surface); color: var(--color-text-primary); font-size: var(--type-caption-size); font-variant-numeric: tabular-nums; font-weight: 600; }
+.roster-grid tbody td.roster-hours-cell { position: sticky; z-index: 1; left: 180px; background: var(--color-surface); color: var(--color-text-primary); font-size: var(--type-caption-size); font-variant-numeric: tabular-nums; font-weight: 600; }
+.roster-grid tbody td.roster-premium-cell { font-size: var(--type-caption-size); font-weight: 700; }
 .roster-grid tbody th strong, .roster-grid tbody th span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .roster-grid tbody th strong { font-weight: 600; }
 .roster-grid tbody th span { color: var(--color-text-secondary); font-size: var(--type-caption-size); font-weight: 400; }

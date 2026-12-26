@@ -189,9 +189,11 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 - [x] **Coding agent:** implemented CP-SAT assisted generation and the approved real-API DS-008 workflow, with validation findings and unfilled-place explanations.
 - [x] **Coding agent:** Slice 5 backend, solver and browser verification passed; the deployment commit and current release evidence are recorded in the progress update above.
 - [x] **Owner:** completed manual acceptance of the assisted roster flow. This records product acceptance, not Head Doctor validation of hospital rules.
-- [ ] **Owner:** write the actual result and any limitation in AI_LOG/requirements evidence.
+- [x] **Owner (2026-12-24):** accepted and recorded the actual-roster benchmark in the FUN-06 requirements evidence: 12/12 premium patterns, 18/21 designated Head Nurse mornings, 246/267 total places and coverage bound 252. Larger-cohort search limitations are recorded as future improvement work in the premium-aware roster plan.
 
 **Owner time budget:** 2–4h. **Target:** complete the MVP before Dec 20 so it can be demonstrated to the Head Doctor. Apply the confirmed 48-hour cap per Monday–Sunday calendar week in Europe/Bucharest (D-044).
+
+**Verification closeout (2026-12-24):** isolated backend suite completed previously (181 tests, 1,752 assertions; 6 passed, 175 warnings); v5-focused request/client tests completed with 9 warnings and 20 assertions, and the roster lifecycle suite with 16 warnings and 216 assertions. Solver integration passed (2 warnings, 9 assertions); the final full solver suite passed (35 tests), including five repeated benchmark runs at 20/20 Head Nurse mornings, 6/6 premiums and at least 258/264 coverage. The final synthetic benchmark p95 was 9.640s (a preceding run measured 10.337s) against the unchanged 10-second configured limit; the accepted actual-roster run remains 9.544s solver / 9.547s end-to-end. Chromium E2E passed previously (78 passed, 4 skipped); frontend typecheck, lint and Vite build passed; ledger lint and `git diff --check` passed. C-016 v5 is synchronized across Laravel and the solver, and exact vacancy IDs are no longer asserted for timed FEASIBLE benchmark runs. Full details are in the [premium-aware roster plan](agents/plans/premium-aware-roster-generation.md).
 
 ### Day 13 — Head Doctor demo and Slice 6 rule plan
 
@@ -503,3 +505,11 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 - The owner manually tested and approved the completed marketplace refinement and authorized committing all branch changes and merging into local `main`.
 - Final polish includes clearing field/card errors after relevant edits and removing the redundant `PIAȚA SCHIMBURILOR` label from the new-request dialog. The mocked marketplace suite passed 14/14; typecheck, lint, and `git diff --check` passed.
 - This commit and local merge complete the approved plan. No push or deployment was requested.
+
+## Roster generation manual verification — 2026-12-24
+
+- The owner manually retested roster generation on `main` and reported satisfactory results. Production solver behavior and timeout remain unchanged.
+- The February coverage issue is intermittent. A replay of the saved February input fingerprint reached 251/252 places and 10/11 premium patterns in all three repetitions at 15, 20 and 30 seconds; an earlier saved run had 194/252 with 10/11 premiums. The separate no-boundary synthetic February diagnostic remained at 197/252 and 10/11 at all three budgets, so it did not reproduce the saved input and did not establish the attainable coverage for the manual case.
+- The warm-start experiment was unsuccessful and was stopped. It did not consistently improve the February diagnostic; the experimental branch and its failing February coverage assertion are not merged into `main`.
+- Investigation found no evidence of persistent CPU contention during serial benchmarks, though conditions during the original manual run were not captured. Planning-input saving is a separate awaited request and does not consume CP-SAT time. In a local profile it took 3.32 s; generation took 10.63 s end-to-end including an 8.16 s solver run, 14 ms independent validation and 1.65 s assignment persistence. Laravel's solver client has a 12 s response timeout, so direct 15–30 s solver runs do not all fit the current application path.
+- Further solver investigation is stopped at the owner's direction. No production timeout change, solver change, merge or deployment was made.

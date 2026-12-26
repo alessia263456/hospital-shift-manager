@@ -934,6 +934,7 @@ final class ShiftMarketplaceService
             'owner_employee_id' => (int) $request->owner_employee_id, 'proposer_employee_id' => $request->proposer_employee_id === null ? null : (int) $request->proposer_employee_id,
             'recipient_employee_id' => $request->recipient_employee_id === null ? null : (int) $request->recipient_employee_id,
             'deadline_at' => $request->deadline_at->toIso8601String(), 'submitted_at' => $request->submitted_at->toIso8601String(),
+            'decided_at' => $request->decided_at?->toIso8601String(),
             'manual_review_required' => (bool) $request->manual_review_required,
             'invalidation_reason' => $request->invalidation_reason,
             'explanation' => $request->kind === 'chain_swap' ? 'Fiecare participant preia tura următorului participant din lanț; toate alocările se aplică împreună după acordul celor trei și aprobarea Asistentei șefe.' : null,

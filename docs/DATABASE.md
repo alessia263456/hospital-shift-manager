@@ -1,6 +1,6 @@
 # P47 relational database architecture
 
-**Status:** approved architecture; Slice 1, Subplan 1 schema and account foundation is implemented. Remaining tables and workflows belong to later approved implementation plans. This document describes the approved design; it does not itself authorize additional migrations.
+**Status:** approved architecture. Slice 1 foundation, roster lifecycle, and Prezență backend tables are implemented by their approved plans. Remaining tables and workflows belong to later approved implementation plans. This document describes the approved design; it does not itself authorize additional migrations.
 
 This document describes one hospital department. It introduces no teams, department hierarchy, configurable application roles, generic rule engine, qualification expiry, certificate files or proficiency levels. Application-role permissions remain in fixed server-side authorization logic; a relational permission/configuration system is out of scope.
 
@@ -383,14 +383,31 @@ Diagram labels: `ASSIGNMENT` = `assignment_history`; `OFFER` = `shift_change_off
 
 ### Attendance, payroll and in-app notification — Slices 14–15
 
-#### `attendance_records` — actual clock-in/out timestamps
+#### `attendances` — actual and estimated clock-in/out timestamps (Slice 14 implemented)
 
-- Columns: `id bigint PK`; `assignment_history_id bigint NOT NULL`; `clocked_in_at timestamptz NOT NULL`; `clocked_out_at timestamptz NULL`; `created_at`, `updated_at`.
-- Keys/constraints: `UNIQUE (assignment_history_id)`; FK restricts deletion; `CHECK (clocked_out_at IS NULL OR clocked_out_at >= clocked_in_at)` permits a pending clock-out but rejects an earlier clock-out or a clock-out without a clock-in.
-- Relationships: one assignment holder has zero or one attendance record.
-- Indexes: assignment unique index; time indexes for month reporting.
-- Lifecycle: correction authority is Head Nurse (D-028), but missed-clock-out estimation, audit detail and correction workflow remain Q-006. No estimate flag, code secret or correction reason policy is specified here.
-- Knowledge: D-021, D-028, D-042–D-043; C-010; FUN-16/17, HOSP-05. Slice 14.
+- Columns: `id bigint PK`; `employee_id bigint NOT NULL`; `roster_assignment_id bigint NOT NULL` (stable source identifier without a cascading FK); `monthly_roster_id bigint NOT NULL`; `roster_version integer NOT NULL`; `shift_occurrence_id bigint NOT NULL`; `place_key varchar(128) NOT NULL`; `assignment_snapshot jsonb NOT NULL`; scheduled, actual and verification timestamps; `clock_out_estimated`, `verified`; `version integer`; timestamps.
+- Keys/constraints: unique `roster_assignment_id`; employee and verifier FKs restrict deletion. Source assignment and roster IDs/versions are retained even when a roster edit replaces its assignment row.
+- Relationships: one employee has many attendance records; a source assignment has zero or one attendance record.
+- Indexes: unique source assignment; `(employee_id, scheduled_starts_at)`; scheduled-end and missing-clock-out lookup.
+- Lifecycle: clock-in/out uses the signed-in employee's own published assignment. A missing clock-out is estimated at scheduled end and flagged for Head Nurse verification under D-081; no record is created when both timestamps are missing. Head Nurse corrections append before/after values and actor/time/version in `attendance_corrections`. Logical employee removal preserves attendance.
+- Knowledge: D-021, D-028, D-042–D-043, D-081, D-099; FUN-16. Q-013 hospital confirmation of code-based attendance remains open; Q-006 missed-clock-out behavior is confirmed.
+
+#### `attendance_codes` — encrypted shared numeric-code state (Slice 14 implemented)
+
+- Columns: singleton `id smallint PK`; `encrypted_code text`; keyed `code_hash char(64)`; `local_date date`; timestamps.
+- Lifecycle: code storage is encrypted and code validation compares keyed hashes. A row lock serializes Admin changes, daily Europe/Bucharest rotation and clock requests. Only Admin receives the code in API responses. The code is not written to application logs. This is prototype behavior under Q-013.
+
+#### `attendance_corrections` — append-only correction history (Slice 14 implemented)
+
+- Columns: `id bigint PK`; `attendance_id bigint NOT NULL`; `attendance_version integer NOT NULL`; `previous_values jsonb`; `replacement_values jsonb`; `actor_user_id bigint NOT NULL`; `created_at`.
+- Keys/constraints: attendance and actor FKs restrict deletion; index `(attendance_id, id)`.
+- Lifecycle: timestamp or verification changes increment attendance version and add a correction row. Later Pontaj snapshots can retain the source version and detect changes instead of silently changing submitted report data. Pontaj is not implemented.
+
+#### `attendance_absences` — reported absence against a published assignment (Slice 14 implemented)
+
+- Columns: `id bigint PK`; `employee_id bigint NOT NULL`; `roster_assignment_id bigint NOT NULL`; monthly roster ID/version, shift occurrence ID and place key; `assignment_snapshot jsonb NOT NULL`; `reported_by_user_id bigint NOT NULL`; reported and standard timestamps.
+- Keys/constraints: unique `roster_assignment_id`; employee and reporting-user FKs restrict deletion.
+- Lifecycle: Head Nurse records the report; this table does not start a replacement chain (D-029).
 
 #### `payroll_reports` — monthly calculation and Head Doctor approval
 
@@ -583,7 +600,7 @@ For both roles also verify:
 - Attendance rejects a clock-out earlier than its clock-in and permits an open record with a clock-in and no clock-out.
 - Availability, rest, night, weekly/monthly limits and qualifications are rechecked against the entire affected roster.
 - Published employee views expose assigned colleagues but do not expose draft/vacancy details to unauthorized roles.
-- Cross-month publication, attendance estimation, code handling and payroll treatment tests remain blocked or partial until their Q- entries are resolved.
+- Attendance schema and behavior are implemented under the approved Prezență backend plan. `AttendanceTest.php` and schema coverage include code rotation, overnight/month boundaries, daylight-saving offsets, provenance, estimates and authorization; PHPUnit execution remains unverified because Composer dependencies were unavailable in this worktree. Q-013 remains open for hospital confirmation, while Q-006's missed-clock-out behavior is confirmed under D-081. Payroll and Pontaj remain out of scope.
 
 ## Knowledge used
 

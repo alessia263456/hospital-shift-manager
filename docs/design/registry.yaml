@@ -66,25 +66,27 @@ designs:
   - id: DS-003
     kind: screen
     status: approved
+    source: frontend/src/EmployeeDashboard.tsx, frontend/src/employee-dashboard.css
     mock: docs/design/mocks/DS-003.html
-    notes: Approved mobile-first employee dashboard mock with a responsive bento layout, five papercraft shift/day-state hero variants, mock numeric-code attendance dialog, personal week, leave balance, marketplace summary and recent activity. Theme and hero-state controls are mock-only; frontend implementation is not approved by this entry.
+    notes: Implemented in the existing shell with the approved responsive bento layout and exact five papercraft hero assets. Live shift/week and marketplace values use existing APIs; scheduled colleague names and initials are not shown, while marketplace request partners remain named. Marketplace count is shown once with a large numeric value and regular-sized singular/plural descriptor; approved request dates are explicitly labeled. In “Săptămâna ta”, shift days reuse Calendar personal blue/green/red roster tokens, free/leave days use neutral inset markers, special days use the accent star and today has one accent ring. The compact shift/free legend wraps naturally. Dashboard dates capitalize Romanian weekday/month labels. Neutral token-based loading skeletons preserve card geometry. Own-assignment clock actions use the shared numeric code. The free-day illustration source remains unchanged; its light/dark state is included in 390px, 768px and 1440px implementation captures. On 2026-12-26, the owner manually inspected and approved the updated screen and captures; functional verification remains recorded separately. Updated 390px, 768px and 1440px light/dark captures plus approved-request 390px and 1440px captures are under docs/design/screens/implementation.
   - id: DS-004
     kind: screen
     status: approved
+    source: frontend/src/HeadNurseDashboard.tsx, frontend/src/head-nurse-dashboard.css
     mock: docs/design/mocks/DS-004.html
-    notes: Approved by the project owner on 2026-12-18. Desktop-first responsive Head Nurse dashboard with illustrative roster planning, shift-approval and attendance-review summaries, today's coverage and an active replacement-chain alert. Preview states are mock-only.
+    notes: Approved by the project owner on 2026-12-18. Implemented the desktop-first responsive dashboard with the approved calendar illustration and bento composition, live roster/coverage/marketplace counts, a distinct department verification count, and the Head Nurse's own clock actions. Dashboard dates capitalize Romanian weekday/month labels. Neutral token-based loading skeletons preserve the existing card geometry. DS-011 detailed review and emergency replacement chains are explicitly unavailable. On 2026-12-26, the owner manually inspected and approved the updated screen and captures; functional verification remains recorded separately. Updated 390px, 768px and 1440px light/dark captures are under docs/design/screens/implementation.
   - id: DS-005
     kind: screen
     status: implemented
     mock: docs/design/mocks/DS-005.html
     source: frontend/src/AdminDashboard.tsx
-    notes: Approved by the project owner on 2026-12-18. Implemented the responsive Admin dashboard with live employee count, a missing-current-contract alert derived only from returned employee contracts, and existing Personal/Conturi destinations. Loading and failed requests do not show fabricated counts. The exact approved personnel illustration is used. Light/dark implementation captures at 390px, 768px and 1440px are under docs/design/screens/implementation/DS-005.*.png and were visually reviewed against the approved mock. Account provisioning and full account management remain in DS-014.
+    notes: Approved by the project owner on 2026-12-18. Implemented the responsive Admin dashboard with live employee count, a missing-current-contract alert derived only from returned employee contracts, and existing Personal/Conturi destinations. Loading and failed requests do not show fabricated counts. The exact approved personnel illustration is used. Light/dark implementation captures at 390px, 768px and 1440px are under docs/design/screens/implementation/DS-005.*.png and were visually reviewed against the approved mock. Integrated verification on 2026-12-26: Admin dashboard and related role regressions passed in the 54-case focused Playwright run; frontend typecheck and production build passed. Account provisioning and full account management remain in DS-014.
   - id: DS-006
     kind: screen
     status: implemented
     mock: docs/design/mocks/DS-006.html
     source: frontend/src/HeadDoctorDashboard.tsx
-    notes: Approved by the project owner on 2026-12-18. Implemented the responsive single-department Head Doctor dashboard with the exact approved timesheet illustration, explicit unavailable copy for the deferred DS-012 monthly report integration, and existing roster/staff destinations. Head Doctor roster and shift reads are restricted to published data; planning inputs and mutations remain unavailable. Light/dark implementation captures at 390px, 768px and 1440px are under docs/design/screens/implementation/DS-006.*.png and were visually reviewed against the approved mock. Q-014 remains open; report statuses, aggregations and review actions are deferred.
+    notes: Approved by the project owner on 2026-12-18. Implemented the responsive single-department Head Doctor dashboard with the exact approved timesheet illustration, explicit unavailable copy for the deferred DS-012 monthly report integration, and existing roster/staff destinations. Head Doctor roster and shift reads are restricted to published data; planning inputs and mutations remain unavailable. Light/dark implementation captures at 390px, 768px and 1440px are under docs/design/screens/implementation/DS-006.*.png and were visually reviewed against the approved mock. Integrated verification on 2026-12-26: Head Doctor dashboard and role regressions passed in the 54-case focused Playwright run; published-roster authorization passed in the backend feature suite (31 tests, 317 assertions across roster and shift classes). Q-014 remains open; report statuses, aggregations and review actions are deferred.
   - id: DS-001
     kind: screen
     status: implemented

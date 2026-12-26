@@ -29,6 +29,8 @@
 - D-086 · Logical employee removal without application restoration · _superseded-by D-088_
 - D-023 · Shared marketplace for swaps and illness transfers · _superseded-by D-096_
 - D-096 · Marketplace visibility and participant-scoped validation · _superseded-by D-098_
+- D-078 · Employee dashboard mock scope and visual treatment · _superseded-by D-101_
+- D-101 · Employee dashboard scope correction · _superseded-by D-103_
 
 ---
 
@@ -203,4 +205,20 @@
 - **Rule:** Show every currently open marketplace offer to employees other than its owner, with employee-specific eligibility for the offered staffing place; show each employee's own offers under their request history. An ineligible employee may see an offer but cannot submit a proposal. At proposal and final approval, validate the complete exchange using the existing whole-roster validator, but enforce scheduling findings only for affected employees and their eligibility for affected positions. Ignore pre-existing staffing-count discrepancies and violations involving unrelated employees because exchanges preserve staffing counts. Preserve each affected position's required professional-role and qualification coverage. Keep Head Nurse final approval, whole-exchange atomicity, and the C-024 lifecycle and concurrency rules. Three-person chain discovery follows P47 TW-01 and TW-02: search valid cycles of at most three participants when no direct exchange works, show the full candidate and validation before collecting all participant consent.
 - **Why:** Whole-roster findings unrelated to the participants were hiding offers and rejecting exchanges that do not alter staffing counts.
 - **Evidence:** Project owner's explicit approval of all-offer visibility and participant-scoped validation on 2026-12-21, and implementation-plan approval for chain discovery on 2026-12-22.
+- **Source:** user · confidence high
+
+## D-078 · Employee dashboard mock scope and visual treatment
+- **Status:** superseded-by D-101
+- **Date:** 2026-12-18
+- **Rule:** DS-003's mobile-first employee dashboard mock retains its current/upcoming shift, colleagues, clock-in/clock-out actions and shared numeric-code attendance dialog, and adds a personalized greeting and date, weekly personal calendar, remaining leave balance, shift marketplace summary and recent schedule/request activity. Preserve the existing application shell, navigation, typography and design-system foundations. The mock may use a colorful asymmetric bento layout, screen-specific accent surfaces, and distinct papercraft hero illustrations for morning, afternoon, night, day-off and leave states. Theme and hero-state controls are temporary mock-preview controls only. This decision authorizes the design mock and its adjacent illustration assets; implementation in frontend source, routes, runtime assets or backend requires separate explicit approval.
+- **Why:** The project owner approved the DS-003 mock scope and expressly limited this task to visual review before any frontend implementation.
+- **Evidence:** Project owner's approved scope adjustment on 2026-12-18.
+- **Source:** project-owner-approved design scope · confidence high
+
+## D-101 · Employee dashboard scope correction
+- **Status:** superseded-by D-103
+- **Date:** 2026-12-25
+- **Rule:** DS-003 keeps its personalized greeting and date, current/upcoming shift, colleagues, shared numeric-code attendance actions, weekly personal calendar and shift marketplace summary. Do not show an employee leave-balance card or a general recent activity feed. Supported marketplace request activity may remain when clearly labeled as marketplace requests. Preserve the existing application shell, typography, visual tokens and all five approved papercraft hero illustrations. Reflow remaining cards to avoid empty grid space. This supersedes D-078's inclusion of the leave-balance card and general schedule activity in the approved DS-003 mock scope.
+- **Why:** The project owner manually reviewed DS-003 and confirmed that leave balance is out of scope and general activity is unsupported; the remaining supported dashboard data should use the existing visual style without leaving layout gaps.
+- **Evidence:** Project owner's explicit approval of the dashboard correction plan on 2026-12-25.
 - **Source:** user · confidence high

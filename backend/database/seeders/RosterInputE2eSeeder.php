@@ -50,13 +50,17 @@ class RosterInputE2eSeeder extends Seeder
                 $label === 'Registrator' => 'registrator',
                 $label === 'Brancardier' => 'brancardier',
             };
-            $sourceUser = new User([
-                'name' => $label,
-                'email' => 'roster-source-'.strtolower(str_replace([' ', 'Î', 'î'], ['-', 'i', 'i'], $label)).'@example.test',
-                'password' => Hash::make(in_array($label, ['Asistent 2', 'Asistent 3', 'Asistent 4'], true) ? $password : Str::random(64)),
-            ]);
-            $sourceUser->application_role = 'employee';
-            $sourceUser->save();
+            if ($label === 'Asistent 1') {
+                $sourceUser = $headNurse;
+            } else {
+                $sourceUser = new User([
+                    'name' => $label,
+                    'email' => 'roster-source-'.strtolower(str_replace([' ', 'Î', 'î'], ['-', 'i', 'i'], $label)).'@example.test',
+                    'password' => Hash::make(in_array($label, ['Asistent 2', 'Asistent 3', 'Asistent 4'], true) ? $password : Str::random(64)),
+                ]);
+                $sourceUser->application_role = 'employee';
+                $sourceUser->save();
+            }
             $sourceEmployee = Employee::query()->create([
                 'user_id' => $sourceUser->id,
                 'professional_role_id' => ProfessionalRole::query()->where('code', $role)->value('id'),

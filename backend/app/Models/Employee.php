@@ -13,7 +13,7 @@ class Employee extends Model
 
     protected function casts(): array
     {
-        return ['removed_at' => 'datetime'];
+        return ['removed_at' => 'datetime', 'shift_premium_eligible' => 'boolean'];
     }
 
     public function user(): BelongsTo
@@ -40,5 +40,10 @@ class Employee extends Model
     public function rosterInputs(): HasMany
     {
         return $this->hasMany(RosterInput::class);
+    }
+
+    public function attendances(): HasMany
+    {
+        return $this->hasMany(Attendance::class);
     }
 }

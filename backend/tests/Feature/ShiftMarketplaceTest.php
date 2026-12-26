@@ -172,7 +172,7 @@ class ShiftMarketplaceTest extends TestCase
                 ['occurrence_id' => $first['occurrence']->id, 'place_id' => (string) $first['place']->id, 'from_employee_id' => $owner->id, 'to_employee_id' => $recipient->id],
                 ['occurrence_id' => $second['occurrence']->id, 'place_id' => (string) $second['place']->id, 'from_employee_id' => $recipient->id, 'to_employee_id' => $owner->id],
             ],
-        ])->assertCreated()->assertJsonPath('data.state', 'awaiting_recipient');
+        ])->assertCreated()->assertJsonPath('data.state', 'awaiting_recipient')->assertJsonPath('data.decided_at', null);
         $requestId = $created->json('data.id');
 
         $this->actingAs($nurse)->postJson("/api/marketplace/requests/{$requestId}/approve")->assertStatus(409);
@@ -191,6 +191,13 @@ class ShiftMarketplaceTest extends TestCase
         $this->actingAs($owner->user)->getJson('/api/rosters?month=2027-01')->assertOk()
             ->assertJsonPath('data.status', 'published')
             ->assertJsonPath('data.assignments.0.employee_name', $recipient->user->name);
+        $history = $this->actingAs($owner->user)->getJson('/api/marketplace/requests')->assertOk()
+            ->assertJsonPath('data.0.state', 'approved')
+            ->assertJsonPath('data.0.participants.0.name', $owner->user->name)
+            ->assertJsonPath('data.0.participants.1.name', $recipient->user->name);
+        $decidedAt = $history->json('data.0.decided_at');
+        $this->assertIsString($decidedAt);
+        $this->assertNotFalse(\DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, $decidedAt));
         $this->actingAs($owner->user)->getJson('/api/shifts?month=2027-01')->assertOk()
             ->assertJsonPath('data.0.colleagues.0.name', $recipient->user->name);
     }

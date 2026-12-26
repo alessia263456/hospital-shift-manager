@@ -182,10 +182,10 @@ class RosterLifecycleTest extends TestCase
             }
 
             return Http::response([
-                'schema_version' => 2,
+                'schema_version' => 5,
                 'input_fingerprint' => $payload['input_fingerprint'],
                 'status' => 'OPTIMAL',
-                'optimality_proven' => true,
+                'optimality_proven' => true, 'objective_values' => ['filled_places' => 0, 'head_nurse_morning_places' => 0, 'completed_eligible_premium_patterns' => 0],
                 'context_complete' => false,
                 'solver_identity' => 'python3.12.16+ortools9.15.6755',
                 'elapsed_ms' => 1,
@@ -256,10 +256,10 @@ class RosterLifecycleTest extends TestCase
             }
 
             return Http::response([
-                'schema_version' => 2,
+                'schema_version' => 5,
                 'input_fingerprint' => $payload['input_fingerprint'],
                 'status' => 'OPTIMAL',
-                'optimality_proven' => true,
+                'optimality_proven' => true, 'objective_values' => ['filled_places' => 0, 'head_nurse_morning_places' => 0, 'completed_eligible_premium_patterns' => 0],
                 'context_complete' => false,
                 'solver_identity' => 'python3.12.16+ortools9.15.6755',
                 'elapsed_ms' => 1,
@@ -343,8 +343,8 @@ class RosterLifecycleTest extends TestCase
             }
 
             return Http::response([
-                'schema_version' => 2, 'input_fingerprint' => $payload['input_fingerprint'], 'status' => 'OPTIMAL',
-                'optimality_proven' => true, 'context_complete' => false, 'solver_identity' => 'python3.12.16+ortools9.15.6755',
+                'schema_version' => 5, 'input_fingerprint' => $payload['input_fingerprint'], 'status' => 'OPTIMAL',
+                'optimality_proven' => true, 'objective_values' => ['filled_places' => 0, 'head_nurse_morning_places' => 0, 'completed_eligible_premium_patterns' => 0], 'context_complete' => false, 'solver_identity' => 'python3.12.16+ortools9.15.6755',
                 'elapsed_ms' => 1, 'assignments' => $assignments, 'unfilled_places' => $vacancies,
             ]);
         });
@@ -401,7 +401,7 @@ class RosterLifecycleTest extends TestCase
                 }
             }
 
-            return Http::response(['schema_version' => 2, 'input_fingerprint' => $payload['input_fingerprint'], 'status' => 'OPTIMAL', 'optimality_proven' => true, 'context_complete' => false, 'solver_identity' => 'python3.12.16+ortools9.15.6755', 'elapsed_ms' => 1, 'assignments' => $assignments, 'unfilled_places' => $vacancies]);
+            return Http::response(['schema_version' => 5, 'input_fingerprint' => $payload['input_fingerprint'], 'status' => 'OPTIMAL', 'optimality_proven' => true, 'objective_values' => ['filled_places' => 0, 'head_nurse_morning_places' => 0, 'completed_eligible_premium_patterns' => 0], 'context_complete' => false, 'solver_identity' => 'python3.12.16+ortools9.15.6755', 'elapsed_ms' => 1, 'assignments' => $assignments, 'unfilled_places' => $vacancies]);
         });
         $this->actingAs($headNurse)->postJson('/api/rosters/generate', ['month' => '2027-01'])->assertOk();
         $occurrence = collect($this->getJson('/api/shifts?month=2027-01')->assertOk()->json('data'))
@@ -449,7 +449,7 @@ class RosterLifecycleTest extends TestCase
                 }
             }
 
-            return Http::response(['schema_version' => 2, 'input_fingerprint' => $payload['input_fingerprint'], 'status' => 'OPTIMAL', 'optimality_proven' => true, 'context_complete' => false, 'solver_identity' => 'python3.12.16+ortools9.15.6755', 'elapsed_ms' => 1, 'assignments' => [], 'unfilled_places' => $vacancies]);
+            return Http::response(['schema_version' => 5, 'input_fingerprint' => $payload['input_fingerprint'], 'status' => 'OPTIMAL', 'optimality_proven' => true, 'objective_values' => ['filled_places' => 0, 'head_nurse_morning_places' => 0, 'completed_eligible_premium_patterns' => 0], 'context_complete' => false, 'solver_identity' => 'python3.12.16+ortools9.15.6755', 'elapsed_ms' => 1, 'assignments' => [], 'unfilled_places' => $vacancies]);
         });
         $this->actingAs($headNurse)->postJson('/api/rosters/generate', ['month' => '2027-01'])->assertOk();
         $night = collect($this->getJson('/api/shifts?month=2027-01')->assertOk()->json('data'))->first(fn (array $row): bool => $row['roster_date'] === '2027-01-31' && $row['shift_code'] === 'weekend_night');
@@ -493,7 +493,7 @@ class RosterLifecycleTest extends TestCase
                 }
             }
 
-            return Http::response(['schema_version' => 2, 'input_fingerprint' => $payload['input_fingerprint'], 'status' => 'OPTIMAL', 'optimality_proven' => true, 'context_complete' => false, 'solver_identity' => 'python3.12.16+ortools9.15.6755', 'elapsed_ms' => 1, 'assignments' => [], 'unfilled_places' => $vacancies]);
+            return Http::response(['schema_version' => 5, 'input_fingerprint' => $payload['input_fingerprint'], 'status' => 'OPTIMAL', 'optimality_proven' => true, 'objective_values' => ['filled_places' => 0, 'head_nurse_morning_places' => 0, 'completed_eligible_premium_patterns' => 0], 'context_complete' => false, 'solver_identity' => 'python3.12.16+ortools9.15.6755', 'elapsed_ms' => 1, 'assignments' => [], 'unfilled_places' => $vacancies]);
         });
         $this->actingAs($headNurse)->postJson('/api/rosters/generate', ['month' => '2027-01'])->assertOk();
         $occurrence = collect($this->getJson('/api/shifts?month=2027-01')->assertOk()->json('data'))
@@ -576,7 +576,7 @@ class RosterLifecycleTest extends TestCase
                 }
             }
 
-            return Http::response(['schema_version' => 2, 'input_fingerprint' => $payload['input_fingerprint'], 'status' => 'OPTIMAL', 'optimality_proven' => true, 'context_complete' => false, 'solver_identity' => 'python3.12.16+ortools9.15.6755', 'elapsed_ms' => 1, 'assignments' => $assignments, 'unfilled_places' => $vacancies]);
+            return Http::response(['schema_version' => 5, 'input_fingerprint' => $payload['input_fingerprint'], 'status' => 'OPTIMAL', 'optimality_proven' => true, 'objective_values' => ['filled_places' => 0, 'head_nurse_morning_places' => 0, 'completed_eligible_premium_patterns' => 0], 'context_complete' => false, 'solver_identity' => 'python3.12.16+ortools9.15.6755', 'elapsed_ms' => 1, 'assignments' => $assignments, 'unfilled_places' => $vacancies]);
         });
         $generated = $this->postJson('/api/rosters/generate', ['month' => '2026-12']);
         $this->assertSame(200, $generated->status(), $generated->getContent());
@@ -615,7 +615,7 @@ class RosterLifecycleTest extends TestCase
                 }
             }
 
-            return Http::response(['schema_version' => 2, 'input_fingerprint' => $payload['input_fingerprint'], 'status' => 'OPTIMAL', 'optimality_proven' => true, 'context_complete' => false, 'solver_identity' => 'python3.12.16+ortools9.15.6755', 'elapsed_ms' => 1, 'assignments' => [], 'unfilled_places' => $vacancies]);
+            return Http::response(['schema_version' => 5, 'input_fingerprint' => $payload['input_fingerprint'], 'status' => 'OPTIMAL', 'optimality_proven' => true, 'objective_values' => ['filled_places' => 0, 'head_nurse_morning_places' => 0, 'completed_eligible_premium_patterns' => 0], 'context_complete' => false, 'solver_identity' => 'python3.12.16+ortools9.15.6755', 'elapsed_ms' => 1, 'assignments' => [], 'unfilled_places' => $vacancies]);
         });
         $this->actingAs($headNurse);
         $this->postJson('/api/rosters/generate', ['month' => '2026-12'])->assertOk();
@@ -664,8 +664,8 @@ class RosterLifecycleTest extends TestCase
             }
 
             return Http::response([
-                'schema_version' => 2, 'input_fingerprint' => $payload['input_fingerprint'], 'status' => 'OPTIMAL',
-                'optimality_proven' => true, 'context_complete' => false, 'solver_identity' => 'python3.12.16+ortools9.15.6755',
+                'schema_version' => 5, 'input_fingerprint' => $payload['input_fingerprint'], 'status' => 'OPTIMAL',
+                'optimality_proven' => true, 'objective_values' => ['filled_places' => 0, 'head_nurse_morning_places' => 0, 'completed_eligible_premium_patterns' => 0], 'context_complete' => false, 'solver_identity' => 'python3.12.16+ortools9.15.6755',
                 'elapsed_ms' => 1, 'assignments' => [], 'unfilled_places' => $vacancies,
             ]);
         });
@@ -721,7 +721,7 @@ class RosterLifecycleTest extends TestCase
             'input_fingerprint' => str_repeat('a', 64),
             'solver_identity' => 'test-solver',
             'solver_status' => 'OPTIMAL',
-            'optimality_proven' => true,
+            'optimality_proven' => true, 'objective_values' => ['filled_places' => 0, 'head_nurse_morning_places' => 0, 'completed_eligible_premium_patterns' => 0],
             'context_complete' => true,
             'elapsed_ms' => 1,
             'vacancies' => [],
@@ -805,10 +805,10 @@ class RosterLifecycleTest extends TestCase
             }
 
             return Http::response([
-                'schema_version' => 2,
+                'schema_version' => 5,
                 'input_fingerprint' => $payload['input_fingerprint'],
                 'status' => 'OPTIMAL',
-                'optimality_proven' => true,
+                'optimality_proven' => true, 'objective_values' => ['filled_places' => 0, 'head_nurse_morning_places' => 0, 'completed_eligible_premium_patterns' => 0],
                 'context_complete' => false,
                 'solver_identity' => 'python3.12.16+ortools9.15.6755',
                 'elapsed_ms' => 1,

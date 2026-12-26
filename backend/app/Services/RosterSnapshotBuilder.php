@@ -84,6 +84,7 @@ final class RosterSnapshotBuilder
 
         $employeeRows = $employees->map(fn (Employee $employee): array => [
             'employee_id' => (int) $employee->id,
+            'shift_premium_eligible' => (bool) $employee->shift_premium_eligible,
             'professional_role_code' => $employee->professionalRole->code,
             'qualification_codes' => $employee->qualifications->pluck('code')->sort()->values()->all(),
             'planning_marks' => $marks->get($employee->id, collect())->map(fn (RosterInput $input): array => [

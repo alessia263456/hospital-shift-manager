@@ -30,7 +30,7 @@ test('Head Doctor can navigate to the read-only staff directory', async ({ page 
   await page.route('**/api/employees', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }))
   await page.route('**/api/professional-roles', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }))
   await page.route('**/api/qualifications', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }))
-  await page.getByRole('link', { name: 'Personalul secției' }).click()
+  await page.getByRole('button', { name: 'Personalul secției' }).click()
   await expect(page.getByRole('heading', { name: 'Personal', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Adaugă angajat' })).toHaveCount(0)
 })

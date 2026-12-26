@@ -147,6 +147,16 @@ class EmployeeController extends Controller
         return response()->noContent();
     }
 
+    public function updateShiftPremium(Request $request, Employee $employee): JsonResponse
+    {
+        abort_unless($request->user()->application_role === 'head_nurse', 403);
+        abort_if($employee->removed_at !== null, 404);
+        $data = $request->validate(['shift_premium_eligible' => ['required', 'boolean']]);
+        $employee->shift_premium_eligible = (bool) $data['shift_premium_eligible'];
+        $employee->save();
+        return response()->json(['data' => $this->freshProfile($employee->refresh())]);
+    }
+
     public function destroy(Request $request, Employee $employee): Response
     {
         abort_unless($request->user()->application_role === 'admin', 403);
@@ -183,6 +193,8 @@ class EmployeeController extends Controller
         return [
             'id' => $employee->id, 'name' => $employee->user->name, 'email' => $employee->user->email,
             'application_role' => $employee->user->application_role,
+            'shift_premium_eligible' => (bool) $employee->shift_premium_eligible,
+            'shift_premium_eligible' => (bool) $employee->shift_premium_eligible,
             'professional_role' => ['id' => $employee->professionalRole->id, 'code' => $employee->professionalRole->code, 'name' => $employee->professionalRole->name],
             'qualifications' => $employee->qualifications->map(fn ($qualification): array => ['id' => $qualification->id, 'code' => $qualification->code, 'name' => $qualification->name])->values(),
             'contracts' => $employee->contracts->map(fn ($contract): array => ['id' => $contract->id, 'weekly_hours' => $contract->weekly_hours, 'effective_from' => $contract->effective_from->format('Y-m-d'), 'effective_to' => $contract->effective_to?->format('Y-m-d')])->values(),
