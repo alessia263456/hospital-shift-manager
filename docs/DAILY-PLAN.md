@@ -10,7 +10,7 @@
 - The roadmap estimates 48–67 coding-agent hours plus 19–35 remaining owner hours; update this checklist as actual progress becomes clear.
 - Fixed course gates remain calendar dates even though this checklist is undated: **Dec 13** live auth/checkpoint; target the generator MVP before **Dec 20** for Head Doctor feedback; live demo feedback by **Dec 20**; submission by **Jan 10, 23:59**; evaluation response/demonstration by **Jan 13**.
 - LIVE-01 is recorded `OK`: the owner reports reserving P47 on Dec 3 and supplied a screenshot confirming receipt. The screenshot is not stored here because it contains personal details.
-- Interview questionnaire stays paused at answer 111. The separate design interview and screen inventory are complete. DS-003–DS-010, DS-013 and DS-014 now have implementation recorded; DS-011 and DS-012 remain drafts. See the latest dated progress entries and `docs/design/registry.yaml` for current visual/functional acceptance boundaries.
+- Interview questionnaire stays paused at answer 111. The separate design interview and screen inventory are complete. DS-003–DS-010, DS-013 and DS-014 now have implementation recorded; DS-011 and DS-012 are approved design directions with implementation pending. See the latest dated progress entries and `docs/design/registry.yaml` for current visual/functional acceptance boundaries.
 
 ## Per-slice delivery gate
 
@@ -369,7 +369,7 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 **Slice / requirements:** Slice 14, FUN-16/23, DOD-05, HOSP-02/05, COM-06/07/08/14/15/22.
 
 - [x] **Coding agent:** numeric-code attendance API, ownership checks, shared-code handling, correction history and reported absence support are implemented. Employee and Head Nurse dashboard code-entry actions are integrated.
-- [x] **Owner:** DS-003 attendance entry is approved and was visually reviewed with the dashboard on 2026-12-26. DS-011 detailed Head Nurse attendance review/correction UI remains a draft/deferred screen. Do not present code attendance as hospital-confirmed.
+- [x] **Owner:** DS-003 attendance entry is approved and was visually reviewed with the dashboard on 2026-12-26. The owner approved DS-011's Prezență design direction on 2026-12-26; its detailed Head Nurse review/correction UI remains unimplemented. Do not present code attendance as hospital-confirmed.
 - [x] **Coding agent:** `AttendanceTest.php` passed 14 tests / 99 assertions after the short-interval timestamp correction. Q-013 hospital confirmation remains open; Q-006 missed-clock-out behavior is answered under D-081.
 
 **Owner time budget:** 1–3h.
@@ -388,10 +388,12 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 
 **Slice / requirements:** Slice 15, FUN-17/18/19/23, TECH-06, DOD-05/08/09, HOSP-01/02/05, COM-07/08/14/22.
 
-- [ ] **Coding agent:** plan/approval then calculate planned roster hours, actual attendance hours, differences and D-012 monthly 5/5/5 premium (4/4/4 after five leave days); generate printable PDF. Do not turn differences into automatic pay/deductions.
+- [x] **Planning:** [Plan A — Prezență and Admin code](agents/plans/presence-plan-a.md) and sequential [Plan B — Pontaj](agents/plans/pontaj-plan-b.md) are approved on branch `plan/presence-pontaj` in `/home/elena/Work/worktrees/presence-pontaj`, based on local `main` at `ecae959`. Both workstreams accepted C-028; the contract is recorded as approved. Production implementation has not started.
+- [ ] **Coding agent:** after a separate `/build` instruction, implement Plan A. The Admin code card and provider-independent steps may start immediately; C-028-consuming work waits for provider implementation/integration. Plan B follows only after Plan A verification and provider integration. Apply D-104–D-111; do not turn differences into automatic pay/deductions.
 - [x] **Owner:** DS-006 Head Doctor dashboard was visually accepted on 2026-12-26.
-- [ ] **Owner:** obtain the usable Head Doctor/payroll benchmark and approve the DS-012 payroll report; do not copy private payroll data into the repository.
-- [ ] **Coding agent:** add tests for hours, premium thresholds, leave boundary, 12-hour/month edges as approved; leave overtime uncalculated until Q-014 supplies its rule.
+- [x] **Owner:** DS-012's shared Head Nurse/Head Doctor design direction and report/PDF scope were approved on 2026-12-26; implementation remains pending.
+- [ ] **Owner:** obtain a usable Head Doctor/payroll benchmark for reconciliation; do not copy private payroll data into the repository. Q-014 remains open for this evidence.
+- [ ] **Coding agent:** add tests for hours, premium thresholds, leave boundaries, 12-hour and month edges, versioning and role actions during implementation; do not add salary or compensation calculations.
 
 **Owner time budget:** 1–3h. If benchmark/rule is unavailable, report the exact unresolved item rather than inventing a formula.
 
@@ -401,7 +403,7 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 
 - [ ] **Coding agent:** connect Head Nurse export and Head Doctor review/approval UI to real API; run Playwright, report/PDF checks and role tests; review/commit/CI.
 - [ ] **Owner:** in the browser, export December 2026 payroll, review/approve as Head Doctor, reconcile against the supplied manual result or record evidenced differences.
-- [ ] **Owner:** keep Q-006/Q-014 open where policy/benchmark remains unanswered; record Head Doctor validation feedback.
+- [ ] **Owner:** keep Q-014 open until real-month reconciliation is evidenced; record Head Doctor validation feedback.
 
 **Owner time budget:** 2–4h. **Browser acceptance:** report contains planned, actual, differences and approved premium; overtime is explicitly not calculated unless its rule is confirmed.
 
@@ -521,5 +523,6 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 - **Admin and Head Doctor dashboards:** DS-005/DS-006 implementation and visual review are recorded in the [dashboard plan](agents/plans/admin-head-doctor-home.md). The Admin Cont nou action opens the existing account dialog; the owner accepted that flow on 2026-12-26. Focused Playwright passed 54 cases, focused backend lifecycle/shift tests passed 31 tests / 317 assertions, and typecheck/lint/build passed. The DS-012 payroll/review integration remains deferred.
 - **Recent cross-screen verification:** the 2026-12-25 isolated browser selection passed 68 cases across auth, dashboards, Employee Calendar, roster configuration, staff management and marketplace. The 2026-12-26 dashboard selection passed 54 cases. Eight isolated real-API roster workflow specs passed on 2026-12-25. These focused results are not a claim that the entire suite passed.
 - **Attendance and calendar:** the near-immediate clock-out timestamp bug now has a regression and fix; attendance feature coverage passed 14 tests / 99 assertions. Dashboard API probes verified attendance reads for Employee and Head Nurse. DS-009 personal/department calendar code and browser coverage exist, but its dedicated real-API, responsive light/dark and state review remains pending. Q-013 hospital attendance-code confirmation remains open.
+- **Prezență/Pontaj planning:** DS-011 and DS-012 design directions and the DS-005 daily attendance-code card were approved on 2026-12-26. D-104–D-111 are approved and confirmed. Both workstreams accepted C-028, now approved in the contract ledger. [Plan A](agents/plans/presence-plan-a.md) and sequential [Plan B](agents/plans/pontaj-plan-b.md) are approved in branch `plan/presence-pontaj`; no implementation has started. Admin card work is provider-independent; absence-consuming work requires provider implementation, and Plan B requires completed Plan A verification plus provider integration. No Prezență review UI, Admin code card or Pontaj implementation is claimed yet.
 - **Marketplace:** final owner acceptance and local merge are recorded on 2026-12-23. Focused backend tests passed 24 tests / 202 assertions; mocked Playwright passed 14/14; populated real-API marketplace checks passed 4/4; two-session Reverb refresh and one-winner PostgreSQL concurrency are verified. Employee-created illness-transfer choices remain removed; backend support is reserved for the future Head Nurse absence workflow. Five-person live swaps (DOD-04) and Head Doctor rule validation (DOD-09/Q-017) remain pending.
-- **Still outstanding:** production roster mapping/transfer (DOD-03), live client feedback and Head Doctor rule validation (COM-18/DOD-09), emergency replacement workflow and production worker recovery (FUN-15/TECH-05/COM-16), payroll calculation/export/reconciliation (FUN-17–19, HOSP-01/05, DOD-08, Q-014), full rule-to-test trace (DOD-05), DS-009 visual/state acceptance, submission package and demo. The Jan 10 submission and Jan 13 response gates remain ahead.
+- **Still outstanding:** production roster mapping/transfer (DOD-03), live client feedback and Head Doctor rule validation (COM-18/DOD-09), emergency replacement workflow and production worker recovery (FUN-15/TECH-05/COM-16), Prezență review/Admin code card/Pontaj implementation and verification (FUN-16–19, HOSP-01/05, DOD-05/08, Q-014), full rule-to-test trace (DOD-05), DS-009 visual/state acceptance, submission package and demo. The Jan 10 submission and Jan 13 response gates remain ahead.
