@@ -35,6 +35,7 @@ final class ClassifiedAbsenceService
     public function create(array $data, User $actor): ClassifiedAbsence
     {
         return DB::transaction(function () use ($data, $actor): ClassifiedAbsence {
+            app(PayrollReportService::class)->assertDateRangeWritable($data['start_date'], $data['end_date']);
             Employee::query()->whereKey($data['employee_id'])->lockForUpdate()->firstOrFail();
             $assignments = $this->affectedAssignments((int) $data['employee_id'], $data['start_date'], $data['end_date'], true);
             abort_unless(hash_equals($this->previewVersion((int) $data['employee_id'], $data['start_date'], $data['end_date'], $assignments), $data['preview_version']), 409, 'Previzualizarea absenței nu mai este actuală. Reîncărcați datele.');
@@ -78,6 +79,7 @@ final class ClassifiedAbsenceService
             $assignment->setAttribute('employee_id', $employeeId);
             $assignment->setRelation('employee', $employee);
             $date = $assignment->occurrence->roster_date->toDateString();
+            app(PayrollReportService::class)->assertDateRangeWritable($date, $date);
             Employee::query()->whereKey($employeeId)->lockForUpdate()->firstOrFail();
             $this->assertNoOverlap((int) $employeeId, $date, $date);
             $absence = ClassifiedAbsence::query()->create(['employee_id' => $assignment->employee_id, 'version' => 1, 'recorded_by_user_id' => $actor->id, 'status' => 'active']);
@@ -135,13 +137,18 @@ final class ClassifiedAbsenceService
     private function mutate(ClassifiedAbsence $absence, array $data, User $actor, bool $cancel): array
     {
         return DB::transaction(function () use ($absence, $data, $actor, $cancel): array {
+            $activeDates = $absence->days()->where('status', 'active')->pluck('absence_date')->map(fn ($date): string => Carbon::parse($date)->toDateString())->all();
+            $requestedDates = array_merge($activeDates, array_column($data['changes'] ?? [], 'date'), $data['remove_dates'] ?? [], $data['dates'] ?? []);
+            foreach (array_values(array_unique($requestedDates)) as $date) app(PayrollReportService::class)->assertDateRangeWritable($date, $date);
             Employee::query()->whereKey($absence->employee_id)->lockForUpdate()->firstOrFail();
             $absence = ClassifiedAbsence::query()->whereKey($absence->id)->lockForUpdate()->firstOrFail();
             abort_unless((int) $absence->version === (int) $data['expected_version'], 409, 'Absența a fost modificată. Reîncărcați datele.');
             $changes = [];
             $requested = $cancel ? ($data['dates'] ?? $absence->days()->where('status', 'active')->pluck('absence_date')->map(fn ($d) => Carbon::parse($d)->toDateString())->all()) : array_merge(array_column($data['changes'] ?? [], 'date'), $data['remove_dates'] ?? []);
-            // Pontaj report locks are an outstanding consumer integration dependency.
-            $protected = [];
+            $protected = DB::table('emergency_replacement_chains as chain')
+                ->join('classified_absence_assignments as absence_assignment', 'absence_assignment.id', '=', 'chain.classified_absence_assignment_id')
+                ->where('chain.classified_absence_id', $absence->id)->distinct()->orderBy('absence_assignment.roster_date')
+                ->pluck('absence_assignment.roster_date')->map(fn ($date): string => Carbon::parse($date)->toDateString())->all();
             $remove = $cancel ? ($data['dates'] ?? $requested) : ($data['remove_dates'] ?? []);
             foreach ($remove as $date) {
                 if (in_array($date, $protected, true)) continue;

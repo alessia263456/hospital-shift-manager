@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\MonthlyRoster;
+use App\Models\Employee;
 use App\Models\RosterAssignment;
 use App\Models\RosterGenerationRun;
 use App\Models\ShiftOccurrence;
@@ -102,6 +103,41 @@ final class RosterLifecycleService
             'source_provenance' => $roster->source_provenance,
             'context_complete' => $validation->contextComplete,
         ];
+    }
+
+    /** @return array<int, array{employee_id: int, name: string, monthly_scheduled_hours: float}> */
+    public function replacementCandidates(int $assignmentId): array
+    {
+        $assignment = RosterAssignment::query()->with('roster')->findOrFail($assignmentId);
+        $roster = MonthlyRoster::query()->whereKey($assignment->monthly_roster_id)->firstOrFail();
+        abort_unless($roster->status === 'published' && ! $roster->is_stale, 409, 'Graficul s-a schimbat sau nu mai este publicat.');
+        $month = $roster->roster_month->format('Y-m');
+        $base = $this->snapshotWithAssignments($month, $roster);
+        $candidates = [];
+        foreach (Employee::query()->whereNull('removed_at')->with('user')->orderBy('id')->get() as $employee) {
+            $snapshot = $base;
+            $this->setAssignment($snapshot, (string) $assignment->place_key, (int) $employee->id);
+            $validation = $this->validator->validate($snapshot);
+            if (! $validation->isValid()) continue;
+            $candidates[] = [
+                'employee_id' => (int) $employee->id,
+                'name' => (string) $employee->user->name,
+                'monthly_scheduled_hours' => (float) ($validation->monthlyScheduledHours[(int) $employee->id] ?? 0),
+            ];
+        }
+
+        usort($candidates, fn (array $a, array $b): int => $a['monthly_scheduled_hours'] <=> $b['monthly_scheduled_hours'] ?: $a['employee_id'] <=> $b['employee_id']);
+
+        return $candidates;
+    }
+
+    public function replacementCandidateHours(int $assignmentId, int $candidateEmployeeId): ?float
+    {
+        foreach ($this->replacementCandidates($assignmentId) as $candidate) {
+            if ($candidate['employee_id'] === $candidateEmployeeId) return $candidate['monthly_scheduled_hours'];
+        }
+
+        return null;
     }
 
     private function premiumAttainment(array $snapshot, string $month): array
@@ -1097,6 +1133,7 @@ final class RosterLifecycleService
 
     private function lockRoster(string $month): MonthlyRoster
     {
+        app(PayrollReportService::class)->assertSourcesWritable($month);
         $this->cutoff->lockMonth($month);
 
         return MonthlyRoster::query()->whereDate('roster_month', $month.'-01')->lockForUpdate()->firstOrFail()->load('runs');

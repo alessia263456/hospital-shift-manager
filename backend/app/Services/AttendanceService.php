@@ -54,6 +54,7 @@ final class AttendanceService
             abort_unless(hash_equals($activeCode->code_hash, $this->codeHash($code)), 422, 'Codul de prezență este invalid sau a expirat.');
             $employee = Employee::query()->where('user_id', $user->id)->firstOrFail();
             $assignment = RosterAssignment::query()->whereKey($assignmentId)->firstOrFail();
+            app(PayrollReportService::class)->assertSourcesWritable(Carbon::parse(DB::table('monthly_rosters')->where('id', $assignment->monthly_roster_id)->value('roster_month'))->format('Y-m'));
             MonthlyRoster::query()->whereKey($assignment->monthly_roster_id)->lockForUpdate()->firstOrFail();
             $assignment = RosterAssignment::query()->with(['roster', 'occurrence.version'])->whereKey($assignmentId)->lockForUpdate()->firstOrFail();
             abort_unless((int) $assignment->employee_id === (int) $employee->id && $assignment->roster?->status === 'published' && $assignment->occurrence?->status === 'published', 403, 'Puteți înregistra prezența doar pentru propria tură publicată.');
@@ -110,14 +111,28 @@ final class AttendanceService
 
     public function estimateMissingClockOuts(): int
     {
-        return Attendance::query()->whereNotNull('clocked_in_at')->whereNull('clocked_out_at')->where('scheduled_ends_at', '<=', Carbon::now('UTC'))->update([
-            'clocked_out_at' => DB::raw('scheduled_ends_at'), 'clock_out_estimated' => true, 'verified' => false, 'updated_at' => now(), 'version' => DB::raw('version + 1'),
-        ]);
+        $ids = Attendance::query()->whereNotNull('clocked_in_at')->whereNull('clocked_out_at')->where('scheduled_ends_at', '<=', Carbon::now('UTC'))->pluck('id');
+        $updated = 0;
+        foreach ($ids as $id) {
+            $updated += DB::transaction(function () use ($id): int {
+                $attendance = Attendance::query()->whereKey($id)->firstOrFail();
+                app(PayrollReportService::class)->assertAttendanceWritable($attendance);
+                $attendance = Attendance::query()->whereKey($id)->lockForUpdate()->firstOrFail();
+                if ($attendance->clocked_in_at === null || $attendance->clocked_out_at !== null || $attendance->scheduled_ends_at->gt(Carbon::now('UTC'))) return 0;
+                $attendance->fill(['clocked_out_at' => $attendance->scheduled_ends_at, 'clock_out_estimated' => true, 'verified' => false, 'version' => $attendance->version + 1])->save();
+
+                return 1;
+            }, 3);
+        }
+
+        return $updated;
     }
 
     public function correct(Attendance $attendance, array $data, User $actor): Attendance
     {
         return DB::transaction(function () use ($attendance, $data, $actor): Attendance {
+            $source = Attendance::query()->whereKey($attendance->id)->firstOrFail();
+            app(PayrollReportService::class)->assertAttendanceWritable($source);
             $attendance = Attendance::query()->whereKey($attendance->id)->lockForUpdate()->firstOrFail();
             $previous = ['clocked_in_at' => $this->localTimestamp($attendance->clocked_in_at), 'clocked_out_at' => $this->localTimestamp($attendance->clocked_out_at), 'clock_out_estimated' => $attendance->clock_out_estimated, 'verified' => $attendance->verified];
             $clockOutCorrected = array_key_exists('clocked_out_at', $data);

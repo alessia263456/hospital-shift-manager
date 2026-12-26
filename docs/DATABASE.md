@@ -401,7 +401,7 @@ Diagram labels: `ASSIGNMENT` = `assignment_history`; `OFFER` = `shift_change_off
 
 - Columns: `id bigint PK`; `attendance_id bigint NOT NULL`; `attendance_version integer NOT NULL`; `previous_values jsonb`; `replacement_values jsonb`; `actor_user_id bigint NOT NULL`; `created_at`.
 - Keys/constraints: attendance and actor FKs restrict deletion; index `(attendance_id, id)`.
-- Lifecycle: timestamp or verification changes increment attendance version and add a correction row. Later Pontaj snapshots can retain the source version and detect changes instead of silently changing submitted report data. Pontaj is not implemented.
+- Lifecycle: timestamp or verification changes increment attendance version and add a correction row. Pontaj snapshots retain the source version and detect drift before approval; submitted and approved reports lock attendance changes.
 
 #### `attendance_absences` — reported absence against a published assignment (Slice 14 implemented)
 
@@ -636,7 +636,13 @@ The D-074–D-077 implementation adds `roster_assignments.is_overage` and `overa
 
 ## Current implementation state
 
-This file remains the approved relational architecture and design boundary. Slice 1, Subplan 1 implements the role and eight initial product tables, guarded initial Head Doctor provisioning, and the two approved qualification seed records. Slice 5C and the D-074–D-077 lifecycle implementation now provide monthly lifecycle state, immutable generation-run evidence, stable place-key assignments, temporary overages, append-only holder history, draft undo actions, isolated published revisions and short-lived published-next-month conflict previews. Other planned product tables and workflows remain unimplemented, and open questions continue to restrict behavior as described above.
+This file remains the approved relational architecture and design boundary. Slice 1, Subplan 1 implements the role and eight initial product tables, guarded initial Head Doctor provisioning, and the two approved qualification seed records. Slice 5C and the D-074–D-077 lifecycle implementation now provide monthly lifecycle state, immutable generation-run evidence, stable place-key assignments, temporary overages, append-only holder history, draft undo actions, isolated published revisions and short-lived published-next-month conflict previews. Stage A1 adds classified absence records; Plan A adds attendance review and C-028 integration; Plan B adds immutable Pontaj versions and workflow events. Stage A2 adds persisted emergency replacement chains, timed offers and append-only chain history. Other planned product tables and workflows remain unimplemented, and open questions continue to restrict behavior as described above.
+
+## Pontaj report persistence
+
+`pontaj_reports` is the unique month-level workflow row. It stores `preparation`, `submitted`, `returned` or final `approved` state and the current monotonically increasing version. `pontaj_report_versions` stores each submitted/resubmitted JSONB snapshot, source fingerprint, submitter and submission time. A PostgreSQL trigger rejects update or delete of version rows. `pontaj_report_returns` and `pontaj_report_approvals` append the Head Doctor actor, time and return reason/approval event without changing the saved version.
+
+The immutable snapshot contains employee identities, effective published assignments and assignment-history identities, attendance IDs/versions/statuses and timestamps, classified absence/day/assignment versions, planning inputs, monthly totals, leave/absence counts and D-012 eligibility. The source fingerprint is recalculated at approval. A transaction-scoped PostgreSQL advisory lock keyed by month serializes submit/return/approve operations with attendance, classified-absence, roster-input, published-roster, marketplace replacement and emergency replacement assignment mutations. Submitted and approved report states reject those source mutations; returned state permits correction and a new immutable version. The DS-012 browser print stylesheet exports a continuous landscape table; no PDF package or salary fields are stored.
 
 ## Stage A1 classified absence persistence
 
@@ -644,4 +650,12 @@ This file remains the approved relational architecture and design boundary. Slic
 
 `classified_absence_assignments` links stable day and group IDs to each affected published assignment. It retains the roster/month/occurrence/place IDs, original employee, nullable effective employee, assignment history ID, source version and immutable assignment snapshot. The source IDs intentionally do not cascade with later roster rewrites. Creating an absence clears the current assignment and appends `roster_assignment_history`; editing or cancellation does not restore that assignment. `classified_absence_history` is append-only and records each create/edit/cancel actor, action and date change. The existing unique `attendance_absences.roster_assignment_id` remains the compatibility provenance row and gains nullable group/day links; the legacy endpoint delegates to the grouped provider and does not create a second writer.
 
-The provider schema and API are implemented by `backend/database/migrations/2026_12_26_000001_create_classified_absences.php`. Active date overlays feed whole-roster validation and Planificare reads without adding classified categories to the fixed manual planning-mark enum. Pontaj submitted/approved source locks and snapshot drift checks remain unimplemented until the consumer-owned report lifecycle is integrated; the provider does not define that report schema or state machine.
+The provider schema and API are implemented by `backend/database/migrations/2026_12_26_000001_create_classified_absences.php`. Active date overlays feed whole-roster validation and Planificare reads without adding classified categories to the fixed manual planning-mark enum. The consumer-owned Pontaj lifecycle applies submitted/approved source locks in the provider-owned service boundary and checks snapshot drift before approval; the provider does not define the report schema or state machine.
+
+## Stage A2 emergency replacement persistence
+
+`emergency_replacement_chains` stores one independently advancing search per classified absence assignment, the initiating Head Nurse, status, current offer position and chain version. `emergency_replacement_offers` stores the candidate sequence, current state, offer/deadline/response/review timestamps, invalidation reason and offer version. Chains and offers remain after rejection, expiry, invalidation, exhaustion or a later search.
+
+`emergency_replacement_history` is append-only and records search start, candidate response, expiry, cutoff, Head Nurse decision, revalidation and final assignment. Approval updates the existing `roster_assignments` holder, appends the ordinary `roster_assignment_history`, increments the linked C-028 absence-assignment and monthly-roster versions, and records the effective employee/history ID. It leaves the original classified absence intact. Submitted and approved Pontaj states block approval through the shared month advisory lock; returned state permits correction.
+
+The tables and append-only trigger are created by `backend/database/migrations/2026_12_26_000002_create_emergency_replacement_chains.php`. Laravel's `emergency-replacements:expire-offers` scheduler command advances persisted deadlines after restart and closes accepted offers at shift start. Offer acceptance and Head Nurse approval also enforce the cutoff synchronously.

@@ -1,6 +1,6 @@
 # Plan — Stage A: classified absences and emergency replacement backend
 
-- **Status:** Approved for sequential delivery on 2026-12-26; C-028 was accepted by both workstream owners on 2026-12-26. A1 is partially accepted pending integration of the consumer report-state guard from Plan B commit `62850c5` and joint source-lock tests; A2 and B have not started.
+- **Status:** Approved for sequential delivery on 2026-12-26; C-028 was accepted by both workstream owners on 2026-12-26. A1 and A2 backend are accepted. Stage B has not started.
 - **Branch:** `feat/stage-a-absence-search`
 - **Worktree:** `/home/elena/Work/worktrees/stage-a-absence-search`
 - **Base:** local `main` at `ecae95927c58fea0c8e9bca7cdc94ddf1ec3c413`.
@@ -159,17 +159,15 @@ D-104–D-113 are recorded as confirmed decisions in `docs/agents/DECISIONS.md`.
 
 ## Gate
 
-The staged plan and C-028 are approved. A1 is the active implementation stage in this worktree; A2 starts only after A1 acceptance, and B starts only after A2 acceptance. Follow the ownership and shared-file coordination above. No merge or push is authorized by this plan.
+The staged plan and C-028 are approved. A1 and A2 backend are accepted in this worktree. B starts only after A2 acceptance and remains unstarted. Follow the ownership and shared-file coordination above. No merge or push is authorized by this plan.
 
-## A1 build update — 2026-12-26
+## Verified implementation outcomes — 2026-12-26
 
-- Added grouped absence/day/assignment persistence with append-only history, stable source IDs and versions, Head Nurse preview/create/edit/cancel routes, and the `Ab.` legacy adapter. Legacy reads retain their response fields; existing legacy rows are linked and repeated active reports return the same IDs.
-- Active classifications feed the whole-roster validator, roster/Planificare read overlays and effective vacancy fields. Conflicting assignment and planning-mark writes are rejected; manual `C` plus classified `CO` remains one premium-threshold date. Cancellation leaves assignment vacancies intact.
-- Updated `docs/API.md` and `docs/DATABASE.md`. No A2 replacement-chain or B frontend work was started.
-- **Outstanding integration dependency:** Plan B now provides the consumer-owned report lifecycle and shared guard in `presence-pontaj` commit `62850c5`, but this provider branch is still at `1290552` and does not contain those changes. Provider mutations here therefore do not yet enforce submitted/approved report locks. Integrate the guard after A2/B is ready and run the joint source-lock tests; this remains the C-028 acceptance gap for A1.
-- **Verification:** focused classified-absence tests pass (5 tests, 44 assertions); full isolated backend suite passes (203 tests, 1,955 assertions). Migration-cycle passed fresh migration, legacy-style upgrade/reference reconciliation, repeated migration, and guarded disposable-database cleanup after its rollback span was updated for the two additional migrations.
-- **Acceptance review:** grouped classified absence lifecycle, legacy `Ab.` adaptation, active Planificare/validator overlays, effective-roster vacancy and source IDs/versions are implemented and verified. A1 remains **partially accepted** because C-028 requires provider mutation boundaries to enforce submitted/approved Pontaj locks and stale snapshot checks; the consumer lifecycle/guard exists in Plan B commit `62850c5` but is not integrated into this branch, and joint lock tests remain outstanding.
-- **A2 dependency review:** A2 can use the current absence and assignment source models, but cannot be completed independently of the missing Pontaj guard. Chain approval changes the effective assignment and source version; implementing it without the shared guard would either bypass report protections or require temporary provider logic. Keep A2 unstarted until the consumer supplies the agreed guard and a testable report lifecycle boundary.
+- **A1 accepted:** Integrated Plan B's `PayrollReportService` state guard into provider-owned absence, roster-input, published-roster, marketplace and attendance writes. Joint tests cover submitted/approved blocking, returned unlock, month isolation, atomic cross-month absence mutation, stale C-028 source fingerprint rejection and independent-connection advisory-lock serialization. Existing classified-absence, attendance, roster-input, roster-lifecycle and marketplace tests pass.
+- **A2 accepted:** Added independent ordered chains and persisted timed offers, Head Nurse approval/rejection, candidate revalidation, assignment and absence history, expiry catch-up and synchronous shift-start cutoff. Tests cover two-process approval concurrency, a later search retaining the prior exhausted chain, protected searched dates, Pontaj locks and accepted-offer scheduler cutoff.
+- **Full backend suite:** `docker compose -p p47-presence-pontaj run --build --rm backend-test composer run test` — 227 passed, 2,167 assertions. An ephemeral test-only `APP_KEY` was supplied because the Compose service defaults `APP_KEY` to empty and the existing sign-in test needs Laravel encryption.
+- **Migration cycle:** `docker compose -p p47-presence-pontaj run --rm -e MIGRATION_CYCLE_DISPOSABLE=1 backend-test sh tests/migration-cycle.sh` — passed fresh install, rollback, legacy-style upgrade and idempotent rerun against the guarded disposable `postgres-test` database. The suite ran sequentially after PHPUnit.
+- **Git checks:** `git diff --check` passed. No ledger entries or C-028 contract text changed.
 
 ## Plan B report-state guard handoff — 2026-12-26
 
@@ -184,4 +182,4 @@ Plan B owns `backend/app/Services/PayrollReportService.php` and the report schem
 
 Plan A/Plan B also guard consumer-owned writes in `backend/app/Services/AttendanceService.php`. All calls must remain inside their write transaction and use the same month advisory lock. Preparation/returned sources remain writable; submitted/approved affected sources return `409`; a stale approval remains submitted until a reasoned Head Doctor return. Do not add a provider-owned report model or a second absence writer.
 
-Before marking A1 accepted, add joint tests for provider create/legacy/edit/cancel and cross-month atomicity, roster input/lifecycle writes, approved replacement writes, returned unlock, approved permanent lock, unrelated-month access and concurrent report/source writes. The consumer's current `PayrollReportTest` covers only absence create plus attendance correction/finality, so these provider path checks are still needed. Run provider and consumer feature suites sequentially in the isolated `p47-presence-pontaj` Compose project, then the full backend suite and migration-cycle. Owner manual acceptance belongs on local `main` after both workstreams are integrated; accountant-format acceptance and Q-014 hospital reconciliation remain pending.
+The joint provider/consumer guard tests, full backend suite and migration-cycle listed in this handoff were completed in this worktree; see the verified implementation outcomes above. Owner manual acceptance belongs on local `main` after both workstreams are integrated; accountant-format acceptance and Q-014 hospital reconciliation remain pending.
