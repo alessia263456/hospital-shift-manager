@@ -142,6 +142,7 @@ services:
     volumes:
       - ./frontend:/app
       - frontend_node_modules:/app/node_modules
+      - ./docs:/docs:ro
     environment:
       VITE_BACKEND_URL: http://backend:8000
       VITE_REVERB_APP_KEY: p47-marketplace
