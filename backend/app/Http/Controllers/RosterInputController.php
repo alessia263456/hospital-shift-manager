@@ -56,6 +56,7 @@ class RosterInputController extends Controller
             }
             $seen[$key] = true;
         }
+        $rosters->assertPlanningMarkEntriesCompatible($data['entries']);
 
         DB::transaction(function () use ($data, $start, $end, $monthData, $cutoff, $request): void {
             $cutoff->lockMonth($monthData['month']);
