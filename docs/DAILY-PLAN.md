@@ -10,7 +10,7 @@
 - The roadmap estimates 48–67 coding-agent hours plus 19–35 remaining owner hours; update this checklist as actual progress becomes clear.
 - Fixed course gates remain calendar dates even though this checklist is undated: **Dec 13** live auth/checkpoint; target the generator MVP before **Dec 20** for Head Doctor feedback; live demo feedback by **Dec 20**; submission by **Jan 10, 23:59**; evaluation response/demonstration by **Jan 13**.
 - LIVE-01 is recorded `OK`: the owner reports reserving P47 on Dec 3 and supplied a screenshot confirming receipt. The screenshot is not stored here because it contains personal details.
-- Interview questionnaire stays paused at answer 111. The separate design interview and DS-002–DS-013 inventory are complete; DS-001 is unchanged. DS-002 and DS-013 mocks are approved. Other screens remain inactive until their mocks are created and approved.
+- Interview questionnaire stays paused at answer 111. The separate design interview and screen inventory are complete. DS-003–DS-010, DS-013 and DS-014 now have implementation recorded; DS-011 and DS-012 remain drafts. See the latest dated progress entries and `docs/design/registry.yaml` for current visual/functional acceptance boundaries.
 
 ## Per-slice delivery gate
 
@@ -265,8 +265,8 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 **Slice / requirements:** Slice 10, FUN-08/20/21/22/23, TECH-01/02, DOD-03/05, HOSP-02, LIVE-07, COM-06/08/14/22.
 
 - [x] **Coding agent:** completed the approved DS-008 monthly publication, revision and shortage-confirmation lifecycle as part of Slice 5C/5D.
-- [x] **Owner:** DS-008 publication states are implemented and accepted. DS-003 and DS-009 remain approved mock designs; their separate employee current-shift/calendar integration is still outstanding.
-- [ ] **Coding agent:** start backend authorization/time-boundary tests while owner works on mocks.
+- [x] **Owner:** DS-008 publication states are accepted. DS-003/DS-004 dashboards are implemented and owner-accepted on 2026-12-26. DS-009 calendar integration exists, with dedicated visual/state acceptance still pending.
+- [x] **Coding agent:** backend authorization and date-boundary tests were completed with the publication/calendar integration; current role-specific evidence is in `docs/REQUIREMENTS.md` and the dashboard implementation plans.
 
 **Owner time budget:** 1–3h.
 
@@ -274,9 +274,9 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 
 **Slice / requirements:** Slice 10, FUN-08/20/21/22/23, LIVE-07, COM-06/08/14/22.
 
-- [x] **Coding agent:** DS-008 publication and revision workflow is implemented against the real API; DS-003 current-shift and DS-009 employee calendar integration remain outstanding.
+- [x] **Coding agent:** DS-008 publication/revision, DS-003/DS-004 dashboard integration and DS-009 calendar components are implemented. The dedicated DS-009 real-API, responsive theme and state review remains pending.
 - [x] **Coding agent:** lifecycle atomicity, month scope, stale shortage confirmation, access and relevant date boundaries are covered by the completed backend/browser suite.
-- [x] **Owner:** accepted the local DS-008 publication workflow. Employee-facing calendar/current-shift acceptance is still outstanding.
+- [x] **Owner:** accepted the DS-008 publication workflow and, on 2026-12-26, the updated Employee and Head Nurse dashboards. DS-009 calendar visual acceptance and the midnight-spanning current-shift case remain open.
 - [ ] **Owner:** keep Q-016 publication-notice recipients/content open; implement only confirmed notifications.
 
 **Owner time budget:** 1–3h. **Ordering:** publication/calendar is complete before employees exchange published assignments.
@@ -296,42 +296,42 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 
 **Slice / requirements:** Slice 11, FUN-09/10/11/12/13/14/23, TECH-01/02/03/04, DOD-04/05/07, HOSP-02, COM-06/07/08/15/22.
 
-- [ ] **Coding agent:** plan named/open swaps, illness-only open transfer, private Reverb updates, consent, deadline, approval, history, locking and status/error contracts.
-- [ ] **Owner:** approve/adjust plan and prepare the distinct Employee and Head Nurse layouts within DS-010.
-- [ ] **Coding agent:** create API examples and tests for role visibility, 24-hour submission cutoff and expiry at affected shift start (Q-012 is answered by D-025/D-041).
+- [x] **Coding agent:** approved marketplace plan and contracts implemented named/open exchanges, participant consent, approval, assignment history, cutoffs, validation and private Reverb updates. Illness-transfer backend support remains; employee initiation was removed from the approved refinement for the future Head Nurse absence workflow.
+- [x] **Owner:** approved DS-010; Employee and Head Nurse layouts were implemented and accepted on 2026-12-23.
+- [x] **Coding agent:** marketplace routes and payloads are documented; cutoff/shift-start expiry and concurrency tests are recorded in `docs/REQUIREMENTS.md`.
 
-**Owner time budget:** 1–3h. **Dependency:** Slice 10 published assignments.
+**Owner time budget:** 1–3h. **Dependency:** Slice 10 published assignments. Five-person live trials remain separate under Day 26/DOD-04.
 
 ### Day 23 — Slice 11 marketplace backend and concurrency
 
 **Slice / requirements:** Slice 11, FUN-09/10/11/12/13/14, TECH-03/04, DOD-07, COM-07/08/15.
 
-- [ ] **Coding agent:** tests first; implement offer/proposal state, private channel authorization, transactional acceptance and revalidation on Head Nurse approval.
-- [ ] **Coding agent:** run concurrent PostgreSQL requests for two marketplace acceptances of the same offer and prove exactly one succeeds; separately test concurrent approval and unchanged assignments on conflict.
-- [ ] **Owner:** review payload and error contract before frontend integration; do not expose confidential employment fields.
+- [x] **Coding agent:** offer/proposal states, private channel authorization, transactional acceptance, approval-time revalidation and assignment history are implemented. Focused backend tests passed 24 tests / 202 assertions.
+- [x] **Coding agent:** PostgreSQL concurrency coverage produced one reservation and one conflict for two simultaneous proposals; assignment changes remain atomic on conflict.
+- [x] **Owner:** reviewed the API/UI payload boundaries; the 2026-12-23 acceptance records the completed marketplace refinement.
 
-**Owner time budget:** 1–2h. **Parallel work:** owner continues mock review while backend and concurrency tests run.
+**Owner time budget:** 1–2h. This records local focused evidence, not a new production deployment.
 
 ### Day 24 — Slice 11 real-time marketplace browser acceptance
 
 **Slice / requirements:** Slice 11, FUN-09/10/11/12/13/14/23, TECH-03/04, DOD-04/07, COM-06/08/15/22.
 
-- [ ] **Coding agent:** implement approved marketplace UI; run Playwright with two authenticated sessions; ensure CI includes the browser and PostgreSQL concurrency tests.
-- [ ] **Owner:** observe an offer update live in two sessions, submit concurrent proposals, confirm one winner, approve as Head Nurse and verify both published assignments/history.
-- [ ] **Owner:** run live acceptance only after the slice is stable; record test-account setup and anonymized proof. Review, commit, CI and authorized deployment verification.
+- [x] **Coding agent:** DS-010 marketplace UI and focused browser coverage are implemented. The final mocked suite passed 14/14; populated real-API marketplace checks passed 4/4 after a readiness rerun.
+- [x] **Owner + coding agent:** isolated two-session Reverb refresh and real-API request/approval flow were verified. The owner reported successful two-person and three-person exchanges on 2026-12-23.
+- [x] **Review:** final refinement and local merge were accepted on 2026-12-23. No push/deployment is claimed. Five-person live trials remain pending under DOD-04.
 
-**Owner time budget:** 2–4h. If five human participants are not yet available, use test accounts for technical acceptance and keep DOD-04 pending.
+**Owner time budget:** 2–4h.
 
 ### Day 25 — Slice 12 chain integration and later invalidation
 
 **Slice / requirements:** Slice 12, FUN-12/13/14, TECH-01/02/04, TW-01–09, DOD-05/06/07, COM-08/15/22.
 
-- [ ] **Coding agent:** write a focused `/plan` for Slice 12; owner approves it before `/build`. Then integrate the separately tested bounded chain search; require every participant’s consent; atomically approve all assignments and explain each link.
-- [ ] **Coding agent:** add detection when later approved leave/assignment changes invalidate an approved exchange; persist an in-product flag for the authorized reviewer and retain history.
-- [ ] **Owner:** approve the DS-010 chain-review/invalidation state; do not decide unresolved warning recipients or renewed-consent policy here.
-- [ ] **Coding agent:** PHPUnit and Playwright A→B→C acceptance plus a later conflicting leave scenario; verify the UI flags the invalidated exchange.
+- [x] **Coding agent:** bounded three-person chain search, participant consent, atomic approval and per-link explanation are implemented and covered by the focused backend/UI suites.
+- [x] **Coding agent:** later availability changes preserve approved assignments/history and set an in-product manual-review flag; the regression is `ShiftMarketplaceTest::test_approved_exchange_invalidated_by_later_availability_change_is_preserved_and_flagged_for_review`.
+- [x] **Owner:** DS-010 chain-review state is approved. D-080/Q-015 governs recipients and follow-up; no external notification or automatic replacement is claimed.
+- [x] **Coding agent:** constructed A→B→C approval and later invalidation are covered by focused PHPUnit and Playwright evidence.
 
-**Owner time budget:** 1–3h. Resolve Q-015 only as far as needed; do not invent external notification behavior. Apply TW-08 only if employer evidence confirms incompatibilities.
+**Owner time budget:** 1–3h. TW-08 employer-incompatibility evidence remains unconfirmed and outside the completed chain proof.
 
 ### Day 26 — Five-person live swap trials and marketplace refinement
 
@@ -368,9 +368,9 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 
 **Slice / requirements:** Slice 14, FUN-16/23, DOD-05, HOSP-02/05, COM-06/07/08/14/15/22.
 
-- [ ] **Coding agent:** plan/approval then implement signed-in employee clock-in/out with shared numeric code, assignment ownership and rate limit; add Head Nurse correction and absence record against assignment.
-- [ ] **Owner:** approve DS-003 attendance entry and DS-011 attendance correction; do not present prototype code attendance as hospital-confirmed.
-- [ ] **Coding agent:** test ownership, duplicate punches, code failures/rate limits and correction authorization. Keep missed-clock-out policy open per Q-006.
+- [x] **Coding agent:** numeric-code attendance API, ownership checks, shared-code handling, correction history and reported absence support are implemented. Employee and Head Nurse dashboard code-entry actions are integrated.
+- [x] **Owner:** DS-003 attendance entry is approved and was visually reviewed with the dashboard on 2026-12-26. DS-011 detailed Head Nurse attendance review/correction UI remains a draft/deferred screen. Do not present code attendance as hospital-confirmed.
+- [x] **Coding agent:** `AttendanceTest.php` passed 14 tests / 99 assertions after the short-interval timestamp correction. Q-013 hospital confirmation remains open; Q-006 missed-clock-out behavior is answered under D-081.
 
 **Owner time budget:** 1–3h.
 
@@ -378,9 +378,9 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 
 **Slice / requirements:** Slice 14, FUN-16/23, DOD-05, HOSP-02/05, COM-06/07/08/14/15/22.
 
-- [ ] **Coding agent:** connect approved attendance screen to real API; run Playwright for check-in/out and unauthorized cross-employee edits; review/commit/CI.
-- [ ] **Owner:** record a test attendance with shared code, verify persisted times and confirm another employee cannot edit it.
-- [ ] **Owner:** ask only the feature-specific Q-013 confirmation if needed; do not resume interview questionnaire.
+- [x] **Coding agent:** Employee and Head Nurse dashboards call the attendance write endpoints; mocked browser tests cover code entry and action timing. Isolated real-API dashboard checks verified both roles can read attendance; `AttendanceTest.php` verifies write authorization and timestamp behavior.
+- [ ] **Owner:** manual persisted check-in/out with the shared code and cross-employee denial are not recorded as owner acceptance yet.
+- [ ] **Owner:** hospital confirmation of code generation, presentation and validation remains open under Q-013; do not resume the interview questionnaire.
 
 **Owner time budget:** 1–3h. **Browser acceptance:** signed-in staff records their own attendance; Head Nurse correction permission is role-checked.
 
@@ -389,7 +389,8 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 **Slice / requirements:** Slice 15, FUN-17/18/19/23, TECH-06, DOD-05/08/09, HOSP-01/02/05, COM-07/08/14/22.
 
 - [ ] **Coding agent:** plan/approval then calculate planned roster hours, actual attendance hours, differences and D-012 monthly 5/5/5 premium (4/4/4 after five leave days); generate printable PDF. Do not turn differences into automatic pay/deductions.
-- [ ] **Owner:** obtain the usable Head Doctor/payroll benchmark and approve shared DS-012 payroll report and DS-006 Head Doctor dashboard; do not copy private payroll data into repository.
+- [x] **Owner:** DS-006 Head Doctor dashboard was visually accepted on 2026-12-26.
+- [ ] **Owner:** obtain the usable Head Doctor/payroll benchmark and approve the DS-012 payroll report; do not copy private payroll data into the repository.
 - [ ] **Coding agent:** add tests for hours, premium thresholds, leave boundary, 12-hour/month edges as approved; leave overtime uncalculated until Q-014 supplies its rule.
 
 **Owner time budget:** 1–3h. If benchmark/rule is unavailable, report the exact unresolved item rather than inventing a formula.
@@ -513,3 +514,12 @@ Use separate ownership while work overlaps: coding agent owns API/migrations/bus
 - The warm-start experiment was unsuccessful and was stopped. It did not consistently improve the February diagnostic; the experimental branch and its failing February coverage assertion are not merged into `main`.
 - Investigation found no evidence of persistent CPU contention during serial benchmarks, though conditions during the original manual run were not captured. Planning-input saving is a separate awaited request and does not consume CP-SAT time. In a local profile it took 3.32 s; generation took 10.63 s end-to-end including an 8.16 s solver run, 14 ms independent validation and 1.65 s assignment persistence. Laravel's solver client has a 12 s response timeout, so direct 15–30 s solver runs do not all fit the current application path.
 - Further solver investigation is stopped at the owner's direction. No production timeout change, solver change, merge or deployment was made.
+
+## Progress update — 2026-12-26 · dashboard integration and evidence reconciliation
+
+- **Employee and Head Nurse dashboards:** the owner visually reviewed and accepted the updated DS-003/DS-004 screens and light/dark captures at 390px, 768px and 1440px. Their independent API failure states, today’s shift/coverage data, marketplace counts and own attendance actions are integrated. Focused dashboard browser tests passed; the broader isolated dashboard correction record reports `AttendanceTest.php` at 14 tests / 99 assertions. A full backend attempt in that record still had an `AccountManagementTest` failure, so this is not a full-suite pass.
+- **Admin and Head Doctor dashboards:** DS-005/DS-006 implementation and visual review are recorded in the [dashboard plan](agents/plans/admin-head-doctor-home.md). The Admin Cont nou action opens the existing account dialog; the owner accepted that flow on 2026-12-26. Focused Playwright passed 54 cases, focused backend lifecycle/shift tests passed 31 tests / 317 assertions, and typecheck/lint/build passed. The DS-012 payroll/review integration remains deferred.
+- **Recent cross-screen verification:** the 2026-12-25 isolated browser selection passed 68 cases across auth, dashboards, Employee Calendar, roster configuration, staff management and marketplace. The 2026-12-26 dashboard selection passed 54 cases. Eight isolated real-API roster workflow specs passed on 2026-12-25. These focused results are not a claim that the entire suite passed.
+- **Attendance and calendar:** the near-immediate clock-out timestamp bug now has a regression and fix; attendance feature coverage passed 14 tests / 99 assertions. Dashboard API probes verified attendance reads for Employee and Head Nurse. DS-009 personal/department calendar code and browser coverage exist, but its dedicated real-API, responsive light/dark and state review remains pending. Q-013 hospital attendance-code confirmation remains open.
+- **Marketplace:** final owner acceptance and local merge are recorded on 2026-12-23. Focused backend tests passed 24 tests / 202 assertions; mocked Playwright passed 14/14; populated real-API marketplace checks passed 4/4; two-session Reverb refresh and one-winner PostgreSQL concurrency are verified. Employee-created illness-transfer choices remain removed; backend support is reserved for the future Head Nurse absence workflow. Five-person live swaps (DOD-04) and Head Doctor rule validation (DOD-09/Q-017) remain pending.
+- **Still outstanding:** production roster mapping/transfer (DOD-03), live client feedback and Head Doctor rule validation (COM-18/DOD-09), emergency replacement workflow and production worker recovery (FUN-15/TECH-05/COM-16), payroll calculation/export/reconciliation (FUN-17–19, HOSP-01/05, DOD-08, Q-014), full rule-to-test trace (DOD-05), DS-009 visual/state acceptance, submission package and demo. The Jan 10 submission and Jan 13 response gates remain ahead.
