@@ -87,6 +87,16 @@
 - D-100 · Premium-aware roster generation and current attainment
 - D-102 · Employee dashboard greeting follows Bucharest time
 - D-103 · Remove schedule-colleague names from the Employee dashboard
+- D-104 · Classify and report leave and absence separately from worked time
+- D-105 · Attribute planned and worked hours to the shift start date
+- D-106 · Calculate shift-premium eligibility from the effective published roster
+- D-107 · Resolve missing attendance through manual entry or classified absence
+- D-108 · Treat an approved replacement as a normal shift assignment
+- D-109 · Submit Pontaj only after month-end attendance is resolved
+- D-110 · Keep Pontaj submissions immutable and version resubmissions
+- D-111 · Allow both leadership roles to export a clearly identified Pontaj PDF
+- D-112 · Classified absence lifecycle and effective roster integration
+- D-113 · Do not restore roster assignments after absence cancellation
 
 ## D-001 · Standalone frontend and REST backend
 - **Status:** approved
@@ -797,4 +807,94 @@
 - **Rule:** DS-003 does not display names or initials for scheduled colleagues anywhere on the dashboard. Names of employees involved in marketplace requests remain visible as request partner names. Preserve D-101's remaining scope: personalized greeting and date, current/upcoming shift, shared numeric-code attendance actions, weekly personal calendar, supported marketplace request activity, no leave-balance card or general recent activity feed, existing shell, visual tokens and all five approved papercraft hero illustrations; reflow remaining cards without empty grid space.
 - **Why:** The project owner requested all schedule-colleague names be removed from DS-003 and confirmed that marketplace request partner names remain.
 - **Evidence:** Project owner's explicit approval of the dashboard visual-refinement plan on 2026-12-25.
+- **Source:** user · confidence high
+
+## D-104 · Classify and report leave and absence separately from worked time
+- **Status:** approved
+- **Date:** 2026-12-26
+- **Confirmed:** 2026-12-26
+- **Rule:** Attendance and monthly Pontaj distinguish `CO` (concediu de odihnă), `CM` (concediu medical), `E` (eveniment) and `Ab.` (reported absence). Absence records may span calendar-month boundaries, affect roster availability for their dates, and remain visible in attendance and Pontaj. Report CO and CM separately from worked hours and never include them in worked hours; report each CO or CM leave date as a fixed 8 leave hours. Only explicit CO marks count toward D-012's leave threshold for shift-premium eligibility. Do not infer worked hours from CO or CM leave hours.
+- **Why:** Attendance and Pontaj must preserve leave and absence categories without inflating worked time or changing the approved CO-only premium threshold.
+- **Evidence:** Project owner's explicit approval of the Prezență/Pontaj scope and fixed 8-hour CO/CM leave-day convention on 2026-12-26; existing D-012, D-015, D-029, D-061/D-062 and D-079.
+- **Source:** user · confidence high
+
+## D-105 · Attribute planned and worked hours to the shift start date
+- **Status:** approved
+- **Date:** 2026-12-26
+- **Confirmed:** 2026-12-26
+- **Rule:** Attribute all planned and actual worked hours for a shift to the calendar date on which the shift starts, including overnight shifts and shifts crossing a calendar-month boundary. This reporting rule does not change roster ownership or the solver's weekly/monthly scheduling-limit calculations.
+- **Why:** A shift remains one attendance and reporting unit on its start date even when its elapsed interval crosses midnight or a month boundary.
+- **Evidence:** Project owner's explicit approval of the Prezență/Pontaj scope on 2026-12-26; D-067 and D-069 remain unchanged for roster ownership and scheduling-limit accounting.
+- **Source:** user · confidence high
+
+## D-106 · Calculate shift-premium eligibility from the effective published roster
+- **Status:** approved
+- **Date:** 2026-12-26
+- **Confirmed:** 2026-12-26
+- **Rule:** Calculate Pontaj shift-premium eligibility using the effective published roster, including approved assignment changes, and the existing D-012 rules. Do not recalculate eligibility from attendance timestamps or actual worked time.
+- **Why:** The optional shift premium is a roster-pattern eligibility result, separate from worked-hour reporting.
+- **Evidence:** Project owner's explicit approval of the Prezență/Pontaj scope on 2026-12-26; D-012 and D-100.
+- **Source:** user · confidence high
+
+## D-107 · Resolve missing attendance through manual entry or classified absence
+- **Status:** approved
+- **Date:** 2026-12-26
+- **Confirmed:** 2026-12-26
+- **Rule:** The Head Nurse may enter and verify missing attendance timestamps, including when neither punch was recorded; preserve the prior state, actor, time and replacement values in correction history. An assignment may instead be resolved through a classified absence. Never automatically infer worked hours when both punches are missing.
+- **Why:** Missing punches need an auditable resolution path while protecting against invented attendance.
+- **Evidence:** Project owner's explicit approval of the Prezență/Pontaj scope on 2026-12-26; D-028 and D-081.
+- **Source:** user · confidence high
+
+## D-108 · Treat an approved replacement as a normal shift assignment
+- **Status:** approved
+- **Date:** 2026-12-26
+- **Confirmed:** 2026-12-26
+- **Rule:** After Head Nurse approval, a replacement is the normal assignment for that shift and the replacement employee records attendance against that assignment. Do not create a special replacement shift type or separate Pontaj treatment. Preserve the original employee's classified absence and the replacement/assignment history.
+- **Why:** Attendance and Pontaj follow the effective assignment while retaining the reason and history of the change.
+- **Evidence:** Project owner's explicit approval of the Prezență/Pontaj scope on 2026-12-26; D-025, D-065, D-079 and D-080.
+- **Source:** user · confidence high
+
+## D-109 · Submit Pontaj only after month-end attendance is resolved
+- **Status:** approved
+- **Date:** 2026-12-26
+- **Confirmed:** 2026-12-26
+- **Rule:** The Head Nurse may preview Pontaj during the month but may submit it only after the month ends and every relevant shift has ended. Missing attendance, incomplete attendance and unverified estimated attendance block submission. Verified estimates, resolved classified absences and differences between planned and actual hours do not block submission.
+- **Why:** Review can begin during the month while submission waits for a complete and resolved reporting period.
+- **Evidence:** Project owner's explicit approval of the Prezență/Pontaj scope on 2026-12-26; D-081 and D-083.
+- **Source:** user · confidence high
+
+## D-110 · Keep Pontaj submissions immutable and version resubmissions
+- **Status:** approved
+- **Date:** 2026-12-26
+- **Confirmed:** 2026-12-26
+- **Rule:** Follow D-083's Head Nurse submission and Head Doctor approval/return lifecycle. Returning a report requires a reason visible to the Head Nurse; corrections happen in Prezență. Preserve immutable submission snapshots and create a new report version for each resubmission. Lock attendance corrections while a report is submitted; allow them again after the report is returned. Approval is final; there is no reopening workflow. Block attendance changes that would affect an approved report. Snapshot attendance source versions at submission and compare them before approval; if any relevant source has changed despite the submitted-state lock, prevent approval and leave the report submitted. The Head Doctor must return it with a reason before the Head Nurse can correct and resubmit.
+- **Why:** A reviewed report must remain a faithful snapshot of the attendance data submitted for approval.
+- **Evidence:** Project owner's explicit approval of the Prezență/Pontaj scope and submitted-report attendance lock on 2026-12-26; D-081 and D-083.
+- **Source:** user · confidence high
+
+## D-111 · Allow both leadership roles to export a clearly identified Pontaj PDF
+- **Status:** approved
+- **Date:** 2026-12-26
+- **Confirmed:** 2026-12-26
+- **Rule:** Both Head Nurse and Head Doctor may export Pontaj as a printable landscape PDF. Use one continuous table with employee information at left, calendar days in the middle and monthly totals at right; repeat table headers across pages. Include department, month, report status and version, preparation/approval details, planned and worked hours, differences, absence totals, relevant shift counts and roster-based premium eligibility. Clearly mark exports from reports that are not approved. Do not calculate salary or compensation.
+- **Why:** The Head Nurse prepares and exports the report, and the Head Doctor needs the same report while reviewing it.
+- **Evidence:** Project owner's explicit approval of the Prezență/Pontaj scope on 2026-12-26; D-022, D-082 and D-083.
+- **Source:** user · confidence high
+
+## D-112 · Classified absence lifecycle and effective roster integration
+- **Status:** approved
+- **Date:** 2026-12-26
+- **Confirmed:** 2026-12-26
+- **Rule:** Reject any overlapping active classified absence periods for one employee, regardless of category. The Head Nurse may edit or cancel classified absences with append-only history; dates affected by a launched replacement search are protected from modification, while other dates remain editable. Reflect active classified periods in Planificare, reject conflicting manual assignment/mark overrides, and count a date only once when classified CO and an existing manual `C` refer to the same employee/date. A classified absence without an approved replacement makes the affected shift uncovered in the effective roster. An approved replacement becomes the ordinary effective assignment while the original absence and all assignment/replacement history remain preserved. A change affecting draft Pontaj is allowed; a submitted Pontaj must be returned and resubmitted before approval; an approved Pontaj blocks source changes. Select affected shifts by roster start date. For equal scheduled-month candidate hours, order by employee ID. The Head Nurse may reject an accepted replacement; preserve the rejected offer and history and advance according to the existing offer order. Launching selected independent searches is atomic. Existing offer duration, expiry, shift-start cutoff and eligibility/revalidation rules remain in force.
+- **Why:** Classified absences must remain distinct and auditable across scheduling, attendance, replacement and Pontaj while the existing manual planning and offer rules remain predictable.
+- **Evidence:** Project owner's explicit Stage A decisions on 2026-12-26; D-025, D-029, D-041, D-075, D-079 and D-104–D-110.
+- **Source:** user · confidence high
+
+## D-113 · Do not restore roster assignments after absence cancellation
+- **Status:** approved
+- **Date:** 2026-12-26
+- **Confirmed:** 2026-12-26
+- **Rule:** Editing or cancelling a classified absence makes the employee available again for the affected dates, but does not restore the former roster assignment. Any uncovered shift remains unassigned until the Head Nurse makes a fresh manual assignment. Preserve the original assignment and absence history.
+- **Why:** Availability restoration must not silently reinstate an assignment that may be stale or conflict with changes made while the absence was active.
+- **Evidence:** Project owner's explicit approval of the Stage A recommendation on 2026-12-26; D-075 and D-112.
 - **Source:** user · confidence high
