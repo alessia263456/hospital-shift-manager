@@ -1,6 +1,6 @@
 # Plan B — Pontaj lunar
 
-- **Status:** Approved and implemented in this worktree on 2026-12-26. Isolated backend, real-API browser, responsive screenshot and landscape-PDF checks are recorded below. Hospital reconciliation (Q-014) and provider-branch guard reconciliation remain open.
+- **Status:** Approved and implemented in this worktree on 2026-12-26. Automated verification is recorded below. Cross-worktree C-028 guard integration and owner manual acceptance on local `main` remain pending. Q-014 and accountant-format acceptance remain open.
 - **Branch/worktree:** `plan/presence-pontaj` · `/home/elena/Work/worktrees/presence-pontaj`
 - **Base:** local `main` at `ecae95927c58fea0c8e9bca7cdc94ddf1ec3c413` (2026-12-26); implementation follows completed Plan A in this same worktree.
 - **Predecessor:** [Plan A — Prezență și codul zilnic Admin](presence-plan-a.md). Plan B starts only after Plan A, C-028 provider integration and Plan A verification are complete.
@@ -79,18 +79,18 @@ Reuse Plan A’s monthly attendance calculation and the agreed C-028 absence/eff
 | Add | `backend/app/Services/PayrollReportService.php` | Preview, submit, return, resubmit, approve, source fingerprint and snapshot lifecycle. |
 | Add | `backend/app/Http/Controllers/PayrollReportController.php` and requests/resources | Role-checked report routes and payloads. |
 | Update | `backend/app/Services/AttendanceService.php` | Submitted/approved source mutation guard. |
-| Update after C-028 provider integration | Provider-owned absence mutation services/controllers | Add submitted/approved report source locks; no second writer. |
+| Update | `backend/app/Services/ClassifiedAbsenceService.php` | Invoke the consumer-owned report-state guard from provider absence write transactions; no second writer. |
 | Update | `backend/app/Services/RosterLifecycleService.php` and relevant approved replacement mutation services | Guard report-relevant roster/replacement mutations. |
 | Update | `backend/routes/api.php`, `docs/API.md`, `docs/agents/CONTRACTS.md` | Pontaj lifecycle/export API and final C-028 consumption details. |
 | Add | `backend/tests/Feature/PayrollReportTest.php` | Calculation, lifecycle, concurrency, mutation-lock and role matrix. |
 | Update | `backend/tests/Feature/AttendanceTest.php`, `DatabaseSchemaTest.php` | Attendance lock and report snapshot constraints. |
 | Add | `frontend/src/MonthlyPayrollReport.tsx`, `monthly-payroll-report.css` | Shared role-aware DS-012 report surface and print styling. |
 | Update | `frontend/src/App.tsx`, `frontend/src/types.ts` | Wire DS-012 and typed report contract; preserve role navigation. |
-| Add | `frontend/tests/payroll-real-api.spec.ts`, `presence-pontaj.spec.ts` | Real API report roles and complete lifecycle through approval. |
+| Add | `frontend/tests/payroll-real-api.spec.ts` | Real-API Head Nurse preview, export action and responsive theme captures. |
 | Update | `docs/design/mocks/DS-012.html`, `docs/design/registry.yaml` | Actual workflow status/actions and verified implementation evidence. |
 | Update | `docs/REQUIREMENTS.md`, `docs/DATABASE.md`, `docs/DAILY-PLAN.md` | Verified Pontaj functionality and requirement evidence. |
 
-Exact provider mutation file paths are selected after Plan A/C-028 integration; no guessed provider service names or edits in the other worktree.
+See the [absence-search handoff](presence-pontaj-absence-search-handoff.md) for the exact shared guard files, source-state behavior, commit sequence and remaining C-028 integration tests. No files in the absence-search worktree were edited.
 
 ## Implementation progress — 2026-12-26
 
@@ -98,7 +98,7 @@ Exact provider mutation file paths are selected after Plan A/C-028 integration; 
 - **B3:** Added the shared Head Nurse/Head Doctor DS-012 screen, responsive employee summaries and browser print/PDF styling. The print output uses a continuous landscape table with repeated headings, report state/version and an unapproved label before approval. No PDF dependency or compensation fields were added.
 - **Calculation boundary:** Plan A's monthly calculator is TypeScript-only. Immutable report snapshots are produced inside the Laravel transaction from locked database sources, following the same approved monthly rules. A feature assertion keeps the unverified-estimate difference behavior aligned with DS-011; complete month and hospital reconciliation remain Q-014.
 - **B4 verification:** The full isolated backend suite passed **214 tests / 2,019 assertions** with a disposable test-only `APP_KEY`. The first run exposed a missing `APP_KEY` in the test environment (213 passed, 1 existing account test failed); rerunning with the disposable key passed. After the final summary alignment, `PayrollReportTest.php` passed **8 tests / 40 assertions**. The isolated migration-cycle passed after updating its rollback depth from six to eight migrations so it still recreates the legacy reference-data fixture. The DS-012 real-API Chromium test passed **1/1**. Light/dark screenshots at 390px, 768px and 1440px were captured and visually inspected. A saved landscape PDF was inspected: it is two pages, all 18 seeded employee rows are present in print preview, and the unapproved label is at the top; CSS sets the table head to repeat across pages. Typecheck and production build pass; Vite reports a large-chunk advisory. `git diff --check` and ledger lint pass.
-- **Dependencies:** The provider mutation guards were added to the C-028 integration in this worktree; the separate absence-search worktree was inspected and left untouched. Reconcile those consumer-side guards with the provider branch before a later integration. Q-014 stays open; no real payroll benchmark was available, so accountant-format acceptance is still pending. No ledger entries changed.
+- **Dependencies:** The provider mutation guards are present on this consumer branch but are not yet integrated into the separate absence-search branch. C-028 remains approved and frozen; joint guard tests and source-state matrix verification are pending there. Q-014 stays open; no real payroll benchmark was available. Owner manual acceptance will happen on local `main` after both workstreams are integrated. D-104–D-111 and C-028 were not edited. The [handoff](presence-pontaj-absence-search-handoff.md) records the exact commits, files and verification gap.
 
 ## Tests and isolated resources
 
@@ -106,14 +106,14 @@ Use the dedicated Compose project **`p47-presence-pontaj`** for all backend and 
 
 | Behaviour | Verification |
 |---|---|
-| Report math, shift-start date, leave categories and effective-roster premium | `PayrollReportTest.php` PHPUnit with Plan A calculation fixtures. |
+| Report summaries and calculation parity | `PayrollReportTest.php` covers estimate/difference behavior and report blockers. Shift/month edges, leave aggregation and premium-threshold parity remain in joint verification. |
 | Month-end and attendance eligibility gate | PHPUnit plus real-API report preview/submit tests. |
-| Submit/correction/absence/roster/replacement locks, return unlock, approval finality | PHPUnit transaction/concurrency tests across every mutation API; real-API role tests. |
-| Snapshot versioning and stale-data rejection | PHPUnit source-version race fixture; Playwright verifies Head Doctor cannot approve stale version. |
-| Head Nurse/Head Doctor access and all other role denial | PHPUnit role matrix and `payroll-real-api.spec.ts`. |
-| Return reason and versioned resubmission | PHPUnit and end-to-end report history assertions. |
+| Submit/correction/absence locks, return unlock, approval finality | `PayrollReportTest.php` covers attendance correction locks after approval and classified-absence create locks while submitted. Roster, replacement, legacy-absence and classified edit/cancel guard cases remain for joint C-028 verification. |
+| Snapshot versioning and stale-data rejection | `PayrollReportTest.php` verifies immutable versions and stale-source rejection; Head Doctor stale-state UI has not yet been exercised in a real-API browser test. |
+| Head Nurse/Head Doctor access and all other role denial | `PayrollReportTest.php` role matrix. The real-API browser test signs in as Head Nurse and verifies preview/export; Head Doctor browser actions remain unverified. |
+| Return reason and versioned resubmission | `PayrollReportTest.php` verifies return, correction, resubmission and approval through HTTP feature requests. A browser-driven lifecycle test remains pending. |
 | Landscape export, columns, page headers and pre-approval labeling | Export tests plus saved-PDF manual inspection. |
-| Full attendance-to-approved-report lifecycle | Chromium `presence-pontaj.spec.ts` using real isolated API and C-028 fixtures. |
+| Attendance correction-to-approved-report lifecycle | `PayrollReportTest.php` exercises report submit, Head Doctor return, Head Nurse verification, new immutable resubmission, approval and final attendance lock through the isolated API. Browser-driven lifecycle and joint absence/replacement scenarios remain pending. |
 | Responsive/two-theme DS-012 | Playwright state tests and screenshots at 390px, 768px and 1440px in light/dark. |
 
 Commands after Plan A and Plan B implementation:
@@ -123,7 +123,7 @@ docker compose -p p47-presence-pontaj run --build --rm backend-test composer run
 E2E_HEAD_NURSE_PASSWORD="$(openssl rand -base64 32)" docker compose -p p47-presence-pontaj run --build --rm frontend-e2e
 ```
 
-The unique Compose project name gives separate test containers, volume and internal network from other worktrees; the E2E API clears config and verifies the disposable database before migration reset. PHPUnit, focused tests and real-API browser checks ran sequentially. The backend test service used the already-installed lockfile-matched vendor tree read-only because the worktree did not contain vendor and package network access was unavailable. The e2e backend image was rebuilt from this worktree so the test used the new routes. Do not run PHPUnit or migration-cycle through the development backend service.
+The unique Compose project name gives separate test containers, volume and internal network from other worktrees; the E2E API clears config and verifies the disposable database before migration reset. PHPUnit, focused tests, migration-cycle and the DS-012 real-API browser check ran sequentially. The backend test service used the already-installed lockfile-matched vendor tree read-only because the worktree did not contain vendor and package network access was unavailable. The e2e backend image was rebuilt from this worktree so the test used the new routes. The browser test covered the Head Nurse preview/export and visual layout, not the complete role-to-role workflow. Do not run PHPUnit or migration-cycle through the development backend service.
 
 ## Design and knowledge
 
