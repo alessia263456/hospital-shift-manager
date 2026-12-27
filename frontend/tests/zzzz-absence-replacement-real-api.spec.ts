@@ -22,16 +22,19 @@ async function openReplacementWorkspace(page: Page) {
   await page.getByRole('link', { name: 'Schimburi' }).click()
   await expect(page.getByRole('heading', { name: 'Schimburi de ture' })).toBeVisible()
   await page.getByRole('tab', { name: /Înlocuiri/ }).click()
-  await expect(page.getByRole('heading', { name: 'Înlocuiri de personal' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Absențe și înlocuiri' })).toBeVisible()
 }
 
 test('classified absence launches independent real-API searches through employee responses and Head Nurse decisions @absence-real', async ({ page }) => {
-  test.setTimeout(150_000)
+  test.setTimeout(240_000)
   expect(password).not.toBe('')
   await signIn(page, 'head-nurse-e2e@example.test')
   await openReplacementWorkspace(page)
+  await expect(page.getByRole('tablist', { name: 'Schimburi' }).getByRole('tab')).toHaveCount(3)
+  await expect(page.getByRole('tab', { name: 'Absențe' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Înregistrează absență' })).toBeVisible()
   const month = '2027-04'
-  await page.locator('.absence-workspace-heading input[type="month"]').fill(month)
+  await page.getByLabel('Luna', { exact: true }).selectOption(month)
   await expect(page.getByText('Nu sunt absențe active pentru această lună')).toBeVisible({ timeout: 30_000 })
 
   const preview = await page.evaluate(async () => {
@@ -62,62 +65,84 @@ test('classified absence launches independent real-API searches through employee
     }
   })
 
+  await page.getByRole('button', { name: 'Înregistrează absență' }).click()
   await page.getByLabel('Angajat').selectOption(String(preview.employeeId))
-  await page.getByLabel('De la').fill(preview.startDate)
-  await page.getByLabel('Până la').fill(preview.endDate)
-  await page.locator('.absence-record-form').getByLabel('Clasificare').selectOption('Ab.')
+  await page.getByLabel('Data de început').fill(preview.startDate)
+  await page.getByLabel('Data de sfârșit').fill(preview.endDate)
+  await page.getByLabel('Clasificare').selectOption('Ab.')
   await page.getByRole('button', { name: 'Previzualizează turele' }).click()
   const previewDialog = page.getByRole('dialog', { name: 'Previzualizare absență' })
-  for (const assignment of preview.selected) await expect(previewDialog).toContainText(assignment.date)
-  await previewDialog.getByRole('button', { name: 'Înregistrează absența' }).click()
+  for (const assignment of preview.selected) await expect(previewDialog).toContainText(new Date(`${assignment.date}T12:00:00+02:00`).toLocaleDateString('ro-RO', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Bucharest' }))
+  for (const [width, height] of [[390, 844], [768, 1024], [1024, 900], [1440, 1000]] as const) {
+    await page.setViewportSize({ width, height })
+    for (const theme of ['light', 'dark'] as const) {
+      await page.evaluate((value) => { localStorage.setItem('theme', value); document.documentElement.dataset.theme = value }, theme)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+      await page.screenshot({ path: resolve(screenshots, `DS-010.absence.preview.${width}.${theme}.png`), fullPage: false })
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.evaluate(() => { localStorage.setItem('theme', 'light'); document.documentElement.dataset.theme = 'light' })
+  await previewDialog.getByRole('button', { name: 'Confirmă absența' }).click()
   await expect(page.getByRole('status')).toContainText('Absența a fost înregistrată.')
+  await expect(page.getByRole('tab', { name: /Înlocuiri/ })).toHaveAttribute('aria-selected', 'true')
   const candidateDebug = await page.evaluate(async ({ employeeId, month }) => {
     const groups = await fetch(`/api/absences?month=${month}`, { credentials: 'same-origin' }).then((response) => response.json())
     const absence = groups.data.find((item: { employee_id: number }) => item.employee_id === employeeId)
-    return fetch(`/api/absences/${absence.id}/replacement-candidates`, { credentials: 'same-origin' }).then((response) => response.json())
+    return { absenceId: absence.id, result: await fetch(`/api/absences/${absence.id}/replacement-candidates`, { credentials: 'same-origin' }).then((response) => response.json()) }
   }, { employeeId: preview.employeeId, month: preview.month })
-  expect(candidateDebug.data.assignments.every((row: { candidates: unknown[] }) => row.candidates.length >= 2)).toBe(true)
+  expect(candidateDebug.result.data.assignments.every((row: { candidates: unknown[] }) => row.candidates.length >= 2)).toBe(true)
 
-  const absence = page.locator('[data-absence-card]').filter({ hasText: preview.startDate }).first()
-  await expect(absence).toContainText('Ab.')
-  await expect(absence).toContainText('Necesită înlocuire')
-  await absence.getByRole('button', { name: 'Revizuiește candidații' }).click()
-  await expect(page.getByRole('status')).toContainText('Ordinea inițială respectă orele programate și ID-ul angajatului.')
-  const assignmentCards = absence.locator('.absence-assignment-card')
+  const absence = page.locator(`[data-absence-id="${candidateDebug.absenceId}"]`)
+  await expect(absence).toContainText('Absență raportată')
+  await expect(absence).toContainText('Personal insuficient')
+  const assignmentCards = absence.locator('.absence-expanded-shift')
   await expect(assignmentCards).toHaveCount(2)
-  for (const [index, assignmentCard] of (await assignmentCards.all()).entries()) {
-    const rows = assignmentCard.locator('.absence-candidate-list li')
-    const displayed = (await rows.allTextContents()).map((value) => value.split(' · ')[0].trim())
-    const expected = candidateDebug.data.assignments[index].candidates.map((candidate: { name: string }) => candidate.name)
-    expect(displayed).toEqual(expected)
-    await expect(assignmentCard.locator('.absence-candidate-list')).toContainText('Asistent 2')
-    await expect(assignmentCard.locator('.absence-candidate-list')).toContainText('Asistent 4')
+  await assignmentCards.nth(0).getByRole('button', { name: 'Caută înlocuitor' }).click()
+  let candidateDialog = page.getByRole('dialog', { name: 'Candidați eligibili' })
+  await expect(candidateDialog.locator('.absence-candidate-list')).toContainText('Asistent 2')
+  await expect(candidateDialog.locator('.absence-candidate-list')).toContainText('Asistent 4')
+  const expected = candidateDebug.result.data.assignments[0].candidates.map((candidate: { name: string }) => candidate.name)
+  expect(await candidateDialog.locator('.absence-candidate-list li strong').allTextContents()).toEqual(expected)
+  for (const [width, height] of [[390, 844], [768, 1024], [1024, 900], [1440, 1000]] as const) {
+    await page.setViewportSize({ width, height })
+    for (const theme of ['light', 'dark'] as const) {
+      await page.evaluate((value) => { localStorage.setItem('theme', value); document.documentElement.dataset.theme = value }, theme)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+      await page.screenshot({ path: resolve(screenshots, `DS-010.absence.candidates.${width}.${theme}.png`), fullPage: false })
+    }
   }
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.evaluate(() => { localStorage.setItem('theme', 'light'); document.documentElement.dataset.theme = 'light' })
 
-  async function moveCandidateToPosition(assignmentCard: ReturnType<typeof assignmentCards.nth>, name: string, targetPosition: number) {
-    const rows = assignmentCard.locator('.absence-candidate-list li')
+  async function moveCandidateToPosition(dialog: ReturnType<typeof page.getByRole>, name: string, targetPosition: number) {
+    const rows = dialog.locator('.absence-candidate-list li')
     for (let move = 0; move < await rows.count(); move++) {
       const currentTexts = await rows.allTextContents()
       const currentPosition = currentTexts.findIndex((text) => text.includes(name))
       if (currentPosition === targetPosition) break
       const direction = currentPosition > targetPosition ? 'sus' : 'jos'
-      await assignmentCard.getByRole('button', { name: `Mută ${name} mai ${direction}` }).click()
+      await dialog.getByRole('button', { name: `Mută ${name} mai ${direction}` }).click()
     }
     await expect(rows.nth(targetPosition)).toContainText(name)
   }
-  const firstAssignment = assignmentCards.nth(0)
-  await moveCandidateToPosition(firstAssignment, 'Asistent 4', 0)
-  await moveCandidateToPosition(firstAssignment, 'Asistent 2', 1)
-  await moveCandidateToPosition(assignmentCards.nth(1), 'Asistent 2', 0)
-  await moveCandidateToPosition(assignmentCards.nth(1), 'Asistent 4', 1)
-  await firstAssignment.getByRole('checkbox', { name: 'Selectează pentru căutare' }).check()
-  await assignmentCards.nth(1).getByRole('checkbox', { name: 'Selectează pentru căutare' }).check()
+  await moveCandidateToPosition(candidateDialog, 'Asistent 4', 0)
+  await moveCandidateToPosition(candidateDialog, 'Asistent 2', 1)
+  await candidateDialog.getByRole('button', { name: 'Lansează căutarea' }).click()
+  await expect(page.getByRole('status')).toContainText('Căutarea de înlocuitor a fost lansată.')
+  await assignmentCards.nth(1).getByRole('button', { name: 'Caută înlocuitor' }).click()
+  candidateDialog = page.getByRole('dialog', { name: 'Candidați eligibili' })
+  await expect(candidateDialog.locator('.absence-candidate-list')).toContainText('Asistent 2')
+  await moveCandidateToPosition(candidateDialog, 'Asistent 2', 0)
+  await moveCandidateToPosition(candidateDialog, 'Asistent 4', 1)
+  await candidateDialog.getByRole('checkbox', { name: 'Include în căutările multiple' }).check()
+  await candidateDialog.locator('.staff-dialog-footer').getByRole('button', { name: 'Închide' }).click()
   await absence.getByRole('button', { name: 'Lansează căutările selectate' }).click()
-  await expect(page.getByRole('status')).toContainText('Căutările independente au fost lansate.')
-  await expect(assignmentCards.nth(0).locator('.absence-chain-state')).toContainText('Asistent 4')
-  await expect(assignmentCards.nth(1).locator('.absence-chain-state')).toContainText('Asistent 2')
+  await expect(page.getByRole('status')).toContainText('Căutările selectate au fost lansate.')
+  await expect(assignmentCards.nth(0)).toContainText('Așteaptă răspunsul candidatului')
+  await expect(assignmentCards.nth(1)).toContainText('Așteaptă răspunsul candidatului')
 
-  for (const [width, height] of [[390, 844], [768, 1024], [1440, 1000]] as const) {
+  for (const [width, height] of [[390, 844], [768, 1024], [1024, 900], [1440, 1000]] as const) {
     await page.setViewportSize({ width, height })
     await page.evaluate(() => { window.scrollTo(0, 0); const main = document.querySelector<HTMLElement>('.desktop-main'); if (main) main.scrollTop = 0 })
     for (const theme of ['light', 'dark'] as const) {
@@ -147,15 +172,18 @@ test('classified absence launches independent real-API searches through employee
   await signOut(page)
   await signIn(page, 'head-nurse-e2e@example.test')
   await openReplacementWorkspace(page)
-  await page.locator('.absence-workspace-heading input[type="month"]').fill(preview.month)
-  let currentAbsence = page.locator('[data-absence-card]').filter({ hasText: preview.startDate }).first()
+  await page.getByLabel('Luna', { exact: true }).selectOption(preview.month)
+  let currentAbsence = page.locator(`[data-absence-id="${candidateDebug.absenceId}"]`)
   await expect(currentAbsence).toBeVisible({ timeout: 30_000 })
-  await currentAbsence.getByRole('button', { name: 'Reîncarcă starea căutărilor' }).click()
-  const secondAssignment = currentAbsence.locator('.absence-assignment-card').nth(1)
-  await expect(secondAssignment.locator('.absence-chain-state')).toContainText('Starea căutării: awaiting_head_nurse')
-  await secondAssignment.getByRole('button', { name: 'Respinge oferta' }).click()
+  await currentAbsence.getByRole('button', { name: /Extinde absența/ }).click()
+  const secondAssignment = currentAbsence.locator('.absence-expanded-shift').nth(1)
+  await secondAssignment.getByRole('button', { name: 'Vezi căutarea' }).click()
+  let searchDialog = page.getByRole('dialog', { name: 'Detalii căutare' })
+  await expect(searchDialog).toContainText('Așteaptă decizia Asistentei șefe')
+  await searchDialog.getByRole('button', { name: 'Respinge oferta' }).click()
   await expect(page.getByRole('status')).toContainText('Oferta a fost respinsă; următorul candidat a fost contactat.')
-  await expect(secondAssignment.locator('.absence-chain-state')).toContainText('Asistent 4')
+  await expect(searchDialog).toContainText('Asistent 4')
+  await searchDialog.locator('.staff-dialog-footer').getByRole('button', { name: 'Închide' }).click()
 
   await signOut(page)
   await signIn(page, 'roster-source-asistent-4@example.test')
@@ -168,15 +196,18 @@ test('classified absence launches independent real-API searches through employee
   await signOut(page)
   await signIn(page, 'head-nurse-e2e@example.test')
   await openReplacementWorkspace(page)
-  await page.locator('.absence-workspace-heading input[type="month"]').fill(preview.month)
-  currentAbsence = page.locator('[data-absence-card]').filter({ hasText: preview.startDate }).first()
+  await page.getByLabel('Luna', { exact: true }).selectOption(preview.month)
+  currentAbsence = page.locator(`[data-absence-id="${candidateDebug.absenceId}"]`)
   await expect(currentAbsence).toBeVisible({ timeout: 30_000 })
-  await currentAbsence.getByRole('button', { name: 'Reîncarcă starea căutărilor' }).click()
-  const refreshedAssignments = currentAbsence.locator('.absence-assignment-card')
+  await currentAbsence.getByRole('button', { name: /Extinde absența/ }).click()
+  const refreshedAssignments = currentAbsence.locator('.absence-expanded-shift')
   const finalSecondAssignment = refreshedAssignments.nth(1)
-  await expect(finalSecondAssignment.locator('.absence-chain-state')).toContainText('Starea căutării: awaiting_head_nurse')
-  await finalSecondAssignment.getByRole('button', { name: 'Aprobă înlocuitorul' }).click()
+  await finalSecondAssignment.getByRole('button', { name: 'Vezi căutarea' }).click()
+  searchDialog = page.getByRole('dialog', { name: 'Detalii căutare' })
+  await expect(searchDialog).toContainText('Așteaptă decizia Asistentei șefe')
+  await searchDialog.getByRole('button', { name: 'Aprobă înlocuitorul' }).click()
   await expect(finalSecondAssignment).toContainText('Înlocuitor aprobat')
+  await searchDialog.locator('.staff-dialog-footer').getByRole('button', { name: 'Închide' }).click()
   await expect(page.getByRole('status')).toContainText('Înlocuitorul a fost aprobat.')
 
   await signOut(page)
@@ -190,14 +221,17 @@ test('classified absence launches independent real-API searches through employee
   await signOut(page)
   await signIn(page, 'head-nurse-e2e@example.test')
   await openReplacementWorkspace(page)
-  await page.locator('.absence-workspace-heading input[type="month"]').fill(preview.month)
-  currentAbsence = page.locator('[data-absence-card]').filter({ hasText: preview.startDate }).first()
+  await page.getByLabel('Luna', { exact: true }).selectOption(preview.month)
+  currentAbsence = page.locator(`[data-absence-id="${candidateDebug.absenceId}"]`)
   await expect(currentAbsence).toBeVisible({ timeout: 30_000 })
-  await currentAbsence.getByRole('button', { name: 'Reîncarcă starea căutărilor' }).click()
-  const finalFirstAssignment = currentAbsence.locator('.absence-assignment-card').nth(0)
-  await expect(finalFirstAssignment.locator('.absence-chain-state')).toContainText('Starea căutării: awaiting_head_nurse')
-  await finalFirstAssignment.getByRole('button', { name: 'Aprobă înlocuitorul' }).click()
+  await currentAbsence.getByRole('button', { name: /Extinde absența/ }).click()
+  const finalFirstAssignment = currentAbsence.locator('.absence-expanded-shift').nth(0)
+  await finalFirstAssignment.getByRole('button', { name: 'Vezi căutarea' }).click()
+  searchDialog = page.getByRole('dialog', { name: 'Detalii căutare' })
+  await expect(searchDialog).toContainText('Așteaptă decizia Asistentei șefe')
+  await searchDialog.getByRole('button', { name: 'Aprobă înlocuitorul' }).click()
   await expect(finalFirstAssignment).toContainText('Înlocuitor aprobat')
+  await searchDialog.locator('.staff-dialog-footer').getByRole('button', { name: 'Închide' }).click()
   await expect(page.getByRole('status')).toContainText('Înlocuitorul a fost aprobat.')
 
   const resultingRoster = await page.evaluate(async (month) => (await fetch(`/api/rosters?month=${month}`, { credentials: 'same-origin' }).then((response) => response.json())).data.assignments as { place_id: string; employee_id: number | null }[], preview.month)
@@ -209,14 +243,20 @@ test('classified absence launches independent real-API searches through employee
   for (let attempt = 0; attempt < 36; attempt++) {
     const selectedMonth = await page.locator('[data-roster-month]').getAttribute('data-roster-month')
     if (selectedMonth === preview.month) break
-    await page.getByRole('button', { name: selectedMonth && selectedMonth < preview.month ? 'Luna următoare' : 'Luna anterioară' }).click()
+    const direction = selectedMonth && selectedMonth < preview.month ? 1 : -1
+    await page.getByRole('button', { name: direction > 0 ? 'Luna următoare' : 'Luna anterioară' }).click()
+    const next = new Date(`${selectedMonth}-01T12:00:00`)
+    next.setMonth(next.getMonth() + direction)
+    const expectedMonth = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}`
+    await expect(page.locator('[data-roster-month]')).toHaveAttribute('data-roster-month', expectedMonth)
+    await expect(page.locator('.roster-grid')).toBeVisible({ timeout: 30_000 })
   }
   await expect(page.locator('[data-roster-month]')).toHaveAttribute('data-roster-month', preview.month)
   await expect(page.locator('.roster-grid')).toBeVisible({ timeout: 30_000 })
   const classifiedOverlays = page.locator('.roster-classified-absence').filter({ hasText: 'Ab.' })
   await expect(classifiedOverlays).toHaveCount(2, { timeout: 30_000 })
   for (const overlay of await classifiedOverlays.all()) await expect(overlay).toBeVisible()
-  for (const [width, height] of [[390, 844], [768, 1024], [1440, 1000]] as const) {
+  for (const [width, height] of [[390, 844], [768, 1024], [1024, 900], [1440, 1000]] as const) {
     await page.setViewportSize({ width, height })
     await page.evaluate(() => { window.scrollTo(0, 0); const main = document.querySelector<HTMLElement>('.desktop-main'); if (main) main.scrollTop = 0; const grid = document.querySelector<HTMLElement>('.roster-grid-wrap'); if (grid) grid.scrollLeft = 0 })
     for (const theme of ['light', 'dark'] as const) {
@@ -231,9 +271,10 @@ test('classified absence launches independent real-API searches through employee
   await page.getByRole('link', { name: 'Calendar' }).click()
   await expect(page.getByRole('heading', { name: 'Calendar' })).toBeVisible()
   for (let month = 0; month < 4; month++) await page.getByRole('button', { name: 'Luna următoare' }).click()
-  await page.getByRole('button', { name: `${Number(preview.startDate.slice(-2))} aprilie 2027`, exact: true }).click()
+  const employeeCalendarDate = new Date(`${preview.startDate}T12:00:00`).toLocaleDateString('ro-RO', { day: 'numeric', month: 'long', year: 'numeric' })
+  await page.getByRole('button', { name: employeeCalendarDate, exact: true }).click()
   await expect(page.locator('.calendar-day-status')).toContainText('Absență raportată')
-  for (const [width, height] of [[390, 844], [768, 1024], [1440, 1000]] as const) {
+  for (const [width, height] of [[390, 844], [768, 1024], [1024, 900], [1440, 1000]] as const) {
     await page.setViewportSize({ width, height })
     await page.evaluate(() => { window.scrollTo(0, 0); const main = document.querySelector<HTMLElement>('.desktop-main'); if (main) main.scrollTop = 0 })
     for (const theme of ['light', 'dark'] as const) {
@@ -248,7 +289,7 @@ test('classified absence launches independent real-API searches through employee
   await page.getByRole('link', { name: 'Calendar' }).click()
   await expect(page.getByRole('heading', { name: 'Calendar' })).toBeVisible()
   for (let month = 0; month < 4; month++) await page.getByRole('button', { name: 'Luna următoare' }).click()
-  await page.getByRole('button', { name: `${Number(preview.startDate.slice(-2))} aprilie 2027`, exact: true }).click()
+  await page.getByRole('button', { name: employeeCalendarDate, exact: true }).click()
   await expect(page.locator('.calendar-shift')).toBeVisible()
   const effectiveEmployeeIds = await page.evaluate(async ({ placeIds, month }) => {
     const roster = await fetch(`/api/rosters?month=${month}`, { credentials: 'same-origin' }).then((response) => response.json())

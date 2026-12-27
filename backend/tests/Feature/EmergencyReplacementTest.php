@@ -72,6 +72,74 @@ class EmergencyReplacementTest extends TestCase
         $this->assertDatabaseHas('classified_absence_history', ['classified_absence_id' => $absence, 'action' => 'replacement_approved']);
     }
 
+    public function test_candidate_preview_preserves_a_vacant_persisted_slot_when_the_shift_is_still_sufficiently_staffed(): void
+    {
+        $absent = $this->employee();
+        $covering = $this->employee();
+        $candidate = $this->employee();
+        $nurse = $this->user('head_nurse');
+        $definition = DB::table('shift_definitions')->where('code', 'weekday_morning')->firstOrFail();
+        $version = DB::table('shift_definition_versions')->where('shift_definition_id', $definition->id)->orderByDesc('version_number')->firstOrFail();
+        $roleId = DB::table('professional_roles')->where('code', 'asistent-medical')->value('id');
+        $requirementId = DB::table('shift_staffing_requirements')->where('shift_definition_version_id', $version->id)->where('professional_role_id', $roleId)->value('id');
+        DB::table('shift_staffing_requirements')->where('id', $requirementId)->update(['required_count' => 2]);
+
+        $occurrence = ShiftOccurrence::query()->create([
+            'shift_definition_id' => $definition->id, 'shift_definition_version_id' => $version->id,
+            'roster_date' => '2027-01-04', 'status' => 'published',
+        ]);
+        app(ShiftOccurrenceSynchronizer::class)->createPlaces($occurrence->load('version'));
+        DB::table('shift_staffing_requirements')->where('id', $requirementId)->update(['required_count' => 1]);
+
+        $placeIds = DB::table('shift_occurrence_places')->where('shift_occurrence_id', $occurrence->id)
+            ->where('shift_staffing_requirement_id', $requirementId)->orderBy('place_number')->pluck('id')->all();
+        $this->assertCount(2, $placeIds);
+        $rosterId = DB::table('monthly_rosters')->insertGetId([
+            'roster_month' => '2027-01-01', 'status' => 'published', 'version' => 1, 'is_stale' => false,
+            'vacancies' => '[]', 'findings' => '{}', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $assignmentIds = [];
+        foreach ([$covering, $absent] as $index => $employee) {
+            $assignmentIds[] = DB::table('roster_assignments')->insertGetId([
+                'monthly_roster_id' => $rosterId, 'shift_occurrence_id' => $occurrence->id,
+                'place_key' => (string) $placeIds[$index], 'employee_id' => $employee->id,
+                'source' => 'manual', 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+
+        $preview = $this->actingAs($nurse)->getJson("/api/absences/preview?employee_id={$absent->id}&start_date=2027-01-04&end_date=2027-01-04")->assertOk();
+        $absence = $this->actingAs($nurse)->postJson('/api/absences', [
+            'employee_id' => $absent->id, 'classification' => 'Ab.', 'start_date' => '2027-01-04', 'end_date' => '2027-01-04',
+            'preview_version' => $preview->json('data.preview_version'),
+        ])->assertCreated();
+
+        $candidates = $this->actingAs($nurse)->getJson("/api/absences/{$absence->json('data.id')}/replacement-candidates")->assertOk();
+        $absenceAssignmentId = (int) DB::table('classified_absence_assignments')->where('roster_assignment_id', $assignmentIds[1])->value('id');
+        $affected = collect($absence->json('data.assignments'))->firstWhere('assignment_id', $assignmentIds[1]);
+        $this->assertSame($occurrence->id, $affected['occurrence_id']);
+        $this->assertSame((string) $placeIds[1], $affected['place_id']);
+        $row = $candidates->assertJsonPath('data.assignments.0.assignment_id', $assignmentIds[1])
+            ->assertJsonPath('data.assignments.0.absence_assignment_id', $absenceAssignmentId)
+            ->assertJsonPath('data.assignments.0.monthly_roster_id', $rosterId)
+            ->assertJsonPath('data.assignments.0.roster_version', 2);
+        $candidateIds = array_column($row->json('data.assignments.0.candidates'), 'employee_id');
+        $this->assertContains($candidate->id, $candidateIds, 'The Head Nurse may request a replacement even when the remaining staff already meets the minimum.');
+
+        $launched = $this->actingAs($nurse)->postJson("/api/absences/{$absence->json('data.id')}/replacement-searches", [
+            'expected_version' => $absence->json('data.version'),
+            'searches' => [['absence_assignment_id' => $absenceAssignmentId, 'candidate_employee_ids' => $candidateIds]],
+        ])->assertCreated()->assertJsonCount(1, 'data.chains');
+        $this->assertDatabaseCount('emergency_replacement_chains', 1);
+        $this->assertSame($absenceAssignmentId, $launched->json('data.chains.0.absence_assignment_id'));
+
+        $this->assertDatabaseHas('roster_assignments', ['id' => $assignmentIds[0], 'employee_id' => $covering->id]);
+        $this->assertDatabaseHas('roster_assignments', ['id' => $assignmentIds[1], 'employee_id' => null]);
+        $this->assertDatabaseHas('classified_absence_assignments', [
+            'id' => $absenceAssignmentId, 'roster_assignment_id' => $assignmentIds[1],
+            'place_key' => (string) $placeIds[1], 'original_employee_id' => $absent->id, 'effective_employee_id' => null,
+        ]);
+    }
+
     public function test_launch_is_atomic_and_searched_dates_remain_protected_from_absence_edits(): void
     {
         [$absence, , $candidates] = $this->absenceWithTwoAssignedDays();

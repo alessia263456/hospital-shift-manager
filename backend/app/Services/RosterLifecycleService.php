@@ -1162,7 +1162,7 @@ final class RosterLifecycleService
     {
         $rows = $roster->assignments()->get();
         $assignments = $rows->where('is_overage', false)->map(fn (RosterAssignment $assignment): array => ['place_id' => $assignment->place_key, 'employee_id' => $assignment->employee_id])->filter(fn (array $row): bool => $row['employee_id'] !== null)->values()->all();
-        $snapshot = $this->snapshots->build($month, $assignments, $this->boundaryContext($month), createMissingOccurrences: false);
+        $snapshot = $this->snapshots->build($month, $assignments, $this->boundaryContext($month), createMissingOccurrences: false, persistedPlaceIds: $rows->where('is_overage', false)->pluck('place_key')->all());
         foreach ($rows->where('is_overage', true)->whereNotNull('employee_id') as $assignment) {
             foreach ($snapshot['occurrences'] as &$occurrence) {
                 if ((int) $occurrence['occurrence_id'] !== (int) $assignment->shift_occurrence_id) {

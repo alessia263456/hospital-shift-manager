@@ -247,7 +247,7 @@ export default function ShiftMarketplace({ user }: { user: User }) {
   return <section className="marketplace-page" aria-labelledby="marketplace-title">
     <header className="marketplace-heading"><div><h1 id="marketplace-title">{title}</h1></div>{!nurse && <button className="staff-button staff-button-primary" type="button" onClick={() => { setFormError(''); setShowCreate(true) }}>＋ Solicitare nouă</button>}</header>
     {!nurse && <div className="marketplace-tabs" role="tablist" aria-label="Schimburi"><button role="tab" aria-selected={tab === 'offers'} onClick={() => setTab('offers')}>Oferte <span>{offers.length}</span></button><button role="tab" aria-selected={tab === 'requests'} onClick={() => setTab('requests')}>Solicitările mele <span>{requests.length}</span></button></div>}
-    {nurse && <div className="marketplace-tabs" role="tablist" aria-label="Schimburi și înlocuiri"><button role="tab" aria-selected={tab === 'replacements'} onClick={() => setTab('replacements')}>Înlocuiri</button><button role="tab" aria-selected={tab === 'review'} onClick={() => setTab('review')}>Aprobări <span>{requests.filter((request) => request.state === 'pending_approval').length}</span></button><button role="tab" aria-selected={tab === 'history'} onClick={() => setTab('history')}>Istoric</button></div>}
+    {nurse && <div className="marketplace-tabs nurse-marketplace-tabs" role="tablist" aria-label="Schimburi"><button role="tab" aria-selected={tab === 'replacements'} onClick={() => setTab('replacements')}>Înlocuiri</button><button role="tab" aria-selected={tab === 'review'} onClick={() => setTab('review')}>Aprobări <span>{requests.filter((request) => request.state === 'pending_approval').length}</span></button><button role="tab" aria-selected={tab === 'history'} onClick={() => setTab('history')}>Istoric</button></div>}
     {nurse && tab === 'replacements' && <AbsenceReplacementPanel/>}
     {!nurse && tab === 'offers' && <EmployeeReplacementOffers/>}
     {error && <div className="marketplace-alert marketplace-error" role="alert"><strong>Nu s-a putut finaliza.</strong> {error} <button type="button" onClick={() => void refresh()}>Reîncarcă</button></div>}
@@ -267,172 +267,171 @@ export default function ShiftMarketplace({ user }: { user: User }) {
 type ClassifiedAbsenceDay = { id: number; date: string; classification: 'CO' | 'CM' | 'E' | 'Ab.'; version: number; status: string }
 type ClassifiedAbsenceAssignment = { assignment_id: number; monthly_roster_id: number; roster_version: number; occurrence_id: number; place_id: string; roster_date: string; original_employee_id: number; effective_employee_id: number | null; assignment_history_id: number | null; version: number }
 type ClassifiedAbsence = { id: number; version: number; employee_id: number; classification: string | null; start_date: string; end_date: string; status: string; days: ClassifiedAbsenceDay[]; assignments: ClassifiedAbsenceAssignment[] }
-type AbsencePreview = { employee: { id: number; name: string }; start_date: string; end_date: string; preview_version: string; affected_assignments: { assignment_id: number; roster_date: string; place_id: string; starts_at: string; ends_at: string }[] }
+type AbsencePreview = { employee: { id: number; name: string }; start_date: string; end_date: string; preview_version: string; affected_assignments: { assignment_id: number; monthly_roster_id: number; roster_version: number; occurrence_id: number; place_id: string; roster_date: string; starts_at: string; ends_at: string }[] }
 type ReplacementCandidate = { employee_id: number; name: string; monthly_scheduled_hours: number }
 type ReplacementOffer = { id: number; candidate_employee_id: number; candidate_name: string | null; position: number; state: string; offered_at: string | null; deadline_at: string | null; version: number }
 type ReplacementChain = { id: number; absence_id: number; absence_assignment_id: number; assignment_id: number; roster_date: string; shift_starts_at: string; status: string; version: number; current_position: number; current_offer: ReplacementOffer | null; offers: ReplacementOffer[] }
 type AbsenceEmployee = { id: number; name: string; professional_role?: { name: string } }
+type AbsenceShift = { id: number; roster_date: string; shift_code: string; starts_local: string; ends_local: string; staffing_requirements: { id: number; role_name: string; required_count: number; places: { id: number; number: number }[] }[] }
+type AbsenceRosterAssignment = { assignment_id: number; monthly_roster_id: number; occurrence_id: number; place_id: string; effective_employee_id: number | null; is_overage: boolean }
+type AbsenceRoster = { assignments: AbsenceRosterAssignment[] }
 const absenceClasses = ['CO', 'CM', 'E', 'Ab.'] as const
 const monthNowLocal = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Bucharest', year: 'numeric', month: '2-digit' }).format(new Date()).slice(0, 7)
 const absenceClassLabel: Record<string, string> = { CO: 'Concediu de odihnă', CM: 'Concediu medical', E: 'Eveniment', 'Ab.': 'Absență raportată' }
+const absenceShiftLabels: Record<string, string> = { weekday_morning: 'Tură de dimineață', weekday_afternoon: 'Tură de după-amiază', weekday_night: 'Tură de noapte', weekend_morning: 'Tură de zi în weekend', weekend_night: 'Tură de noapte în weekend' }
+const chainStatusLabels: Record<string, string> = { offered: 'Așteaptă răspunsul candidatului', awaiting_head_nurse: 'Așteaptă decizia Asistentei șefe', filled: 'Înlocuitor aprobat', exhausted: 'Nu mai sunt candidați disponibili' }
+const formatAbsenceDate = (date: string, options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric' }) => new Intl.DateTimeFormat('ro-RO', { ...options, timeZone: 'Europe/Bucharest' }).format(new Date(`${date}T12:00:00+02:00`))
 
 function AbsenceReplacementPanel() {
   const [month, setMonth] = useState(monthNowLocal())
   const [absences, setAbsences] = useState<ClassifiedAbsence[]>([])
   const [employees, setEmployees] = useState<AbsenceEmployee[]>([])
+  const [shifts, setShifts] = useState<AbsenceShift[]>([])
+  const [rosterAssignments, setRosterAssignments] = useState<AbsenceRosterAssignment[]>([])
+  const [chains, setChains] = useState<Record<number, ReplacementChain[]>>({})
+  const [expanded, setExpanded] = useState<number[]>([])
+  const [menu, setMenu] = useState<number | null>(null)
+  const [modal, setModal] = useState<'register' | 'manage' | 'candidates' | 'search' | null>(null)
+  const [activeAbsenceId, setActiveAbsenceId] = useState<number | null>(null)
+  const [activeAssignmentId, setActiveAssignmentId] = useState<number | null>(null)
   const [employeeId, setEmployeeId] = useState('')
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
   const [classification, setClassification] = useState<(typeof absenceClasses)[number]>('CM')
   const [preview, setPreview] = useState<AbsencePreview | null>(null)
+  const [drafts, setDrafts] = useState<Record<number, string>>({})
   const [candidates, setCandidates] = useState<Record<number, ReplacementCandidate[]>>({})
   const [candidateOrder, setCandidateOrder] = useState<Record<number, number[]>>({})
-  const [absenceAssignmentIds, setAbsenceAssignmentIds] = useState<Record<number, number>>({})
-  const [selectedAssignments, setSelectedAssignments] = useState<Record<number, boolean>>({})
-  const [chains, setChains] = useState<Record<number, ReplacementChain[]>>({})
-  const [dayDrafts, setDayDrafts] = useState<Record<string, string>>({})
+  const [absenceLinkByAssignment, setAbsenceLinkByAssignment] = useState<Record<number, number>>({})
+  const [selected, setSelected] = useState<number[]>([])
+  const [noReplacement, setNoReplacement] = useState<number[]>([])
+  const [cancelTargets, setCancelTargets] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
-  const [loadedMonth, setLoadedMonth] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [modalLoading, setModalLoading] = useState(false)
   const [error, setError] = useState('')
-  const [status, setStatus] = useState('')
-  const [clock, setClock] = useState(() => Date.now())
+  const [modalError, setModalError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [confirmCancel, setConfirmCancel] = useState(false)
+  const dialogRef = useRef<HTMLElement>(null)
 
-  useEffect(() => { const timer = window.setInterval(() => setClock(Date.now()), 1000); return () => window.clearInterval(timer) }, [])
   const reload = useCallback(async () => {
-    const [groups, directory] = await Promise.all([
-      api<ClassifiedAbsence[]>(`/api/absences?month=${month}`),
-      api<AbsenceEmployee[]>('/api/employees'),
+    const [groups, directory, monthShifts, roster] = await Promise.all([
+      api<ClassifiedAbsence[]>(`/api/absences?month=${month}`), api<AbsenceEmployee[]>('/api/employees'),
+      api<AbsenceShift[]>(`/api/shifts?month=${month}`), api<AbsenceRoster>(`/api/rosters?month=${month}`),
     ])
-    setAbsences(groups)
-    setEmployees(directory)
-    const chainEntries = await Promise.all(groups.map(async (absence) => [absence.id, await api<ReplacementChain[]>(`/api/replacement-searches?absence_id=${absence.id}`)] as const))
-    setChains(Object.fromEntries(chainEntries))
+    const ordered = groups.map((absence) => ({ ...absence, assignments: [...absence.assignments].sort((a, b) => a.roster_date.localeCompare(b.roster_date) || a.occurrence_id - b.occurrence_id || a.assignment_id - b.assignment_id) }))
+    const entries = await Promise.all(ordered.map(async (absence) => [absence.id, await api<ReplacementChain[]>(`/api/replacement-searches?absence_id=${absence.id}`)] as const))
+    setAbsences(ordered); setEmployees(directory); setShifts(monthShifts); setRosterAssignments(roster.assignments); setChains(Object.fromEntries(entries))
   }, [month])
-  const loading = loadedMonth !== month
-  const loadMonth = useEffectEvent(async (isCurrent: () => boolean) => {
-    try { await reload(); if (isCurrent()) startTransition(() => setError('')) }
-    catch (reason) { if (isCurrent()) startTransition(() => setError(reason instanceof Error ? reason.message : 'Absențele nu au putut fi încărcate.')) }
-    finally { if (isCurrent()) startTransition(() => setLoadedMonth(month)) }
-  })
   useEffect(() => {
-    let active = true
-    void loadMonth(() => active)
+    let active = true; setLoading(true)
+    void reload().then(() => { if (active) setError('') }).catch((reason) => { if (active) setError(reason instanceof Error ? reason.message : 'Absențele nu au putut fi încărcate.') }).finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [month, reload])
-
-  async function perform(action: () => Promise<void | string>, success: string) {
-    setBusy(true); setError(''); setStatus('')
-    try { const detail = await action(); await reload(); setStatus(detail || success) }
-    catch (reason) { setError(reason instanceof Error ? reason.message : 'Operația nu a putut fi finalizată.') }
-    finally { setBusy(false) }
+  }, [reload])
+  useEffect(() => {
+    if (!modal) return
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && !busy) closeModal() }
+    window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey)
+  }, [modal, busy])
+  useEffect(() => { if (modal) dialogRef.current?.querySelector<HTMLElement>('.absence-dialog-close')?.focus() }, [modal])
+  const activeAbsence = absences.find((absence) => absence.id === activeAbsenceId) ?? null
+  const activeAssignment = activeAbsence?.assignments.find((assignment) => assignment.assignment_id === activeAssignmentId) ?? null
+  const manager = activeAbsence
+  function closeModal() { setModal(null); setModalError(''); setConfirmCancel(false) }
+  function shiftFor(assignment: ClassifiedAbsenceAssignment) { return shifts.find((shift) => shift.id === assignment.occurrence_id) }
+  function coverage(assignment: ClassifiedAbsenceAssignment, subtractAbsent = false) {
+    const shift = shiftFor(assignment); const req = shift?.staffing_requirements.find((item) => item.places.some((place) => String(place.id) === assignment.place_id))
+    if (!shift || !req) return null
+    const placeIds = new Set(req.places.map((place) => String(place.id)))
+    const count = rosterAssignments.filter((row) => row.occurrence_id === shift.id && placeIds.has(String(row.place_id)) && row.effective_employee_id !== null).length - (subtractAbsent && assignment.effective_employee_id !== null ? 1 : 0)
+    return { count: Math.max(0, count), required: req.required_count, enough: Math.max(0, count) >= req.required_count, role: req.role_name }
+  }
+  function shiftText(assignment: ClassifiedAbsenceAssignment) {
+    const shift = shiftFor(assignment); return `${formatAbsenceDate(assignment.roster_date, { weekday: 'long', day: 'numeric', month: 'long' })} · ${shift ? `${absenceShiftLabels[shift.shift_code] ?? shift.shift_code}, ${shift.starts_local.slice(0, 5)}–${shift.ends_local.slice(0, 5)}` : 'Tură publicată'}`
   }
   async function previewAbsence() {
-    if (!employeeId || !startDate || !endDate) return
-    await perform(async () => {
-      setPreview(await api<AbsencePreview>(`/api/absences/preview?employee_id=${employeeId}&start_date=${startDate}&end_date=${endDate}`))
-    }, 'Previzualizarea turelor este actualizată.')
+    setModalLoading(true); setModalError('')
+    try { setPreview(await api<AbsencePreview>(`/api/absences/preview?employee_id=${employeeId}&start_date=${startDate}&end_date=${endDate}`)) }
+    catch (reason) { setModalError(reason instanceof Error ? reason.message : 'Previzualizarea nu a putut fi încărcată.') }
+    finally { setModalLoading(false) }
   }
   async function saveAbsence() {
-    if (!preview) return
-    await perform(async () => {
-      await api('/api/absences', 'POST', { employee_id: Number(employeeId), classification, start_date: startDate, end_date: endDate, preview_version: preview.preview_version })
-      setPreview(null)
-    }, 'Absența a fost înregistrată. Căutarea nu a fost pornită.')
+    if (!preview) return; setBusy(true); setModalError('')
+    try {
+      const created = await api<ClassifiedAbsence>('/api/absences', 'POST', { employee_id: Number(employeeId), classification, start_date: startDate, end_date: endDate, preview_version: preview.preview_version })
+      setExpanded((current) => [...new Set([...current, created.id])]); setModal(null); setPreview(null); setNotice('Absența a fost înregistrată. Alege individual turele pentru care soliciți înlocuitor.')
+      if (month === startDate.slice(0, 7)) await reload(); else setMonth(startDate.slice(0, 7))
+    } catch (reason) { setModalError(reason instanceof Error ? reason.message : 'Absența nu a putut fi înregistrată.') }
+    finally { setBusy(false) }
   }
-  async function loadCandidates(absence: ClassifiedAbsence) {
-    await perform(async () => {
+  async function openCandidates(absence: ClassifiedAbsence, assignment: ClassifiedAbsenceAssignment) {
+    setActiveAbsenceId(absence.id); setActiveAssignmentId(assignment.assignment_id); setModal('candidates'); setModalLoading(true); setModalError('')
+    try {
       const result = await api<{ absence_version: number; assignments: { absence_assignment_id: number; assignment_id: number; candidates: ReplacementCandidate[] }[] }>(`/api/absences/${absence.id}/replacement-candidates`)
-      const nextCandidates: Record<number, ReplacementCandidate[]> = {}
-      const nextOrder: Record<number, number[]> = {}
-      const nextAbsenceAssignmentIds: Record<number, number> = {}
-      result.assignments.forEach((row) => { nextCandidates[row.assignment_id] = row.candidates; nextOrder[row.assignment_id] = row.candidates.map((candidate) => candidate.employee_id); nextAbsenceAssignmentIds[row.assignment_id] = row.absence_assignment_id })
-      setCandidates((current) => ({ ...current, ...nextCandidates }))
-      setCandidateOrder((current) => ({ ...current, ...nextOrder }))
-      setAbsenceAssignmentIds((current) => ({ ...current, ...nextAbsenceAssignmentIds }))
-      setSelectedAssignments((current) => ({ ...current, ...Object.fromEntries(result.assignments.map((row) => [row.absence_assignment_id, false])) }))
-    }, 'Ordinea inițială respectă orele programate și ID-ul angajatului.')
+      const cs: Record<number, ReplacementCandidate[]> = {}; const order: Record<number, number[]> = {}; const links: Record<number, number> = {}
+      result.assignments.forEach((row) => { cs[row.assignment_id] = row.candidates; order[row.assignment_id] = row.candidates.map((candidate) => candidate.employee_id); links[row.assignment_id] = row.absence_assignment_id })
+      setCandidates((current) => ({ ...current, ...cs })); setCandidateOrder((current) => ({ ...current, ...order })); setAbsenceLinkByAssignment((current) => ({ ...current, ...links }))
+    } catch (reason) { setModalError(reason instanceof Error ? reason.message : 'Candidații nu au putut fi încărcați.') }
+    finally { setModalLoading(false) }
   }
-  async function launchSearches(absence: ClassifiedAbsence) {
-    const searches = absence.assignments.filter((assignment) => selectedAssignments[assignment.assignment_id]).map((assignment) => ({ absence_assignment_id: absenceAssignmentIds[assignment.assignment_id], candidate_employee_ids: candidateOrder[assignment.assignment_id] ?? [] }))
-    if (!searches.length) { setError('Selectează cel puțin o tură pentru căutare.'); return }
-    await perform(async () => {
-      const result = await api<{ chains: ReplacementChain[] }>(`/api/absences/${absence.id}/replacement-searches`, 'POST', { expected_version: absence.version, searches })
-      setChains((current) => ({ ...current, [absence.id]: [...(current[absence.id] ?? []), ...result.chains] }))
-    }, 'Căutările independente au fost lansate.')
+  function moveCandidate(id: number, position: number, direction: -1 | 1) {
+    setCandidateOrder((current) => { const order = [...(current[id] ?? [])]; const to = position + direction; if (to < 0 || to >= order.length) return current; [order[position], order[to]] = [order[to], order[position]]; return { ...current, [id]: order } })
   }
-  async function refreshChains(absence: ClassifiedAbsence) {
-    const result = await api<ReplacementChain[]>(`/api/replacement-searches?absence_id=${absence.id}`)
-    setChains((current) => ({ ...current, [absence.id]: result }))
+  async function launch(absence: ClassifiedAbsence, assignments: ClassifiedAbsenceAssignment[], bulk = false) {
+    const searches = assignments.map((a) => ({ absence_assignment_id: absenceLinkByAssignment[a.assignment_id], candidate_employee_ids: candidateOrder[a.assignment_id] ?? [] }))
+    if (searches.some((item) => !item.absence_assignment_id || !item.candidate_employee_ids.length)) { setModalError('Alege candidați eligibili pentru fiecare tură selectată.'); return }
+    setBusy(true); setModalError('')
+    try { await api(`/api/absences/${absence.id}/replacement-searches`, 'POST', { expected_version: absence.version, searches }); await reload(); setSelected((current) => current.filter((id) => !assignments.some((a) => a.assignment_id === id))); closeModal(); setNotice(bulk || assignments.length > 1 ? 'Căutările selectate au fost lansate.' : 'Căutarea de înlocuitor a fost lansată.') }
+    catch (reason) { setModalError(reason instanceof Error ? reason.message : 'Căutarea nu a putut fi lansată.') }
+    finally { setBusy(false) }
   }
-  function shiftCandidate(assignmentId: number, position: number, direction: -1 | 1) {
-    setCandidateOrder((current) => {
-      const order = [...(current[assignmentId] ?? [])]
-      const target = position + direction
-      if (target < 0 || target >= order.length) return current
-      ;[order[position], order[target]] = [order[target], order[position]]
-      return { ...current, [assignmentId]: order }
-    })
+  async function openSearch(absence: ClassifiedAbsence, assignment: ClassifiedAbsenceAssignment) {
+    setActiveAbsenceId(absence.id); setActiveAssignmentId(assignment.assignment_id); setModal('search'); setModalLoading(true); setModalError('')
+    try { const result = await api<ReplacementChain[]>(`/api/replacement-searches?absence_id=${absence.id}`); setChains((current) => ({ ...current, [absence.id]: result })) }
+    catch (reason) { setModalError(reason instanceof Error ? reason.message : 'Căutarea nu a putut fi încărcată.') }
+    finally { setModalLoading(false) }
   }
-  async function saveDayChanges(absence: ClassifiedAbsence) {
-    const changes = absence.days.filter((day) => day.status === 'active' && dayDrafts[`${absence.id}:${day.date}`] && dayDrafts[`${absence.id}:${day.date}`] !== day.classification).map((day) => ({ date: day.date, classification: dayDrafts[`${absence.id}:${day.date}`] }))
-    if (!changes.length) return
-    await perform(async () => {
-      const result = await api<ClassifiedAbsence & { protected_dates?: string[] }>(`/api/absences/${absence.id}`, 'PATCH', { expected_version: absence.version, changes })
-      const protectedDates = result.protected_dates ?? []
-      setDayDrafts((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(`${absence.id}:`) || protectedDates.some((date) => key.endsWith(`:${date}`)))))
-      return protectedDates.length ? `Clasificarea a fost actualizată. Datele ${protectedDates.join(', ')} sunt protejate de o căutare lansată.` : undefined
-    }, 'Clasificarea absenței a fost actualizată.')
+  async function decide(offer: ReplacementOffer, decision: 'approve' | 'reject') {
+    if (!activeAbsence) return; setBusy(true); setModalError('')
+    try { await api(`/api/replacement-offers/${offer.id}/decision`, 'POST', { decision }); const result = await api<ReplacementChain[]>(`/api/replacement-searches?absence_id=${activeAbsence.id}`); setChains((current) => ({ ...current, [activeAbsence.id]: result })); await reload(); setNotice(decision === 'approve' ? 'Înlocuitorul a fost aprobat.' : 'Oferta a fost respinsă; următorul candidat a fost contactat.') }
+    catch (reason) { setModalError(reason instanceof Error ? reason.message : 'Decizia nu a putut fi salvată.') }
+    finally { setBusy(false) }
   }
-  async function cancelDates(absence: ClassifiedAbsence, dates: string[]) {
-    await perform(async () => {
-      const result = await api<ClassifiedAbsence & { protected_dates?: string[] }>(`/api/absences/${absence.id}/cancel`, 'POST', { expected_version: absence.version, dates })
-      return result.protected_dates?.length ? `Datele ${result.protected_dates.join(', ')} sunt protejate de o căutare lansată. Celelalte date au fost anulate.` : undefined
-    }, 'Absența a fost anulată pentru datele modificabile. Turele nu sunt atribuite din nou automat.')
+  async function saveDrafts() {
+    if (!manager) return; const changes = manager.days.filter((day) => drafts[day.id] && drafts[day.id] !== day.classification).map((day) => ({ date: day.date, classification: drafts[day.id] }))
+    if (!changes.length) { closeModal(); return }; setBusy(true); setModalError('')
+    try { await api(`/api/absences/${manager.id}`, 'PATCH', { expected_version: manager.version, changes }); await reload(); closeModal(); setNotice('Clasificările au fost actualizate.') }
+    catch (reason) { setModalError(reason instanceof Error ? reason.message : 'Clasificările nu au putut fi salvate.') }
+    finally { setBusy(false) }
   }
-  async function decideOffer(offer: ReplacementOffer, decision: 'approve' | 'reject', absenceId: number) {
-    await perform(async () => {
-      await api(`/api/replacement-offers/${offer.id}/decision`, 'POST', { decision })
-      await refreshChains(absences.find((absence) => absence.id === absenceId)!)
-    }, decision === 'approve' ? 'Înlocuitorul a fost aprobat.' : 'Oferta a fost respinsă; următorul candidat a fost contactat.')
+  async function cancelDates() {
+    if (!manager) return; setBusy(true); setModalError('')
+    const dates = cancelTargets.length ? cancelTargets : manager.days.filter((day) => day.status === 'active').map((day) => day.date)
+    try { await api(`/api/absences/${manager.id}/cancel`, 'POST', { expected_version: manager.version, dates }); await reload(); closeModal(); setCancelTargets([]); setNotice('Absența a fost anulată pentru datele modificabile. Turele nu sunt atribuite din nou automat.') }
+    catch (reason) { setModalError(reason instanceof Error ? reason.message : 'Absența nu a putut fi anulată.') }
+    finally { setBusy(false) }
   }
+  const months = Array.from({ length: 49 }, (_, i) => { const date = new Date(`${month}-01T12:00:00`); date.setMonth(date.getMonth() - 24 + i); return { value: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`, label: new Intl.DateTimeFormat('ro-RO', { month: 'long', year: 'numeric' }).format(date) } })
+  const active = absences.filter((absence) => absence.status === 'active').sort((a, b) => a.start_date.localeCompare(b.start_date) || a.employee_id - b.employee_id)
 
-  return <section className="absence-workspace" aria-labelledby="absence-heading">
-    <header className="absence-workspace-heading"><div><h2 id="absence-heading">Înlocuiri de personal</h2><p>Înregistrează absența, apoi pornește separat căutarea pentru turele selectate.</p></div><label>Luna <input type="month" value={month} onChange={(event) => setMonth(event.target.value)}/></label></header>
-    {error && <p className="marketplace-alert marketplace-error" role="alert">{error}</p>}{status && <p className="marketplace-alert" role="status">{status}</p>}
-    <form className="absence-record-form" onSubmit={(event) => { event.preventDefault(); void previewAbsence() }}>
-      <h3>Înregistrează absența</h3>
-      <label>Angajat<select value={employeeId} onChange={(event) => setEmployeeId(event.target.value)} required><option value="">Alege un angajat</option>{employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name}{employee.professional_role ? ` · ${employee.professional_role.name}` : ''}</option>)}</select></label>
-      <label>De la<input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} required/></label>
-      <label>Până la<input type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} min={startDate} required/></label>
-      <label>Clasificare<select value={classification} onChange={(event) => setClassification(event.target.value as (typeof absenceClasses)[number])}>{absenceClasses.map((value) => <option key={value} value={value}>{value} · {absenceClassLabel[value]}</option>)}</select></label>
-      <button className="staff-button staff-button-primary" type="submit" disabled={busy || loading || !employees.length}>Previzualizează turele</button>
-    </form>
-    {preview && <div className="staff-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setPreview(null) }}><section className="staff-dialog staff-dialog-wide absence-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="absence-preview-title"><header><h2 id="absence-preview-title">Previzualizare absență</h2><button className="staff-button staff-button-quiet" type="button" aria-label="Închide" onClick={() => setPreview(null)}>×</button></header><p>{preview.employee.name} · {preview.start_date} – {preview.end_date} · {classification}</p>{preview.affected_assignments.length ? <ul>{preview.affected_assignments.map((assignment) => <li key={assignment.assignment_id}>{assignment.roster_date} · loc {assignment.place_id} · {assignment.starts_at.slice(11, 16)}–{assignment.ends_at.slice(11, 16)}</li>)}</ul> : <p>Nu sunt ture publicate afectate în perioada selectată.</p>}<footer><button className="staff-button staff-button-secondary" type="button" onClick={() => setPreview(null)}>Înapoi la editare</button><button className="staff-button staff-button-primary" type="button" disabled={busy} onClick={() => void saveAbsence()}>Înregistrează absența</button></footer></section></div>}
-    {loading ? <p className="staff-state" role="status">Se încarcă absențele…</p> : absences.length === 0 ? <div className="absence-empty"><strong>Nu sunt absențe active pentru această lună</strong><span>Absențele înregistrate vor apărea aici, grupate după angajat și perioadă.</span></div> : <div className="absence-case-list">{absences.map((absence) => {
-      const employee = employees.find((item) => item.id === absence.employee_id)
-      const chainsForAbsence = chains[absence.id] ?? []
-      return <article className="absence-case-card" data-absence-card key={absence.id}>
-        <header><div><h3>{employee?.name ?? `Angajat #${absence.employee_id}`}</h3><p>{absence.start_date} – {absence.end_date} · versiunea {absence.version}</p></div><span className="marketplace-kind">{absence.status === 'cancelled' ? 'Anulată' : 'Absență activă'}</span></header>
-        <div className="absence-day-list">{absence.days.map((day) => { const assignment = absence.assignments.find((item) => item.roster_date === day.date); const draftKey = `${absence.id}:${day.date}`; const draft = dayDrafts[draftKey] ?? day.classification; const protectedDate = chainsForAbsence.some((chain) => chain.roster_date === day.date); return <div className="absence-day-row" key={day.id}><div><strong>{day.date}</strong><span>{absenceClassLabel[day.classification]}</span>{assignment && <span>{assignment.effective_employee_id === null ? 'Necesită înlocuire' : `Înlocuitor aprobat · angajat #${assignment.effective_employee_id}`}</span>}</div><label>Clasificare<select aria-label={`Clasificare ${day.date}`} disabled={day.status !== 'active' || protectedDate} value={draft} onChange={(event) => setDayDrafts((current) => ({ ...current, [draftKey]: event.target.value }))}>{absenceClasses.map((value) => <option value={value} key={value}>{value}</option>)}</select></label><button className="staff-button staff-button-quiet" type="button" disabled={day.status !== 'active' || protectedDate || busy} onClick={() => void cancelDates(absence, [day.date])}>Anulează data</button></div> })}</div>
-        <div className="absence-case-actions"><button className="staff-button staff-button-secondary" type="button" disabled={busy || !absence.days.some((day) => dayDrafts[`${absence.id}:${day.date}`] && dayDrafts[`${absence.id}:${day.date}`] !== day.classification)} onClick={() => void saveDayChanges(absence)}>Salvează modificările</button><button className="staff-button staff-button-secondary" type="button" disabled={busy || absence.days.every((day) => day.status !== 'active')} onClick={() => void cancelDates(absence, absence.days.filter((day) => day.status === 'active').map((day) => day.date))}>Anulează zilele modificabile</button><button className="staff-button staff-button-secondary" type="button" disabled={busy} onClick={() => void loadCandidates(absence)}>Revizuiește candidații</button><button className="staff-button staff-button-quiet" type="button" disabled={busy} onClick={() => void refreshChains(absence)}>Reîncarcă starea căutărilor</button></div>
-        {absence.assignments.map((assignment) => {
-          const list = candidates[assignment.assignment_id] ?? []
-          const candidatesLoaded = Object.prototype.hasOwnProperty.call(candidates, assignment.assignment_id)
-          const order = candidateOrder[assignment.assignment_id] ?? list.map((candidate) => candidate.employee_id)
-          const byId = new Map(list.map((candidate) => [candidate.employee_id, candidate]))
-          const assignmentChains = chainsForAbsence.filter((item) => item.assignment_id === assignment.assignment_id)
-          const chain = assignmentChains.at(-1)
-          return <section className="absence-assignment-card" key={assignment.assignment_id}><header><div><h4>{assignment.roster_date} · loc {assignment.place_id}</h4><p>{assignment.effective_employee_id === null ? 'Loc neacoperit' : `Înlocuitor aprobat · angajat #${assignment.effective_employee_id}`}</p></div><label><input type="checkbox" checked={Boolean(selectedAssignments[assignment.assignment_id])} disabled={!list.length || Boolean(chain && ['offered', 'awaiting_head_nurse', 'filled'].includes(chain.status))} onChange={(event) => setSelectedAssignments((current) => ({ ...current, [assignment.assignment_id]: event.target.checked }))}/> Selectează pentru căutare</label></header>
-            {list.length > 0 && <ol className="absence-candidate-list">{order.map((id, position) => { const candidate = byId.get(id); if (!candidate) return null; return <li key={id}><span>{candidate.name} · {candidate.monthly_scheduled_hours.toLocaleString('ro-RO')} ore programate</span><div><button type="button" aria-label={`Mută ${candidate.name} mai sus`} disabled={position === 0} onClick={() => shiftCandidate(assignment.assignment_id, position, -1)}>↑</button><button type="button" aria-label={`Mută ${candidate.name} mai jos`} disabled={position === order.length - 1} onClick={() => shiftCandidate(assignment.assignment_id, position, 1)}>↓</button></div></li> })}</ol>}
-            {assignmentChains.length > 1 && <div className="absence-chain-history" aria-label="Căutări anterioare">{assignmentChains.slice(0, -1).map((prior, index) => <span key={prior.id}>Căutarea {index + 1}: {prior.status}</span>)}</div>}{chain ? <div className="absence-chain-state"><strong>Starea căutării: {chain.status}</strong>{chain.current_offer && <><p>Oferta curentă · {chain.current_offer.candidate_name ?? `Angajat #${chain.current_offer.candidate_employee_id}`} · poziția {chain.current_offer.position}{chain.current_offer.deadline_at ? ` · expiră în ${Math.max(0, Math.ceil((new Date(chain.current_offer.deadline_at).getTime() - clock) / 1000 / 60))} min` : ''}</p>{chain.current_offer.state === 'accepted' && <div className="absence-case-actions"><button className="staff-button staff-button-primary" type="button" disabled={busy} onClick={() => void decideOffer(chain.current_offer!, 'approve', absence.id)}>Aprobă înlocuitorul</button><button className="staff-button staff-button-secondary" type="button" disabled={busy} onClick={() => void decideOffer(chain.current_offer!, 'reject', absence.id)}>Respinge oferta</button></div>}</>}</div> : <p className="absence-helper">{list.length ? 'Caută și lansează numai după verificarea ordinii candidaților.' : candidatesLoaded ? 'Nu există candidați eligibili pentru această tură.' : 'Încarcă lista eligibilă înainte de lansarea unei căutări.'}</p>}
-          </section>
-        })}
-        <button className="staff-button staff-button-primary" type="button" disabled={busy || !Object.values(selectedAssignments).some(Boolean)} onClick={() => void launchSearches(absence)}>Lansează căutările selectate</button>
+  return <section className="absence-workspace absence-workspace-redesigned" aria-labelledby="absence-heading">
+    <header className="absence-workspace-heading"><h2 id="absence-heading">Absențe și înlocuiri</h2><label>Luna<select aria-label="Luna" value={month} onChange={(event) => setMonth(event.target.value)}>{months.map((item) => <option value={item.value} key={item.value}>{item.label}</option>)}</select></label><button className="staff-button staff-button-primary" type="button" onClick={() => { setModal('register'); setPreview(null); setModalError('') }}>Înregistrează absență</button></header>
+    {error && <p className="marketplace-alert marketplace-error" role="alert">{error}</p>}{notice && <p className="marketplace-alert" role="status">{notice}</p>}
+    {loading ? <p className="staff-state" role="status">Se încarcă absențele…</p> : active.length === 0 ? <div className="absence-empty"><strong>Nu sunt absențe active pentru această lună</strong><span>Absențele înregistrate și turele afectate vor apărea aici.</span></div> : <div className="absence-case-list">{active.map((absence) => {
+      const employee = employees.find((item) => item.id === absence.employee_id); const open = expanded.includes(absence.id); const rows = absence.assignments; const chainList = chains[absence.id] ?? []; const days = [...new Set(absence.days.map((day) => day.date))].sort(); const classes = [...new Set(absence.days.filter((day) => day.status === 'active').map((day) => day.classification))].map((c) => absenceClassLabel[c] ?? c).join(' · '); const live = rows.filter((a) => chainList.some((c) => c.assignment_id === a.assignment_id && ['offered', 'awaiting_head_nurse', 'filled'].includes(c.status))).length
+      return <article className="absence-case-card absence-case-compact" data-absence-card data-absence-id={absence.id} key={absence.id}><header className="absence-card-header"><button className="absence-card-toggle" type="button" aria-label={`${open ? 'Restrânge' : 'Extinde'} absența ${employee?.name ?? ''}`} aria-expanded={open} onClick={() => setExpanded((current) => current.includes(absence.id) ? current.filter((id) => id !== absence.id) : [...current, absence.id])}><span className="absence-card-chevron" aria-hidden="true">{open ? '⌄' : '›'}</span><span className="absence-card-summary"><strong>{employee?.name ?? 'Angajat indisponibil'}</strong><span>{formatAbsenceDate(absence.start_date)} – {formatAbsenceDate(absence.end_date)} · {classes}</span><small>{rows.length} {rows.length === 1 ? 'tură afectată' : 'ture afectate'} · {live} căutări active</small></span></button><button className="staff-button staff-button-quiet absence-menu-trigger" aria-label={`Opțiuni pentru absența ${employee?.name ?? ''}`} aria-expanded={menu === absence.id} onClick={() => setMenu(menu === absence.id ? null : absence.id)}>⋯</button>{menu === absence.id && <div className="absence-overflow-menu"><button type="button" onClick={() => { setActiveAbsenceId(absence.id); setDrafts({}); setMenu(null); setModal('manage') }}>Gestionează clasificările</button><button type="button" onClick={() => { setActiveAbsenceId(absence.id); setMenu(null); setModal('manage'); setConfirmCancel(true) }}>Anulează absența</button></div>}</header>
+      {open && <div className="absence-expanded-days">{days.map((date) => { const affected = rows.filter((a) => a.roster_date === date); const dayClasses = [...new Set(absence.days.filter((d) => d.date === date).map((d) => absenceClassLabel[d.classification] ?? d.classification))].join(' · '); return <section className="absence-expanded-day" key={date}><h3>{formatAbsenceDate(date, { weekday: 'long', day: 'numeric', month: 'long' })}</h3>{!affected.length ? <p className="absence-no-shift">Fără tură programată · {dayClasses}</p> : affected.map((assignment) => { const info = coverage(assignment); const chain = chainList.filter((item) => item.assignment_id === assignment.assignment_id).at(-1); const hasSearch = Boolean(chain && ['offered', 'awaiting_head_nurse', 'filled'].includes(chain.status)); const noSearch = noReplacement.includes(assignment.assignment_id); return <div className="absence-expanded-shift" data-roster-assignment-id={assignment.assignment_id} key={assignment.assignment_id}><div className="absence-shift-main"><strong>{shiftFor(assignment) ? absenceShiftLabels[shiftFor(assignment)!.shift_code] ?? shiftFor(assignment)!.shift_code : 'Tură publicată'}</strong><span>{shiftText(assignment).split(' · ')[0]} · {shiftFor(assignment)?.starts_local.slice(0, 5)}–{shiftFor(assignment)?.ends_local.slice(0, 5)}{info ? ` · ${info.role}` : ''}</span></div><span className={`absence-coverage ${info?.enough ? 'absence-coverage-sufficient' : info ? 'absence-coverage-shortage' : ''}`}>{info ? `${info.enough ? 'Acoperire suficientă' : 'Personal insuficient'} · ${info.count}/${info.required}` : 'Acoperire indisponibilă'}</span><div className="absence-shift-actions">{assignment.effective_employee_id !== null ? <span className="absence-assignment-status">Înlocuitor aprobat · {employees.find((e) => e.id === assignment.effective_employee_id)?.name ?? 'Angajat'}</span> : hasSearch ? <><span className="absence-chain-summary">{chainStatusLabels[chain!.status] ?? 'Căutare activă'}</span><button className="staff-button staff-button-secondary" type="button" onClick={() => void openSearch(absence, assignment)}>Vezi căutarea</button></> : <>{noSearch && <span className="absence-assignment-status">Nu necesită înlocuire</span>}<button className="staff-button staff-button-primary" type="button" onClick={() => void openCandidates(absence, assignment)}>Caută înlocuitor</button>{info?.enough && <button className="staff-button staff-button-secondary" type="button" onClick={() => setNoReplacement((current) => current.includes(assignment.assignment_id) ? current.filter((id) => id !== assignment.assignment_id) : [...current, assignment.assignment_id])}>{noSearch ? 'Schimbă decizia' : 'Nu necesită înlocuire'}</button>}<label className="absence-bulk-choice"><input type="checkbox" checked={selected.includes(assignment.assignment_id)} onChange={(event) => setSelected((current) => event.target.checked ? [...new Set([...current, assignment.assignment_id])] : current.filter((id) => id !== assignment.assignment_id))}/> Căutare multiplă</label></>}</div></div>})}</section>})}{selected.some((id) => rows.some((a) => a.assignment_id === id)) && <footer className="absence-bulk-actions"><span>{selected.filter((id) => rows.some((a) => a.assignment_id === id)).length} ture selectate</span><button className="staff-button staff-button-primary" type="button" onClick={() => { const chosen = rows.filter((a) => selected.includes(a.assignment_id)); if (chosen.some((a) => !candidates[a.assignment_id])) { setModalError('Deschide revizuirea candidaților pentru fiecare tură selectată.'); return } void launch(absence, chosen, true) }}>Lansează căutările selectate</button></footer>}</div>}
       </article>
     })}</div>}
+    {modal && <div className="staff-backdrop absence-dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) closeModal() }}><section ref={dialogRef} className="staff-dialog staff-dialog-wide absence-workflow-dialog" role="dialog" aria-modal="true" aria-labelledby="absence-modal-title" onKeyDown={(event) => { if (event.key !== 'Tab') return; const focusable = [...event.currentTarget.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')].filter((element) => element.offsetParent !== null); const first = focusable[0]; const last = focusable.at(-1); if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus() } else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus() } }}><header className="staff-dialog-header"><div><h2 id="absence-modal-title">{modal === 'register' ? preview ? 'Previzualizare absență' : 'Înregistrează absență' : modal === 'manage' ? 'Gestionează absența' : modal === 'candidates' ? 'Candidați eligibili' : 'Detalii căutare'}</h2>{activeAbsence && modal !== 'register' && <p>{employees.find((e) => e.id === activeAbsence.employee_id)?.name} · {formatAbsenceDate(activeAbsence.start_date)} – {formatAbsenceDate(activeAbsence.end_date)}</p>}</div><button className="staff-button staff-button-quiet absence-dialog-close" type="button" aria-label="Închide" onClick={closeModal} disabled={busy}>×</button></header>
+    {modal === 'register' && <><div className="staff-dialog-body">{!preview ? <div className="absence-registration-form"><label>Angajat<select value={employeeId} onChange={(e) => setEmployeeId(e.target.value)}><option value="">Alege un angajat</option>{employees.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></label><label>Data de început<input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)}/></label><label>Data de sfârșit<input type="date" min={startDate} value={endDate} onChange={(e) => setEndDate(e.target.value)}/></label><label>Clasificare<select value={classification} onChange={(e) => setClassification(e.target.value as (typeof absenceClasses)[number])}>{absenceClasses.map((c) => <option key={c} value={c}>{c} · {absenceClassLabel[c]}</option>)}</select></label></div> : preview.affected_assignments.length ? <ol className="absence-preview-list">{[...preview.affected_assignments].sort((a, b) => a.roster_date.localeCompare(b.roster_date) || a.starts_at.localeCompare(b.starts_at)).map((item) => { const assignment = { assignment_id: item.assignment_id, monthly_roster_id: item.monthly_roster_id, roster_version: item.roster_version, occurrence_id: item.occurrence_id, place_id: item.place_id, roster_date: item.roster_date, original_employee_id: Number(employeeId), effective_employee_id: Number(employeeId), assignment_history_id: null, version: 1 }; const info = coverage(assignment, true); const shift = shiftFor(assignment); return <li key={item.assignment_id}><strong>{shift ? absenceShiftLabels[shift.shift_code] ?? shift.shift_code : 'Tură publicată'}</strong><span>{formatAbsenceDate(item.roster_date, { weekday: 'long', day: 'numeric', month: 'long' })} · {item.starts_at.slice(11, 16)}–{item.ends_at.slice(11, 16)}</span><small>{info ? `${info.enough ? 'Acoperire suficientă' : 'Personal insuficient'} · ${info.count}/${info.required}` : 'Acoperire indisponibilă'}</small></li>})}</ol> : <p>Nu sunt ture publicate afectate în perioada selectată.</p>}{modalError && <p className="marketplace-error" role="alert">{modalError}</p>}</div><footer className="staff-dialog-footer">{preview ? <><button className="staff-button staff-button-secondary" onClick={() => setPreview(null)}>Înapoi la date</button><button className="staff-button staff-button-primary" disabled={busy} onClick={() => void saveAbsence()}>Confirmă absența</button></> : <><button className="staff-button staff-button-secondary" onClick={closeModal}>Anulează</button><button className="staff-button staff-button-primary" disabled={!employeeId || !startDate || !endDate || modalLoading} onClick={() => void previewAbsence()}>{modalLoading ? 'Se încarcă turele…' : 'Previzualizează turele'}</button></>}</footer></>}
+    {modal === 'manage' && manager && <><div className="staff-dialog-body"><p>Clasificarea se gestionează pe fiecare dată; datele protejate de căutări respectă blocarea existentă.</p><div className="absence-management-list">{manager.days.map((day) => { const locked = day.status !== 'active' || (chains[manager.id] ?? []).some((chain) => chain.roster_date === day.date); return <div className="absence-management-day" key={day.id}><label><span>{formatAbsenceDate(day.date, { weekday: 'long', day: 'numeric', month: 'long' })}</span><select disabled={locked} value={drafts[day.id] ?? day.classification} onChange={(e) => setDrafts((current) => ({ ...current, [day.id]: e.target.value }))}>{absenceClasses.map((c) => <option key={c} value={c}>{c} · {absenceClassLabel[c]}</option>)}</select></label><button className="staff-button staff-button-quiet" type="button" disabled={locked} onClick={() => { setCancelTargets([day.date]); setConfirmCancel(true) }}>Anulează data</button></div>})}</div>{confirmCancel && <div className="absence-confirmation" role="alert"><strong>{cancelTargets.length ? `Anulezi absența din ${formatAbsenceDate(cancelTargets[0])}?` : 'Anulezi absența?'}</strong><span>Istoricul și efectele asupra Pontajului se păstrează; turele nu sunt atribuite din nou automat.</span></div>}{modalError && <p className="marketplace-error" role="alert">{modalError}</p>}</div><footer className="staff-dialog-footer">{confirmCancel ? <><button className="staff-button staff-button-secondary" onClick={() => { setConfirmCancel(false); setCancelTargets([]) }}>Păstrează absența</button><button className="staff-button staff-button-primary" disabled={busy} onClick={() => void cancelDates()}>Confirmă anularea</button></> : <><button className="staff-button staff-button-secondary" onClick={() => { setCancelTargets([]); setConfirmCancel(true) }}>Anulează absența</button><button className="staff-button staff-button-primary" disabled={busy} onClick={() => void saveDrafts()}>Salvează clasificările</button></>}</footer></>}
+    {modal === 'candidates' && activeAbsence && activeAssignment && <><div className="staff-dialog-body"><div className="absence-candidate-context"><strong>{shiftText(activeAssignment)}</strong>{coverage(activeAssignment) && <span>{coverage(activeAssignment)!.enough ? 'Acoperire suficientă' : 'Personal insuficient'} · {coverage(activeAssignment)!.count}/{coverage(activeAssignment)!.required}</span>}</div>{modalLoading ? <p role="status">Se încarcă lista de candidați…</p> : (candidates[activeAssignment.assignment_id] ?? []).length ? <><p className="staff-help">Reordonează candidații înainte de lansare. Primul candidat va primi oferta primul.</p><ol className="absence-candidate-list">{(candidateOrder[activeAssignment.assignment_id] ?? []).map((id, position) => { const c = candidates[activeAssignment.assignment_id]?.find((item) => item.employee_id === id); if (!c) return null; return <li key={id}><span><strong>{c.name}</strong><small>{c.monthly_scheduled_hours.toLocaleString('ro-RO')} ore programate · eligibil pentru tură</small></span><div><button className="staff-button staff-button-quiet" aria-label={`Mută ${c.name} mai sus`} disabled={!position} onClick={() => moveCandidate(activeAssignment.assignment_id, position, -1)}>↑</button><button className="staff-button staff-button-quiet" aria-label={`Mută ${c.name} mai jos`} disabled={position === (candidateOrder[activeAssignment.assignment_id]?.length ?? 0) - 1} onClick={() => moveCandidate(activeAssignment.assignment_id, position, 1)}>↓</button></div></li>})}</ol><label className="absence-bulk-choice"><input type="checkbox" checked={selected.includes(activeAssignment.assignment_id)} onChange={(e) => setSelected((current) => e.target.checked ? [...new Set([...current, activeAssignment.assignment_id])] : current.filter((id) => id !== activeAssignment.assignment_id))}/> Include în căutările multiple</label></> : <p>{modalError || 'Nu există candidați eligibili pentru această tură.'}</p>}{modalError && <p className="marketplace-error" role="alert">{modalError}</p>}</div><footer className="staff-dialog-footer"><button className="staff-button staff-button-secondary" onClick={closeModal}>Închide</button><button className="staff-button staff-button-primary" disabled={busy || modalLoading || !(candidates[activeAssignment.assignment_id]?.length)} onClick={() => void launch(activeAbsence, [activeAssignment])}>Lansează căutarea</button></footer></>}
+    {modal === 'search' && activeAbsence && activeAssignment && <><div className="staff-dialog-body"><div className="absence-candidate-context"><strong>{shiftText(activeAssignment)}</strong>{coverage(activeAssignment) && <span>{coverage(activeAssignment)!.enough ? 'Acoperire suficientă' : 'Personal insuficient'} · {coverage(activeAssignment)!.count}/{coverage(activeAssignment)!.required}</span>}</div>{modalLoading ? <p role="status">Se încarcă lanțul…</p> : (chains[activeAbsence.id] ?? []).filter((c) => c.assignment_id === activeAssignment.assignment_id).map((chain) => <section className="absence-search-chain" key={chain.id}><h3>{chainStatusLabels[chain.status] ?? chain.status}</h3><ol>{chain.offers.map((offer) => <li key={offer.id}><strong>{offer.position}. {offer.candidate_name ?? employees.find((e) => e.id === offer.candidate_employee_id)?.name ?? 'Candidat'}</strong><span>{stateLabels[offer.state] ?? offer.state}{offer.deadline_at ? ` · expiră ${formatAbsenceDate(offer.deadline_at.slice(0, 10), { day: 'numeric', month: 'long' })}, ${new Date(offer.deadline_at).toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Bucharest' })}` : ''}</span>{offer.state === 'accepted' && chain.status === 'awaiting_head_nurse' && <div><button className="staff-button staff-button-primary" disabled={busy} onClick={() => void decide(offer, 'approve')}>Aprobă înlocuitorul</button><button className="staff-button staff-button-secondary" disabled={busy} onClick={() => void decide(offer, 'reject')}>Respinge oferta</button></div>}</li>)}</ol></section>)}{modalError && <p className="marketplace-error" role="alert">{modalError}</p>}</div><footer className="staff-dialog-footer"><button className="staff-button staff-button-secondary" onClick={closeModal}>Închide</button></footer></>}
+    </section></div>}
   </section>
 }
-
 function EmployeeReplacementOffers() {
   const [offers, setOffers] = useState<ReplacementOffer[]>([])
   const [busyId, setBusyId] = useState<number | null>(null)
