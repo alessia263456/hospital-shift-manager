@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const month = '2026-12'
@@ -85,11 +86,16 @@ test('Head Nurse can open the monthly attendance review from mobile navigation',
 
 test('DS-011 review fixtures capture responsive light and dark states', async ({ page }) => {
   await openReview(page)
-  for (const width of [390, 768, 1440]) {
-    await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 })
+  for (const width of [320, 390, 430, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: width < 500 ? 844 : 1000 })
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     for (const theme of ['light', 'dark'] as const) {
       await page.evaluate((value) => { document.documentElement.dataset.theme = value }, theme)
-      await page.screenshot({ path: resolve(process.env.SCREENSHOT_DIR ?? resolve(process.cwd(), '../docs/design/screens/implementation'), `DS-011.${theme}.${width}.png`), fullPage: true })
+      const capturePath = width === 320 || width === 430
+        ? resolve('/tmp/p47-responsive-captures', `DS-011.${theme}.${width}.png`)
+        : resolve(process.env.SCREENSHOT_DIR ?? resolve(process.cwd(), '../docs/design/screens/implementation'), `DS-011.${theme}.${width}.png`)
+      if (width === 320 || width === 430) mkdirSync('/tmp/p47-responsive-captures', { recursive: true })
+      await page.screenshot({ path: capturePath, fullPage: true })
     }
   }
 })

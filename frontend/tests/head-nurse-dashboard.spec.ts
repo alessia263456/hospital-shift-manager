@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 test.use({ timezoneId: 'Europe/Bucharest' })
@@ -64,18 +65,38 @@ test('Head Nurse dashboard separates department review and eligible personal att
   const attendanceCalls = await openHome(page)
   await expect(page.getByRole('heading', { name: /Bună, Elena/ })).toBeVisible()
   await expect(page.locator('.head-home-welcome')).toContainText('Luni, 14 Decembrie')
-  for (const width of [390, 768, 1440]) {
-    await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 })
+  for (const width of [320, 390, 430, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: width < 500 ? 844 : 1000 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     if (width <= 820) {
+      const [mainBounds, navigationBounds] = await Promise.all([page.locator('.desktop-main').boundingBox(), page.locator('.mobile-bottom-nav').boundingBox()])
+      expect(mainBounds).not.toBeNull()
+      expect(navigationBounds).not.toBeNull()
+      expect(mainBounds!.y + mainBounds!.height).toBeLessThanOrEqual(navigationBounds!.y)
       await expect(page.locator('.head-home-hero')).toHaveCSS('min-height', '416px')
       const stackColumns = await page.locator('.head-home-stack').evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length)
       expect(stackColumns).toBe(1)
+      if (width <= 639) {
+        const navColumns = await page.locator('.mobile-bottom-nav').evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length)
+        expect(navColumns).toBe(5)
+        const navLabelsFit = await page.locator('.mobile-bottom-nav .mobile-nav-link > span:last-child').evaluateAll((labels) => labels.every((label) => {
+          const range = document.createRange()
+          range.selectNodeContents(label)
+          const bounds = range.getBoundingClientRect()
+          return bounds.left >= 0 && bounds.right <= window.innerWidth
+        }))
+        expect(navLabelsFit).toBe(true)
+      }
       await expect(page.locator('.desktop-sidebar')).toBeHidden()
       await expect(page.locator('.mobile-bottom-nav')).toBeVisible()
     }
     for (const theme of ['light', 'dark'] as const) {
       await page.evaluate((value) => { document.documentElement.dataset.theme = value }, theme)
-      await page.screenshot({ path: resolve(process.env.SCREENSHOT_DIR ?? resolve(process.cwd(), '../docs/design/screens/implementation'), `DS-004.head-nurse.${width}.${theme}.png`), fullPage: true })
+      const capturePath = width === 320 || width === 430
+        ? resolve('/tmp/p47-responsive-captures', `DS-004.head-nurse.${width}.${theme}.png`)
+        : resolve(process.env.SCREENSHOT_DIR ?? resolve(process.cwd(), '../docs/design/screens/implementation'), `DS-004.head-nurse.${width}.${theme}.png`)
+      if (width === 320 || width === 430) mkdirSync('/tmp/p47-responsive-captures', { recursive: true })
+      await page.screenshot({ path: capturePath, fullPage: true })
     }
   }
   await expect(page.getByRole('heading', { name: 'Prezențe de verificat' })).toBeVisible()

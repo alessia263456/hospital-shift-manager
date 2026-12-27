@@ -393,7 +393,7 @@ html[data-theme="dark"] .marketplace-request-card.needs-response { --marketplace
   .marketplace-summary-shifts { grid-column: 1 / -1; }
 }
 @media (max-width: 720px) {
-  .marketplace-page { padding: var(--space-4); padding-bottom: calc(var(--target-touch) * 4 + var(--space-5) * 2 + env(safe-area-inset-bottom)); }
+  .marketplace-page { padding: var(--space-4); padding-bottom: calc(var(--target-touch) + var(--space-5) * 2 + env(safe-area-inset-bottom)); }
   .marketplace-heading { align-items: flex-start; flex-direction: column; }
   .marketplace-heading > button { position: fixed; z-index: 4; right: max(var(--space-4), env(safe-area-inset-right)); bottom: max(var(--space-4), env(safe-area-inset-bottom)); left: auto; width: auto; min-height: var(--target-touch); border-radius: 999px; box-shadow: var(--shadow-elevated); }
   .marketplace-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
@@ -414,6 +414,12 @@ html[data-theme="dark"] .marketplace-request-card.needs-response { --marketplace
 }
 @media (max-width: 639px) {
   .marketplace-heading > button { bottom: calc(64px + var(--space-4) + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 360px) {
+  .marketplace-page { padding-inline: var(--space-3); }
+  .marketplace-heading h1 { font-size: var(--type-section-size); line-height: var(--type-section-line); white-space: nowrap; }
+  .marketplace-tabs { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); }
+  .marketplace-tabs button { gap: var(--space-1); padding-inline: var(--space-1); font-size: var(--type-caption-size); white-space: nowrap; }
 }
 .staff-state { display: grid; min-height: calc(var(--target-touch) * 4); align-content: center; justify-items: center; gap: var(--space-2); padding: var(--space-5); border: thin solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); text-align: center; }
 .staff-state span { color: var(--color-text-secondary); }
@@ -521,14 +527,14 @@ html[data-theme="dark"] .staff-button-danger { color: var(--color-background); }
   .form-content h1 { font-size: var(--type-section-size); line-height: var(--type-section-line); }
   .intro { margin: var(--space-1) 0 var(--space-5); }
   .field-label { font-size: var(--type-body-size); line-height: var(--type-body-line); }
-  .application-shell { height: auto; min-height: 100vh; min-height: 100dvh; grid-template-rows: auto minmax(0, 1fr) auto; overflow: visible; }
+  .application-shell { height: 100vh; height: 100dvh; min-height: 0; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; }
   .desktop-header { padding: var(--space-3) var(--space-4); }
   .header-brand { gap: var(--space-2); }
   .product-name { white-space: normal; }
   .header-divider, .department-name, .desktop-sidebar { display: none; }
-  .desktop-workspace { display: grid; height: auto; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); overflow: visible; }
-  .desktop-main { overflow: visible; padding: var(--space-4) var(--space-4) calc(var(--target-touch) + var(--space-6) + env(safe-area-inset-bottom)); }
-  .mobile-bottom-nav { position: fixed; z-index: 1; inset-inline: 0; bottom: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: var(--space-1); background: var(--color-accent-primary); color: var(--color-accent-primary-text); }
+  .desktop-workspace { display: grid; height: 100%; min-height: 0; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); overflow: hidden; }
+  .desktop-main { min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: var(--space-4); }
+  .mobile-bottom-nav { position: relative; z-index: 2; inset: auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: var(--space-1) var(--space-1) calc(var(--space-1) + env(safe-area-inset-bottom)); background: var(--color-accent-primary); color: var(--color-accent-primary-text); }
   .mobile-nav-link { display: grid; min-width: 0; min-height: var(--target-touch); justify-items: center; align-content: center; gap: var(--space-1); border-radius: var(--radius-control); color: var(--color-accent-primary-text); font-size: var(--type-caption-size); text-align: center; }
   .mobile-nav-link[aria-current="page"] { background: transparent; color: var(--color-accent-primary-text); }
   .mobile-nav-icon { display: grid; width: var(--target-touch); height: var(--target-touch); place-items: center; border-radius: var(--radius-dialog); }
@@ -885,6 +891,14 @@ html[data-theme="dark"] .roster-mark-badge--soft.roster-mark-badge--green { back
 .employee-calendar-layout.department .employee-day-details { padding: 0; border: 0; background: transparent; box-shadow: none; }
 .calendar-message { padding: var(--space-5); text-align: center; }
 @media (max-width: 760px) { .employee-calendar-layout { grid-template-columns: minmax(0, 1fr); } .employee-month { padding: var(--space-2); } .employee-days button { min-height: 44px; } .employee-calendar-tabs button { flex: 1; padding-inline: var(--space-1); } .department-weekdays { gap: var(--space-1); } .department-weekdays button { min-height: 56px; } .department-weekdays button span { padding: 0; } .employee-calendar-layout.department .employee-month { padding: var(--space-2); } }
+@media (max-width: 360px) {
+  .employee-calendar-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .employee-calendar-tabs button { font-size: var(--type-data-size); white-space: nowrap; }
+  .employee-calendar-tabs button { min-width: 0; }
+  .roster-monthbar { display: grid; width: 100%; min-width: 0; grid-template-columns: var(--target-touch) minmax(0, 1fr) var(--target-touch); }
+  .roster-monthbar h2 { min-width: 0; margin-inline: 0; font-size: var(--type-body-size); line-height: var(--type-body-line); }
+  .roster-monthbar .roster-today { grid-column: 1 / -1; justify-self: end; margin-inline-start: 0; }
+}
 
 .absence-workspace, .employee-replacement-inbox { display: grid; gap: var(--space-3); min-width: 0; }
 .absence-workspace-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); }

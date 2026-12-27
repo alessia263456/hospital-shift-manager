@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const designScreenshots = resolve(process.cwd(), '../docs/design/screens/implementation')
@@ -34,9 +35,24 @@ test('employee marketplace shows open transfer and request history in mobile lay
   await page.getByRole('button', { name: 'Schimbă tema' }).first().click()
   await page.screenshot({ path: testInfo.outputPath('marketplace-employee-desktop-dark.png'), fullPage: true })
   await page.getByRole('button', { name: 'Schimbă tema' }).first().click()
-  await page.setViewportSize({ width: 390, height: 844 })
-  await expect(page.locator('.marketplace-date-tile').first()).toHaveCSS('width', '52px')
-  await page.screenshot({ path: testInfo.outputPath('marketplace-employee-mobile.png'), fullPage: true })
+  for (const width of [320, 390, 430, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: width < 500 ? 844 : 1000 })
+    for (const theme of ['light', 'dark'] as const) {
+      await page.evaluate((value) => { document.documentElement.dataset.theme = value }, theme)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+      if (width === 320 || width === 430) {
+        const capturePath = resolve('/tmp/p47-responsive-captures', `DS-010.replacement.employee.${width}.${theme}.png`)
+        mkdirSync('/tmp/p47-responsive-captures', { recursive: true })
+        await page.screenshot({ path: capturePath, fullPage: true })
+      }
+    }
+    if (width === 320) {
+      await expect(page.getByRole('heading', { name: 'Schimburi de ture' })).toHaveCSS('white-space', 'nowrap')
+      await expect(page.getByRole('tab', { name: /Schimburile mele/ })).toHaveCSS('white-space', 'nowrap')
+    }
+    if (width === 390) await expect(page.locator('.marketplace-date-tile').first()).toHaveCSS('width', '52px')
+  }
+  await page.evaluate(() => { localStorage.setItem('theme', 'light'); document.documentElement.dataset.theme = 'light' })
   await page.getByRole('tab', { name: /Schimburile mele/ }).click()
   await expect(page.getByText('În așteptarea aprobării')).toBeVisible()
   await page.getByRole('button', { name: 'Schimbă tema' }).first().click()
@@ -59,7 +75,7 @@ test('employee replacement offer shows its shift and moves to own requests after
   await expect(responseSection).toContainText('Răspunde până la 09:10')
   await expect(responseSection).not.toContainText('poziția 1')
   for (const width of [390, 768, 1024, 1440]) {
-    await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 })
+    await page.setViewportSize({ width, height: width < 500 ? 844 : 1000 })
     for (const theme of ['light', 'dark'] as const) {
       await page.evaluate((value) => { localStorage.setItem('theme', value); document.documentElement.dataset.theme = value }, theme)
       await page.screenshot({ path: resolve(designScreenshots, `DS-010.replacement.employee.${width}.${theme}.png`), fullPage: true })
@@ -106,12 +122,16 @@ test('Head Nurse replacement decision persists across refresh and can be reverse
   const refreshedCard = page.locator('[data-absence-id="21"]')
   await refreshedCard.getByRole('button', { name: /Extinde absența/ }).click()
   await expect(refreshedCard).toContainText('Nu necesită înlocuire')
-  for (const width of [390, 768, 1024, 1440]) {
-    await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 })
+  for (const width of [320, 390, 430, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: width < 500 ? 844 : 1000 })
     for (const theme of ['light', 'dark'] as const) {
       await page.evaluate((value) => { localStorage.setItem('theme', value); document.documentElement.dataset.theme = value }, theme)
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-      await page.screenshot({ path: resolve(designScreenshots, `DS-010.absence.decision.${width}.${theme}.png`), fullPage: true })
+      const capturePath = width === 320 || width === 430
+        ? resolve('/tmp/p47-responsive-captures', `DS-010.absence.decision.${width}.${theme}.png`)
+        : resolve(designScreenshots, `DS-010.absence.decision.${width}.${theme}.png`)
+      if (width === 320 || width === 430) mkdirSync('/tmp/p47-responsive-captures', { recursive: true })
+      await page.screenshot({ path: capturePath, fullPage: true })
     }
   }
   await refreshedCard.getByRole('button', { name: 'Caută înlocuitor' }).click()
@@ -133,12 +153,20 @@ test('Head Nurse can open a cross-month replacement approval directly from Aprob
   const dialog = page.getByRole('dialog', { name: 'Revizuiește aprobarea' })
   await expect(dialog).toContainText('4 februarie')
   await expect(dialog).toContainText('Ioana Matei')
-  for (const width of [390, 768, 1024, 1440]) {
+  for (const width of [320, 390, 430, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 })
+    const dialogBounds = await dialog.boundingBox()
+    expect(dialogBounds).not.toBeNull()
+    expect(dialogBounds!.x).toBeGreaterThanOrEqual(0)
+    expect(dialogBounds!.x + dialogBounds!.width).toBeLessThanOrEqual(width)
     for (const theme of ['light', 'dark'] as const) {
       await page.evaluate((value) => { localStorage.setItem('theme', value); document.documentElement.dataset.theme = value }, theme)
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-      await page.screenshot({ path: resolve(designScreenshots, `DS-010.replacement.approval.${width}.${theme}.png`), fullPage: true })
+      const capturePath = width === 320 || width === 430
+        ? resolve('/tmp/p47-responsive-captures', `DS-010.replacement.approval.${width}.${theme}.png`)
+        : resolve(designScreenshots, `DS-010.replacement.approval.${width}.${theme}.png`)
+      if (width === 320 || width === 430) mkdirSync('/tmp/p47-responsive-captures', { recursive: true })
+      await page.screenshot({ path: capturePath, fullPage: true })
     }
   }
   await page.setViewportSize({ width: 390, height: 844 })

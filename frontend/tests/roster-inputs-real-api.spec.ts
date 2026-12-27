@@ -59,7 +59,8 @@ test('Head Nurse saves, replaces, undoes, erases and reloads monthly inputs thro
         if (!panel || !navigation) return
         const panelBottom = panel.getBoundingClientRect().bottom
         const navigationTop = navigation.getBoundingClientRect().top
-        window.scrollBy(0, Math.max(0, panelBottom - navigationTop + 8))
+        const main = document.querySelector<HTMLElement>('.desktop-main')
+        main?.scrollBy(0, Math.max(0, panelBottom - navigationTop + 8))
       })
       const panelAboveNavigation = await page.locator('.roster-input-toolbar').evaluate((panel) => {
         const panelRect = panel.getBoundingClientRect()
@@ -67,7 +68,7 @@ test('Head Nurse saves, replaces, undoes, erases and reloads monthly inputs thro
         return panelRect.top >= 0 && panelRect.bottom <= navigationTop
       })
       expect(panelAboveNavigation).toBe(true)
-    } else await page.evaluate(() => window.scrollTo(0, 0))
+    } else await page.locator('.desktop-main').evaluate((main) => { main.scrollTop = 0 })
     for (const theme of ['light', 'dark'] as const) {
       await page.evaluate((value) => {
         localStorage.setItem('theme', value)

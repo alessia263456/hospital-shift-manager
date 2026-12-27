@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { EmployeeProfile } from '../src/types'
 
@@ -203,7 +204,7 @@ test('Admin manages identity, derived account role, password reset and logical r
 
 test('Personal and Conturi fit responsive widths in both themes', async ({ page }) => {
   await signInAs(page, 'admin')
-  for (const width of [360, 390, 768, 1280]) {
+  for (const width of [320, 360, 390, 430, 768, 1024, 1280]) {
     await page.setViewportSize({ width, height: 900 })
     for (const theme of ['light', 'dark'] as const) {
       const currentTheme = (await page.locator('html').getAttribute('data-theme')) === 'dark' ? 'dark' : 'light'
@@ -220,7 +221,7 @@ test('Personal and Conturi fit responsive widths in both themes', async ({ page 
       expect(personalBounds!.x + personalBounds!.width).toBeLessThanOrEqual(width)
       expect(personalBounds!.width).toBeGreaterThan(width * 0.65)
       const lastEmployee = page.locator('.staff-table tbody tr').last()
-      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+      await page.locator('.desktop-main').evaluate((main) => { main.scrollTop = main.scrollHeight })
       if (width <= 639) {
         const [rowBounds, navigationBounds] = await Promise.all([lastEmployee.boundingBox(), page.locator('.mobile-bottom-nav').boundingBox()])
         expect(rowBounds).not.toBeNull()
@@ -260,14 +261,18 @@ test('captures DS-014 account management and reset dialog across sizes and theme
   test.setTimeout(120_000)
   await signInAs(page, 'admin')
   await page.getByRole('link', { name: 'Conturi' }).click()
-  for (const [size, viewport] of [['360', { width: 360, height: 900 }], ['small', { width: 390, height: 900 }], ['768', { width: 768, height: 900 }], ['large', { width: 1280, height: 900 }]] as const) {
+  for (const [size, viewport] of [['320', { width: 320, height: 900 }], ['360', { width: 360, height: 900 }], ['small', { width: 390, height: 900 }], ['430', { width: 430, height: 900 }], ['768', { width: 768, height: 900 }], ['1024', { width: 1024, height: 900 }], ['large', { width: 1280, height: 900 }]] as const) {
     await page.setViewportSize(viewport)
     for (const theme of ['light', 'dark'] as const) {
       const currentTheme = (await page.locator('html').getAttribute('data-theme')) === 'dark' ? 'dark' : 'light'
       if (currentTheme !== theme) await page.getByRole('button', { name: 'Schimbă tema' }).first().click()
       if (theme === 'dark') await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
       else await expect(page.locator('html')).not.toHaveAttribute('data-theme', 'dark')
-      await page.screenshot({ path: resolve(process.cwd(), `../docs/design/screens/implementation/DS-014.accounts.${theme}.${size}.png`), fullPage: false })
+      const capturePath = size === '320' || size === '430'
+        ? resolve('/tmp/p47-responsive-captures', `DS-014.accounts.${theme}.${size}.png`)
+        : resolve(process.cwd(), `../docs/design/screens/implementation/DS-014.accounts.${theme}.${size}.png`)
+      if (size === '320' || size === '430') mkdirSync('/tmp/p47-responsive-captures', { recursive: true })
+      await page.screenshot({ path: capturePath, fullPage: false })
       if (viewport.width === 360 || viewport.width === 1280) {
         await page.getByRole('button', { name: 'Resetează parola' }).first().click()
         await page.screenshot({ path: resolve(process.cwd(), `../docs/design/screens/implementation/DS-014.reset.${theme}.${size}.png`), fullPage: false })
@@ -281,13 +286,17 @@ test('captures DS-007 directory and profile dialogs in light and dark across siz
   await signInAs(page, 'admin')
   const screenshot = async (view: 'directory' | 'details' | 'edit' | 'remove', theme: 'light' | 'dark', size: string) => {
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    const capturePath = size === '320' || size === '430'
+      ? resolve('/tmp/p47-responsive-captures', `DS-007.${view}.${theme}.${size}.png`)
+      : resolve(process.cwd(), `../docs/design/screens/implementation/DS-007.${view}.${theme}.${size}.png`)
+    if (size === '320' || size === '430') mkdirSync('/tmp/p47-responsive-captures', { recursive: true })
     await page.screenshot({
-      path: resolve(process.cwd(), `../docs/design/screens/implementation/DS-007.${view}.${theme}.${size}.png`),
+      path: capturePath,
       fullPage: false,
     })
   }
 
-  for (const [size, viewport] of [['360', { width: 360, height: 900 }], ['small', { width: 390, height: 900 }], ['768', { width: 768, height: 900 }], ['large', { width: 1280, height: 900 }]] as const) {
+  for (const [size, viewport] of [['320', { width: 320, height: 900 }], ['360', { width: 360, height: 900 }], ['small', { width: 390, height: 900 }], ['430', { width: 430, height: 900 }], ['768', { width: 768, height: 900 }], ['1024', { width: 1024, height: 900 }], ['large', { width: 1280, height: 900 }]] as const) {
     await page.setViewportSize(viewport)
     for (const theme of ['light', 'dark'] as const) {
       const currentTheme = (await page.locator('html').getAttribute('data-theme')) === 'dark' ? 'dark' : 'light'

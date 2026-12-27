@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
+import { mkdirSync } from 'node:fs'
+import { resolve } from 'node:path'
 
 const month = new Date().toLocaleDateString('sv-SE').slice(0, 7)
 const date = `${month}-10`
@@ -136,13 +138,28 @@ test('uses stable employee IDs for department names and renders full-width respo
       await page.getByRole('button', { name: 'Schimbă tema' }).click()
       await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
     }
-    for (const width of [1440, 768, 390]) {
+    for (const width of [320, 390, 430, 768, 1024, 1440]) {
       await page.setViewportSize({ width, height: 844 })
+      if (width === 320) await expect(page.locator('.employee-calendar-tabs button').first()).toHaveCSS('white-space', 'nowrap')
       await expect(page.locator('.employee-weekdays.department-weekdays')).toBeVisible()
       await expect(page.locator('.calendar-shift').first()).toHaveCSS('border-top-width', '1px')
       await expect(page.locator('.calendar-shift').first()).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
-      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-      await page.screenshot({ path: `../docs/design/screens/implementation/DS-009.remaining.department.${theme}.${width}.png`, fullPage: true })
+      const viewport = await page.evaluate(() => ({
+        width: window.innerWidth,
+        scrollWidth: document.documentElement.scrollWidth,
+        overflow: Array.from(document.querySelectorAll<HTMLElement>('*')).map((element) => ({
+          element: element.tagName.toLowerCase(),
+          className: typeof element.className === 'string' ? element.className : '',
+          right: Math.round(element.getBoundingClientRect().right),
+          width: Math.round(element.getBoundingClientRect().width),
+        })).filter((element) => element.right > window.innerWidth + 1).slice(0, 8),
+      }))
+      expect(viewport.scrollWidth <= viewport.width, JSON.stringify(viewport)).toBe(true)
+      const capturePath = width === 320 || width === 430
+        ? resolve('/tmp/p47-responsive-captures', `DS-009.department.${theme}.${width}.png`)
+        : resolve(process.cwd(), `../docs/design/screens/implementation/DS-009.remaining.department.${theme}.${width}.png`)
+      if (width === 320 || width === 430) mkdirSync('/tmp/p47-responsive-captures', { recursive: true })
+      await page.screenshot({ path: capturePath, fullPage: true })
       if (width < 1000) {
         const rows = await page.locator('.calendar-shift').evaluateAll((cards) => cards.map((card) => card.getBoundingClientRect().y))
         expect(new Set(rows).size).toBe(3)
