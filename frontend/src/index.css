@@ -891,7 +891,7 @@ html[data-theme="dark"] .roster-mark-badge--soft.roster-mark-badge--green { back
 .absence-workspace-heading h2, .absence-record-form h3, .employee-replacement-inbox h2 { margin: 0; }
 .absence-workspace-heading p, .absence-day-row p { margin: var(--space-1) 0 0; color: var(--color-text-secondary); }
 .absence-workspace-heading label, .absence-record-form label, .absence-day-row label { display: grid; gap: var(--space-1); min-width: 0; color: var(--color-text-secondary); font-size: var(--type-caption-size); font-weight: 600; }
-.absence-workspace-heading input, .absence-record-form input, .absence-record-form select, .absence-day-row select { min-width: 0; min-height: var(--target-touch); padding: var(--space-2) var(--space-3); border: thin solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-text-primary); }
+.absence-workspace-heading input, .absence-workspace-heading select, .absence-record-form input, .absence-record-form select, .absence-day-row select { min-width: 0; min-height: var(--target-touch); padding: var(--space-2) var(--space-3); border: thin solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-text-primary); }
 .absence-record-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 176px), 1fr)); align-items: end; gap: var(--space-3); padding: var(--space-4); border: thin solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); }
 .absence-record-form h3 { grid-column: 1 / -1; }
 .absence-case-list { display: grid; gap: var(--space-3); }
@@ -1015,6 +1015,26 @@ html[data-theme="dark"] .roster-mark-badge--soft.roster-mark-badge--green { back
 .absence-search-chain h3 { margin: 0 0 var(--space-2); }
 .absence-confirmation { display: grid; gap: var(--space-1); padding: var(--space-3); border: thin solid var(--color-border); border-radius: var(--radius-control); background: var(--color-background); }
 .absence-confirmation span { color: var(--color-text-secondary); }
+.marketplace-request-card.employee-replacement-offer { display: grid; align-items: stretch; justify-content: stretch; }
+.employee-replacement-offer > header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); }
+.employee-replacement-offer h3 { margin: 0; font-size: var(--type-component-size); }
+.replacement-offer-meta { display: grid; gap: var(--space-1); color: var(--color-text-secondary); font-size: var(--type-caption-size); }
+.replacement-offer-actions, .replacement-approval-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.absence-status-badge { display: inline-flex; width: fit-content; align-items: center; padding: var(--space-1) var(--space-2); border: thin solid var(--color-border); border-radius: 999px; background: var(--color-background); color: var(--color-text-secondary); font-size: var(--type-caption-size); font-weight: 700; }
+.absence-status-badge.is-resolved, .absence-assignment-status.is-resolved, .absence-chain-summary.is-resolved { border-color: color-mix(in srgb, var(--color-roster-green) 65%, var(--color-border)); background: color-mix(in srgb, var(--color-roster-green) 20%, var(--color-surface)); color: var(--color-text-primary); }
+.absence-review-approval { flex: 0 0 auto; }
+.replacement-approval-detail { display: grid; gap: var(--space-3); }
+.replacement-approval-detail dl { display: grid; gap: var(--space-2); margin: 0; }
+.replacement-approval-detail dl > div { display: grid; grid-template-columns: minmax(7rem, .7fr) minmax(0, 1fr); gap: var(--space-3); padding: var(--space-3); border: thin solid var(--color-border); border-radius: var(--radius-control); background: var(--color-background); }
+.replacement-approval-detail dt { color: var(--color-text-secondary); }
+.replacement-approval-detail dd { margin: 0; font-weight: 600; }
+.replacement-approved-result { margin: 0; padding: var(--space-3); border-radius: var(--radius-control); background: color-mix(in srgb, var(--color-roster-green) 20%, var(--color-surface)); }
+.head-home-replacement ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.head-home-replacement li { display: grid; gap: 4px; padding-top: 8px; border-top: 1px solid var(--color-border); }
+.head-home-replacement li strong { color: var(--color-text-primary); }
+.head-home-replacement li small { color: var(--color-text-secondary); }
+.head-home-replacement li button, .replacement-review-link { width: fit-content; padding: 0; border: 0; background: transparent; color: var(--color-accent-primary); font-size: var(--type-caption-size); font-weight: 700; text-align: left; }
+.marketplace-review-item.replacement-approval-item { align-items: flex-start; }
 @media (max-width: 720px) {
   .absence-workspace-redesigned > .absence-workspace-heading { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
   .absence-workspace-redesigned .absence-workspace-heading h2 { grid-column: 1 / -1; }

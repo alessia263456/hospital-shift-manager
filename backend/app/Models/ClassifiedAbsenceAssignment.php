@@ -11,7 +11,7 @@ class ClassifiedAbsenceAssignment extends Model
 
     protected function casts(): array
     {
-        return ['assignment_snapshot' => 'array', 'roster_date' => 'date:Y-m-d'];
+        return ['assignment_snapshot' => 'array', 'roster_date' => 'date:Y-m-d', 'replacement_not_needed' => 'boolean', 'replacement_decided_at' => 'datetime'];
     }
 
     public function absence(): BelongsTo

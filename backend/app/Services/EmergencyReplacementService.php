@@ -32,7 +32,7 @@ final class EmergencyReplacementService
         $assignments = [];
         foreach ($rows as $row) {
             $dayIsActive = DB::table('classified_absence_days')->where('id', $row->classified_absence_day_id)->where('status', 'active')->exists();
-            if (! $dayIsActive || $row->effective_employee_id !== null) continue;
+            if (! $dayIsActive || $row->effective_employee_id !== null || $row->replacement_not_needed) continue;
             $assignment = RosterAssignment::query()->whereKey($row->roster_assignment_id)->first();
             if ($assignment === null || $assignment->employee_id !== null) continue;
             $start = $this->shiftStart($assignment->id);
@@ -65,6 +65,9 @@ final class EmergencyReplacementService
 
             $absence = ClassifiedAbsence::query()->whereKey($snapshot->id)->lockForUpdate()->firstOrFail();
             abort_unless($absence->status === 'active' && (int) $absence->version === $expectedVersion, 409, 'Absența s-a modificat. Reîncărcați datele.');
+            $links = ClassifiedAbsenceAssignment::query()->where('classified_absence_id', $absence->id)
+                ->whereIn('id', array_column($searches, 'absence_assignment_id'))->orderBy('roster_date')->orderBy('id')->lockForUpdate()->get();
+            abort_if($links->contains(fn (ClassifiedAbsenceAssignment $link): bool => $link->replacement_not_needed), 409, 'O tură selectată este marcată ca neavând nevoie de înlocuitor. Schimbați decizia înainte de lansarea căutării.');
             abort_unless($links->every(fn (ClassifiedAbsenceAssignment $link): bool => DB::table('classified_absence_days')->where('id', $link->classified_absence_day_id)->where('status', 'active')->exists()), 409, 'O zi din absență nu mai este activă.');
 
             $proposedCandidateIds = collect($searches)->flatMap(fn (array $search): array => $search['candidate_employee_ids'])->unique()->sort()->values()->all();
@@ -75,6 +78,7 @@ final class EmergencyReplacementService
             foreach ($searches as $search) {
                 $link = $links->get((int) $search['absence_assignment_id']);
                 abort_unless($link !== null && $link->effective_employee_id === null, 409, 'Tura selectată nu mai este liberă.');
+                abort_if($link->replacement_not_needed, 409, 'Tura este marcată ca neavând nevoie de înlocuitor. Schimbați decizia înainte de lansarea căutării.');
                 $assignment = RosterAssignment::query()->whereKey($link->roster_assignment_id)->lockForUpdate()->firstOrFail();
                 abort_unless($assignment->employee_id === null, 409, 'Tura selectată nu mai este liberă.');
                 abort_if(EmergencyReplacementChain::query()->where('classified_absence_assignment_id', $link->id)->whereIn('status', ['offered', 'awaiting_head_nurse'])->exists(), 409, 'Tura are deja o căutare activă.');
@@ -215,11 +219,19 @@ final class EmergencyReplacementService
     }
 
     /** @return array<int, array<string, mixed>> */
+    public function overview(): array
+    {
+        return EmergencyReplacementChain::query()->whereIn('status', ['offered', 'awaiting_head_nurse'])
+            ->orderBy('id')->get()
+            ->map(fn (EmergencyReplacementChain $chain): array => $this->serializeChain($chain))->all();
+    }
+
+    /** @return array<int, array<string, mixed>> */
     public function mine(User $actor): array
     {
         $employeeId = Employee::query()->where('user_id', $actor->id)->value('id');
         if ($employeeId === null) return [];
-        return EmergencyReplacementOffer::query()->where('candidate_employee_id', $employeeId)->whereIn('state', ['offered', 'accepted'])->orderBy('id')->get()
+        return EmergencyReplacementOffer::query()->where('candidate_employee_id', $employeeId)->whereIn('state', ['offered', 'accepted', 'declined', 'expired', 'invalid', 'approved', 'rejected'])->orderBy('id')->get()
             ->map(fn (EmergencyReplacementOffer $offer): array => $this->serializeOffer($offer))->all();
     }
 
@@ -307,12 +319,14 @@ final class EmergencyReplacementService
         $link = ClassifiedAbsenceAssignment::query()->whereKey($chain->classified_absence_assignment_id)->first();
         $current = $offers->first(fn (EmergencyReplacementOffer $offer): bool => (int) $offer->position === (int) $chain->current_position);
         $history = DB::table('emergency_replacement_history')->where('emergency_replacement_chain_id', $chain->id)->orderBy('id')->get();
+        $context = $this->shiftContext($chain);
         return [
             'id' => (int) $chain->id, 'absence_id' => (int) $chain->classified_absence_id,
             'absence_assignment_id' => (int) $chain->classified_absence_assignment_id,
             'assignment_id' => (int) ($link?->roster_assignment_id ?? 0), 'roster_date' => $link?->roster_date?->toDateString(),
             'shift_starts_at' => $link === null ? null : $this->shiftStart((int) $link->roster_assignment_id)->toIso8601String(),
             'status' => $chain->status, 'version' => (int) $chain->version, 'current_position' => (int) $chain->current_position,
+            ...$context,
             'current_offer' => $current === null || ! in_array($current->state, ['offered', 'accepted'], true) ? null : $this->serializeOffer($current),
             'offers' => $offers->map(fn (EmergencyReplacementOffer $offer): array => $this->serializeOffer($offer))->all(),
             'history' => $history->map(fn (object $row): array => ['id' => (int) $row->id, 'offer_id' => $row->emergency_replacement_offer_id === null ? null : (int) $row->emergency_replacement_offer_id, 'event' => $row->event, 'details' => json_decode($row->details, true), 'created_at' => Carbon::parse($row->created_at)->toIso8601String()])->all(),
@@ -324,6 +338,7 @@ final class EmergencyReplacementService
     private function serializeOffer(EmergencyReplacementOffer $offer): array
     {
         $offer->loadMissing('candidate.user');
+        $chain = EmergencyReplacementChain::query()->whereKey($offer->emergency_replacement_chain_id)->firstOrFail();
         return [
             'id' => (int) $offer->id, 'chain_id' => (int) $offer->emergency_replacement_chain_id,
             'candidate_employee_id' => (int) $offer->candidate_employee_id, 'candidate_name' => $offer->candidate?->user?->name,
@@ -331,6 +346,22 @@ final class EmergencyReplacementService
             'offered_at' => $offer->offered_at?->toIso8601String(), 'deadline_at' => $offer->deadline_at?->toIso8601String(),
             'responded_at' => $offer->responded_at?->toIso8601String(), 'reviewed_at' => $offer->reviewed_at?->toIso8601String(),
             'invalidation_reason' => $offer->invalidation_reason, 'version' => (int) $offer->version,
+            ...$this->shiftContext($chain),
+        ];
+    }
+
+    /** @return array{roster_date: ?string, absent_employee_name: ?string, shift_name: ?string, starts_local: ?string, ends_local: ?string} */
+    private function shiftContext(EmergencyReplacementChain $chain): array
+    {
+        $assignment = RosterAssignment::query()->with(['occurrence.definition', 'occurrence.version', 'roster'])
+            ->whereKey($chain->absenceAssignment->roster_assignment_id)->first();
+        $employeeName = $chain->absence->employee()->with('user')->first()?->user?->name;
+        return [
+            'roster_date' => $assignment?->occurrence?->roster_date?->toDateString(),
+            'absent_employee_name' => $employeeName,
+            'shift_name' => $assignment?->occurrence?->definition?->name,
+            'starts_local' => $assignment?->occurrence?->version?->starts_local === null ? null : substr((string) $assignment->occurrence->version->starts_local, 0, 8),
+            'ends_local' => $assignment?->occurrence?->version?->ends_local === null ? null : substr((string) $assignment->occurrence->version->ends_local, 0, 8),
         ];
     }
 

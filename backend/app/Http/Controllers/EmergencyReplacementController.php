@@ -36,6 +36,12 @@ final class EmergencyReplacementController
         return response()->json(['data' => $service->forAbsence((int) $data['absence_id'])]);
     }
 
+    public function overview(Request $request, EmergencyReplacementService $service): JsonResponse
+    {
+        abort_unless($request->user()?->application_role === 'head_nurse', 403);
+        return response()->json(['data' => $service->overview()]);
+    }
+
     public function mine(Request $request, EmergencyReplacementService $service): JsonResponse
     {
         abort_unless($request->user()?->application_role === 'employee', 403);

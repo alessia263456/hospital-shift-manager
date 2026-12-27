@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\ClassifiedAbsence;
+use App\Models\ClassifiedAbsenceAssignment;
 use App\Services\ClassifiedAbsenceService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -22,9 +23,10 @@ class ClassifiedAbsenceController extends Controller
     {
         $role = $request->user()->application_role;
         abort_unless(in_array($role, ['head_nurse', 'employee'], true), 403);
-        $data = $request->validate(['month' => ['required', 'date_format:Y-m']]);
+        $data = $request->validate(['month' => ['sometimes', 'required', 'date_format:Y-m']]);
+        abort_if($role === 'employee' && empty($data['month']), 422, 'Angajații trebuie să selecteze luna pentru a-și consulta absențele.');
 
-        return response()->json(['data' => $absences->month($data['month'], $request->user())]);
+        return response()->json(['data' => $absences->month($data['month'] ?? null, $request->user())]);
     }
 
     public function show(Request $request, ClassifiedAbsence $absence, ClassifiedAbsenceService $absences): JsonResponse
@@ -61,5 +63,13 @@ class ClassifiedAbsenceController extends Controller
         $data = $request->validate(['expected_version' => ['required', 'integer', 'min:1'], 'dates' => ['sometimes', 'array', 'min:1'], 'dates.*' => ['required', 'date_format:Y-m-d']]);
 
         return response()->json(['data' => $absences->cancel($absence, $data, $request->user())]);
+    }
+
+    public function replacementDecision(Request $request, ClassifiedAbsence $absence, ClassifiedAbsenceAssignment $assignment, ClassifiedAbsenceService $absences): JsonResponse
+    {
+        abort_unless($request->user()->application_role === 'head_nurse', 403);
+        $data = $request->validate(['expected_version' => ['required', 'integer', 'min:1'], 'decision' => ['required', Rule::in(['not_needed', 'search'])]]);
+
+        return response()->json(['data' => $absences->replacementDecision($absence, $assignment, $data, $request->user())]);
     }
 }

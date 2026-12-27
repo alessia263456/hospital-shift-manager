@@ -13,6 +13,7 @@ type Fixture = {
   clockedOutAt?: string | null
   failRequests?: boolean
   delayReads?: boolean
+  replacements?: { id: number; absence_id: number; absence_assignment_id: number; assignment_id: number; roster_date: string; shift_starts_at: string; status: string; version: number; current_position: number; current_offer: { id: number; candidate_name: string } | null; offers: unknown[]; absent_employee_name: string; shift_name: string; starts_local: string; ends_local: string }[]
 }
 
 async function openHome(page: Page, fixture: Fixture = {}) {
@@ -35,6 +36,7 @@ async function openHome(page: Page, fixture: Fixture = {}) {
   await page.route('**/api/shifts?month=*', (route) => route.fulfill({ json: { data: [{ id: occurrenceId, roster_date: shiftDate, shift_code: 'weekday_morning', shift_name: 'Tură de zi', starts_local: starts, ends_local: ends }] } }))
   await page.route('**/api/rosters?month=*', async (route) => { if (fixture.delayReads) await new Promise((resolve) => setTimeout(resolve, 500)); return route.fulfill({ json: { data: { status: 'published', assignments: [{ occurrence_id: occurrenceId, employee_id: 7, employee_name: 'Elena Popescu', professional_role: 'Asistentă șefă' }], vacancies: [] } } }) })
   await page.route('**/api/marketplace/requests?view=review', async (route) => { if (fixture.delayReads) await new Promise((resolve) => setTimeout(resolve, 500)); return fixture.failRequests ? route.fulfill({ status: 503, json: { message: 'Serviciul nu este disponibil.' } }) : route.fulfill({ json: { data: [{ id: 'request-1', kind: 'named_swap', state: 'pending_approval' }] } }) })
+  await page.route('**/api/replacement-searches/overview', (route) => route.fulfill({ json: { data: fixture.replacements ?? [] } }))
   await page.route('**/api/attendance?month=*', async (route) => { if (fixture.delayReads) await new Promise((resolve) => setTimeout(resolve, 500)); return route.fulfill({ json: { month, data: [{ employee: { id: 7, name: 'Elena Popescu' }, assignment: { id: assignmentId, roster_date: shiftDate, shift: 'Tură de zi', starts_at: `${shiftDate}T${starts}+02:00`, ends_at: `${shiftDate}T${ends}+02:00` }, attendance: clockedInAt ? { clocked_in_at: clockedInAt, clocked_out_at: clockedOutAt } : null, status: clockedOutAt ? 'complete' : clockedInAt ? 'incomplete' : 'awaiting_clock_in' }, { employee: { id: 9, name: 'Mara Ionescu' }, assignment: { id: 952, roster_date: shiftDate, shift: 'Tură de zi', starts_at: `${shiftDate}T${starts}+02:00`, ends_at: `${shiftDate}T${ends}+02:00` }, attendance: { clock_out_estimated: true, verified: false }, status: 'requires_verification' }] } }) })
   await page.route('**/api/attendance/clock-*', async (route) => {
     const body = route.request().postDataJSON() as { assignment_id?: number; code?: string }
@@ -106,12 +108,38 @@ test('Head Nurse dashboard shows neutral loading skeletons until dashboard reads
   await page.route('**/api/shifts?month=*', async (route) => { await new Promise((resolve) => setTimeout(resolve, 1200)); return route.fulfill({ json: { data: [] } }) })
   await page.route('**/api/rosters?month=*', async (route) => { await new Promise((resolve) => setTimeout(resolve, 1200)); return route.fulfill({ json: { data: { status: 'published', assignments: [], vacancies: [] } } }) })
   await page.route('**/api/marketplace/requests?view=review', async (route) => { await new Promise((resolve) => setTimeout(resolve, 1200)); return route.fulfill({ json: { data: [] } }) })
+  await page.route('**/api/replacement-searches/overview', async (route) => { await new Promise((resolve) => setTimeout(resolve, 1200)); return route.fulfill({ json: { data: [] } }) })
   await page.route('**/api/attendance?month=*', async (route) => { await new Promise((resolve) => setTimeout(resolve, 1200)); return route.fulfill({ json: { data: [] } }) })
   await page.goto('/')
   await expect(page.locator('.head-home-skeleton').first()).toBeVisible()
   await expect(page.locator('.head-home-summary > p')).toHaveCount(0)
   await expect(page.locator('.head-home-hero')).not.toContainText('Nu există un grafic salvat')
   await expect(page.locator('.head-home-skeleton')).toHaveCount(0, { timeout: 3000 })
+})
+
+test('Head Nurse dashboard shows replacement decisions and opens the exact approval', async ({ page }) => {
+  const replacement = { id: 44, absence_id: 21, absence_assignment_id: 31, assignment_id: 41, roster_date: '2027-02-04', shift_starts_at: '2027-02-04T08:00:00+02:00', status: 'awaiting_head_nurse', version: 3, current_position: 1, current_offer: { id: 501, candidate_name: 'Ioana Matei' }, offers: [], absent_employee_name: 'Mara Ionescu', shift_name: 'Tură de dimineață', starts_local: '08:00:00', ends_local: '16:00:00' }
+  await openHome(page, { replacements: [replacement] })
+  await expect(page.locator('.head-home-honey > p').first()).toHaveText('2')
+  await expect(page.locator('.head-home-replacement')).toContainText('Așteaptă decizia ta')
+  await expect(page.locator('.head-home-replacement')).toContainText('Mara Ionescu')
+  for (const width of [390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 })
+    for (const theme of ['light', 'dark'] as const) {
+      await page.evaluate((value) => { localStorage.setItem('theme', value); document.documentElement.dataset.theme = value }, theme)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+      await page.screenshot({ path: resolve(process.env.SCREENSHOT_DIR ?? resolve(process.cwd(), '../docs/design/screens/implementation'), `DS-004.replacement.${width}.${theme}.png`), fullPage: true })
+    }
+  }
+  await page.route('**/api/absences?month=*', (route) => route.fulfill({ json: { data: [] } }))
+  await page.route('**/api/employees', (route) => route.fulfill({ json: { data: [] } }))
+  await page.route('**/api/rosters?month=*', (route) => route.fulfill({ json: { data: { assignments: [], vacancies: [] } } }))
+  await page.route('**/api/replacement-searches?absence_id=*', (route) => route.fulfill({ json: { data: [replacement] } }))
+  await page.route('**/api/marketplace/requests?view=review', (route) => route.fulfill({ json: { data: [] } }))
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.getByRole('button', { name: 'Revizuiește aprobarea' }).click()
+  await expect(page.getByRole('heading', { name: 'Schimburi de ture' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Revizuiește aprobarea' })).toContainText('Ioana Matei')
 })
 
 test('Head Nurse attendance does not offer check-in outside the shift interval', async ({ page }) => {

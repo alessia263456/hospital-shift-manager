@@ -39,9 +39,11 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('/absences/{absence}', [ClassifiedAbsenceController::class, 'show']);
     Route::patch('/absences/{absence}', [ClassifiedAbsenceController::class, 'update']);
     Route::post('/absences/{absence}/cancel', [ClassifiedAbsenceController::class, 'cancel']);
+    Route::post('/absences/{absence}/assignments/{assignment}/replacement-decision', [ClassifiedAbsenceController::class, 'replacementDecision']);
     Route::get('/absences/{absence}/replacement-candidates', [EmergencyReplacementController::class, 'candidates']);
     Route::post('/absences/{absence}/replacement-searches', [EmergencyReplacementController::class, 'launch']);
     Route::get('/replacement-searches', [EmergencyReplacementController::class, 'index']);
+    Route::get('/replacement-searches/overview', [EmergencyReplacementController::class, 'overview']);
     Route::get('/replacement-offers/mine', [EmergencyReplacementController::class, 'mine']);
     Route::post('/replacement-offers/{offer}/respond', [EmergencyReplacementController::class, 'respond']);
     Route::post('/replacement-offers/{offer}/decision', [EmergencyReplacementController::class, 'decide']);

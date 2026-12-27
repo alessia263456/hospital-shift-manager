@@ -35,7 +35,8 @@
 - C-025 · Same-month marketplace exchange search and participant-scoped validation · provided · _superseded-by C-027_
 - C-027 · Marketplace request decision timestamps · provided
 - C-026 · Head Nurse session employee association · provided
-- C-028 · Classified absence and effective-assignment reporting boundary · provided
+- C-028 · Classified absence and effective-assignment reporting boundary · provided · _superseded-by C-029_
+- C-029 · Classified absence read filtering and durable replacement decisions · provided
 - C-012 · Nager.Date v4 Romanian public-holiday source · external
 
 ## Provided
@@ -393,9 +394,8 @@
 - **Source:** user · confidence high
 
 ### C-028 · Classified absence and effective-assignment reporting boundary
-- **Status:** approved
+- **Status:** superseded-by C-029
 - **Date:** 2026-12-26
-- **Confirmed:** 2026-12-26
 - **Interface:** Laravel REST API under `/api`, using same-origin Sanctum session authentication. Maintain handwritten TypeScript types and PHPUnit response contract tests.
 - **Provider and consumers:** The absence-search workstream is the sole writer for classified absence records, affected assignments, Planificare availability effects and replacement history. The Prezență/Pontaj workstream owns attendance records/corrections and Pontaj lifecycle, calculations, snapshots and exports; it consumes this provider's data and does not create a second date-range absence writer or replacement workflow. Consumers include Planificare availability/assignment validation, Attendance monthly reads and DS-011, and Pontaj snapshots/calculation and DS-012. Each workstream guards mutations at its own source-write boundary against the shared submitted/approved Pontaj state. The Pontaj owner owns report-state transitions and snapshot-version checks; the provider owner integrates those guards into absence, roster and replacement mutations.
 - **Classification and date rules:** Use exactly `CO`, `CM`, `E` and `Ab.`. Never infer `CM`. Reject overlapping active classified dates for one employee, across all four classes. All dates are inclusive Europe/Bucharest calendar dates. A shift is affected when its `roster_date` (local start date) is included. One group ID remains stable across months. CO and CM each report 8 leave hours per date separately from worked hours; E and Ab remain separate categories. A manual `C` and classified `CO` for the same employee/date count once.
@@ -409,6 +409,20 @@
 - **Authorization and errors:** All routes require Sanctum. Only Head Nurse may preview/create/edit/cancel or use the legacy write endpoint. Employee monthly reads are own-only; Head Nurse reads are department-wide; Head Doctor/Admin receive 403 for absence/attendance reads under the existing attendance contract. Return 401 when unauthenticated, 403 for role denial, 422 for invalid fields, and 409 for overlapping periods, stale preview/version, submitted/approved Pontaj locks or conflicting assignment state.
 - **Agreement:** Both the absence-search provider and Prezență/Pontaj consumer accepted C-028 on 2026-12-26. Routes, payloads, partial edit/cancel behavior and legacy-route adaptation are frozen for implementation; changes require a C-028 proposal.
 - **Evidence:** Project owner's approved Prezență/Pontaj scope and explicit provider/consumer agreement on 2026-12-26, with D-104–D-113.
+- **Source:** user · confidence high
+
+### C-029 · Classified absence read filtering and durable replacement decisions
+- **Status:** approved
+- **Date:** 2026-12-27
+- **Confirmed:** 2026-12-27
+- **Interface:** Laravel REST API under `/api`, using the existing Sanctum session authentication and handwritten TypeScript types.
+- **Provider and consumers:** C-028's classified-absence provider remains the sole writer for absence, affected assignment and replacement decision/history. Prezență/Pontaj remains a consumer and does not create another absence provider. All C-028 behavior remains in force except these explicit extensions.
+- **Unfiltered Head Nurse read:** `GET /api/absences` without `month` is Head Nurse-only and returns each group with active classified dates and assignment snapshots across all dates. `GET /api/absences?month=YYYY-MM` keeps the existing month-scoped response behavior. Employee reads continue to require `month` and remain own-only. The frontend month selector is an optional display filter; it does not change write routing, roster selection, dashboard data, approval counts or pending decision visibility.
+- **Per-assignment decision:** `POST /api/absences/{absence}/assignments/{assignment}/replacement-decision` is Head Nurse-only and accepts `{expected_version,decision:"not_needed"|"search"}` where `{assignment}` is the stable `classified_absence_assignments.id`. The response returns the existing absence shape with additive assignment fields `replacement_not_needed`, nullable `replacement_decided_by_user_id` and nullable `replacement_decided_at`. A successful change increments the assignment and absence versions and appends a `classified_absence_history` row containing assignment identity and prior/new decision. Repeating the current decision is idempotent. `search` clears the current decision and its current actor/time fields; prior decisions remain in append-only history.
+- **Lifecycle and concurrency:** A not-needed decision is allowed only for an active absence date with no effective replacement and no active `offered` or `awaiting_head_nurse` search. Launching a replacement search rejects assignments marked `replacement_not_needed`; candidate reads omit them. Both decision changes and search launches lock the group/assignment and recheck state transactionally, preventing contradictory concurrent decisions. Reversal enables the existing candidate/search workflow again. Decisions do not modify the original absence, roster assignment, attendance, assignment history or staffing coverage.
+- **Pontaj and errors:** Decision mutations acquire the existing shared month source lock and return `409` for submitted/approved Pontaj, stale group versions, inactive days, approved replacements or active searches. Missing/invalid fields return `422`, role denial `403`, unauthenticated requests `401`. Existing C-028 authorization and source lock requirements are unchanged.
+- **Persistence:** Store current decision and current actor/time on the affected assignment in additive nullable/defaulted columns. Store every change in the existing append-only classified absence history. No browser storage is authoritative.
+- **Evidence:** Project owner's explicit approval on 2026-12-27 of the unfiltered Head Nurse read and durable, reversible per-assignment decision while preserving C-028's other behavior.
 - **Source:** user · confidence high
 
 ## External

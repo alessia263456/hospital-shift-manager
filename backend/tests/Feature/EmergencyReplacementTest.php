@@ -72,6 +72,78 @@ class EmergencyReplacementTest extends TestCase
         $this->assertDatabaseHas('classified_absence_history', ['classified_absence_id' => $absence, 'action' => 'replacement_approved']);
     }
 
+    public function test_unfiltered_absence_read_and_replacement_decision_persist_and_reverse(): void
+    {
+        [$absenceId] = $this->absenceWithTwoAssignedDays();
+        $nurse = $this->user('head_nurse');
+        $read = $this->actingAs($nurse)->getJson('/api/absences')->assertOk()->assertJsonCount(1, 'data');
+        $assignment = $read->json('data.0.assignments.0');
+        $absenceId = $read->json('data.0.id');
+
+        $saved = $this->actingAs($nurse)->postJson("/api/absences/{$absenceId}/assignments/{$assignment['absence_assignment_id']}/replacement-decision", [
+            'expected_version' => $read->json('data.0.version'), 'decision' => 'not_needed',
+        ])->assertOk()->assertJsonFragment(['absence_assignment_id' => $assignment['absence_assignment_id'], 'replacement_not_needed' => true]);
+        $this->assertDatabaseHas('classified_absence_assignments', ['id' => $assignment['absence_assignment_id'], 'replacement_not_needed' => true, 'replacement_decided_by_user_id' => $nurse->id]);
+        $this->assertDatabaseHas('classified_absence_history', ['classified_absence_id' => $absenceId, 'action' => 'replacement_decision']);
+        $this->actingAs($nurse)->getJson('/api/absences')->assertOk()->assertJsonFragment(['absence_assignment_id' => $assignment['absence_assignment_id'], 'replacement_not_needed' => true]);
+        $this->actingAs($nurse)->getJson("/api/absences/{$absenceId}/replacement-candidates")->assertOk()->assertJsonCount(1, 'data.assignments');
+        $this->actingAs($nurse)->postJson("/api/absences/{$absenceId}/replacement-searches", [
+            'expected_version' => $saved->json('data.version'),
+            'searches' => [['absence_assignment_id' => $assignment['absence_assignment_id'], 'candidate_employee_ids' => [999999]]],
+        ])->assertStatus(409);
+
+        $reversed = $this->actingAs($nurse)->postJson("/api/absences/{$absenceId}/assignments/{$assignment['absence_assignment_id']}/replacement-decision", [
+            'expected_version' => $saved->json('data.version'), 'decision' => 'search',
+        ])->assertOk()->assertJsonFragment(['absence_assignment_id' => $assignment['absence_assignment_id'], 'replacement_not_needed' => false]);
+        $this->assertNull($reversed->json('data.assignments.0.replacement_decided_at'));
+        $this->assertDatabaseCount('classified_absence_history', 3);
+        $this->actingAs($nurse)->getJson("/api/absences/{$absenceId}/replacement-candidates")->assertOk()->assertJsonCount(2, 'data.assignments');
+    }
+
+    public function test_active_search_prevents_persisting_no_replacement_decision(): void
+    {
+        [$absenceId] = $this->absenceWithTwoAssignedDays();
+        $nurse = $this->user('head_nurse');
+        $preview = $this->actingAs($nurse)->getJson("/api/absences/{$absenceId}/replacement-candidates")->assertOk();
+        $assignment = $preview->json('data.assignments.0');
+        $this->actingAs($nurse)->postJson("/api/absences/{$absenceId}/replacement-searches", [
+            'expected_version' => 1,
+            'searches' => [['absence_assignment_id' => $assignment['absence_assignment_id'], 'candidate_employee_ids' => array_column($assignment['candidates'], 'employee_id')]],
+        ])->assertCreated();
+        $this->actingAs($nurse)->postJson("/api/absences/{$absenceId}/assignments/{$assignment['absence_assignment_id']}/replacement-decision", [
+            'expected_version' => 1, 'decision' => 'not_needed',
+        ])->assertStatus(409);
+    }
+
+    public function test_head_nurse_overview_and_employee_offer_history_include_shift_context(): void
+    {
+        [$absence, , $candidates] = $this->absenceWithTwoAssignedDays();
+        $nurse = $this->user('head_nurse');
+        $candidate = $candidates[0];
+        $preview = $this->actingAs($nurse)->getJson("/api/absences/{$absence}/replacement-candidates")->assertOk();
+        $row = $preview->json('data.assignments.0');
+        $this->actingAs($nurse)->postJson("/api/absences/{$absence}/replacement-searches", [
+            'expected_version' => 1,
+            'searches' => [['absence_assignment_id' => $row['absence_assignment_id'], 'candidate_employee_ids' => array_column($row['candidates'], 'employee_id')]],
+        ])->assertCreated();
+
+        $overview = $this->actingAs($nurse)->getJson('/api/replacement-searches/overview')->assertOk();
+        $this->assertCount(1, $overview->json('data'));
+        $this->assertSame('2027-01-04', $overview->json('data.0.roster_date'));
+        $this->assertNotEmpty($overview->json('data.0.absent_employee_name'));
+        $this->assertNotEmpty($overview->json('data.0.shift_name'));
+
+        $offer = $overview->json('data.0.current_offer');
+        $this->actingAs($candidate->user)->postJson("/api/replacement-offers/{$offer['id']}/respond", ['decision' => 'accept'])->assertOk();
+        $mine = $this->actingAs($candidate->user)->getJson('/api/replacement-offers/mine')->assertOk();
+        $accepted = collect($mine->json('data'))->firstWhere('id', $offer['id']);
+        $this->assertSame('accepted', $accepted['state']);
+        $this->assertSame('2027-01-04', $accepted['roster_date']);
+        $this->assertNotEmpty($accepted['shift_name']);
+        $this->assertNotEmpty($accepted['starts_local']);
+        $this->actingAs($nurse)->getJson('/api/replacement-searches/overview')->assertJsonPath('data.0.status', 'awaiting_head_nurse');
+    }
+
     public function test_candidate_preview_preserves_a_vacant_persisted_slot_when_the_shift_is_still_sufficiently_staffed(): void
     {
         $absent = $this->employee();

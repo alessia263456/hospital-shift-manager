@@ -6,6 +6,7 @@ use App\Models\AttendanceAbsence;
 use App\Models\ClassifiedAbsence;
 use App\Models\ClassifiedAbsenceAssignment;
 use App\Models\ClassifiedAbsenceDay;
+use App\Models\EmergencyReplacementChain;
 use App\Models\Employee;
 use App\Models\MonthlyRoster;
 use App\Models\RosterAssignment;
@@ -98,16 +99,52 @@ final class ClassifiedAbsenceService
         }, 3);
     }
 
-    public function month(string $month, User $user): array
+    public function month(?string $month, User $user): array
     {
-        $first = $month.'-01';
-        $last = Carbon::parse($first, self::TZ)->endOfMonth()->toDateString();
+        $first = $month === null ? null : $month.'-01';
+        $last = $first === null ? null : Carbon::parse($first, self::TZ)->endOfMonth()->toDateString();
         $employeeId = $user->application_role === 'employee' ? $user->employee?->id : null;
-        $groups = ClassifiedAbsence::query()->with(['days' => fn ($q) => $q->whereBetween('absence_date', [$first, $last]), 'assignments'])
-            ->whereHas('days', fn ($q) => $q->whereBetween('absence_date', [$first, $last])->where('status', 'active'))
+        $groups = ClassifiedAbsence::query()->with(['days' => fn ($q) => $q->when($first !== null, fn ($query) => $query->whereBetween('absence_date', [$first, $last]), fn ($query) => $query->where('status', 'active')), 'assignments'])
+            ->whereHas('days', fn ($q) => $q->where('status', 'active')->when($first !== null, fn ($query) => $query->whereBetween('absence_date', [$first, $last])))
             ->when($employeeId !== null, fn ($q) => $q->where('employee_id', $employeeId))->orderBy('id')->get();
 
         return $groups->map(fn (ClassifiedAbsence $absence): array => $this->serialize($absence, $first, $last))->all();
+    }
+
+    public function replacementDecision(ClassifiedAbsence $absence, ClassifiedAbsenceAssignment $assignment, array $data, User $actor): array
+    {
+        return DB::transaction(function () use ($absence, $assignment, $data, $actor): array {
+            abort_unless((int) $assignment->classified_absence_id === (int) $absence->id, 404);
+            $date = $assignment->roster_date->toDateString();
+            app(PayrollReportService::class)->assertDateRangeWritable($date, $date);
+            $absence = ClassifiedAbsence::query()->whereKey($absence->id)->lockForUpdate()->firstOrFail();
+            abort_unless($absence->status === 'active' && (int) $absence->version === (int) $data['expected_version'], 409, 'Absența s-a modificat. Reîncărcați datele.');
+            $assignment = ClassifiedAbsenceAssignment::query()->whereKey($assignment->id)->where('classified_absence_id', $absence->id)->lockForUpdate()->firstOrFail();
+            abort_if($assignment->effective_employee_id !== null, 409, 'Tura are deja un înlocuitor aprobat.');
+            abort_unless(ClassifiedAbsenceDay::query()->whereKey($assignment->classified_absence_day_id)->where('status', 'active')->exists(), 409, 'Ziua absenței nu mai este activă.');
+            $activeSearch = EmergencyReplacementChain::query()->where('classified_absence_assignment_id', $assignment->id)->whereIn('status', ['offered', 'awaiting_head_nurse'])->exists();
+            abort_if($data['decision'] === 'not_needed' && $activeSearch, 409, 'Încheiați căutarea activă înainte de a schimba decizia.');
+            $notNeeded = $data['decision'] === 'not_needed';
+            if ((bool) $assignment->replacement_not_needed === $notNeeded) {
+                return $this->serialize($absence->load(['days', 'assignments']), null, null, true);
+            }
+            $previous = (bool) $assignment->replacement_not_needed;
+            $assignment->forceFill([
+                'replacement_not_needed' => $notNeeded,
+                'replacement_decided_by_user_id' => $notNeeded ? $actor->id : null,
+                'replacement_decided_at' => $notNeeded ? Carbon::now(self::TZ) : null,
+                'version' => $assignment->version + 1,
+            ])->save();
+            $absence->forceFill(['version' => $absence->version + 1])->save();
+            $this->history($absence, $actor, 'replacement_decision', [
+                'absence_assignment_id' => (int) $assignment->id,
+                'assignment_id' => (int) $assignment->roster_assignment_id,
+                'from' => $previous ? 'not_needed' : 'search',
+                'to' => $notNeeded ? 'not_needed' : 'search',
+            ]);
+
+            return $this->serialize($absence->fresh()->load(['days', 'assignments']), null, null, true);
+        }, 3);
     }
 
     public function show(ClassifiedAbsence $absence, ?int $employeeId): array
@@ -273,6 +310,6 @@ final class ClassifiedAbsenceService
         $assignments = $absence->assignments->filter(fn (ClassifiedAbsenceAssignment $a): bool => in_array((int) $a->classified_absence_day_id, $dayIds, true))->values();
         $rosterVersions = $assignments->mapWithKeys(fn (ClassifiedAbsenceAssignment $a): array => [(string) $a->monthly_roster_id => (int) $a->roster_version])->all();
 
-        return ['id' => (int) $absence->id, 'version' => (int) $absence->version, 'employee_id' => (int) $absence->employee_id, 'classification' => $classes->count() === 1 ? $classes->first() : null, 'start_date' => $allDates->first()?->absence_date->toDateString(), 'end_date' => $allDates->last()?->absence_date->toDateString(), 'status' => $absence->status, 'days' => $days->map(fn (ClassifiedAbsenceDay $day): array => ['id' => (int) $day->id, 'date' => $day->absence_date->toDateString(), 'classification' => $day->classification, 'version' => (int) $day->version, 'status' => $day->status])->all(), 'recorded_by_user_id' => (int) $absence->recorded_by_user_id, 'recorded_at' => $absence->created_at?->toIso8601String(), 'updated_at' => $absence->updated_at?->toIso8601String(), 'assignments' => $assignments->map(fn (ClassifiedAbsenceAssignment $a): array => ['assignment_id' => (int) $a->roster_assignment_id, 'monthly_roster_id' => (int) $a->monthly_roster_id, 'roster_version' => (int) $a->roster_version, 'occurrence_id' => (int) $a->shift_occurrence_id, 'place_id' => $a->place_key, 'roster_date' => $a->roster_date->toDateString(), 'original_employee_id' => (int) $a->original_employee_id, 'effective_employee_id' => $a->effective_employee_id === null ? null : (int) $a->effective_employee_id, 'assignment_history_id' => $a->assignment_history_id === null ? null : (int) $a->assignment_history_id, 'version' => (int) $a->version])->all(), 'roster_versions' => $rosterVersions];
+        return ['id' => (int) $absence->id, 'version' => (int) $absence->version, 'employee_id' => (int) $absence->employee_id, 'classification' => $classes->count() === 1 ? $classes->first() : null, 'start_date' => $allDates->first()?->absence_date->toDateString(), 'end_date' => $allDates->last()?->absence_date->toDateString(), 'status' => $absence->status, 'days' => $days->map(fn (ClassifiedAbsenceDay $day): array => ['id' => (int) $day->id, 'date' => $day->absence_date->toDateString(), 'classification' => $day->classification, 'version' => (int) $day->version, 'status' => $day->status])->all(), 'recorded_by_user_id' => (int) $absence->recorded_by_user_id, 'recorded_at' => $absence->created_at?->toIso8601String(), 'updated_at' => $absence->updated_at?->toIso8601String(), 'assignments' => $assignments->map(fn (ClassifiedAbsenceAssignment $a): array => ['absence_assignment_id' => (int) $a->id, 'assignment_id' => (int) $a->roster_assignment_id, 'monthly_roster_id' => (int) $a->monthly_roster_id, 'roster_version' => (int) $a->roster_version, 'occurrence_id' => (int) $a->shift_occurrence_id, 'place_id' => $a->place_key, 'roster_date' => $a->roster_date->toDateString(), 'original_employee_id' => (int) $a->original_employee_id, 'effective_employee_id' => $a->effective_employee_id === null ? null : (int) $a->effective_employee_id, 'assignment_history_id' => $a->assignment_history_id === null ? null : (int) $a->assignment_history_id, 'replacement_not_needed' => (bool) $a->replacement_not_needed, 'replacement_decided_by_user_id' => $a->replacement_decided_by_user_id === null ? null : (int) $a->replacement_decided_by_user_id, 'replacement_decided_at' => $a->replacement_decided_at?->toIso8601String(), 'version' => (int) $a->version])->all(), 'roster_versions' => $rosterVersions];
     }
 }
