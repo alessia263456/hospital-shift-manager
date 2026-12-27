@@ -1,0 +1,89 @@
+.pontaj-page { width: min(100%, 1600px); margin: 0 auto; color: var(--color-text-primary); }
+.pontaj-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
+.pontaj-eyebrow { margin: 0 0 4px; color: var(--color-text-secondary); font-size: 13px; }
+.pontaj-heading h1 { margin: 0; font-size: 28px; line-height: 36px; font-weight: 600; }
+.pontaj-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.pontaj-button { min-height: 44px; padding: 8px 16px; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-surface); color: var(--color-text-primary); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.pontaj-button:hover { background: var(--color-neutral); }
+.pontaj-button:disabled { opacity: .55; cursor: not-allowed; }
+.pontaj-button.primary { border-color: var(--color-accent-primary); background: var(--color-accent-primary); color: var(--color-accent-primary-text); }
+.pontaj-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; padding: 16px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface); }
+.pontaj-meta label { color: var(--color-text-secondary); font-size: 13px; font-weight: 600; }
+.pontaj-meta input { min-height: 44px; padding: 8px 12px; border: 1px solid var(--color-text-secondary); border-radius: 6px; background: var(--color-surface); color: var(--color-text-primary); font: inherit; }
+.pontaj-status { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; font-weight: 600; }
+.pontaj-status i { width: 9px; height: 9px; border-radius: 50%; background: var(--color-accent-primary); }
+.pontaj-version { color: var(--color-text-secondary); font-size: 13px; }
+.pontaj-return-reason, .pontaj-blockers, .pontaj-notice, .pontaj-error { margin: 12px 0; padding: 12px 16px; border: 1px solid var(--color-border); border-left: 4px solid var(--color-accent-primary); border-radius: 6px; background: var(--color-selection); }
+.pontaj-return-reason p { margin: 6px 0; }
+.pontaj-return-reason a { color: var(--color-accent-primary); }
+.pontaj-error { border-left-color: var(--color-roster-red); }
+.pontaj-blockers ul { margin: 6px 0 0; padding-left: 20px; }
+.pontaj-loading { padding: 20px; text-align: center; color: var(--color-text-secondary); }
+.pontaj-summary-strip { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 16px 0; color: var(--color-text-secondary); font-size: 13px; }
+.pontaj-table-frame { overflow: auto; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface); box-shadow: var(--shadow-elevated); }
+.pontaj-table { width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12px; line-height: 16px; }
+.pontaj-table th, .pontaj-table td { min-width: 42px; padding: 8px 6px; border-right: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border); text-align: center; vertical-align: middle; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pontaj-table thead th { position: sticky; top: 0; z-index: 3; background: var(--color-neutral); font-weight: 600; }
+.pontaj-table thead tr:nth-child(2) th { top: 32px; z-index: 4; color: var(--color-text-secondary); }
+.pontaj-table .employee-column { position: sticky; left: 0; z-index: 5; width: 176px; min-width: 176px; background: var(--color-surface); text-align: left; }
+.pontaj-table thead .employee-column { z-index: 7; background: var(--color-neutral); }
+.pontaj-table .group-head, .pontaj-table .summary-column { min-width: auto; }
+.pontaj-table .sum-head { min-width: 64px; }
+.pontaj-table .sum-cell { min-width: 64px; border-left: 1px solid var(--color-border); }
+.pontaj-table tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--color-selection) 28%, var(--color-surface)); }
+.pontaj-table tbody tr:nth-child(even) .employee-column { background: color-mix(in srgb, var(--color-selection) 28%, var(--color-surface)); }
+.pontaj-table .employee-column small, .pontaj-table td small { display: block; color: var(--color-text-secondary); font-size: 10px; font-weight: 400; }
+.pontaj-table .estimate-label { color: var(--color-accent-primary); font-weight: 600; }
+.pontaj-footnote, .pontaj-approval { margin: 12px 0; color: var(--color-text-secondary); font-size: 12px; }
+.pontaj-print-label { display: none; }
+.pontaj-dialog-backdrop { position: fixed; z-index: 1000; inset: 0; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / 45%); }
+.pontaj-dialog { display: grid; gap: 12px; width: min(100%, 480px); padding: 24px; border-radius: 12px; background: var(--color-surface); color: var(--color-text-primary); box-shadow: var(--shadow-elevated); }
+.pontaj-dialog h2, .pontaj-dialog p { margin: 0; }
+.pontaj-dialog textarea { min-height: 120px; padding: 12px; border: 1px solid var(--color-text-secondary); border-radius: 6px; background: var(--color-surface); color: var(--color-text-primary); font: inherit; resize: vertical; }
+.pontaj-dialog > div { display: flex; justify-content: flex-end; gap: 8px; }
+@media (max-width: 639px) {
+  .pontaj-heading { align-items: stretch; flex-direction: column; gap: 12px; }
+  .pontaj-heading h1 { font-size: 24px; line-height: 32px; }
+  .pontaj-actions { display: grid; grid-template-columns: 1fr; }
+  .pontaj-actions .pontaj-button { width: 100%; }
+  .pontaj-meta { align-items: flex-start; flex-direction: column; }
+  .pontaj-status { margin-left: 0; }
+  .pontaj-table-frame { overflow: visible; border: 0; box-shadow: none; background: transparent; }
+  .pontaj-table { display: block; width: 100%; }
+  .pontaj-table thead { display: none; }
+  .pontaj-table tbody { display: grid; gap: 12px; }
+  .pontaj-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; padding: 12px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface); }
+  .pontaj-table .employee-column { position: static; grid-column: 1 / -1; width: auto; min-width: 0; margin-bottom: 8px; padding: 0 0 8px; border-right: 0; background: transparent !important; font-size: 14px; }
+  .pontaj-table td { display: flex; justify-content: space-between; min-width: 0; padding: 6px 2px; border-right: 0; background: transparent !important; text-align: right; white-space: normal; }
+  .pontaj-table td.day-column { display: none; }
+  .pontaj-table td.sum-cell::before { content: attr(data-label); color: var(--color-text-secondary); text-align: left; }
+  .pontaj-table td.plan::before { content: 'Plan'; }
+  .pontaj-table td.worked::before { content: 'Lucrat'; }
+  .pontaj-table td.difference::before { content: 'Diferență'; }
+  .pontaj-table td.morning::before { content: 'Dimineață'; }
+  .pontaj-table td.afternoon::before { content: 'După-amiază'; }
+  .pontaj-table td.night::before { content: 'Noapte'; }
+  .pontaj-table td.co::before { content: 'CO'; }
+  .pontaj-table td.cm::before { content: 'CM'; }
+  .pontaj-table td.absence::before { content: 'E / Ab.'; }
+  .pontaj-table td.premium::before { content: 'Spor'; }
+}
+@media print {
+  @page { size: landscape; margin: 10mm; }
+  body { background: white !important; color: #111 !important; }
+  .desktop-header, .desktop-sidebar, .desktop-footer, .mobile-bottom-nav, .mobile-logout, .pontaj-actions, .pontaj-meta input, .pontaj-meta label, .pontaj-dialog-backdrop { display: none !important; }
+  .application-shell, .desktop-workspace, .desktop-main { display: block !important; width: auto !important; height: auto !important; min-height: 0 !important; max-height: none !important; overflow: visible !important; padding: 0 !important; }
+  .pontaj-page { width: 100%; }
+  .pontaj-heading { margin-bottom: 8px; }
+  .pontaj-meta { border: 0; padding: 0 0 8px; }
+  .pontaj-table-frame { overflow: visible; border: 0; box-shadow: none; }
+  .pontaj-table { width: 100%; min-width: 0; font-size: 7pt; }
+  .pontaj-table th, .pontaj-table td { min-width: 0; padding: 3px 2px; white-space: normal; }
+  .pontaj-table thead { display: table-header-group; }
+  .pontaj-table thead th { position: static; }
+  .pontaj-table .employee-column { position: static; width: 110px; min-width: 110px; }
+  .pontaj-table .sum-head, .pontaj-table .sum-cell { min-width: 38px; }
+  .pontaj-table td small { font-size: 6pt; }
+  .pontaj-print-label { display: block; margin: 0 0 8px; font-size: 10pt; font-weight: 700; }
+  .pontaj-blockers, .pontaj-notice, .pontaj-error { display: none; }
+}

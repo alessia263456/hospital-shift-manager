@@ -74,23 +74,7 @@ final class AttendanceService
                     'roster_version' => $assignment->roster->version,
                     'shift_occurrence_id' => $assignment->shift_occurrence_id,
                     'place_key' => $assignment->place_key,
-                    'assignment_snapshot' => [
-                        'employee_id' => (int) $employee->id,
-                        'employee_name' => $employee->user->name,
-                        'professional_role_id' => (int) $employee->professionalRole->id,
-                        'professional_role' => $employee->professionalRole->name,
-                        'roster_assignment_id' => (int) $assignment->id,
-                        'monthly_roster_id' => (int) $assignment->monthly_roster_id,
-                        'roster_version' => (int) $assignment->roster->version,
-                        'shift_occurrence_id' => (int) $assignment->shift_occurrence_id,
-                        'place_key' => $assignment->place_key,
-                        'roster_date' => $assignment->occurrence->roster_date->toDateString(),
-                        'shift_version_id' => (int) $assignment->occurrence->shift_definition_version_id,
-                        'shift' => $assignment->occurrence->version->definition->name,
-                        'starts_local' => (string) $assignment->occurrence->version->starts_local,
-                        'ends_local' => (string) $assignment->occurrence->version->ends_local,
-                        'ends_next_day' => (bool) $assignment->occurrence->version->ends_next_day,
-                    ],
+                    'assignment_snapshot' => $this->assignmentSnapshot($assignment, $employee),
                     'scheduled_starts_at' => $starts->copy()->utc(),
                     'scheduled_ends_at' => $ends->copy()->utc(),
                     'clocked_in_at' => Carbon::now('UTC'),
@@ -158,6 +142,57 @@ final class AttendanceService
         }, 3);
     }
 
+    public function recordManually(int $assignmentId, array $data, User $actor): Attendance
+    {
+        return DB::transaction(function () use ($assignmentId, $data, $actor): Attendance {
+            $assignment = RosterAssignment::query()->findOrFail($assignmentId);
+            app(PayrollReportService::class)->assertSourcesWritable(Carbon::parse(DB::table('monthly_rosters')->where('id', $assignment->monthly_roster_id)->value('roster_month'))->format('Y-m'));
+            MonthlyRoster::query()->whereKey($assignment->monthly_roster_id)->lockForUpdate()->firstOrFail();
+            $assignment = RosterAssignment::query()->with(['roster', 'employee.user', 'employee.professionalRole', 'occurrence.version.definition'])
+                ->whereKey($assignmentId)->lockForUpdate()->firstOrFail();
+            abort_unless($assignment->roster?->status === 'published' && $assignment->occurrence?->status === 'published' && $assignment->employee !== null, 422, 'Prezența poate fi completată doar pentru o tură publicată și atribuită.');
+
+            $starts = $this->scheduledStart($assignment);
+            $ends = $this->scheduledEnd($assignment);
+            abort_if(Carbon::now(self::TIMEZONE)->lt($ends), 422, 'Prezența poate fi completată după încheierea turei.');
+            abort_if(Attendance::query()->where('roster_assignment_id', $assignment->id)->lockForUpdate()->exists(), 409, 'Există deja o înregistrare de prezență pentru această tură.');
+
+            $clockedInAt = Carbon::parse($data['clocked_in_at'])->utc();
+            $clockedOutAt = Carbon::parse($data['clocked_out_at'])->utc();
+            abort_if($clockedOutAt->lte($clockedInAt), 422, 'Ora de ieșire trebuie să fie după ora de intrare.');
+            $now = Carbon::now('UTC');
+            $employee = $assignment->employee;
+            $record = Attendance::query()->create([
+                'employee_id' => $employee->id,
+                'roster_assignment_id' => $assignment->id,
+                'monthly_roster_id' => $assignment->monthly_roster_id,
+                'roster_version' => $assignment->roster->version,
+                'shift_occurrence_id' => $assignment->shift_occurrence_id,
+                'place_key' => $assignment->place_key,
+                'assignment_snapshot' => $this->assignmentSnapshot($assignment, $employee),
+                'scheduled_starts_at' => $starts->copy()->utc(),
+                'scheduled_ends_at' => $ends->copy()->utc(),
+                'clocked_in_at' => $clockedInAt,
+                'clocked_out_at' => $clockedOutAt,
+                'clock_out_estimated' => false,
+                'verified' => true,
+                'verified_at' => $now,
+                'verified_by_user_id' => $actor->id,
+                'last_corrected_at' => $now,
+                'version' => 1,
+            ]);
+            AttendanceCorrection::query()->create([
+                'attendance_id' => $record->id,
+                'attendance_version' => 1,
+                'previous_values' => ['clocked_in_at' => null, 'clocked_out_at' => null, 'clock_out_estimated' => false, 'verified' => false],
+                'replacement_values' => ['clocked_in_at' => $this->localTimestamp($clockedInAt), 'clocked_out_at' => $this->localTimestamp($clockedOutAt), 'clock_out_estimated' => false, 'verified' => true],
+                'actor_user_id' => $actor->id,
+            ]);
+
+            return $record;
+        }, 3);
+    }
+
     public function attendanceData(Attendance $attendance): array
     {
         return ['id' => (int) $attendance->id, 'employee_id' => (int) $attendance->employee_id, 'assignment' => $attendance->assignment_snapshot, 'scheduled_starts_at' => $this->localTimestamp($attendance->scheduled_starts_at), 'scheduled_ends_at' => $this->localTimestamp($attendance->scheduled_ends_at), 'clocked_in_at' => $this->localTimestamp($attendance->clocked_in_at), 'clocked_out_at' => $this->localTimestamp($attendance->clocked_out_at), 'clock_out_estimated' => (bool) $attendance->clock_out_estimated, 'verified' => (bool) $attendance->verified, 'verified_at' => $this->localTimestamp($attendance->verified_at), 'verified_by_user_id' => $attendance->verified_by_user_id === null ? null : (int) $attendance->verified_by_user_id, 'last_corrected_at' => $this->localTimestamp($attendance->last_corrected_at), 'version' => (int) $attendance->version, 'corrections' => $attendance->corrections->map(fn ($c) => ['version' => $c->attendance_version, 'previous' => $c->previous_values, 'replacement' => $c->replacement_values, 'actor_user_id' => (int) $c->actor_user_id, 'created_at' => $this->localTimestamp($c->created_at)])->all()];
@@ -191,6 +226,30 @@ final class AttendanceService
     private function scheduledStart(RosterAssignment $assignment): Carbon
     {
         return Carbon::createFromFormat('!Y-m-d H:i:s', $assignment->occurrence->roster_date->toDateString().' '.substr((string) $assignment->occurrence->version->starts_local, 0, 8), self::TIMEZONE);
+    }
+
+    private function assignmentSnapshot(RosterAssignment $assignment, Employee $employee): array
+    {
+        $employee->loadMissing('user', 'professionalRole');
+        $assignment->occurrence->version->loadMissing('definition');
+
+        return [
+            'employee_id' => (int) $employee->id,
+            'employee_name' => $employee->user->name,
+            'professional_role_id' => (int) $employee->professionalRole->id,
+            'professional_role' => $employee->professionalRole->name,
+            'roster_assignment_id' => (int) $assignment->id,
+            'monthly_roster_id' => (int) $assignment->monthly_roster_id,
+            'roster_version' => (int) $assignment->roster->version,
+            'shift_occurrence_id' => (int) $assignment->shift_occurrence_id,
+            'place_key' => $assignment->place_key,
+            'roster_date' => $assignment->occurrence->roster_date->toDateString(),
+            'shift_version_id' => (int) $assignment->occurrence->shift_definition_version_id,
+            'shift' => $assignment->occurrence->version->definition->name,
+            'starts_local' => (string) $assignment->occurrence->version->starts_local,
+            'ends_local' => (string) $assignment->occurrence->version->ends_local,
+            'ends_next_day' => (bool) $assignment->occurrence->version->ends_next_day,
+        ];
     }
 
     private function scheduledEnd(RosterAssignment $assignment): Carbon

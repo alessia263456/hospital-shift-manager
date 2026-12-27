@@ -157,6 +157,32 @@ class AttendanceController extends Controller
         return response()->json(['data' => $this->attendance->attendanceData($attendance->load('corrections'))]);
     }
 
+    public function manual(Request $request): JsonResponse
+    {
+        abort_unless($request->user()->application_role === 'head_nurse', 403);
+        $data = $request->validate([
+            'assignment_id' => ['required', 'integer', 'min:1', 'exists:roster_assignments,id'],
+            'clocked_in_at' => ['required', 'date'],
+            'clocked_out_at' => ['required', 'date', 'after:clocked_in_at'],
+            'verified' => ['required', 'accepted'],
+        ], [
+            'assignment_id.required' => 'Selectați tura pentru care completați prezența.',
+            'assignment_id.integer' => 'Identificatorul turei nu este valid.',
+            'assignment_id.min' => 'Identificatorul turei nu este valid.',
+            'assignment_id.exists' => 'Tura selectată nu mai este disponibilă.',
+            'clocked_in_at.required' => 'Introduceți ora de intrare.',
+            'clocked_in_at.date' => 'Ora de intrare nu este validă.',
+            'clocked_out_at.required' => 'Introduceți ora de ieșire.',
+            'clocked_out_at.date' => 'Ora de ieșire nu este validă.',
+            'clocked_out_at.after' => 'Ora de ieșire trebuie să fie după ora de intrare.',
+            'verified.accepted' => 'Confirmați verificarea orelor înregistrate.',
+        ]);
+
+        $record = $this->attendance->recordManually((int) $data['assignment_id'], $data, $request->user());
+
+        return response()->json(['data' => $this->attendance->attendanceData($record->load('corrections'))], 201);
+    }
+
     public function correct(Request $request, Attendance $attendance): JsonResponse
     {
         abort_unless($request->user()->application_role === 'head_nurse', 403);
