@@ -9,7 +9,14 @@ async function signIn(page: import('@playwright/test').Page, email: string) {
   await page.getByLabel('Adresă de e-mail').fill(email)
   await page.getByLabel('Parolă').fill(e2ePassword)
   await page.getByRole('button', { name: 'Autentificare' }).click()
+  const marketplaceData = page.waitForResponse((response) => {
+    const path = new URL(response.url()).pathname
+    return (path === '/api/marketplace/offers' || path === '/api/marketplace/requests') && response.status() === 200
+  })
   await page.getByRole('link', { name: 'Schimburi' }).click()
+  await marketplaceData
+  await expect(page.getByRole('heading', { name: 'Schimburi de ture' })).toBeVisible()
+  await expect(page.getByText('Se încarcă schimburile…')).toHaveCount(0, { timeout: 30_000 })
 }
 
 async function captureTheme(page: import('@playwright/test').Page, theme: 'light' | 'dark', filename: string) {
@@ -69,25 +76,28 @@ test('Employee marketplace captures responsive light and dark real-API states @m
   await expect(page.getByRole('heading', { name: 'Schimburi de ture' })).toBeVisible()
   const transferResult = await page.evaluate(async () => {
     const contextResponse = await fetch('/api/marketplace/context', { credentials: 'same-origin' }).then((response) => response.json())
-    const shiftsResponse = await fetch('/api/shifts?month=2026-12', { credentials: 'same-origin' }).then((response) => response.json())
+    const shiftsResponse = await fetch('/api/shifts?month=2027-04', { credentials: 'same-origin' }).then((response) => response.json())
     const employeeId = contextResponse.data.employee_id as number
+    const recipientId = employeeId + 1
     const submissionCutoff = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Bucharest', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(Date.now() + 24 * 60 * 60 * 1000))
-    const shift = shiftsResponse.data.find((item: { roster_date: string; colleagues: { employee_id: number; place_id: string }[] }) => item.roster_date > submissionCutoff && item.colleagues.some((person) => person.employee_id === employeeId))
+    const shift = shiftsResponse.data.find((item: { roster_date: string; colleagues: { employee_id: number; place_id: string }[] }) => item.roster_date > submissionCutoff && item.colleagues.some((person) => person.employee_id === employeeId) && !item.colleagues.some((person) => person.employee_id === recipientId))
     if (!shift) throw new Error('No future published assignment in E2E fixture')
     const place = shift.colleagues.find((person: { employee_id: number }) => person.employee_id === employeeId)
     const token = decodeURIComponent(document.cookie.split('; ').find((cookie) => cookie.startsWith('XSRF-TOKEN='))?.slice('XSRF-TOKEN='.length) ?? '')
     const response = await fetch('/api/marketplace/offers', { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-XSRF-TOKEN': token }, body: JSON.stringify({ kind: 'illness_transfer', occurrence_id: shift.id, place_id: place.place_id }) })
-    return { status: response.status, data: await response.json() }
+    return { status: response.status, data: await response.json(), shiftDate: shift.roster_date as string }
   })
-  expect(transferResult.status).toBe(201)
+  expect(transferResult.status, JSON.stringify(transferResult.data)).toBe(201)
   const transferOfferId = transferResult.data.data.id as string
+  const transferShiftDay = new Date(`${transferResult.shiftDate}T12:00:00Z`).getUTCDay()
+  const expectedShiftDayLabel = transferShiftDay === 0 || transferShiftDay === 6 ? 'Zi de weekend / sărbătoare' : 'Zi lucrătoare'
 
   const recipientContext = await browser.newContext()
   const nurseContext = await browser.newContext()
   const recipientPage = await recipientContext.newPage()
   const nursePage = await nurseContext.newPage()
   try {
-    await signIn(recipientPage, 'roster-source-asistent-2@example.test')
+    await signIn(recipientPage, 'roster-source-asistent-4@example.test')
     const transferCard = recipientPage.locator('.marketplace-card').filter({ hasText: 'Transfer pentru boală' }).first()
     await expect(transferCard).toContainText('Asistent 3')
     await transferCard.getByRole('button', { name: 'Propune preluarea' }).click()
@@ -100,7 +110,7 @@ test('Employee marketplace captures responsive light and dark real-API states @m
     await expect(page.getByRole('status')).toContainText('Propunerea a fost acceptată.')
     await page.getByRole('tab', { name: /Solicitările mele/ }).click()
     await page.locator('.marketplace-request-summary').click()
-    await expect(page.getByRole('dialog')).toContainText('Zi de weekend / sărbătoare')
+    await expect(page.getByRole('dialog')).toContainText(expectedShiftDayLabel)
     await page.getByRole('dialog').getByRole('button', { name: 'Închide' }).click()
 
     await recipientPage.getByRole('tab', { name: /Solicitările mele/ }).click()
@@ -108,8 +118,10 @@ test('Employee marketplace captures responsive light and dark real-API states @m
 
     await signIn(nursePage, 'head-nurse-e2e@example.test')
     await expect(nursePage.getByRole('heading', { name: 'Schimburi de ture' })).toBeVisible()
-    await expect(nursePage.getByRole('button', { name: /Schimb cu Asistent 2/ })).toBeVisible()
-    await nursePage.getByRole('button', { name: /Schimb cu Asistent 2/ }).click()
+    await expect(nursePage.getByText('Se încarcă schimburile…')).toHaveCount(0, { timeout: 30_000 })
+    await nursePage.getByRole('tab', { name: /Aprobări/ }).click()
+    await expect(nursePage.getByRole('button', { name: /Schimb cu Asistent 4/ })).toBeVisible()
+    await nursePage.getByRole('button', { name: /Schimb cu Asistent 4/ }).click()
     await expect(nursePage.getByRole('button', { name: 'Aprobă schimbul' })).toBeVisible()
 
     for (const [label, width, height] of [['compact', 390, 844], ['medium', 768, 1024], ['wide', 1440, 1000]] as const) {
@@ -145,8 +157,8 @@ test('Employee marketplace captures responsive light and dark real-API states @m
     await nursePage.getByRole('button', { name: 'Respinge' }).click()
     await expect(nursePage.getByRole('status')).toContainText('Solicitarea a fost respinsă.')
     await nursePage.getByRole('tab', { name: 'Istoric' }).click()
-    await nursePage.getByLabel('De la', { exact: true }).fill('20.12.2026')
-    await nursePage.getByLabel('Până la', { exact: true }).fill('31.12.2026')
+    await nursePage.getByLabel('De la', { exact: true }).fill('01.04.2027')
+    await nursePage.getByLabel('Până la', { exact: true }).fill('30.04.2027')
     await expect(nursePage.locator('.marketplace-review-item')).toHaveCount(1)
     await nursePage.locator('.marketplace-review-item').click()
     await expect(nursePage.locator('.marketplace-history-filters input[type="date"]')).toHaveCount(2)

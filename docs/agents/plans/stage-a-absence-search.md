@@ -1,6 +1,6 @@
 # Plan — Stage A: classified absences and emergency replacement backend
 
-- **Status:** Approved for sequential delivery on 2026-12-26; C-028 was accepted by both workstream owners on 2026-12-26. A1 and A2 backend are accepted. Stage B has not started.
+- **Status:** Approved for sequential delivery on 2026-12-26; C-028 was accepted by both workstream owners on 2026-12-26. A1 and A2 backend are accepted. Stage B implementation and focused real-API verification are complete; the full E2E suite is deferred until the Prezență/Pontaj and absence-search branches are integrated.
 - **Branch:** `feat/stage-a-absence-search`
 - **Worktree:** `/home/elena/Work/worktrees/stage-a-absence-search`
 - **Base:** local `main` at `ecae95927c58fea0c8e9bca7cdc94ddf1ec3c413`.
@@ -159,16 +159,18 @@ D-104–D-113 are recorded as confirmed decisions in `docs/agents/DECISIONS.md`.
 
 ## Gate
 
-The staged plan and C-028 are approved. A1 and A2 backend are accepted in this worktree. Stage B UI integration is implemented and its focused absence flow passes against the isolated E2E API. Positive replacement-candidate, offer-response and Head Nurse approval/rejection UI acceptance remains manual because the E2E fixture has no eligible candidate for the selected shift. Follow the ownership and shared-file coordination above. No merge or push is authorized by this plan.
+The staged plan and C-028 are approved. A1 and A2 backend are accepted in this worktree. Stage B UI integration is implemented and the focused isolated real-API browser flow verifies candidate ordering, bulk launch, independent chains, employee decline/acceptance, Head Nurse rejection/approval, and downstream roster and calendar reads. The E2E fixture now seeds eligible replacement candidates and a valid published April roster. Positive replacement behavior is no longer a manual functional check. Follow the ownership and shared-file coordination above. No merge or push is authorized by this plan.
 
 ## Stage B implementation and verification — 2026-12-27
 
 - Implemented the DS-010 Head Nurse classified-absence flow against the existing A1/A2 APIs and frozen C-028: preview, record, edit/cancel by date, candidate ordering, bulk search launch, independent chain monitoring, and per-shift approval/rejection. Added employee offer inbox and accept/decline actions.
 - Planificare overlays active categories and blocks conflicting row edits; the personal calendar shows the classified category. Prezență/Pontaj and C-028 implementation were preserved.
-- Captured and checked DS-010, DS-008 overlays and DS-009 personal absence at 390px, 768px and 1440px in light and dark themes. TypeScript check passed. Lint exited 0 with repository purity/effect warnings and two new effect state warnings in async absence and offer loaders.
-- Canonical isolated backend PHPUnit suite passed: 227 tests, 2,167 assertions. Focused Stage B real-API Playwright passed. Full isolated E2E suite: 99 passed, 3 failed, 4 skipped. Failures: dashboard attendance request count, roster lifecycle generated assignment ID stability, and the real marketplace transfer fixture's dynamically selected future shift being incompatible with its recipient. The Stage B test passed in the full run.
-- Manual acceptance remains for populated candidate ordering, bulk launch, active independent chains/timing, employee accept/decline, Head Nurse approve/reject, and positive-state visual review. The E2E fixture has no eligible candidate for the selected absence shift. DS-011/DS-012 consumer acceptance remains in its owning workstream.
-- `git diff --check` passed. No ledger entries, C-028 text, application API, Compose configuration, or lockfile changed. No merge or push was performed.
+- Extended `RosterInputE2eSeeder` with two eligible existing roster employees and a valid published April test roster. The fixture roster is seeded directly so real UI/API lifecycle tests do not depend on roster solver availability; the existing employee count and imported December place mapping stay unchanged.
+- The final clean isolated real-API Playwright run passed 5/5 affected marketplace and replacement cases. The replacement case covers API/UI candidate order, reordering, bulk launch, independent chains, two simultaneous offers to one employee, decline and acceptance, Head Nurse rejection and approval, effective assignment IDs, Planificare overlays and both affected personal calendars.
+- Captured and visually checked DS-010, DS-008 and DS-009 states at 390px, 768px and 1440px in both themes. TypeScript check passed. Lint exits 0; the two Stage B effect warnings are gone. Three existing warnings remain in HeadNurseDashboard, EmployeeDashboard and StaffDirectory.
+- The latest complete isolated suite run before this focused pass reported 99 passed, 3 failed and 4 skipped. Two failures exercise unchanged paths: the Head Nurse dashboard test expects an attendance read that the unchanged dashboard does not request, and the roster preparation test observes a changed assignment ID/version after a repeated save. January generation also returned solver HTTP 503; because the E2E fixture has since been narrowed to existing employees, that result needs a full-suite rerun after cross-branch integration before it can be classified as pre-existing or fixed. Per the integration sequence, the full suite was not rerun here.
+- Remaining manual acceptance: review the populated DS-010/DS-008/DS-009 captures; exercise absence date editing and cancellation in the UI; and accept DS-011/DS-012 consumer integration in its owning workstream. Full-suite status and the three previously failing cases remain automated follow-up checks after branch integration.
+- Focused browser tests, typecheck, lint, diff and screenshot checks are recorded for this final pass. C-028 text, Prezență/Pontaj implementation, Compose configuration and lockfiles are unchanged. No merge or push was performed.
 
 ## Verified implementation outcomes — 2026-12-26
 

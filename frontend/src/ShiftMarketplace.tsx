@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { startTransition, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import Echo from 'laravel-echo'
 import Pusher from 'pusher-js'
 import { CalendarDays, Moon, Sun, Sunset } from 'lucide-react'
@@ -309,9 +309,14 @@ function AbsenceReplacementPanel() {
     setChains(Object.fromEntries(chainEntries))
   }, [month])
   const loading = loadedMonth !== month
+  const loadMonth = useEffectEvent(async (isCurrent: () => boolean) => {
+    try { await reload(); if (isCurrent()) startTransition(() => setError('')) }
+    catch (reason) { if (isCurrent()) startTransition(() => setError(reason instanceof Error ? reason.message : 'Absențele nu au putut fi încărcate.')) }
+    finally { if (isCurrent()) startTransition(() => setLoadedMonth(month)) }
+  })
   useEffect(() => {
     let active = true
-    void reload().then(() => { if (active) setError('') }).catch((reason) => { if (active) setError(reason instanceof Error ? reason.message : 'Absențele nu au putut fi încărcate.') }).finally(() => { if (active) setLoadedMonth(month) })
+    void loadMonth(() => active)
     return () => { active = false }
   }, [month, reload])
 
@@ -434,7 +439,11 @@ function EmployeeReplacementOffers() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const reload = useCallback(async () => setOffers(await api<ReplacementOffer[]>('/api/replacement-offers/mine')), [])
-  useEffect(() => { void reload().catch((reason) => setError(reason instanceof Error ? reason.message : 'Ofertele de înlocuire nu au putut fi încărcate.')) }, [reload])
+  const loadOffers = useEffectEvent(async () => {
+    try { await reload(); startTransition(() => setError('')) }
+    catch (reason) { startTransition(() => setError(reason instanceof Error ? reason.message : 'Ofertele de înlocuire nu au putut fi încărcate.')) }
+  })
+  useEffect(() => { void loadOffers() }, [])
   async function respond(offer: ReplacementOffer, decision: 'accept' | 'decline') {
     setBusyId(offer.id); setError(''); setNotice('')
     try { await api(`/api/replacement-offers/${offer.id}/respond`, 'POST', { decision }); await reload(); setNotice(decision === 'accept' ? 'Ai acceptat oferta. Tura așteaptă aprobarea asistentei șefe.' : 'Ai refuzat oferta. Căutarea continuă cu următorul candidat.') }
