@@ -44,6 +44,11 @@ class ClassifiedAbsenceTest extends TestCase
         $this->assertDatabaseHas('roster_assignments', ['id' => $assignment, 'employee_id' => null]);
         $this->assertDatabaseHas('classified_absence_assignments', ['roster_assignment_id' => $assignment, 'original_employee_id' => $employee->id, 'effective_employee_id' => null]);
         $this->actingAs($nurse)->getJson('/api/absences?month=2026-12')->assertOk()->assertJsonCount(1, 'data');
+        $attendance = $this->actingAs($nurse)->getJson('/api/attendance?month=2026-12')->assertOk();
+        $this->assertSame((int) $created->json('data.id'), $attendance->json('data.0.classified_absence.id'));
+        $this->assertSame(1, $attendance->json('data.0.classified_absence.absence_version'));
+        $this->assertSame(1, $attendance->json('data.0.classified_absence.day_version'));
+        $this->assertNull($attendance->json('data.0.effective_assignment.employee_id'));
         $this->actingAs($nurse)->getJson('/api/rosters?month=2026-12')->assertOk()->assertJsonPath('data.classified_absences.0.classification', 'CM')->assertJsonPath('data.assignments.0.effective_employee_id', null);
         $this->actingAs($nurse)->putJson('/api/roster-inputs?month=2026-12', ['entries' => [['employee_id' => $employee->id, 'date' => '2026-12-31', 'mark' => 'C']]])->assertUnprocessable();
         $occurrenceId = DB::table('roster_assignments')->where('id', $assignment)->value('shift_occurrence_id');

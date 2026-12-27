@@ -1,7 +1,6 @@
 .pontaj-page { width: min(100%, 1600px); margin: 0 auto; color: var(--color-text-primary); }
 .pontaj-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
-.pontaj-eyebrow { margin: 0 0 4px; color: var(--color-text-secondary); font-size: 13px; }
-.pontaj-heading h1 { margin: 0; font-size: 28px; line-height: 36px; font-weight: 600; }
+.pontaj-heading h1 { margin: 0; color: var(--color-text-primary); font-size: var(--type-page-size); line-height: var(--type-page-line); font-weight: 600; }
 .pontaj-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .pontaj-button { min-height: 44px; padding: 8px 16px; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-surface); color: var(--color-text-primary); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .pontaj-button:hover { background: var(--color-neutral); }
@@ -43,7 +42,7 @@
 .pontaj-dialog > div { display: flex; justify-content: flex-end; gap: 8px; }
 @media (max-width: 639px) {
   .pontaj-heading { align-items: stretch; flex-direction: column; gap: 12px; }
-  .pontaj-heading h1 { font-size: 24px; line-height: 32px; }
+  .pontaj-heading h1 { font-size: var(--type-title-size); line-height: var(--type-title-line); }
   .pontaj-actions { display: grid; grid-template-columns: 1fr; }
   .pontaj-actions .pontaj-button { width: 100%; }
   .pontaj-meta { align-items: flex-start; flex-direction: column; }

@@ -149,7 +149,7 @@ export default function AttendanceReview() {
 
   return <section className="attendance-review" aria-label="Revizuire lunară a prezenței">
     <header className="attendance-review-header">
-      <div><p className="attendance-review-eyebrow">Secția ATI · Pontaj și prezență</p><h1>Prezență</h1></div>
+      <div><h1>Prezență</h1></div>
       <div className="attendance-month-picker"><button type="button" aria-label="Luna anterioară" onClick={() => { setSelectedEmployee(null); setLoading(true); setError(''); setMonth(shiftMonth(month, -1)) }}><ChevronLeft aria-hidden="true"/></button><strong aria-live="polite">{monthLabel(month)}</strong><button type="button" aria-label="Luna următoare" onClick={() => { setSelectedEmployee(null); setLoading(true); setError(''); setMonth(shiftMonth(month, 1)) }}><ChevronRight aria-hidden="true"/></button></div>
     </header>
 

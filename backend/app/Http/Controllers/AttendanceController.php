@@ -121,7 +121,8 @@ class AttendanceController extends Controller
             ->join('classified_absence_days as cad', 'cad.id', '=', 'caa.classified_absence_day_id')
             ->whereBetween('caa.roster_date', [$first, $last])->where('ca.status', 'active')->where('cad.status', 'active')
             ->when($employeeId !== null, fn ($query) => $query->where('caa.original_employee_id', $employeeId))
-            ->orderBy('caa.roster_date')->orderBy('caa.roster_assignment_id')->get()->map(function ($row): array {
+            ->orderBy('caa.roster_date')->orderBy('caa.roster_assignment_id')
+            ->get(['caa.*', 'ca.version as absence_version', 'ca.recorded_by_user_id', 'cad.version as day_version', 'cad.classification'])->map(function ($row): array {
                 $snapshot = json_decode($row->assignment_snapshot, true, flags: JSON_THROW_ON_ERROR);
                 $date = Carbon::parse($row->roster_date, 'Europe/Bucharest');
                 $starts = Carbon::createFromFormat('!Y-m-d H:i:s', $date->toDateString().' '.substr($snapshot['starts_local'], 0, 8), 'Europe/Bucharest');

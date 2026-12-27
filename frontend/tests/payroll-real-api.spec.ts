@@ -20,6 +20,7 @@ test('Head Nurse opens Pontaj from the real API and captures DS-012 themes and s
   const response = await responsePromise
   expect(response.status()).toBe(200)
   await expect(page.getByRole('heading', { name: 'Pontaj lunar' })).toBeVisible()
+  await expect(page.locator('.pontaj-eyebrow')).toHaveCount(0)
   await expect(page.locator('.pontaj-table')).toBeVisible()
   await expect(page.locator('.pontaj-status')).toContainText('În pregătire')
   await expect(page.getByRole('button', { name: 'Exportă PDF' })).toBeVisible()

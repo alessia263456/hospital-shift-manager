@@ -41,6 +41,7 @@ async function openReview(page: Page) {
   await expect(page.locator('.head-home')).toBeVisible()
   await page.getByRole('link', { name: 'Prezență', exact: true }).first().click()
   await expect(page.getByRole('heading', { name: 'Prezență', exact: true })).toBeVisible()
+  await expect(page.locator('.attendance-review-header .attendance-review-eyebrow')).toHaveCount(0)
   await expect(page.getByRole('button', { name: /Mara Ionescu/ })).toBeVisible()
   return mutations
 }
@@ -78,6 +79,7 @@ test('Head Nurse reviews monthly records and preserves manual verification throu
 
 test('Head Nurse can open the monthly attendance review from mobile navigation', async ({ page }) => {
   await openReview(page)
+  await expect(page.locator('.attendance-review-header h1')).toHaveCSS('font-size', '28px')
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(page.getByRole('navigation', { name: 'Navigare pe mobil' }).getByRole('link', { name: 'Prezență' })).toBeVisible()
   await expect(page.locator('.attendance-summary-list')).toBeVisible()

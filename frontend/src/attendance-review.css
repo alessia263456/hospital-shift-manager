@@ -1,7 +1,8 @@
 .attendance-review { display: grid; min-width: 0; gap: var(--space-4); color: var(--color-text-primary); }
 .attendance-review-header, .attendance-month-picker, .attendance-review-toolbar, .attendance-review-filters, .attendance-person-review > header, .attendance-person-totals, .attendance-editor > header, .attendance-editor > footer { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .attendance-review-header { flex-wrap: wrap; }
-.attendance-review-header h1, .attendance-person-review h2 { margin: 0; color: var(--color-text-primary); font-size: var(--type-title-size); }
+.attendance-review-header h1 { margin: 0; color: var(--color-text-primary); font-size: var(--type-page-size); line-height: var(--type-page-line); font-weight: 600; }
+.attendance-person-review h2 { margin: 0; color: var(--color-text-primary); font-size: var(--type-title-size); }
 .attendance-review-eyebrow { margin: 0 0 var(--space-1); color: var(--color-text-secondary); font-size: var(--type-caption-size); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
 .attendance-month-picker { min-height: var(--target-touch); padding: var(--space-1); border: thin solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface-elevated); }
 .attendance-month-picker strong { min-width: 9.5rem; text-align: center; text-transform: capitalize; }

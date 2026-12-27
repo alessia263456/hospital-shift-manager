@@ -105,7 +105,7 @@ export default function MonthlyPayrollReport({ role }: { role: 'head_nurse' | 'h
   }
 
   return <section className="pontaj-page" aria-labelledby="pontaj-title">
-    <header className="pontaj-heading"><div><p className="pontaj-eyebrow">Pontaj lunar · Secția de chirurgie</p><h1 id="pontaj-title">Pontaj lunar</h1></div><div className="pontaj-actions">
+    <header className="pontaj-heading"><div><h1 id="pontaj-title">Pontaj lunar</h1></div><div className="pontaj-actions">
       <button className="pontaj-button" type="button" onClick={() => window.print()}>Exportă PDF</button>
       {role === 'head_nurse' && report && report.status !== 'submitted' && report.status !== 'approved' && <button className="pontaj-button primary" type="button" disabled={saving || loading || !isPastMonth || (snapshot?.submission_blockers.length ?? 1) > 0} onClick={() => void run('submit')}>{report.status === 'returned' ? 'Retrimite spre aprobare' : 'Trimite spre aprobare'}</button>}
       {role === 'head_doctor' && report?.status === 'submitted' && <><button className="pontaj-button" type="button" disabled={saving} onClick={() => setReturning(true)}>Returnează</button><button className="pontaj-button primary" type="button" disabled={saving} onClick={() => void run('approve')}>Aprobă pontajul</button></>}
