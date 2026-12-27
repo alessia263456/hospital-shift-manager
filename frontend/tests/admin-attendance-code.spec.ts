@@ -18,6 +18,7 @@ async function signInAsAdmin(page: import('@playwright/test').Page, mockCode = t
 }
 
 test('Admin loads and copies the current daily attendance code', async ({ page, context }) => {
+  await page.clock.install({ time: new Date('2026-12-26T12:00:00+02:00') })
   let reads = 0
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.route('**/api/attendance/code', (route) => {
@@ -88,11 +89,11 @@ test('daily code refreshes when a suspended tab becomes visible after expiry', a
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data }) })
   })
   await signInAsAdmin(page, false)
-  await page.clock.setSystemTime(new Date('2026-12-26T01:00:00+02:00'))
   await page.evaluate(() => {
     Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' })
-    document.dispatchEvent(new Event('visibilitychange'))
   })
+  await page.clock.setSystemTime(new Date('2026-12-26T01:00:00+02:00'))
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
   expect(reads).toBe(1)
   await page.evaluate(() => {
     Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' })
