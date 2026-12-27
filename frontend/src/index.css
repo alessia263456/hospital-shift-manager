@@ -885,3 +885,40 @@ html[data-theme="dark"] .roster-mark-badge--soft.roster-mark-badge--green { back
 .employee-calendar-layout.department .employee-day-details { padding: 0; border: 0; background: transparent; box-shadow: none; }
 .calendar-message { padding: var(--space-5); text-align: center; }
 @media (max-width: 760px) { .employee-calendar-layout { grid-template-columns: minmax(0, 1fr); } .employee-month { padding: var(--space-2); } .employee-days button { min-height: 44px; } .employee-calendar-tabs button { flex: 1; padding-inline: var(--space-1); } .department-weekdays { gap: var(--space-1); } .department-weekdays button { min-height: 56px; } .department-weekdays button span { padding: 0; } .employee-calendar-layout.department .employee-month { padding: var(--space-2); } }
+
+.absence-workspace, .employee-replacement-inbox { display: grid; gap: var(--space-3); min-width: 0; }
+.absence-workspace-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); }
+.absence-workspace-heading h2, .absence-record-form h3, .employee-replacement-inbox h2 { margin: 0; }
+.absence-workspace-heading p, .absence-day-row p { margin: var(--space-1) 0 0; color: var(--color-text-secondary); }
+.absence-workspace-heading label, .absence-record-form label, .absence-day-row label { display: grid; gap: var(--space-1); min-width: 0; color: var(--color-text-secondary); font-size: var(--type-caption-size); font-weight: 600; }
+.absence-workspace-heading input, .absence-record-form input, .absence-record-form select, .absence-day-row select { min-width: 0; min-height: var(--target-touch); padding: var(--space-2) var(--space-3); border: thin solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-text-primary); }
+.absence-record-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 176px), 1fr)); align-items: end; gap: var(--space-3); padding: var(--space-4); border: thin solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); }
+.absence-record-form h3 { grid-column: 1 / -1; }
+.absence-case-list { display: grid; gap: var(--space-3); }
+.absence-case-card, .absence-assignment-card, .employee-replacement-offer { display: grid; gap: var(--space-3); min-width: 0; padding: var(--space-4); border: thin solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); }
+.absence-case-card > header, .absence-assignment-card > header, .employee-replacement-offer { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); }
+.absence-case-card h3, .absence-assignment-card h4 { margin: 0; }
+.absence-case-card header p, .absence-assignment-card header p { margin: var(--space-1) 0 0; color: var(--color-text-secondary); }
+.absence-day-list { display: grid; gap: var(--space-2); }
+.absence-day-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(130px, 190px) auto; align-items: center; gap: var(--space-3); padding-block: var(--space-2); border-top: thin solid var(--color-border); }
+.absence-day-row > div, .employee-replacement-offer > div:first-child { display: grid; gap: var(--space-1); }
+.absence-day-row > div span, .absence-helper, .employee-replacement-offer span, .employee-replacement-offer time { color: var(--color-text-secondary); }
+.absence-case-actions, .employee-replacement-offer > div:last-child { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.absence-assignment-card { gap: var(--space-2); background: var(--color-background); }
+.absence-assignment-card > header label { display: flex; align-items: center; gap: var(--space-2); color: var(--color-text-primary); }
+.absence-assignment-card > header input { width: 20px; height: 20px; }
+.absence-candidate-list { display: grid; gap: var(--space-2); margin: 0; padding-left: 1.5rem; }
+.absence-candidate-list li { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); }
+.absence-candidate-list li div { display: flex; gap: var(--space-1); }
+.absence-candidate-list li button { min-width: var(--target-touch); min-height: var(--target-touch); border: thin solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-text-primary); }
+.absence-chain-state { padding: var(--space-3); border: thin solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface); }
+.absence-chain-state p { margin: var(--space-1) 0 var(--space-2); color: var(--color-text-secondary); }
+.absence-empty { display: grid; gap: var(--space-1); padding: var(--space-5); border: thin dashed var(--color-border); border-radius: var(--radius-card); color: var(--color-text-secondary); }
+.absence-empty strong { color: var(--color-text-primary); }
+.absence-preview-dialog > p { color: var(--color-text-secondary); }
+.absence-preview-dialog ul { display: grid; gap: var(--space-2); padding-left: 1.3rem; }
+.employee-replacement-offer { display: flex; align-items: center; }
+.roster-classified-absence { display: inline-grid; min-width: 28px; min-height: 28px; place-items: center; border-radius: 6px; background: var(--color-selection); color: var(--color-accent-primary); font-size: var(--type-caption-size); font-weight: 700; }
+.calendar-day-status.absence-CO, .calendar-day-status.absence-CM, .calendar-day-status.absence-E, .calendar-day-status.absence-Ab { display: inline-flex; padding: var(--space-1) var(--space-2); border-radius: var(--radius-control); background: var(--color-selection); color: var(--color-accent-primary); font-weight: 600; }
+@media (max-width: 720px) { .absence-workspace-heading { flex-direction: column; } .absence-day-row { grid-template-columns: minmax(0,1fr); align-items: stretch; } .absence-day-row > button { justify-self: start; } .absence-case-card, .absence-assignment-card { padding: var(--space-3); } }
+.absence-chain-history { display: grid; gap: var(--space-1); color: var(--color-text-secondary); font-size: var(--type-caption-size); }

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\MonthlyRoster;
+use App\Models\Employee;
 use App\Models\RosterAssignment;
 use App\Models\RosterGenerationRun;
 use App\Models\ShiftOccurrence;
@@ -28,7 +29,7 @@ final class RosterLifecycleService
     {
         $roster = MonthlyRoster::query()->whereDate('roster_month', $month.'-01')->with(['runs' => fn ($q) => $q->orderByDesc('run_number'), 'assignments'])->first();
         if ($roster === null) {
-            return ['month' => $month, 'status' => 'empty', 'stale' => false, 'generation_result_cleared' => false, 'version' => 0, 'assignments' => [], 'review_employees' => [], 'vacancies' => [], 'monthly_scheduled_hours' => (object) [], 'vacancies_fingerprint' => null, 'warnings_fingerprint' => null, 'findings' => $this->emptyFindings(), 'provenance' => null, 'source_provenance' => null, 'context_complete' => false];
+            return ['month' => $month, 'status' => 'empty', 'stale' => false, 'generation_result_cleared' => false, 'version' => 0, 'assignments' => [], 'classified_absences' => $this->classifiedAbsencesForMonth($month), 'review_employees' => [], 'vacancies' => [], 'monthly_scheduled_hours' => (object) [], 'vacancies_fingerprint' => null, 'warnings_fingerprint' => null, 'findings' => $this->emptyFindings(), 'provenance' => null, 'source_provenance' => null, 'context_complete' => false];
         }
         $run = $roster->generation_result_cleared ? null : $roster->runs->first();
         $provenance = $run?->provenance ?? ($run === null ? $roster->source_provenance : [
@@ -53,6 +54,12 @@ final class RosterLifecycleService
         $findings['audit_events'] = $roster->findings['audit_events'] ?? [];
         $hours = $this->scheduledHoursForMonth($roster, $month);
         $roster->loadMissing(['assignments.employee.user', 'assignments.employee.professionalRole', 'assignments.occurrence.version']);
+        $classifiedByAssignment = DB::table('classified_absence_assignments')->join('classified_absences', 'classified_absences.id', '=', 'classified_absence_assignments.classified_absence_id')
+            ->join('classified_absence_days', 'classified_absence_days.id', '=', 'classified_absence_assignments.classified_absence_day_id')
+            ->whereIn('classified_absence_assignments.roster_assignment_id', $roster->assignments->pluck('id'))
+            ->where('classified_absences.status', 'active')->where('classified_absence_days.status', 'active')
+            ->get(['classified_absence_assignments.*', 'classified_absences.version as absence_version', 'classified_absence_days.version as day_version', 'classified_absence_days.classification'])
+            ->keyBy('roster_assignment_id');
         $now = Carbon::now('Europe/Bucharest');
         $reviewEmployees = $roster->assignments->filter(fn (RosterAssignment $assignment): bool => $assignment->employee?->removed_at !== null)
             ->map(fn (RosterAssignment $assignment): array => [
@@ -67,10 +74,17 @@ final class RosterLifecycleService
             'stale' => $roster->is_stale,
             'generation_result_cleared' => (bool) $roster->generation_result_cleared,
             'version' => (int) $roster->version,
+            'classified_absences' => $this->classifiedAbsencesForMonth($month),
             'assignments' => $roster->assignments->sortBy('place_key')->map(fn (RosterAssignment $assignment): array => [
+                'assignment_id' => (int) $assignment->id,
+                'monthly_roster_id' => (int) $assignment->monthly_roster_id,
+                'roster_version' => (int) $assignment->roster->version,
                 'occurrence_id' => (int) $assignment->shift_occurrence_id,
                 'place_id' => $assignment->place_key,
                 'employee_id' => $assignment->employee_id === null ? null : (int) $assignment->employee_id,
+                'effective_employee_id' => $classifiedByAssignment->get($assignment->id)?->effective_employee_id === null ? ($assignment->employee_id === null ? null : (int) $assignment->employee_id) : (int) $classifiedByAssignment->get($assignment->id)->effective_employee_id,
+                'assignment_history_id' => $classifiedByAssignment->get($assignment->id)?->assignment_history_id === null ? null : (int) $classifiedByAssignment->get($assignment->id)->assignment_history_id,
+                'classified_absence' => $classifiedByAssignment->has($assignment->id) ? ['id' => (int) $classifiedByAssignment->get($assignment->id)->classified_absence_id, 'day_id' => (int) $classifiedByAssignment->get($assignment->id)->classified_absence_day_id, 'classification' => $classifiedByAssignment->get($assignment->id)->classification, 'absence_version' => (int) $classifiedByAssignment->get($assignment->id)->absence_version, 'day_version' => (int) $classifiedByAssignment->get($assignment->id)->day_version] : null,
                 'employee_name' => $assignment->employee?->user?->name,
                 'professional_role' => $assignment->employee?->professionalRole?->name,
                 'source' => $assignment->source,
@@ -89,6 +103,41 @@ final class RosterLifecycleService
             'source_provenance' => $roster->source_provenance,
             'context_complete' => $validation->contextComplete,
         ];
+    }
+
+    /** @return array<int, array{employee_id: int, name: string, monthly_scheduled_hours: float}> */
+    public function replacementCandidates(int $assignmentId): array
+    {
+        $assignment = RosterAssignment::query()->with('roster')->findOrFail($assignmentId);
+        $roster = MonthlyRoster::query()->whereKey($assignment->monthly_roster_id)->firstOrFail();
+        abort_unless($roster->status === 'published' && ! $roster->is_stale, 409, 'Graficul s-a schimbat sau nu mai este publicat.');
+        $month = $roster->roster_month->format('Y-m');
+        $base = $this->snapshotWithAssignments($month, $roster);
+        $candidates = [];
+        foreach (Employee::query()->whereNull('removed_at')->with('user')->orderBy('id')->get() as $employee) {
+            $snapshot = $base;
+            $this->setAssignment($snapshot, (string) $assignment->place_key, (int) $employee->id);
+            $validation = $this->validator->validate($snapshot);
+            if (! $validation->isValid()) continue;
+            $candidates[] = [
+                'employee_id' => (int) $employee->id,
+                'name' => (string) $employee->user->name,
+                'monthly_scheduled_hours' => (float) ($validation->monthlyScheduledHours[(int) $employee->id] ?? 0),
+            ];
+        }
+
+        usort($candidates, fn (array $a, array $b): int => $a['monthly_scheduled_hours'] <=> $b['monthly_scheduled_hours'] ?: $a['employee_id'] <=> $b['employee_id']);
+
+        return $candidates;
+    }
+
+    public function replacementCandidateHours(int $assignmentId, int $candidateEmployeeId): ?float
+    {
+        foreach ($this->replacementCandidates($assignmentId) as $candidate) {
+            if ($candidate['employee_id'] === $candidateEmployeeId) return $candidate['monthly_scheduled_hours'];
+        }
+
+        return null;
     }
 
     private function premiumAttainment(array $snapshot, string $month): array
@@ -111,7 +160,7 @@ final class RosterLifecycleService
         $result = [];
         foreach ($snapshot['employees'] as $employee) {
             $id = (string) $employee['employee_id'];
-            $leaveDays = count(array_filter($employee['planning_marks'], fn (array $mark): bool => str_starts_with($mark['date'], $month) && $mark['mark'] === 'C'));
+            $leaveDays = count(array_unique(array_map(fn (array $mark): string => $mark['date'], array_filter($employee['planning_marks'], fn (array $mark): bool => str_starts_with($mark['date'], $month) && ($mark['mark'] === 'C' || ($mark['classified_absence'] ?? null) === 'CO')))));
             $target = $leaveDays >= 5 ? 4 : 5;
             $attainment = $counts[$id] ?? [];
             $complete = ($attainment['morning'] ?? 0) >= $target && ($attainment['afternoon'] ?? 0) >= $target && ($attainment['night'] ?? 0) >= $target;
@@ -124,13 +173,14 @@ final class RosterLifecycleService
     public function readPublishedForEmployee(string $month, ?int $employeeId): array
     {
         $roster = MonthlyRoster::query()->whereDate('roster_month', $month.'-01')->where('status', 'published')->first();
-        if ($roster === null) return ['month' => $month, 'status' => 'unpublished', 'assignments' => [], 'personal_marks' => []];
+        if ($roster === null) return ['month' => $month, 'status' => 'unpublished', 'assignments' => [], 'personal_marks' => [], 'classified_absences' => $this->classifiedAbsencesForMonth($month, $employeeId)];
 
         return [
             'month' => $month,
             'status' => 'published',
             'version' => (int) $roster->version,
             'personal_marks' => $this->publishedPersonalMarks($month, $employeeId),
+            'classified_absences' => $this->classifiedAbsencesForMonth($month, $employeeId),
             'assignments' => $roster->assignments()->whereNotNull('employee_id')->with(['employee.user', 'employee.professionalRole'])
                 ->orderBy('shift_occurrence_id')->orderBy('place_key')->get()->map(fn (RosterAssignment $assignment): array => [
                     'occurrence_id' => (int) $assignment->shift_occurrence_id,
@@ -146,12 +196,13 @@ final class RosterLifecycleService
     public function readPublishedForDepartment(string $month): array
     {
         $roster = MonthlyRoster::query()->whereDate('roster_month', $month.'-01')->where('status', 'published')->first();
-        if ($roster === null) return ['month' => $month, 'status' => 'unpublished', 'assignments' => []];
+        if ($roster === null) return ['month' => $month, 'status' => 'unpublished', 'assignments' => [], 'classified_absences' => $this->classifiedAbsencesForMonth($month)];
 
         return [
             'month' => $month,
             'status' => 'published',
             'version' => (int) $roster->version,
+            'classified_absences' => $this->classifiedAbsencesForMonth($month),
             'assignments' => $roster->assignments()->whereNotNull('employee_id')->with(['employee.user', 'employee.professionalRole'])
                 ->orderBy('shift_occurrence_id')->orderBy('place_key')->get()->map(fn (RosterAssignment $assignment): array => [
                     'occurrence_id' => (int) $assignment->shift_occurrence_id,
@@ -263,6 +314,7 @@ final class RosterLifecycleService
             $replacedMark = null;
             if ($employeeId !== null) {
                 $occurrenceDate = $existing->occurrence->roster_date->toDateString();
+                $this->assertNoClassifiedAbsence($employeeId, $occurrenceDate);
                 $input = DB::table('roster_inputs')->where('employee_id', $employeeId)->whereDate('roster_date', $occurrenceDate)->first();
                 if ($input !== null && in_array($input->mark, ['C', 'L', 'E'], true)) {
                     abort_unless($confirmAvailability, 422, 'Confirmați că angajatul este disponibil pentru a înlocui marcajul de planificare.');
@@ -475,6 +527,7 @@ final class RosterLifecycleService
             $candidates = $this->manualCandidatePlaces($snapshot, $target, $employeeId);
             abort_if($candidates->isEmpty(), 422, 'Angajatul nu este eligibil pentru această tură.');
             $date = $occurrence->roster_date->toDateString();
+            $this->assertNoClassifiedAbsence($employeeId, $date);
             $mark = collect($state['inputs'])->first(fn (array $input): bool => (int) $input['employee_id'] === $employeeId && $input['date'] === $date && in_array($input['mark'], ['C', 'L', 'E'], true));
             if ($mark !== null) {
                 abort_unless($confirmAvailability, 422, 'Confirmați că angajatul este disponibil pentru a înlocui marcajul de planificare.');
@@ -553,6 +606,7 @@ final class RosterLifecycleService
     public function saveRevisionInputs(string $month, int $revisionId, array $entries, User $actor): array
     {
         $this->assertOpen($month);
+        $this->assertPlanningMarkEntriesCompatible($entries);
 
         return DB::transaction(function () use ($month, $revisionId, $entries, $actor): array {
             $roster = $this->lockRoster($month);
@@ -686,6 +740,7 @@ final class RosterLifecycleService
             }
             $employee = DB::table('employees')->where('id', $employeeId)->first();
             abort_unless($employee !== null, 422, 'Angajatul selectat nu există.');
+            $this->assertNoClassifiedAbsence($employeeId, $occurrence->roster_date->toDateString());
             $snapshot = $this->snapshotWithAssignments($month, $roster);
             $target = collect($snapshot['occurrences'])->firstWhere('occurrence_id', $occurrenceId);
             abort_if($target === null, 422, 'Tura selectată nu aparține graficului.');
@@ -781,6 +836,7 @@ final class RosterLifecycleService
     public function savePreparation(string $month, array $entries, array $manualAssignments, User $actor): array
     {
         $this->assertOpen($month);
+        $this->assertPlanningMarkEntriesCompatible($entries);
 
         return DB::transaction(function () use ($month, $entries, $manualAssignments, $actor): array {
             $roster = $this->lockRoster($month);
@@ -800,6 +856,7 @@ final class RosterLifecycleService
                 $snapshot = $this->snapshotWithAssignments($month, $roster);
                 $occurrenceId = (int) $item['occurrence_id'];
                 $employeeId = (int) $item['employee_id'];
+                $this->assertNoClassifiedAbsence($employeeId, (string) ShiftOccurrence::query()->whereKey($occurrenceId)->value('roster_date'));
                 $occurrenceIndex = null;
                 foreach ($snapshot['occurrences'] as $index => $occurrenceRow) {
                     if ((int) $occurrenceRow['occurrence_id'] === $occurrenceId) {
@@ -1076,6 +1133,7 @@ final class RosterLifecycleService
 
     private function lockRoster(string $month): MonthlyRoster
     {
+        app(PayrollReportService::class)->assertSourcesWritable($month);
         $this->cutoff->lockMonth($month);
 
         return MonthlyRoster::query()->whereDate('roster_month', $month.'-01')->lockForUpdate()->firstOrFail()->load('runs');
@@ -1790,6 +1848,38 @@ final class RosterLifecycleService
         }
 
         return $warnings;
+    }
+
+    private function assertNoClassifiedAbsence(int $employeeId, string $date): void
+    {
+        $blocked = DB::table('classified_absence_days')->join('classified_absences', 'classified_absences.id', '=', 'classified_absence_days.classified_absence_id')
+            ->where('classified_absences.employee_id', $employeeId)->where('classified_absences.status', 'active')
+            ->where('classified_absence_days.status', 'active')->whereDate('absence_date', $date)->exists();
+        abort_if($blocked, 422, 'Angajatul are o absență clasificată activă la data acestei ture.');
+    }
+
+    public function assertPlanningMarkEntriesCompatible(array $entries): void
+    {
+        foreach ($entries as $entry) {
+            $classification = DB::table('classified_absence_days as cad')->join('classified_absences as ca', 'ca.id', '=', 'cad.classified_absence_id')
+                ->where('ca.employee_id', $entry['employee_id'])->where('ca.status', 'active')->where('cad.status', 'active')->whereDate('cad.absence_date', $entry['date'])->value('cad.classification');
+            if ($classification !== null && ! ($classification === 'CO' && $entry['mark'] === 'C')) {
+                abort(422, 'Marcajul manual intră în conflict cu absența clasificată activă.');
+            }
+        }
+    }
+
+    private function classifiedAbsencesForMonth(string $month, ?int $employeeId = null): array
+    {
+        $start = $month.'-01';
+        $end = Carbon::parse($start, 'Europe/Bucharest')->endOfMonth()->toDateString();
+
+        return DB::table('classified_absence_days as cad')->join('classified_absences as ca', 'ca.id', '=', 'cad.classified_absence_id')
+            ->where('ca.status', 'active')->where('cad.status', 'active')->whereBetween('cad.absence_date', [$start, $end])
+            ->when($employeeId !== null, fn ($query) => $query->where('ca.employee_id', $employeeId))
+            ->orderBy('cad.absence_date')->orderBy('ca.employee_id')
+            ->get(['ca.id', 'ca.employee_id', 'ca.version', 'cad.id as day_id', 'cad.absence_date', 'cad.classification', 'cad.version as day_version'])
+            ->map(fn (object $row): array => ['id' => (int) $row->id, 'employee_id' => (int) $row->employee_id, 'date' => Carbon::parse($row->absence_date)->toDateString(), 'classification' => $row->classification, 'version' => (int) $row->version, 'day_id' => (int) $row->day_id, 'day_version' => (int) $row->day_version])->all();
     }
 
     /** @param array<string, mixed> $event */

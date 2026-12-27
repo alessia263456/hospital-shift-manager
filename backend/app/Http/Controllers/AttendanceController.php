@@ -8,6 +8,7 @@ use App\Services\AttendanceService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class AttendanceController extends Controller
 {
@@ -74,6 +75,8 @@ class AttendanceController extends Controller
                 'assignment' => ['id' => (int) $assignment->id, 'roster_version' => (int) $assignment->roster->version, 'roster_date' => $assignment->occurrence->roster_date->toDateString(), 'shift' => $assignment->occurrence->version->definition->name, 'starts_at' => $starts->toIso8601String(), 'ends_at' => $ends->toIso8601String()],
                 'attendance' => $record === null ? null : $this->attendance->attendanceData($record),
                 'absence' => $absence === null ? null : ['reported_by_user_id' => (int) $absence->reported_by_user_id, 'reported_at' => $absence->reported_at->toIso8601String()],
+                'classified_absence' => $absence?->classified_absence_id === null ? null : ['id' => (int) $absence->classified_absence_id, 'day_id' => (int) $absence->classified_absence_day_id, 'classification' => 'Ab.', 'absence_version' => (int) \App\Models\ClassifiedAbsence::query()->whereKey($absence->classified_absence_id)->value('version'), 'day_version' => (int) \App\Models\ClassifiedAbsenceDay::query()->whereKey($absence->classified_absence_day_id)->value('version')],
+                'effective_assignment' => ['assignment_id' => (int) $assignment->id, 'employee_id' => (int) $assignment->employee_id, 'assignment_history_id' => null],
                 'status' => $record !== null ? ($record->clocked_in_at === null || $record->clocked_out_at === null ? 'incomplete' : ($record->clock_out_estimated && ! $record->verified ? 'requires_verification' : 'complete')) : ($absence !== null ? 'reported_absence' : $unrecordedStatus),
             ];
         });
@@ -96,7 +99,7 @@ class AttendanceController extends Controller
                     'status' => $record->clocked_in_at === null || $record->clocked_out_at === null ? 'incomplete' : ($record->clock_out_estimated && ! $record->verified ? 'requires_verification' : 'complete'),
                 ];
             });
-        $historicalAbsences = \App\Models\AttendanceAbsence::query()->whereRaw("assignment_snapshot->>'roster_date' between ? and ?", [$first, $last])
+        $historicalAbsences = \App\Models\AttendanceAbsence::query()->whereNull('classified_absence_id')->whereRaw("assignment_snapshot->>'roster_date' between ? and ?", [$first, $last])
             ->when($currentAbsenceIds->isNotEmpty(), fn ($query) => $query->whereNotIn('roster_assignment_id', $currentAbsenceIds))
             ->when($employeeId !== null, fn ($query) => $query->where('employee_id', $employeeId))->orderBy('roster_assignment_id')->get()->map(function ($absence): array {
                 $snapshot = $absence->assignment_snapshot;
@@ -113,7 +116,29 @@ class AttendanceController extends Controller
                     'status' => 'reported_absence',
                 ];
             });
-        $rows = $rows->concat($historical)->concat($historicalAbsences)->sort(function (array $left, array $right): int {
+        $classifiedAbsences = DB::table('classified_absence_assignments as caa')
+            ->join('classified_absences as ca', 'ca.id', '=', 'caa.classified_absence_id')
+            ->join('classified_absence_days as cad', 'cad.id', '=', 'caa.classified_absence_day_id')
+            ->whereBetween('caa.roster_date', [$first, $last])->where('ca.status', 'active')->where('cad.status', 'active')
+            ->when($employeeId !== null, fn ($query) => $query->where('caa.original_employee_id', $employeeId))
+            ->orderBy('caa.roster_date')->orderBy('caa.roster_assignment_id')->get()->map(function ($row): array {
+                $snapshot = json_decode($row->assignment_snapshot, true, flags: JSON_THROW_ON_ERROR);
+                $date = Carbon::parse($row->roster_date, 'Europe/Bucharest');
+                $starts = Carbon::createFromFormat('!Y-m-d H:i:s', $date->toDateString().' '.substr($snapshot['starts_local'], 0, 8), 'Europe/Bucharest');
+                $endDate = $snapshot['ends_next_day'] ? $date->copy()->addDay() : $date;
+                $ends = Carbon::createFromFormat('!Y-m-d H:i:s', $endDate->toDateString().' '.substr($snapshot['ends_local'], 0, 8), 'Europe/Bucharest');
+
+                return [
+                    'employee' => ['id' => (int) $row->original_employee_id, 'name' => $snapshot['employee_name'], 'professional_role' => $snapshot['professional_role']],
+                    'assignment' => ['id' => (int) $row->roster_assignment_id, 'roster_version' => (int) $row->roster_version, 'roster_date' => $row->roster_date, 'shift' => $snapshot['shift'], 'starts_at' => $starts->toIso8601String(), 'ends_at' => $ends->toIso8601String()],
+                    'attendance' => null,
+                    'absence' => ['reported_by_user_id' => (int) $row->recorded_by_user_id, 'reported_at' => $row->created_at],
+                    'classified_absence' => ['id' => (int) $row->classified_absence_id, 'day_id' => (int) $row->classified_absence_day_id, 'classification' => $row->classification, 'absence_version' => (int) $row->absence_version, 'day_version' => (int) $row->day_version],
+                    'effective_assignment' => ['assignment_id' => (int) $row->roster_assignment_id, 'employee_id' => $row->effective_employee_id === null ? null : (int) $row->effective_employee_id, 'assignment_history_id' => $row->assignment_history_id === null ? null : (int) $row->assignment_history_id],
+                    'status' => 'reported_absence',
+                ];
+            });
+        $rows = $rows->concat($historical)->concat($historicalAbsences)->concat($classifiedAbsences)->sort(function (array $left, array $right): int {
             $byStart = strtotime($left['assignment']['starts_at'] ?? $left['assignment']['roster_date'].'T00:00:00+00:00')
                 <=> strtotime($right['assignment']['starts_at'] ?? $right['assignment']['roster_date'].'T00:00:00+00:00');
 
@@ -147,12 +172,12 @@ class AttendanceController extends Controller
         return response()->json(['data' => $this->attendance->attendanceData($this->attendance->correct($attendance, $data, $request->user()))]);
     }
 
-    public function absence(Request $request): JsonResponse
+    public function absence(Request $request, \App\Services\ClassifiedAbsenceService $absences): JsonResponse
     {
         abort_unless($request->user()->application_role === 'head_nurse', 403);
         $data = $request->validate(['assignment_id' => ['required', 'integer', 'exists:roster_assignments,id']], ['assignment_id.required' => 'Selectați tura pentru care raportați absența.', 'assignment_id.integer' => 'Identificatorul turei nu este valid.', 'assignment_id.exists' => 'Tura selectată nu mai este disponibilă.']);
-        $absence = $this->attendance->reportAbsence((int) $data['assignment_id'], $request->user());
+        $absence = $absences->legacyReport((int) $data['assignment_id'], $request->user());
 
-        return response()->json(['data' => ['id' => (int) $absence->id, 'assignment_id' => (int) $absence->roster_assignment_id, 'employee_id' => (int) $absence->employee_id, 'reported_at' => $absence->reported_at->toIso8601String()]], 201);
+        return response()->json(['data' => ['id' => (int) $absence->id, 'assignment_id' => (int) $absence->roster_assignment_id, 'employee_id' => (int) $absence->employee_id, 'reported_at' => $absence->reported_at->toIso8601String(), 'absence_id' => (int) $absence->classified_absence_id, 'version' => (int) \App\Models\ClassifiedAbsence::query()->whereKey($absence->classified_absence_id)->value('version'), 'classification' => 'Ab.']], 201);
     }
 }

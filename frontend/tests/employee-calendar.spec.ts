@@ -26,6 +26,7 @@ async function openCalendar(page: Page, role: 'employee' | 'head_nurse', status 
     const assignments = shifts.flatMap((shift) => shift.colleagues.map((person) => ({ occurrence_id: shift.id, employee_id: person.employee_id, employee_name: person.name, professional_role: person.professional_role })))
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: { status, assignments: status === 'published' ? assignments : [], personal_marks: status === 'published' ? [{ date: `${requestedMonth}-11`, mark: 'C' }, { date: `${requestedMonth}-12`, mark: 'L' }] : [] } }) })
   })
+  await page.route('**/api/absences?month=*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }))
   await page.goto('/')
   await page.getByLabel('Adresă de e-mail').fill('ana@example.test')
   await page.getByLabel('Parolă', { exact: true }).fill('test-password')

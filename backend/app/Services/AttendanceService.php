@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\Attendance;
-use App\Models\AttendanceAbsence;
 use App\Models\AttendanceCorrection;
 use App\Models\Employee;
 use App\Models\MonthlyRoster;
@@ -55,6 +54,7 @@ final class AttendanceService
             abort_unless(hash_equals($activeCode->code_hash, $this->codeHash($code)), 422, 'Codul de prezență este invalid sau a expirat.');
             $employee = Employee::query()->where('user_id', $user->id)->firstOrFail();
             $assignment = RosterAssignment::query()->whereKey($assignmentId)->firstOrFail();
+            app(PayrollReportService::class)->assertSourcesWritable(Carbon::parse(DB::table('monthly_rosters')->where('id', $assignment->monthly_roster_id)->value('roster_month'))->format('Y-m'));
             MonthlyRoster::query()->whereKey($assignment->monthly_roster_id)->lockForUpdate()->firstOrFail();
             $assignment = RosterAssignment::query()->with(['roster', 'occurrence.version'])->whereKey($assignmentId)->lockForUpdate()->firstOrFail();
             abort_unless((int) $assignment->employee_id === (int) $employee->id && $assignment->roster?->status === 'published' && $assignment->occurrence?->status === 'published', 403, 'Puteți înregistra prezența doar pentru propria tură publicată.');
@@ -111,14 +111,28 @@ final class AttendanceService
 
     public function estimateMissingClockOuts(): int
     {
-        return Attendance::query()->whereNotNull('clocked_in_at')->whereNull('clocked_out_at')->where('scheduled_ends_at', '<=', Carbon::now('UTC'))->update([
-            'clocked_out_at' => DB::raw('scheduled_ends_at'), 'clock_out_estimated' => true, 'verified' => false, 'updated_at' => now(), 'version' => DB::raw('version + 1'),
-        ]);
+        $ids = Attendance::query()->whereNotNull('clocked_in_at')->whereNull('clocked_out_at')->where('scheduled_ends_at', '<=', Carbon::now('UTC'))->pluck('id');
+        $updated = 0;
+        foreach ($ids as $id) {
+            $updated += DB::transaction(function () use ($id): int {
+                $attendance = Attendance::query()->whereKey($id)->firstOrFail();
+                app(PayrollReportService::class)->assertAttendanceWritable($attendance);
+                $attendance = Attendance::query()->whereKey($id)->lockForUpdate()->firstOrFail();
+                if ($attendance->clocked_in_at === null || $attendance->clocked_out_at !== null || $attendance->scheduled_ends_at->gt(Carbon::now('UTC'))) return 0;
+                $attendance->fill(['clocked_out_at' => $attendance->scheduled_ends_at, 'clock_out_estimated' => true, 'verified' => false, 'version' => $attendance->version + 1])->save();
+
+                return 1;
+            }, 3);
+        }
+
+        return $updated;
     }
 
     public function correct(Attendance $attendance, array $data, User $actor): Attendance
     {
         return DB::transaction(function () use ($attendance, $data, $actor): Attendance {
+            $source = Attendance::query()->whereKey($attendance->id)->firstOrFail();
+            app(PayrollReportService::class)->assertAttendanceWritable($source);
             $attendance = Attendance::query()->whereKey($attendance->id)->lockForUpdate()->firstOrFail();
             $previous = ['clocked_in_at' => $this->localTimestamp($attendance->clocked_in_at), 'clocked_out_at' => $this->localTimestamp($attendance->clocked_out_at), 'clock_out_estimated' => $attendance->clock_out_estimated, 'verified' => $attendance->verified];
             $clockOutCorrected = array_key_exists('clocked_out_at', $data);
@@ -141,38 +155,6 @@ final class AttendanceService
             $attendance->save();
 
             return $attendance->load('corrections');
-        }, 3);
-    }
-
-    public function reportAbsence(int $assignmentId, User $actor): AttendanceAbsence
-    {
-        return DB::transaction(function () use ($assignmentId, $actor): AttendanceAbsence {
-            $assignment = RosterAssignment::query()->findOrFail($assignmentId);
-            $roster = MonthlyRoster::query()->whereKey($assignment->monthly_roster_id)->lockForUpdate()->firstOrFail();
-            $assignment = RosterAssignment::query()->with(['employee.user', 'employee.professionalRole', 'occurrence.version.definition'])->whereKey($assignmentId)->lockForUpdate()->firstOrFail();
-            abort_unless($roster->status === 'published' && $assignment->occurrence?->status === 'published' && $assignment->employee_id !== null, 422, 'Absența poate fi raportată doar pentru o tură publicată și atribuită.');
-
-            return AttendanceAbsence::query()->firstOrCreate(['roster_assignment_id' => $assignment->id], [
-                'employee_id' => $assignment->employee_id, 'monthly_roster_id' => $assignment->monthly_roster_id, 'roster_version' => $roster->version,
-                'shift_occurrence_id' => $assignment->shift_occurrence_id, 'place_key' => $assignment->place_key, 'reported_by_user_id' => $actor->id,
-                'reported_at' => Carbon::now(self::TIMEZONE),
-                'assignment_snapshot' => [
-                    'employee_id' => (int) $assignment->employee_id,
-                    'employee_name' => $assignment->employee->user->name,
-                    'professional_role' => $assignment->employee->professionalRole->name,
-                    'roster_assignment_id' => (int) $assignment->id,
-                    'monthly_roster_id' => (int) $assignment->monthly_roster_id,
-                    'roster_version' => (int) $roster->version,
-                    'shift_occurrence_id' => (int) $assignment->shift_occurrence_id,
-                    'place_key' => $assignment->place_key,
-                    'roster_date' => $assignment->occurrence->roster_date->toDateString(),
-                    'shift_version_id' => (int) $assignment->occurrence->shift_definition_version_id,
-                    'shift' => $assignment->occurrence->version->definition->name,
-                    'starts_local' => (string) $assignment->occurrence->version->starts_local,
-                    'ends_local' => (string) $assignment->occurrence->version->ends_local,
-                    'ends_next_day' => (bool) $assignment->occurrence->version->ends_next_day,
-                ],
-            ]);
         }, 3);
     }
 

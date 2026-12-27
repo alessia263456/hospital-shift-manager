@@ -202,6 +202,34 @@ class ShiftMarketplaceTest extends TestCase
             ->assertJsonPath('data.0.colleagues.0.name', $recipient->user->name);
     }
 
+    public function test_submitted_pontaj_blocks_approved_marketplace_replacement_until_report_return(): void
+    {
+        [$first, $second] = $this->assignedEmployeesOnDifferentShifts();
+        $owner = $first['employee'];
+        $recipient = $second['employee'];
+        $nurse = $this->user('head_nurse');
+        $created = $this->actingAs($owner->user)->postJson('/api/marketplace/requests', [
+            'kind' => 'named_swap', 'recipient_employee_id' => $recipient->id,
+            'legs' => [
+                ['occurrence_id' => $first['occurrence']->id, 'place_id' => (string) $first['place']->id, 'from_employee_id' => $owner->id, 'to_employee_id' => $recipient->id],
+                ['occurrence_id' => $second['occurrence']->id, 'place_id' => (string) $second['place']->id, 'from_employee_id' => $recipient->id, 'to_employee_id' => $owner->id],
+            ],
+        ])->assertCreated();
+        $requestId = $created->json('data.id');
+        $this->actingAs($recipient->user)->postJson("/api/marketplace/requests/{$requestId}/consent")->assertOk()->assertJsonPath('data.state', 'pending_approval');
+        DB::table('pontaj_reports')->insert(['report_month' => '2027-01-01', 'status' => 'submitted', 'current_version' => 1, 'created_at' => now(), 'updated_at' => now()]);
+
+        $this->actingAs($nurse)->postJson("/api/marketplace/requests/{$requestId}/approve")->assertStatus(409);
+        $this->assertRosterAssignment($first['place'], $owner);
+        $this->assertRosterAssignment($second['place'], $recipient);
+        $this->assertDatabaseHas('shift_marketplace_requests', ['id' => $requestId, 'state' => 'pending_approval']);
+
+        DB::table('pontaj_reports')->whereDate('report_month', '2027-01-01')->update(['status' => 'returned']);
+        $this->actingAs($nurse)->postJson("/api/marketplace/requests/{$requestId}/approve")->assertOk()->assertJsonPath('data.state', 'approved');
+        $this->assertRosterAssignment($first['place'], $recipient);
+        $this->assertRosterAssignment($second['place'], $owner);
+    }
+
     public function test_unrelated_employee_scheduling_violation_does_not_block_exchange(): void
     {
         [$first, $second] = $this->assignedEmployeesOnDifferentShifts();

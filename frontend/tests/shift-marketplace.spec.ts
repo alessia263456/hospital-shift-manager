@@ -8,6 +8,10 @@ async function mockMarketplace(page: Page, role: 'employee' | 'head_nurse') {
   await page.route('**/sanctum/csrf-cookie', (route) => route.fulfill({ status: 204, headers: { 'set-cookie': 'XSRF-TOKEN=market-token; Path=/' } }))
   await page.route('**/api/user', (route) => route.fulfill({ json: { data: { id: role === 'employee' ? 70 : 71, employee_id: role === 'employee' ? 7 : null, name: role === 'employee' ? 'Ana Popescu' : 'Asistenta șefă', email: 'test@example.test', application_role: role } } }))
   await page.route('**/api/shifts?month=*', (route) => route.fulfill({ json: { data: [shift], meta: { calendar: [] } } }))
+  await page.route('**/api/employees', (route) => route.fulfill({ json: { data: [] } }))
+  await page.route('**/api/absences?month=*', (route) => route.fulfill({ json: { data: [] } }))
+  await page.route('**/api/replacement-searches?absence_id=*', (route) => route.fulfill({ json: { data: [] } }))
+  await page.route('**/api/replacement-offers/mine', (route) => route.fulfill({ json: { data: [] } }))
   await page.route('**/api/marketplace/offers', (route) => route.fulfill({ json: { data: [offer] } }))
   await page.route('**/api/marketplace/offers/mine', (route) => route.fulfill({ json: { data: [] } }))
   await page.route('**/api/marketplace/offers/*/eligible-shifts', (route) => route.fulfill({ json: { data: [] } }))
@@ -68,6 +72,7 @@ test('Head Nurse can review and approve a pending exchange', async ({ page }, te
   const dashboardShiftReadCount = shiftReads.length
   await page.getByRole('link', { name: 'Schimburi' }).click()
   await expect(page.getByRole('heading', { name: 'Schimburi de ture' })).toBeVisible()
+  await page.getByRole('tab', { name: /Aprobări/ }).click()
   await expect(page.getByRole('heading', { name: 'Schimb în lanț · 3 participanți' })).toBeVisible()
   expect(shiftReads).toHaveLength(dashboardShiftReadCount)
   await expect(page.locator('.marketplace-comparison-row')).toHaveCount(3)

@@ -2,9 +2,12 @@
 
 use App\Http\Controllers\EmployeeContractController;
 use App\Http\Controllers\AttendanceController;
+use App\Http\Controllers\ClassifiedAbsenceController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\EmployeeQualificationAssignmentController;
+use App\Http\Controllers\EmergencyReplacementController;
 use App\Http\Controllers\HospitalClosurePeriodController;
+use App\Http\Controllers\PayrollReportController;
 use App\Http\Controllers\ProfessionalRoleController;
 use App\Http\Controllers\QualificationController;
 use App\Http\Controllers\RosterInputController;
@@ -29,6 +32,22 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('/attendance/{attendance}', [AttendanceController::class, 'show']);
     Route::patch('/attendance/{attendance}', [AttendanceController::class, 'correct']);
     Route::post('/attendance/absences', [AttendanceController::class, 'absence']);
+    Route::get('/absences/preview', [ClassifiedAbsenceController::class, 'preview']);
+    Route::get('/absences', [ClassifiedAbsenceController::class, 'index']);
+    Route::post('/absences', [ClassifiedAbsenceController::class, 'store']);
+    Route::get('/absences/{absence}', [ClassifiedAbsenceController::class, 'show']);
+    Route::patch('/absences/{absence}', [ClassifiedAbsenceController::class, 'update']);
+    Route::post('/absences/{absence}/cancel', [ClassifiedAbsenceController::class, 'cancel']);
+    Route::get('/absences/{absence}/replacement-candidates', [EmergencyReplacementController::class, 'candidates']);
+    Route::post('/absences/{absence}/replacement-searches', [EmergencyReplacementController::class, 'launch']);
+    Route::get('/replacement-searches', [EmergencyReplacementController::class, 'index']);
+    Route::get('/replacement-offers/mine', [EmergencyReplacementController::class, 'mine']);
+    Route::post('/replacement-offers/{offer}/respond', [EmergencyReplacementController::class, 'respond']);
+    Route::post('/replacement-offers/{offer}/decision', [EmergencyReplacementController::class, 'decide']);
+    Route::get('/payroll-reports', [PayrollReportController::class, 'index']);
+    Route::post('/payroll-reports/submit', [PayrollReportController::class, 'submit']);
+    Route::post('/payroll-reports/return', [PayrollReportController::class, 'return']);
+    Route::post('/payroll-reports/approve', [PayrollReportController::class, 'approve']);
     Route::post('/employees', [EmployeeController::class, 'store']);
     Route::get('/employees/{employee}', [EmployeeController::class, 'show']);
     Route::patch('/employees/{employee}', [EmployeeController::class, 'update']);
