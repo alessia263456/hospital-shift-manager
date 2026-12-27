@@ -109,7 +109,8 @@ async function json<T>(url: string, init?: RequestInit): Promise<T> {
   return body as T
 }
 
-type RosterData = { employees: EmployeeProfile[]; occurrences: ShiftOccurrence[]; calendar: CalendarDay[]; inputs: RosterInput[]; lifecycle: MonthlyRoster }
+type ClassifiedAbsenceOverlay = { id: number; employee_id: number; days: { id: number; date: string; classification: 'CO' | 'CM' | 'E' | 'Ab.'; status: string }[] }
+type RosterData = { employees: EmployeeProfile[]; occurrences: ShiftOccurrence[]; calendar: CalendarDay[]; inputs: RosterInput[]; lifecycle: MonthlyRoster; absences: ClassifiedAbsenceOverlay[] }
 type RevisionAssignmentRow = { occurrence_id: number; place_key: string; employee_id: number | null; source: MonthlyRoster['assignments'][number]['source']; source_label?: string | null; is_overage?: boolean }
 type RevisionData = { id: number; base_version: number; assignments: RevisionAssignmentRow[]; inputs: RosterInput[]; vacancies: MonthlyRoster['vacancies']; monthly_scheduled_hours: Record<string, number>; vacancies_fingerprint: string; warnings_fingerprint: string; findings: MonthlyRoster['findings'] }
 
@@ -203,11 +204,12 @@ function validCalendarResponse(value: unknown, month: string): value is Calendar
 }
 
 async function fetchRoster(month: string): Promise<RosterData> {
-  const [staff, shifts, inputResponse, lifecycleResponse] = await Promise.all([
+  const [staff, shifts, inputResponse, lifecycleResponse, absenceResponse] = await Promise.all([
     json<{ data: EmployeeProfile[] }>('/api/employees'),
     json<ShiftResponse>(`/api/shifts?month=${month}`),
     json<RosterInputResponse>(`/api/roster-inputs?month=${month}`),
     json<{ data: MonthlyRoster }>(`/api/rosters?month=${month}`),
+    json<{ data: ClassifiedAbsenceOverlay[] }>(`/api/absences?month=${month}`),
   ])
   if (!validEmployeeResponse(staff) || !Array.isArray(shifts.data) || !validRosterInputs(inputResponse, month, new Set(staff.data.map((employee) => employee.id)))) throw new Error('Datele lunii sunt incomplete sau invalide. Reîncarcă luna înainte de a salva.')
   const calendar = shifts.meta?.calendar
@@ -221,7 +223,7 @@ async function fetchRoster(month: string): Promise<RosterData> {
   const unrenderableAssignment = lifecycleResponse.data.assignments.find((assignment) => assignment.employee_id !== null &&
     (!occurrenceIds.has(assignment.occurrence_id) || !employeeIds.has(assignment.employee_id)))
   if (unrenderableAssignment) throw new Error('Atribuirile graficului nu corespund turelor și angajaților încărcați. Reîncarcă luna înainte de a continua.')
-  return { employees: staff.data, occurrences: shifts.data, calendar, inputs: inputResponse.data, lifecycle: lifecycleResponse.data }
+  return { employees: staff.data, occurrences: shifts.data, calendar, inputs: inputResponse.data, lifecycle: lifecycleResponse.data, absences: absenceResponse.data }
 }
 
 function RosterPlanning() {
@@ -229,6 +231,7 @@ function RosterPlanning() {
   const [employees, setEmployees] = useState<EmployeeProfile[]>([])
   const [occurrences, setOccurrences] = useState<ShiftOccurrence[]>([])
   const [calendar, setCalendar] = useState<CalendarDay[]>([])
+  const [classifiedAbsences, setClassifiedAbsences] = useState<ClassifiedAbsenceOverlay[]>([])
   const [rosterInputs, setRosterInputs] = useState<RosterInput[]>([])
   const [preparationAssignments, setPreparationAssignments] = useState<{ occurrence_id: number; employee_id: number; confirm_availability?: boolean }[]>([])
   const [savedRosterInputs, setSavedRosterInputs] = useState<RosterInput[]>([])
@@ -338,9 +341,9 @@ function RosterPlanning() {
   async function loadRoster(target = month) {
     try {
       const roster = await fetchRoster(target)
-      setEmployees(roster.employees); setOccurrences(roster.occurrences); setCalendar(roster.calendar); setRosterInputs(roster.inputs); setSavedRosterInputs(roster.inputs); setLifecycle(roster.lifecycle); setLoadedMonth(target); setLastEdit(null); setPreparationAssignments(manualPreparationFrom(roster.lifecycle)); setRevisionId(null)
+      setEmployees(roster.employees); setOccurrences(roster.occurrences); setCalendar(roster.calendar); setClassifiedAbsences(roster.absences); setRosterInputs(roster.inputs); setSavedRosterInputs(roster.inputs); setLifecycle(roster.lifecycle); setLoadedMonth(target); setLastEdit(null); setPreparationAssignments(manualPreparationFrom(roster.lifecycle)); setRevisionId(null)
     } catch (error) {
-      setEmployees([]); setOccurrences([]); setCalendar([]); setRosterInputs([]); setSavedRosterInputs([]); setLifecycle(null); setLoadedMonth(''); setLoadError(error instanceof Error ? error.message : 'Calendarul nu a putut fi încărcat.'); setLastEdit(null)
+      setEmployees([]); setOccurrences([]); setCalendar([]); setClassifiedAbsences([]); setRosterInputs([]); setSavedRosterInputs([]); setLifecycle(null); setLoadedMonth(''); setLoadError(error instanceof Error ? error.message : 'Calendarul nu a putut fi încărcat.'); setLastEdit(null)
     } finally { setLoading(false) }
   }
   function refreshRoster(target = month) {
@@ -364,10 +367,10 @@ function RosterPlanning() {
     let active = true
     void fetchRoster(month).then((roster) => {
       if (!active) return
-      setEmployees(roster.employees); setOccurrences(roster.occurrences); setCalendar(roster.calendar); setRosterInputs(roster.inputs); setSavedRosterInputs(roster.inputs); setLifecycle(roster.lifecycle); setLoadedMonth(month); setLoadError(''); setLastEdit(null); setPreparationAssignments(manualPreparationFrom(roster.lifecycle))
+      setEmployees(roster.employees); setOccurrences(roster.occurrences); setCalendar(roster.calendar); setClassifiedAbsences(roster.absences); setRosterInputs(roster.inputs); setSavedRosterInputs(roster.inputs); setLifecycle(roster.lifecycle); setLoadedMonth(month); setLoadError(''); setLastEdit(null); setPreparationAssignments(manualPreparationFrom(roster.lifecycle))
     }).catch((error: unknown) => {
       if (!active) return
-      setEmployees([]); setOccurrences([]); setCalendar([]); setRosterInputs([]); setSavedRosterInputs([]); setLifecycle(null); setLoadedMonth(''); setLoadError(error instanceof Error ? error.message : 'Calendarul nu a putut fi încărcat.'); setLastEdit(null)
+      setEmployees([]); setOccurrences([]); setCalendar([]); setClassifiedAbsences([]); setRosterInputs([]); setSavedRosterInputs([]); setLifecycle(null); setLoadedMonth(''); setLoadError(error instanceof Error ? error.message : 'Calendarul nu a putut fi încărcat.'); setLastEdit(null)
     }).finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [month])
@@ -688,6 +691,8 @@ function RosterPlanning() {
     await saveDirectAssignment(assigned[0].occurrence.id, null, false, employeeId)
   }
   function editGridCell(employeeId: number, date: string) {
+    const classifiedAbsence = classifiedAbsenceAt(employeeId, date)
+    if (classifiedAbsence) { setMutationError(`Absența clasificată (${classifiedAbsence.classification}) este activă la ${date}. Modifică sau anulează absența înainte de a schimba marcajul ori atribuirea.`); return }
     if (selectedShiftCode) {
       const employee = employees.find((item) => item.id === employeeId)
       if (employee) clickRosterCell(employee, date)
@@ -740,6 +745,7 @@ function RosterPlanning() {
   const publicationBlocked = Boolean(lifecycle?.findings.hard_violations.some((finding) => !publicationWarningCodes.has(finding.code)))
   const localNow = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Bucharest', dateStyle: 'short', timeStyle: 'medium' }).format(new Date()).replace(' ', 'T')
   const hasUpcomingShift = occurrences.some((occurrence) => `${occurrence.roster_date}T${occurrence.starts_local.slice(0, 5)}:00` > localNow)
+  const classifiedAbsenceAt = (employeeId: number, date: string) => classifiedAbsences.flatMap((absence) => absence.employee_id === employeeId ? absence.days : []).find((day) => day.date === date && day.status === 'active')
   const cellMark = (employeeId: number, date: string) => rosterInputs.find((entry) => entry.employee_id === employeeId && entry.date === date)?.mark
   const rosterEmployees = useMemo(() => {
     const active = employees.filter((employee) => employee.professional_role.code !== 'medic-sef')
@@ -865,6 +871,7 @@ function RosterPlanning() {
     {loading ? <div className="roster-state" role="status">Se încarcă graficul…</div> : loadError ? <div className="roster-state roster-error" role="alert"><p>{loadError}</p><button className="staff-button staff-button-primary" type="button" onClick={() => void refreshRoster()}>Încearcă din nou</button></div> : rosterEmployees.length === 0 ? <div className="roster-state">Nu există angajați în director.</div> : <div className="roster-calendar" onPointerMove={moveToolCursor} onPointerLeave={hideToolCursor}><div className="roster-grid-wrap" tabIndex={0} role="region" aria-label={`Graficul lunar, ${monthTitle(month)}`}><table className="roster-grid" style={{ width: `${(planningState ? 180 : 336) + days.length * 46}px` }}><colgroup><col className="roster-employee-col"/>{!planningState && <><col className="roster-hours-col"/><col className="roster-premium-col"/></>}<col className="roster-day-col" span={days.length}/></colgroup><thead><tr><th scope="col">Personal</th>{!planningState && <><th className="roster-hours-heading" scope="col">Ore</th><th className="roster-premium-heading" scope="col">Ture</th></>}{days.map(({ day, dateMeta }) => <th key={day} scope="col" data-roster-date={day} data-calendar-class={dateMeta?.classification} className={dateMeta?.classification === 'hospital_closure' ? 'roster-closure' : dateMeta?.is_public_holiday ? 'roster-holiday' : dateMeta?.classification === 'weekend_holiday' || dateMeta?.classification === 'weekend' ? 'roster-weekend' : ''}><strong>{day.slice(-2)}</strong><span className="roster-weekday">{new Date(`${day}T12:00:00`).toLocaleDateString('ro-RO', { weekday: 'short', timeZone: 'Europe/Bucharest' }).replace(/\.$/, '')}</span><span className="roster-day-markers">{dateMeta?.is_public_holiday && <span className="roster-holiday-marker" tabIndex={0} title={`Sărbătoare legală: ${dateMeta.public_holiday_name ?? 'sărbătoare legală'}`} aria-label={`Sărbătoare legală: ${dateMeta.public_holiday_name ?? 'sărbătoare legală'}`}>★</span>}{dateMeta?.classification === 'hospital_closure' && <span className="roster-closure-marker" tabIndex={0} title={closureLabel(dateMeta)} aria-label={closureLabel(dateMeta)}><CalendarX aria-hidden="true" size={14}/></span>}{dayAlerts.has(day) && <button className="roster-vacancy-marker" type="button" aria-label={dayAlertLabel(day, dayAlerts.get(day)!)} aria-describedby={dayWarningDate === day ? `roster-findings-${day}` : undefined} aria-expanded={dayWarningDate === day} data-warning-date={day} title="Probleme de personal pentru această zi" onPointerEnter={(event) => { if (event.pointerType !== 'touch') showDayWarnings(day, event.currentTarget) }} onPointerLeave={hideDayWarningsSoon} onFocus={(event) => showDayWarnings(day, event.currentTarget)} onBlur={hideDayWarningsSoon} onPointerDown={(event) => { if (event.pointerType === 'touch') { if (warningPopoverTimer.current) clearTimeout(warningPopoverTimer.current); positionWarningPopover(event.currentTarget); setDayWarningDate((current) => current === day ? null : day) } }} onClick={(event) => { if (event.detail === 0) setDayWarningDate(day) }} onKeyDown={(event) => { if (event.key === 'Escape') setDayWarningDate(null) }}>!</button>}</span></th>)}</tr></thead><tbody>{rosterEmployees.map((employee, employeeIndex) => <Fragment key={employee.id}>{employeeIndex > 0 && rosterRoleGroup(rosterEmployees[employeeIndex - 1].professional_role.code) !== rosterRoleGroup(employee.professional_role.code) && <tr aria-hidden="true" className="roster-role-separator"><td colSpan={days.length + (planningState ? 1 : 3)}/></tr>}<tr data-roster-employee={employee.id} data-professional-role={employee.professional_role.code}><th scope="row" title={`${employee.name}, ${employee.professional_role.name}`}><strong>{employee.name}</strong><span>{employee.professional_role.name}</span></th>{!planningState && <><td className="roster-hours-cell" data-roster-hours={employee.id}>{(lifecycle?.monthly_scheduled_hours[employee.id] ?? 0).toLocaleString('ro-RO', { maximumFractionDigits: 2 })}</td><td className="roster-premium-cell" data-roster-premium={employee.id}>{lifecycle?.premium_attainment?.[employee.id]?.attained ? 'DA' : 'NU'}</td></>}{days.map(({ day, dateMeta }) => {
       const assigned = byCell(employee.id, day)
       const mark = assigned.length === 0 ? cellMark(employee.id, day) : undefined
+      const classifiedAbsence = classifiedAbsenceAt(employee.id, day)
       const cellLabel = assigned.length > 0
         ? assigned.map(({ occurrence }) => shiftLabels[occurrence.shift_code] ?? occurrence.shift_code).join(', ')
         : mark ?? 'fără marcaj'
@@ -880,7 +887,7 @@ function RosterPlanning() {
       const protectedCell = revisionId !== null && (assigned.some(({ occurrence }) => shiftHasStarted(occurrence)) || Boolean(chosenOccurrence && shiftHasStarted(chosenOccurrence)))
       const disabled = planningState ? !canSaveInputs : !canCorrect || protectedCell
       return <td key={day} data-roster-date={day} data-calendar-class={dateMeta?.classification} className={`roster-input-cell-container ${dateMeta?.classification === 'hospital_closure' ? 'roster-closure' : dateMeta?.is_public_holiday ? 'roster-holiday' : dateMeta?.classification === 'weekend_holiday' || dateMeta?.classification === 'weekend' ? 'roster-weekend' : ''}`}>
-        <button className={`roster-input-cell${selectedShiftCode ? ' roster-assignment-target' : ''}${!planningState && activeMark === null ? ' roster-erase-target' : ''}`} type="button" disabled={disabled} aria-label={`${employee.name}, ${dateLabel(day)}: ${toolLabel}; ${cellLabel}`} onClick={() => editGridCell(employee.id, day)}>
+        <button className={`roster-input-cell${selectedShiftCode ? ' roster-assignment-target' : ''}${!planningState && activeMark === null ? ' roster-erase-target' : ''}`} type="button" disabled={disabled} aria-label={`${employee.name}, ${dateLabel(day)}: ${classifiedAbsence ? `Absență clasificată ${classifiedAbsence.classification}; ` : ''}${toolLabel}; ${cellLabel}`} onClick={() => editGridCell(employee.id, day)}>
           {assigned.map(({ occurrence }) => {
             const shiftLabel = shiftLabels[occurrence.shift_code] ?? occurrence.shift_code
             const content = occurrence.shift_code.startsWith('weekend_')
@@ -890,7 +897,7 @@ function RosterPlanning() {
             const requiresReview = assigned.find((item) => item.occurrence.id === occurrence.id)?.assignment.requires_review === true
             return <span className={`roster-shift roster-${occurrence.shift_code}${manual ? ' roster-shift-manual' : ''}${requiresReview ? ' roster-shift-review' : ''}`} key={occurrence.id} title={`${shiftLabel}, ${occurrence.starts_local}–${occurrence.ends_local}${manual ? ' · atribuire manuală' : ''}${requiresReview ? ' · angajat eliminat, necesită revizuire' : ''}`} aria-label={requiresReview ? `${shiftLabel}, necesită revizuire` : undefined}>{content}{manual && <Pencil aria-label="Atribuire manuală" size={10} />}{requiresReview && <span className="roster-review-marker" aria-hidden="true">!</span>}</span>
           })}
-          {assigned.length === 0 && mark ? <RosterMarkBadge mark={mark}/> : null}
+          {classifiedAbsence && <span className={`roster-classified-absence absence-${classifiedAbsence.classification.replace('.', '')}`} title={`Absență clasificată: ${classifiedAbsence.classification}`}>{classifiedAbsence.classification}</span>}{!classifiedAbsence && assigned.length === 0 && mark ? <RosterMarkBadge mark={mark}/> : null}
         </button>
       </td>
     })}</tr></Fragment>)}</tbody></table></div>{activeDayAlerts && dayWarningDate && createPortal(<aside ref={warningPopoverRef} id={`roster-findings-${dayWarningDate}`} className="roster-warning-popover" role="tooltip" aria-label={warningPopoverName} style={dayWarningPosition} onPointerEnter={() => { if (warningPopoverTimer.current) clearTimeout(warningPopoverTimer.current) }} onPointerLeave={hideDayWarningsSoon}><strong>{dateLabel(dayWarningDate)} · Probleme de personal</strong><ul>{shortageMessages(activeDayAlerts.vacancies).map((item) => <li key={item.key}>{item.text}</li>)}{uniqueWarnings(activeDayAlerts.findings).map((finding) => { const occurrence = occurrenceById.get(finding.occurrence_id ?? -1); const employee = employees.find((item) => item.id === finding.employee_id); const shift = occurrence ? `${shiftLabels[occurrence.shift_code] ?? occurrence.shift_code} (${occurrence.starts_local.slice(0, 5)}–${occurrence.ends_local.slice(0, 5)}) · ` : ''; return <li key={`${finding.code}:${finding.occurrence_id}:${finding.employee_id}:${JSON.stringify(finding.details)}`}>{employee ? `${employee.name} · ` : ''}{shift}{findingDescription(finding.code, finding.details, occurrence)}</li> })}</ul></aside>, document.body)}</div>}

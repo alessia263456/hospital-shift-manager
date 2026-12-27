@@ -159,7 +159,16 @@ D-104–D-113 are recorded as confirmed decisions in `docs/agents/DECISIONS.md`.
 
 ## Gate
 
-The staged plan and C-028 are approved. A1 and A2 backend are accepted in this worktree. B starts only after A2 acceptance and remains unstarted. Follow the ownership and shared-file coordination above. No merge or push is authorized by this plan.
+The staged plan and C-028 are approved. A1 and A2 backend are accepted in this worktree. Stage B UI integration is implemented and its focused absence flow passes against the isolated E2E API. Positive replacement-candidate, offer-response and Head Nurse approval/rejection UI acceptance remains manual because the E2E fixture has no eligible candidate for the selected shift. Follow the ownership and shared-file coordination above. No merge or push is authorized by this plan.
+
+## Stage B implementation and verification — 2026-12-27
+
+- Implemented the DS-010 Head Nurse classified-absence flow against the existing A1/A2 APIs and frozen C-028: preview, record, edit/cancel by date, candidate ordering, bulk search launch, independent chain monitoring, and per-shift approval/rejection. Added employee offer inbox and accept/decline actions.
+- Planificare overlays active categories and blocks conflicting row edits; the personal calendar shows the classified category. Prezență/Pontaj and C-028 implementation were preserved.
+- Captured and checked DS-010, DS-008 overlays and DS-009 personal absence at 390px, 768px and 1440px in light and dark themes. TypeScript check passed. Lint exited 0 with repository purity/effect warnings and two new effect state warnings in async absence and offer loaders.
+- Canonical isolated backend PHPUnit suite passed: 227 tests, 2,167 assertions. Focused Stage B real-API Playwright passed. Full isolated E2E suite: 99 passed, 3 failed, 4 skipped. Failures: dashboard attendance request count, roster lifecycle generated assignment ID stability, and the real marketplace transfer fixture's dynamically selected future shift being incompatible with its recipient. The Stage B test passed in the full run.
+- Manual acceptance remains for populated candidate ordering, bulk launch, active independent chains/timing, employee accept/decline, Head Nurse approve/reject, and positive-state visual review. The E2E fixture has no eligible candidate for the selected absence shift. DS-011/DS-012 consumer acceptance remains in its owning workstream.
+- `git diff --check` passed. No ledger entries, C-028 text, application API, Compose configuration, or lockfile changed. No merge or push was performed.
 
 ## Verified implementation outcomes — 2026-12-26
 
