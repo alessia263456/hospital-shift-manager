@@ -38,3 +38,18 @@ Branch: `integration/absence-presence-pontaj`
 - Migration status still shows the Dec 27 replacement-decision migration as applied; no migration command or data reset was run.
 - The broader attendance/absence/replacement/Pontaj run exposed an unrelated existing `PayrollReportTest` case failure: `returned_report_resubmits_as_immutable_version_then_approval_locks` receives 404 for its hard-coded `/api/attendance/1` lookup. The existing assertion and test setup were not changed.
 - `npm run typecheck` could not run in the frontend container because `tsc` is absent from its installed dependencies. The host Playwright run also could not launch Chromium in the sandbox; the selected Chromium suite passed inside the repository's existing browser container.
+
+## Approved attendance verification follow-up — 2026-12-27
+
+- D-114 supersedes D-081 and D-107. C-029 remains unchanged. The existing automatic scheduled-end clock-out estimator is preserved; missing timestamps otherwise receive suggestions only when a Head Nurse reviews an ended non-absence assignment.
+- Attendance stores independent clock-in/clock-out provenance (`recorded`, `estimated`, `manually_corrected`). Verification retains estimate provenance. Individual confirmation writes and verifies the displayed values; bulk verification uses a reviewed, explicitly confirmed atomic selection and refuses stale versions, locked sources, invalid intervals, absences and overwrites of recorded timestamps.
+- Pontaj snapshots include both provenance values and block submission for any unverified estimate. Existing source locks and report lifecycle remain in force.
+- The additive provenance migration was applied to the existing `p47-local` development database without reset or reseed; backend, scheduler and frontend services were restarted. Migration status shows the migration as applied.
+- Focused backend regressions passed: 5 tests / 36 assertions across attendance, classified absence and Pontaj. Focused DS-011 Playwright passed 4/4 cases; the bulk review case also passed independently while capturing and checking 390px light/dark modal screenshots. Typecheck and production build passed; build output used `/tmp/p47-frontend-dist` because the existing `frontend/dist/assets` could not be cleared by the current workspace user. Ledger lint and `git diff --check` passed.
+- Manual acceptance of individual and bulk flows on the local application remains to be completed by the project owner. Full backend and full E2E suites were not rerun.
+
+## Grouped Prezență verification interface — 2026-12-27
+
+- Replaced the page-level record selection grid with a compact eligible-record count and **Verifică pontările** action. The employee monthly table and calculations remain unchanged.
+- Reused the atomic verification endpoint for a grouped, collapsed-by-default modal with employee/group/record selection, inline timestamp edits, recalculated durations, provenance labels, pending changes, and discard confirmation before close or employee navigation. Employee names open their individual monthly attendance view without changing month; the employee view opens the same modal scoped to that employee.
+- Focused `attendance-review.spec.ts` covers grouped selection, inline correction submission, discard warning and month retention, employee scope, the unchanged summary flow, and responsive light/dark captures at 320px, 390px, 768px, 1024px and 1440px.

@@ -156,14 +156,15 @@ final class PayrollReportService
                 || ($classified !== null && $classified['original_employee_id'] === (int) $assignment->employee_id);
             $ended = $ends->lte($now);
             $complete = $attendance !== null && $attendance->clocked_in_at !== null && $attendance->clocked_out_at !== null;
-            $unverifiedEstimate = $attendance !== null && $attendance->clock_out_estimated && ! $attendance->verified;
+            $hasEstimate = $attendance !== null && ($attendance->clock_out_estimated || $attendance->clocked_in_provenance === 'estimated' || $attendance->clocked_out_provenance === 'estimated');
+            $unverifiedEstimate = $hasEstimate && ! $attendance->verified;
             if ($ended && ! $complete && ! $absence) $blockers[] = 'Există ture fără prezență completă sau absență clasificată.';
             if ($ended && $unverifiedEstimate) $blockers[] = 'Există ore estimate care nu au fost verificate.';
             $duration = $complete ? max(0, $attendance->clocked_in_at->diffInMinutes($attendance->clocked_out_at, false)) : null;
             $row = [
                 'employee' => ['id' => (int) $assignment->employee_id, 'name' => $assignment->employee->user->name, 'professional_role' => $assignment->employee->professionalRole->name],
                 'assignment' => ['id' => (int) $assignment->id, 'roster_version' => (int) $roster->version, 'roster_date' => $date, 'shift' => $assignment->occurrence->version->definition->name, 'starts_at' => $starts->toIso8601String(), 'ends_at' => $ends->toIso8601String()],
-                'attendance' => $attendance === null ? null : ['id' => (int) $attendance->id, 'version' => (int) $attendance->version, 'clocked_in_at' => $attendance->clocked_in_at?->setTimezone(self::TZ)->toIso8601String(), 'clocked_out_at' => $attendance->clocked_out_at?->setTimezone(self::TZ)->toIso8601String(), 'estimated' => (bool) $attendance->clock_out_estimated, 'verified' => (bool) $attendance->verified],
+                'attendance' => $attendance === null ? null : ['id' => (int) $attendance->id, 'version' => (int) $attendance->version, 'clocked_in_at' => $attendance->clocked_in_at?->setTimezone(self::TZ)->toIso8601String(), 'clocked_out_at' => $attendance->clocked_out_at?->setTimezone(self::TZ)->toIso8601String(), 'clocked_in_provenance' => $attendance->clocked_in_provenance, 'clocked_out_provenance' => $attendance->clocked_out_provenance, 'estimated' => (bool) ($attendance->clock_out_estimated || $attendance->clocked_in_provenance === 'estimated' || $attendance->clocked_out_provenance === 'estimated'), 'verified' => (bool) $attendance->verified],
                 'classified_absence' => $classified,
                 'effective_assignment' => ['assignment_id' => (int) $assignment->id, 'employee_id' => (int) $assignment->employee_id, 'assignment_history_id' => $assignmentHistory === null ? ($classified['assignment_history_id'] ?? null) : (int) $assignmentHistory->id],
                 'planned_minutes' => $starts->diffInMinutes($ends), 'worked_minutes' => $complete ? $duration : null,
@@ -189,7 +190,7 @@ final class PayrollReportService
                 'assignment_id' => (int) $attendance->roster_assignment_id, 'assignment_snapshot' => $attendance->assignment_snapshot,
                 'scheduled_starts_at' => $attendance->scheduled_starts_at->toIso8601String(), 'scheduled_ends_at' => $attendance->scheduled_ends_at->toIso8601String(),
                 'clocked_in_at' => $attendance->clocked_in_at?->toIso8601String(), 'clocked_out_at' => $attendance->clocked_out_at?->toIso8601String(),
-                'clock_out_estimated' => (bool) $attendance->clock_out_estimated, 'verified' => (bool) $attendance->verified,
+                'clock_out_estimated' => (bool) $attendance->clock_out_estimated, 'clocked_in_provenance' => $attendance->clocked_in_provenance, 'clocked_out_provenance' => $attendance->clocked_out_provenance, 'verified' => (bool) $attendance->verified,
             ])->all();
         $source = [
             'roster' => $roster ? ['id' => (int) $roster->id, 'version' => (int) $roster->version, 'updated_at' => $roster->updated_at] : null,

@@ -30,6 +30,7 @@ Route::middleware('auth:sanctum')->group(function (): void {
     });
     Route::get('/attendance', [AttendanceController::class, 'index']);
     Route::post('/attendance/manual', [AttendanceController::class, 'manual']);
+    Route::post('/attendance/verify-selection', [AttendanceController::class, 'verifySelection']);
     Route::get('/attendance/{attendance}', [AttendanceController::class, 'show']);
     Route::patch('/attendance/{attendance}', [AttendanceController::class, 'correct']);
     Route::post('/attendance/absences', [AttendanceController::class, 'absence']);

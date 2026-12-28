@@ -65,7 +65,7 @@
 
 ## Q-006 · How should P47 handle a missing clock-out?
 - **Status:** answered 2026-12-19
-- **Answer:** Estimate a missing clock-out at the scheduled shift end, flag the record for review, and allow the Head Nurse to correct it while preserving audit history (D-081). Keep estimated hours identifiable in attendance review.
+- **Answer:** Estimate a missing clock-out at the scheduled shift end, flag the record for review, and allow the Head Nurse to correct it while preserving audit history (D-114). Keep estimated hours identifiable in attendance review. The later approved prototype behavior for other missing timestamps, per-timestamp provenance and explicit individual/bulk verification is recorded in D-114; it does not change this hospital-confirmed clock-out procedure.
 - **Evidence:** Project owner confirmed with hospital staff on 2026-12-19 that the clock-out estimate uses the scheduled shift end, the record is flagged for review, and Head Nurse correction preserves audit history. Additional correction-preview and monthly-recalculation details remain project-approved prototype behavior, not hospital-confirmed policy.
 - **Blocks:** —
 - **Who answers:** Project owner with hospital staff

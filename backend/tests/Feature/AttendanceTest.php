@@ -161,7 +161,7 @@ class AttendanceTest extends TestCase
         Carbon::setTestNow('2026-12-14 17:00:00 Europe/Bucharest');
         $this->artisan('attendance:estimate-missing-clock-outs')->assertSuccessful();
         $recordId = DB::table('attendances')->value('id');
-        $this->actingAs($this->user('head_nurse'))->patchJson("/api/attendance/{$recordId}", ['verified' => true, 'clocked_out_at' => '2026-12-14T16:30:00+02:00'])->assertOk();
+        $this->actingAs($this->user('head_nurse'))->patchJson("/api/attendance/{$recordId}", ['verified' => true, 'clocked_out_at' => '2026-12-14T16:30:00+02:00'])->assertOk()->assertJsonPath('data.clocked_out_provenance', 'manually_corrected');
         $this->assertDatabaseCount('attendance_corrections', 1);
         $this->actingAs($this->user('head_nurse'))->postJson('/api/attendance/absences', ['assignment_id' => $assignment])->assertCreated();
         $this->assertDatabaseHas('attendance_absences', ['roster_assignment_id' => $assignment]);
@@ -201,6 +201,81 @@ class AttendanceTest extends TestCase
         $this->assertSame(null, $response->json('data.corrections.0.previous.clocked_in_at'));
         $this->assertSame('2026-12-14T07:05:00+02:00', $response->json('data.corrections.0.replacement.clocked_in_at'));
         $this->assertDatabaseCount('attendances', 1);
+    }
+
+    public function test_manual_schedule_suggestions_keep_estimated_provenance_after_verification(): void
+    {
+        [, $assignment] = $this->publishedAssignment();
+        Carbon::setTestNow('2026-12-14 16:00:00 Europe/Bucharest');
+
+        $response = $this->actingAs($this->user('head_nurse'))->postJson('/api/attendance/manual', [
+            'assignment_id' => $assignment,
+            'clocked_in_at' => '2026-12-14T07:00:00+02:00',
+            'clocked_out_at' => '2026-12-14T15:00:00+02:00',
+            'verified' => true,
+        ])->assertCreated()
+            ->assertJsonPath('data.verified', true)
+            ->assertJsonPath('data.clocked_in_provenance', 'estimated')
+            ->assertJsonPath('data.clocked_out_provenance', 'estimated');
+
+        $this->actingAs($this->user('head_nurse'))->patchJson('/api/attendance/'.$response->json('data.id'), [
+            'clocked_in_at' => '2026-12-14T07:08:00+02:00',
+            'verified' => true,
+        ])->assertOk()
+            ->assertJsonPath('data.clocked_in_provenance', 'manually_corrected')
+            ->assertJsonPath('data.clocked_out_provenance', 'estimated')
+            ->assertJsonPath('data.verified', true);
+
+        $this->assertSame('estimated', $response->json('data.corrections.0.replacement.clocked_in_provenance'));
+    }
+
+    public function test_bulk_attendance_verification_is_atomic_and_head_nurse_only(): void
+    {
+        [, $first] = $this->publishedAssignment('2026-12-14');
+        [, $second] = $this->publishedAssignment('2026-12-15');
+        Carbon::setTestNow('2026-12-16 16:00:00 Europe/Bucharest');
+        $items = [
+            ['assignment_id' => $first, 'attendance_id' => null, 'expected_version' => null, 'clocked_in_at' => '2026-12-14T07:00:00+02:00', 'clocked_out_at' => '2026-12-14T15:00:00+02:00'],
+            ['assignment_id' => $second, 'attendance_id' => null, 'expected_version' => null, 'clocked_in_at' => '2026-12-15T07:00:00+02:00', 'clocked_out_at' => '2026-12-15T06:00:00+02:00'],
+        ];
+
+        $this->actingAs($this->user('employee'))->postJson('/api/attendance/verify-selection', ['items' => $items])->assertForbidden();
+        $this->actingAs($this->user('head_nurse'))->postJson('/api/attendance/verify-selection', ['items' => $items])->assertUnprocessable();
+        $this->assertDatabaseCount('attendances', 0);
+
+        $items[1]['clocked_out_at'] = '2026-12-15T15:00:00+02:00';
+        $items[1]['attendance_id'] = 999;
+        $items[1]['expected_version'] = 1;
+        $this->actingAs($this->user('head_nurse'))->postJson('/api/attendance/verify-selection', ['items' => $items])->assertStatus(409);
+        $this->assertDatabaseCount('attendances', 0);
+
+        $items[1]['attendance_id'] = null;
+        $items[1]['expected_version'] = null;
+        $response = $this->actingAs($this->user('head_nurse'))->postJson('/api/attendance/verify-selection', ['items' => $items])->assertOk()->assertJsonCount(2, 'data');
+        $this->assertSame('estimated', $response->json('data.0.clocked_in_provenance'));
+        $this->assertTrue($response->json('data.0.verified'));
+        $this->assertDatabaseCount('attendance_corrections', 2);
+    }
+
+    public function test_bulk_verification_never_overwrites_a_recorded_punch(): void
+    {
+        [$employee, $assignment] = $this->publishedAssignment();
+        $this->actingAs($this->user('admin'))->putJson('/api/attendance/code', ['code' => '827364'])->assertOk();
+        Carbon::setTestNow('2026-12-14 08:10:00 Europe/Bucharest');
+        $this->actingAs($employee->user)->postJson('/api/attendance/clock-in', ['assignment_id' => $assignment, 'code' => '827364'])->assertCreated();
+        Carbon::setTestNow('2026-12-14 16:00:00 Europe/Bucharest');
+        $this->artisan('attendance:estimate-missing-clock-outs')->assertSuccessful();
+        $attendance = DB::table('attendances')->where('roster_assignment_id', $assignment)->first();
+
+        $this->actingAs($this->user('head_nurse'))->postJson('/api/attendance/verify-selection', ['items' => [[
+            'assignment_id' => $assignment,
+            'attendance_id' => (int) $attendance->id,
+            'expected_version' => (int) $attendance->version,
+            'clocked_in_at' => '2026-12-14T08:11:00+02:00',
+            'clocked_out_at' => '2026-12-14T15:00:00+02:00',
+        ]]])->assertStatus(409);
+
+        $this->assertDatabaseHas('attendances', ['id' => $attendance->id, 'verified' => false, 'clocked_in_provenance' => 'recorded', 'clocked_out_provenance' => 'estimated']);
     }
 
     public function test_manual_attendance_requires_head_nurse_ended_assignment_valid_order_and_explicit_verification(): void
@@ -318,7 +393,8 @@ class AttendanceTest extends TestCase
             'shift_definition_id' => $definition->id, 'shift_definition_version_id' => $version->id, 'roster_date' => $date, 'status' => 'published', 'created_at' => now(), 'updated_at' => now(),
         ]);
         $month = substr($date, 0, 7).'-01';
-        $roster = DB::table('monthly_rosters')->insertGetId(['roster_month' => $month, 'status' => 'published', 'version' => 3, 'published_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+        $roster = DB::table('monthly_rosters')->where('roster_month', $month)->value('id');
+        if ($roster === null) $roster = DB::table('monthly_rosters')->insertGetId(['roster_month' => $month, 'status' => 'published', 'version' => 3, 'published_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
         $assignment = DB::table('roster_assignments')->insertGetId(['monthly_roster_id' => $roster, 'shift_occurrence_id' => $occurrence, 'place_key' => 'attendance-test-'.$date, 'employee_id' => $employee->id, 'source' => 'manual', 'created_at' => now(), 'updated_at' => now()]);
 
         return [$employee, $assignment];

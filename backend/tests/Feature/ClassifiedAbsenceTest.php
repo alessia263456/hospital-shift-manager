@@ -71,6 +71,23 @@ class ClassifiedAbsenceTest extends TestCase
         $this->assertNotNull($overlap->json('message'));
     }
 
+    public function test_classified_absence_cannot_be_completed_as_estimated_worked_attendance(): void
+    {
+        [$employee, $assignment] = $this->publishedAssignment();
+        $nurse = $this->user('head_nurse');
+        $preview = $this->actingAs($nurse)->getJson('/api/absences/preview?employee_id='.$employee->id.'&start_date=2026-12-14&end_date=2026-12-14')->assertOk();
+        $this->actingAs($nurse)->postJson('/api/absences', [
+            'employee_id' => $employee->id, 'classification' => 'CM', 'start_date' => '2026-12-14', 'end_date' => '2026-12-14',
+            'preview_version' => $preview->json('data.preview_version'),
+        ])->assertCreated();
+
+        $this->actingAs($nurse)->postJson('/api/attendance/manual', [
+            'assignment_id' => $assignment, 'clocked_in_at' => '2026-12-14T07:00:00+02:00',
+            'clocked_out_at' => '2026-12-14T15:00:00+02:00', 'verified' => true,
+        ])->assertUnprocessable();
+        $this->assertDatabaseCount('attendances', 0);
+    }
+
     public function test_legacy_absence_adopts_classified_ab_source_and_returns_compatible_shape(): void
     {
         [$employee, $assignment] = $this->publishedAssignment();

@@ -54,6 +54,7 @@ class AttendanceController extends Controller
         abort_if($role === 'employee' && $employeeId === null, 403);
         $first = Carbon::createFromFormat('!Y-m', $data['month'], 'Europe/Bucharest')->startOfMonth()->toDateString();
         $last = Carbon::createFromFormat('!Y-m', $data['month'], 'Europe/Bucharest')->endOfMonth()->toDateString();
+        $verificationLocked = DB::table('pontaj_reports')->whereDate('report_month', $data['month'].'-01')->whereIn('status', ['submitted', 'approved'])->exists();
         $assignments = RosterAssignment::query()->whereHas('roster', fn ($query) => $query->where('status', 'published'))
             ->whereHas('occurrence', fn ($query) => $query->whereBetween('roster_date', [$first, $last]))
             ->when($employeeId !== null, fn ($query) => $query->where('employee_id', $employeeId))
@@ -77,7 +78,7 @@ class AttendanceController extends Controller
                 'absence' => $absence === null ? null : ['reported_by_user_id' => (int) $absence->reported_by_user_id, 'reported_at' => $absence->reported_at->toIso8601String()],
                 'classified_absence' => $absence?->classified_absence_id === null ? null : ['id' => (int) $absence->classified_absence_id, 'day_id' => (int) $absence->classified_absence_day_id, 'classification' => 'Ab.', 'absence_version' => (int) \App\Models\ClassifiedAbsence::query()->whereKey($absence->classified_absence_id)->value('version'), 'day_version' => (int) \App\Models\ClassifiedAbsenceDay::query()->whereKey($absence->classified_absence_day_id)->value('version')],
                 'effective_assignment' => ['assignment_id' => (int) $assignment->id, 'employee_id' => (int) $assignment->employee_id, 'assignment_history_id' => null],
-                'status' => $record !== null ? ($record->clocked_in_at === null || $record->clocked_out_at === null ? 'incomplete' : ($record->clock_out_estimated && ! $record->verified ? 'requires_verification' : 'complete')) : ($absence !== null ? 'reported_absence' : $unrecordedStatus),
+                'status' => $record !== null ? ($record->clocked_in_at === null || $record->clocked_out_at === null ? 'incomplete' : (($record->clock_out_estimated || $record->clocked_in_provenance === 'estimated' || $record->clocked_out_provenance === 'estimated') && ! $record->verified ? 'requires_verification' : 'complete')) : ($absence !== null ? 'reported_absence' : $unrecordedStatus),
             ];
         });
         $currentAttendanceIds = $assignments->filter(fn ($assignment) => $assignment->attendance === null || (int) $assignment->attendance->employee_id === (int) $assignment->employee_id)->pluck('id');
@@ -96,7 +97,7 @@ class AttendanceController extends Controller
                     'assignment' => ['id' => (int) $record->roster_assignment_id, 'roster_version' => (int) $record->roster_version, 'roster_date' => $snapshot['roster_date'], 'shift' => $snapshot['shift'] ?? null, 'starts_at' => $record->scheduled_starts_at->setTimezone('Europe/Bucharest')->toIso8601String(), 'ends_at' => $record->scheduled_ends_at->setTimezone('Europe/Bucharest')->toIso8601String()],
                     'attendance' => $this->attendance->attendanceData($record),
                     'absence' => null,
-                    'status' => $record->clocked_in_at === null || $record->clocked_out_at === null ? 'incomplete' : ($record->clock_out_estimated && ! $record->verified ? 'requires_verification' : 'complete'),
+                    'status' => $record->clocked_in_at === null || $record->clocked_out_at === null ? 'incomplete' : (($record->clock_out_estimated || $record->clocked_in_provenance === 'estimated' || $record->clocked_out_provenance === 'estimated') && ! $record->verified ? 'requires_verification' : 'complete'),
                 ];
             });
         $historicalAbsences = \App\Models\AttendanceAbsence::query()->whereNull('classified_absence_id')->whereRaw("assignment_snapshot->>'roster_date' between ? and ?", [$first, $last])
@@ -139,7 +140,7 @@ class AttendanceController extends Controller
                     'status' => 'reported_absence',
                 ];
             });
-        $rows = $rows->concat($historical)->concat($historicalAbsences)->concat($classifiedAbsences)->sort(function (array $left, array $right): int {
+        $rows = $rows->concat($historical)->concat($historicalAbsences)->concat($classifiedAbsences)->map(fn (array $row): array => [...$row, 'verification_locked' => $verificationLocked])->sort(function (array $left, array $right): int {
             $byStart = strtotime($left['assignment']['starts_at'] ?? $left['assignment']['roster_date'].'T00:00:00+00:00')
                 <=> strtotime($right['assignment']['starts_at'] ?? $right['assignment']['roster_date'].'T00:00:00+00:00');
 
@@ -182,6 +183,25 @@ class AttendanceController extends Controller
         $record = $this->attendance->recordManually((int) $data['assignment_id'], $data, $request->user());
 
         return response()->json(['data' => $this->attendance->attendanceData($record->load('corrections'))], 201);
+    }
+
+    public function verifySelection(Request $request): JsonResponse
+    {
+        abort_unless($request->user()->application_role === 'head_nurse', 403);
+        $data = $request->validate([
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.assignment_id' => ['required', 'integer', 'min:1', 'distinct', 'exists:roster_assignments,id'],
+            'items.*.attendance_id' => ['present', 'nullable', 'integer', 'min:1'],
+            'items.*.expected_version' => ['present', 'nullable', 'integer', 'min:1'],
+            'items.*.clocked_in_at' => ['required', 'date'],
+            'items.*.clocked_out_at' => ['required', 'date', 'after:items.*.clocked_in_at'],
+        ], [
+            'items.required' => 'Selectați cel puțin o înregistrare pentru verificare.',
+            'items.min' => 'Selectați cel puțin o înregistrare pentru verificare.',
+            'items.*.clocked_out_at.after' => 'Ora de ieșire trebuie să fie după ora de intrare.',
+        ]);
+
+        return response()->json(['data' => $this->attendance->verifySelection($data['items'], $request->user())]);
     }
 
     public function correct(Request $request, Attendance $attendance): JsonResponse

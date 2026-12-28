@@ -2,6 +2,8 @@ export type AttendanceRecord = {
   id: number
   clocked_in_at: string | null
   clocked_out_at: string | null
+  clocked_in_provenance: 'recorded' | 'estimated' | 'manually_corrected'
+  clocked_out_provenance: 'recorded' | 'estimated' | 'manually_corrected'
   clock_out_estimated: boolean
   verified: boolean
   version: number
@@ -16,6 +18,7 @@ export type AttendanceRow = {
   status: string
   classified_absence?: { classification: 'CO' | 'CM' | 'E' | 'Ab.'; day_version: number; absence_version: number } | null
   effective_assignment?: { assignment_id: number; employee_id: number | null; assignment_history_id: number | null }
+  verification_locked?: boolean
 }
 
 export type ClassifiedAbsenceMonth = { employee_id: number; days: { date: string; classification: 'CO' | 'CM' | 'E' | 'Ab.'; status: string }[] }
@@ -42,7 +45,7 @@ export function attendanceNeedsReview(row: AttendanceRow, now = Date.now()) {
   const ended = Date.parse(row.assignment.ends_at) <= now
   if (!ended) return false
   if (row.status === 'reported_absence' || row.absence) return false
-  return row.attendance === null || row.attendance.clocked_in_at === null || row.attendance.clocked_out_at === null || (row.attendance.clock_out_estimated && !row.attendance.verified)
+  return row.attendance === null || row.attendance.clocked_in_at === null || row.attendance.clocked_out_at === null || ((row.attendance.clocked_in_provenance === 'estimated' || row.attendance.clocked_out_provenance === 'estimated' || row.attendance.clock_out_estimated) && !row.attendance.verified)
 }
 
 export function summarizeAttendance(rows: AttendanceRow[], now = Date.now(), sources?: { absences: ClassifiedAbsenceMonth[]; rosterInputs: RosterInputMonth[]; employees: EmployeeIdentity[] }): EmployeeMonth[] {
@@ -86,7 +89,7 @@ export function summarizeAttendance(rows: AttendanceRow[], now = Date.now(), sou
         const duration = minutes(record.clocked_in_at, record.clocked_out_at)
         if (duration > 0) {
           worked += duration
-          if (record.clock_out_estimated) estimated += duration
+          if (record.clocked_in_provenance === 'estimated' || record.clocked_out_provenance === 'estimated' || record.clock_out_estimated) estimated += duration
         } else incomplete++
       } else if (Date.parse(row.assignment.ends_at) <= now && !row.absence && !row.classified_absence) incomplete++
     }

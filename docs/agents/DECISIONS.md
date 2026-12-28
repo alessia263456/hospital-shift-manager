@@ -68,7 +68,6 @@
 - D-077 · Published roster revisions
 - D-079 · Range-based absences and bulk replacement searches
 - D-080 · Responses to approved exchanges that later become invalid
-- D-081 · Estimated attendance records and correction history
 - D-082 · Attendance export and 12-hour payroll reporting
 - D-083 · Monthly timesheet review and resubmission lifecycle
 - D-088 · Logical removal of non-admin accounts without application restoration
@@ -90,13 +89,13 @@
 - D-104 · Classify and report leave and absence separately from worked time
 - D-105 · Attribute planned and worked hours to the shift start date
 - D-106 · Calculate shift-premium eligibility from the effective published roster
-- D-107 · Resolve missing attendance through manual entry or classified absence
 - D-108 · Treat an approved replacement as a normal shift assignment
 - D-109 · Submit Pontaj only after month-end attendance is resolved
 - D-110 · Keep Pontaj submissions immutable and version resubmissions
 - D-111 · Allow both leadership roles to export a clearly identified Pontaj PDF
 - D-112 · Classified absence lifecycle and effective roster integration
 - D-113 · Do not restore roster assignments after absence cancellation
+- D-114 · Estimate, verify and preserve attendance timestamp provenance
 
 ## D-001 · Standalone frontend and REST backend
 - **Status:** approved
@@ -639,15 +638,6 @@
 - **Source:** user · confidence high
 
 
-## D-081 · Estimated attendance records and correction history
-- **Status:** approved
-- **Date:** 2026-12-19
-- **Confirmed:** 2026-12-25
-- **Rule:** When clock-out is missing, estimate it at the scheduled shift end and flag the record for review. The Head Nurse may correct clock-in and clock-out, preserving the original timestamps and correction audit history. Hospital staff confirmed the estimate, review flag and audit-preserving Head Nurse correction. Additional project-approved prototype details are to distinguish estimated from confirmed hours, preview elapsed worked duration before saving, support overnight intervals, recalculate monthly totals after a correction, and not require a correction reason. Compare planned and worked hours over the same elapsed period. Do not treat incomplete records as zero, classify differences automatically as payable overtime or deductions, classify future shifts as missing attendance, or combine CO and CM with worked hours. Shift premium eligibility is based on the published roster and documented rules. Payroll reporting conventions and reconciliation remain unresolved under Q-014.
-- **Why:** The attendance review needs transparent estimated records and auditable corrections while payroll treatment remains unresolved.
-- **Evidence:** Project owner's DS-011 requirements on 2026-12-19 and confirmation with hospital staff on 2026-12-19 that missing clock-outs use the scheduled shift end, are flagged for review, and may be corrected by the Head Nurse with audit history preserved.
-- **Source:** user-confirmed hospital behavior for the estimate, review flag and correction audit; other listed details are project-approved prototype behavior · confidence high
-
 ## D-082 · Attendance export and 12-hour payroll reporting
 - **Status:** approved
 - **Date:** 2026-12-19
@@ -836,15 +826,6 @@
 - **Evidence:** Project owner's explicit approval of the Prezență/Pontaj scope on 2026-12-26; D-012 and D-100.
 - **Source:** user · confidence high
 
-## D-107 · Resolve missing attendance through manual entry or classified absence
-- **Status:** approved
-- **Date:** 2026-12-26
-- **Confirmed:** 2026-12-26
-- **Rule:** The Head Nurse may enter and verify missing attendance timestamps, including when neither punch was recorded; preserve the prior state, actor, time and replacement values in correction history. An assignment may instead be resolved through a classified absence. Never automatically infer worked hours when both punches are missing.
-- **Why:** Missing punches need an auditable resolution path while protecting against invented attendance.
-- **Evidence:** Project owner's explicit approval of the Prezență/Pontaj scope on 2026-12-26; D-028 and D-081.
-- **Source:** user · confidence high
-
 ## D-108 · Treat an approved replacement as a normal shift assignment
 - **Status:** approved
 - **Date:** 2026-12-26
@@ -897,4 +878,13 @@
 - **Rule:** Editing or cancelling a classified absence makes the employee available again for the affected dates, but does not restore the former roster assignment. Any uncovered shift remains unassigned until the Head Nurse makes a fresh manual assignment. Preserve the original assignment and absence history.
 - **Why:** Availability restoration must not silently reinstate an assignment that may be stale or conflict with changes made while the absence was active.
 - **Evidence:** Project owner's explicit approval of the Stage A recommendation on 2026-12-26; D-075 and D-112.
+- **Source:** user · confidence high
+
+## D-114 · Estimate, verify and preserve attendance timestamp provenance
+- **Status:** approved
+- **Date:** 2026-12-27
+- **Confirmed:** 2026-12-27
+- **Rule:** Retain automatic estimation of a missing clock-out at the scheduled shift end when a clock-in exists and the shift has ended. For any other missing timestamps, the Head Nurse's individual or bulk review may suggest the effective scheduled start/end; never create attendance automatically when both punches are missing. Classified absences and future or ongoing shifts are not eligible for estimated worked time. Preserve existing timestamps. Record provenance separately for clock-in and clock-out as `recorded`, `estimated` or `manually_corrected`; verification is an independent state and never changes provenance. A Head Nurse may correct suggested values before explicitly confirming verification. Preserve append-only timestamp and verification history. Bulk verification requires individual selection, an all-eligible selection option, review of employees/dates/proposed timestamps/durations, the ability to exclude rows and explicit confirmation. Bulk writes are atomic and reject changed, invalid, absence-classified, future/ongoing, source-locked or otherwise ineligible records; they do not overwrite existing recorded timestamps. Estimated attendance blocks Pontaj submission until Head Nurse verification. Preserve overnight timestamp ordering, effective assignments, authorization, C-029 and existing Pontaj source locks/lifecycle.
+- **Why:** Missing punches need useful scheduled-time suggestions while the Head Nurse remains responsible for confirming attendance and each timestamp's origin remains auditable independently of verification.
+- **Evidence:** Project owner's explicit approval and clarifications on 2026-12-27, preserving Q-006's existing automatic missing clock-out behavior.
 - **Source:** user · confidence high

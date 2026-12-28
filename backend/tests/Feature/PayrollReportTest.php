@@ -195,15 +195,20 @@ class PayrollReportTest extends TestCase
     {
         [$employee, $assignment] = $this->publishedAssignment();
         $this->createAttendance($employee->id, $assignment);
-        DB::table('attendances')->where('roster_assignment_id', $assignment)->update(['clock_out_estimated' => true, 'verified' => false]);
+        DB::table('attendances')->where('roster_assignment_id', $assignment)->update(['clock_out_estimated' => false, 'clocked_in_provenance' => 'estimated', 'verified' => false]);
         $nurse = $this->user('head_nurse');
 
         $preview = $this->actingAs($nurse)->getJson('/api/payroll-reports?month=2026-12')->assertOk();
         $this->assertNotNull($preview->json('data.snapshot.summary.0.difference_minutes'));
         $this->actingAs($nurse)->postJson('/api/payroll-reports/submit', ['month' => '2026-12'])->assertUnprocessable();
         $attendanceId = (int) DB::table('attendances')->where('roster_assignment_id', $assignment)->value('id');
-        $this->actingAs($nurse)->patchJson('/api/attendance/'.$attendanceId, ['verified' => true])->assertOk();
+        $this->actingAs($nurse)->patchJson('/api/attendance/'.$attendanceId, ['verified' => true])->assertOk()->assertJsonPath('data.clocked_in_provenance', 'estimated')->assertJsonPath('data.verified', true);
         $this->actingAs($nurse)->postJson('/api/payroll-reports/submit', ['month' => '2026-12'])->assertCreated();
+        $record = DB::table('attendances')->where('id', $attendanceId)->first();
+        $this->actingAs($nurse)->postJson('/api/attendance/verify-selection', ['items' => [[
+            'assignment_id' => $assignment, 'attendance_id' => $attendanceId, 'expected_version' => (int) $record->version,
+            'clocked_in_at' => $record->clocked_in_at, 'clocked_out_at' => $record->clocked_out_at,
+        ]]])->assertStatus(409);
     }
 
     public function test_submitted_version_snapshot_is_immutable_in_postgresql(): void
