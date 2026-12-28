@@ -45,17 +45,17 @@ class PayrollReportTest extends TestCase
     public function test_returned_report_resubmits_as_immutable_version_then_approval_locks_attendance(): void
     {
         [$employee, $assignment] = $this->publishedAssignment();
-        $this->createAttendance($employee->id, $assignment);
+        $attendance = $this->createAttendance($employee->id, $assignment);
         $nurse = $this->user('head_nurse');
         $doctor = $this->user('head_doctor');
         $submitted = $this->actingAs($nurse)->postJson('/api/payroll-reports/submit', ['month' => '2026-12'])->assertCreated()->assertJsonPath('data.status', 'submitted')->assertJsonPath('data.current_version', 1);
         $versionOne = $submitted->json('data.versions.0');
         $this->actingAs($doctor)->postJson('/api/payroll-reports/return', ['month' => '2026-12', 'reason' => 'Corectați prezența turei.'])->assertOk()->assertJsonPath('data.status', 'returned');
-        $this->actingAs($nurse)->patchJson('/api/attendance/1', ['verified' => true])->assertOk();
+        $this->actingAs($nurse)->patchJson('/api/attendance/'.$attendance->id, ['verified' => true])->assertOk();
         $resubmitted = $this->actingAs($nurse)->postJson('/api/payroll-reports/submit', ['month' => '2026-12'])->assertCreated()->assertJsonPath('data.status', 'submitted')->assertJsonPath('data.current_version', 2);
         $this->assertSame($versionOne['snapshot'], $resubmitted->json('data.versions.0.snapshot'));
         $this->actingAs($doctor)->postJson('/api/payroll-reports/approve', ['month' => '2026-12'])->assertOk()->assertJsonPath('data.status', 'approved');
-        $this->actingAs($nurse)->patchJson('/api/attendance/1', ['verified' => false])->assertStatus(409);
+        $this->actingAs($nurse)->patchJson('/api/attendance/'.$attendance->id, ['verified' => false])->assertStatus(409);
         $this->assertDatabaseCount('pontaj_report_versions', 2);
     }
 
@@ -239,7 +239,7 @@ class PayrollReportTest extends TestCase
         return [$employee, $assignment];
     }
 
-    private function createAttendance(int $employeeId, int $assignmentId): void
+    private function createAttendance(int $employeeId, int $assignmentId): Attendance
     {
         $assignment = DB::table('roster_assignments')->where('id', $assignmentId)->first();
         $occurrence = DB::table('shift_occurrences')->where('id', $assignment->shift_occurrence_id)->first();
@@ -247,7 +247,7 @@ class PayrollReportTest extends TestCase
         $starts = Carbon::parse($occurrence->roster_date.' '.$version->starts_local, 'Europe/Bucharest');
         $ends = Carbon::parse($occurrence->roster_date.' '.$version->ends_local, 'Europe/Bucharest');
         if ($version->ends_next_day) $ends->addDay();
-        Attendance::query()->create([
+        return Attendance::query()->create([
             'employee_id' => $employeeId, 'roster_assignment_id' => $assignmentId, 'monthly_roster_id' => $assignment->monthly_roster_id,
             'roster_version' => 3, 'shift_occurrence_id' => $assignment->shift_occurrence_id, 'place_key' => $assignment->place_key,
             'assignment_snapshot' => ['employee_id' => $employeeId, 'employee_name' => 'Employee', 'professional_role' => 'Asistent medical', 'roster_date' => $occurrence->roster_date, 'shift' => 'Tură', 'starts_local' => $version->starts_local, 'ends_local' => $version->ends_local, 'ends_next_day' => (bool) $version->ends_next_day],
