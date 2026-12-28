@@ -25,6 +25,7 @@ class ClassifiedAbsenceController extends Controller
         abort_unless(in_array($role, ['head_nurse', 'employee'], true), 403);
         $data = $request->validate(['month' => ['sometimes', 'required', 'date_format:Y-m']]);
         abort_if($role === 'employee' && empty($data['month']), 422, 'Angajații trebuie să selecteze luna pentru a-și consulta absențele.');
+        abort_if($role === 'employee' && $request->user()->employee === null, 403);
 
         return response()->json(['data' => $absences->month($data['month'] ?? null, $request->user())]);
     }
@@ -34,6 +35,7 @@ class ClassifiedAbsenceController extends Controller
         $role = $request->user()->application_role;
         abort_unless(in_array($role, ['head_nurse', 'employee'], true), 403);
         $employeeId = $role === 'employee' ? $request->user()->employee?->id : null;
+        abort_if($role === 'employee' && $employeeId === null, 403);
 
         return response()->json(['data' => $absences->show($absence->load(['days', 'assignments']), $employeeId === null ? null : (int) $employeeId)]);
     }

@@ -71,6 +71,21 @@ class ClassifiedAbsenceTest extends TestCase
         $this->assertNotNull($overlap->json('message'));
     }
 
+    public function test_employee_without_linked_profile_cannot_read_classified_absences(): void
+    {
+        [$employee] = $this->publishedAssignment();
+        $nurse = $this->user('head_nurse');
+        $preview = $this->actingAs($nurse)->getJson('/api/absences/preview?employee_id='.$employee->id.'&start_date=2026-12-14&end_date=2026-12-14')->assertOk();
+        $absence = $this->actingAs($nurse)->postJson('/api/absences', [
+            'employee_id' => $employee->id, 'classification' => 'CM', 'start_date' => '2026-12-14', 'end_date' => '2026-12-14',
+            'preview_version' => $preview->json('data.preview_version'),
+        ])->assertCreated();
+
+        $orphan = $this->user('employee');
+        $this->actingAs($orphan)->getJson('/api/absences?month=2026-12')->assertForbidden();
+        $this->actingAs($orphan)->getJson('/api/absences/'.$absence->json('data.id'))->assertForbidden();
+    }
+
     public function test_classified_absence_cannot_be_completed_as_estimated_worked_attendance(): void
     {
         [$employee, $assignment] = $this->publishedAssignment();

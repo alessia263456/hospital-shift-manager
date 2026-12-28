@@ -1,6 +1,6 @@
 # Prezență și Pontaj lunar — local acceptance follow-up
 
-Date: 2026-12-27  
+Date: 2026-12-27
 Branch: `integration/absence-presence-pontaj`
 
 ## Findings
@@ -53,3 +53,19 @@ Branch: `integration/absence-presence-pontaj`
 - Replaced the page-level record selection grid with a compact eligible-record count and **Verifică pontările** action. The employee monthly table and calculations remain unchanged.
 - Reused the atomic verification endpoint for a grouped, collapsed-by-default modal with employee/group/record selection, inline timestamp edits, recalculated durations, provenance labels, pending changes, and discard confirmation before close or employee navigation. Employee names open their individual monthly attendance view without changing month; the employee view opens the same modal scoped to that employee.
 - Focused `attendance-review.spec.ts` covers grouped selection, inline correction submission, discard warning and month retention, employee scope, the unchanged summary flow, and responsive light/dark captures at 320px, 390px, 768px, 1024px and 1440px.
+
+## Pre-merge correction follow-up — 2026-12-28
+
+- Classified absence reads now deny employee accounts without a linked employee profile for both the month list and single-absence endpoints. Added a regression that first creates a real classified absence, then confirms a profileless employee receives 403 for both reads.
+- The attendance endpoint now batches classified absence and day version lookups rather than issuing two queries per affected assignment.
+- Repeated roster preparation saves retain existing manual assignment rows when the occurrence and employee stay the same. The roster version still advances for each successful save, as required by D-076.
+- Migration-cycle rollback depth is ten so the legacy-upgrade path rolls back and reruns the reference-data reconciler plus all later migrations. The all-seven-role fixture remains intact.
+- Real-API E2E expectations now match the manually accepted “Schimburile mele” and “Luna graficului” labels and the approved shift title. The dashboard request assertion waits for the async attendance request. The marketplace publication scenario selects a later fixture shift to satisfy the existing 24-hour submission cutoff.
+- The bulk attendance review callback now has stable hook dependencies; the new lint warning is cleared.
+- Focused profileless-employee backend regression passed (1 test / 4 assertions). Focused dashboard E2E passed (1/1). Migration-cycle passed fresh install, rollback, legacy-style upgrade and idempotent rerun.
+- Final isolated verification passed: backend PHPUnit 238 tests / 2,298 assertions; migration-cycle passed fresh install, ten-step rollback, legacy-style upgrade and idempotent rerun; Chromium E2E 122 passed, 4 skipped (production-only), 126 total. The E2E run includes absence replacement, marketplace publication, dashboard attendance, payroll and roster lifecycle coverage.
+- All checks use the isolated `p47-presence-pontaj` test database. The local development database was not reset, seeded or otherwise changed.
+
+- Final frontend typecheck passed. Lint exited successfully with seven existing warnings in `MonthlyPayrollReport.tsx`, `HeadNurseDashboard.tsx`, `EmployeeDashboard.tsx` and `StaffDirectory.tsx`; the newly introduced `AttendanceReview.tsx` warning is cleared. The production build passed to `/tmp/p47-frontend-dist`; Vite reports the existing large-chunk advisory (549.59 kB JS bundle).
+- npm and Composer audits were retried, but both registries were unreachable due DNS failures (`registry.npmjs.org`: `EAI_AGAIN`; `repo.packagist.org`: curl error 6). No package vulnerability result can be claimed from those runs.
+- Final ledger lint and `git diff --check` passed. The full browser run generated implementation screenshot artifacts; those artifacts were restored/removed and are not part of this diff.

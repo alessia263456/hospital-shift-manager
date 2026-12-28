@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, Clock3, Pencil, Search, ShieldCheck } from 'lucide-react'
 import { formatDuration, summarizeAttendance, type AttendanceRow, type ClassifiedAbsenceMonth, type EmployeeIdentity, type RosterInputMonth } from './attendance-month'
 import './attendance-review.css'
@@ -185,13 +185,13 @@ export default function AttendanceReview() {
     setFeedback('')
   }
 
-  function discardBulkReview() {
+  const discardBulkReview = useCallback(() => {
     if (bulkDrafts.size > 0 && !window.confirm('Ai modificări nesalvate. Renunți la ele?')) return false
     setBulkReview(null)
     setBulkDrafts(new Map())
     setBulkEditing(null)
     return true
-  }
+  }, [bulkDrafts])
 
   function navigateToEmployee(employeeId: number) {
     if (bulkReview && !discardBulkReview()) return
@@ -219,7 +219,7 @@ export default function AttendanceReview() {
     }
     window.addEventListener('keydown', closeOnEscape)
     return () => window.removeEventListener('keydown', closeOnEscape)
-  }, [bulkReview, bulkDrafts, saving])
+  }, [bulkReview, bulkDrafts, saving, discardBulkReview])
 
   function openEditor(row: AttendanceRow) {
     setEditor({ row, clockIn: localInput(row.attendance?.clocked_in_at ?? row.assignment.starts_at), clockOut: localInput(row.attendance?.clocked_out_at ?? row.assignment.ends_at) })

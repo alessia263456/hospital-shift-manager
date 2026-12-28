@@ -848,7 +848,15 @@ final class RosterLifecycleService
                 $timestamp = now();
                 DB::table('roster_inputs')->insert(array_map(fn (array $entry): array => ['employee_id' => $entry['employee_id'], 'roster_date' => $entry['date'], 'mark' => $entry['mark'], 'created_at' => $timestamp, 'updated_at' => $timestamp], $entries));
             }
-            $roster->assignments()->where('source', 'manual')->delete();
+            $manualKeys = collect($manualAssignments)->mapWithKeys(fn (array $item): array => [(int) $item['occurrence_id'].':'.(int) $item['employee_id'] => true]);
+            $existingManual = $roster->assignments()->where('source', 'manual')->get();
+            $preservedManual = $existingManual->filter(fn ($assignment): bool => $manualKeys->has((int) $assignment->shift_occurrence_id.':'.(int) $assignment->employee_id));
+            if ($preservedManual->isEmpty()) {
+                $roster->assignments()->where('source', 'manual')->delete();
+            } else {
+                $roster->assignments()->where('source', 'manual')->whereNotIn('id', $preservedManual->pluck('id'))->delete();
+            }
+            $preservedManualByPair = $preservedManual->keyBy(fn ($assignment): string => (int) $assignment->shift_occurrence_id.':'.(int) $assignment->employee_id);
             $snapshot = $this->snapshots->build($month, [], $this->boundaryContext($month));
             $usedEmployees = [];
             $manualAssignments = collect($manualAssignments)->sortBy(fn (array $item): int => in_array($this->employeeRoleCode((int) $item['employee_id']), ['asistenta-sefa', 'registrator'], true) ? 0 : 1)->all();
@@ -885,6 +893,9 @@ final class RosterLifecycleService
                     ->first(fn (array $place): bool => ! $roster->assignments()->where('place_key', (string) $place['place_id'])->whereNotNull('employee_id')->exists());
                 $candidate ??= $this->manualCandidatePlaces($snapshot, $occurrence, $employeeId)->first();
                 abort_if($candidate === null, 422, 'Angajatul nu este eligibil pentru tura manuală selectată.');
+                if ($preservedManualByPair->has($occurrenceId.':'.$employeeId)) {
+                    continue;
+                }
                 $requirementPlaces = collect($occurrence['staffing_places'])->where('requirement_id', $candidate['requirement_id']);
                 $placeKeys = $requirementPlaces->pluck('place_id')->map(fn ($id): string => (string) $id)->all();
                 $occupied = $roster->assignments()->where('shift_occurrence_id', $occurrenceId)->whereIn('place_key', $placeKeys)->whereNotNull('employee_id')->count();

@@ -60,8 +60,12 @@ class AttendanceController extends Controller
             ->when($employeeId !== null, fn ($query) => $query->where('employee_id', $employeeId))
             ->whereNotNull('employee_id')->with(['employee.user', 'employee.professionalRole', 'occurrence.version.definition', 'attendance.corrections', 'reportedAbsence'])
             ->orderBy('shift_occurrence_id')->orderBy('place_key')->get();
+        $classifiedAbsenceIds = $assignments->pluck('reportedAbsence.classified_absence_id')->filter()->unique()->values();
+        $classifiedAbsenceVersions = $classifiedAbsenceIds->isEmpty() ? collect() : DB::table('classified_absences')->whereIn('id', $classifiedAbsenceIds)->pluck('version', 'id');
+        $classifiedAbsenceDayIds = $assignments->pluck('reportedAbsence.classified_absence_day_id')->filter()->unique()->values();
+        $classifiedAbsenceDayVersions = $classifiedAbsenceDayIds->isEmpty() ? collect() : DB::table('classified_absence_days')->whereIn('id', $classifiedAbsenceDayIds)->pluck('version', 'id');
 
-        $rows = $assignments->map(function ($assignment): array {
+        $rows = $assignments->map(function ($assignment) use ($classifiedAbsenceVersions, $classifiedAbsenceDayVersions): array {
             $record = $assignment->attendance;
             if ($record !== null && (int) $record->employee_id !== (int) $assignment->employee_id) $record = null;
             $absence = $assignment->reportedAbsence;
@@ -76,7 +80,7 @@ class AttendanceController extends Controller
                 'assignment' => ['id' => (int) $assignment->id, 'roster_version' => (int) $assignment->roster->version, 'roster_date' => $assignment->occurrence->roster_date->toDateString(), 'shift' => $assignment->occurrence->version->definition->name, 'starts_at' => $starts->toIso8601String(), 'ends_at' => $ends->toIso8601String()],
                 'attendance' => $record === null ? null : $this->attendance->attendanceData($record),
                 'absence' => $absence === null ? null : ['reported_by_user_id' => (int) $absence->reported_by_user_id, 'reported_at' => $absence->reported_at->toIso8601String()],
-                'classified_absence' => $absence?->classified_absence_id === null ? null : ['id' => (int) $absence->classified_absence_id, 'day_id' => (int) $absence->classified_absence_day_id, 'classification' => 'Ab.', 'absence_version' => (int) \App\Models\ClassifiedAbsence::query()->whereKey($absence->classified_absence_id)->value('version'), 'day_version' => (int) \App\Models\ClassifiedAbsenceDay::query()->whereKey($absence->classified_absence_day_id)->value('version')],
+                'classified_absence' => $absence?->classified_absence_id === null ? null : ['id' => (int) $absence->classified_absence_id, 'day_id' => (int) $absence->classified_absence_day_id, 'classification' => 'Ab.', 'absence_version' => (int) $classifiedAbsenceVersions->get($absence->classified_absence_id), 'day_version' => (int) $classifiedAbsenceDayVersions->get($absence->classified_absence_day_id)],
                 'effective_assignment' => ['assignment_id' => (int) $assignment->id, 'employee_id' => (int) $assignment->employee_id, 'assignment_history_id' => null],
                 'status' => $record !== null ? ($record->clocked_in_at === null || $record->clocked_out_at === null ? 'incomplete' : (($record->clock_out_estimated || $record->clocked_in_provenance === 'estimated' || $record->clocked_out_provenance === 'estimated') && ! $record->verified ? 'requires_verification' : 'complete')) : ($absence !== null ? 'reported_absence' : $unrecordedStatus),
             ];

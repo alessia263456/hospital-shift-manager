@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CalendarDate } from './types'
 
 type User = { employeeId: number | null; role: string }
@@ -38,6 +38,7 @@ export default function EmployeeCalendar({ user }: { user: User }) {
   const [absences, setAbsences] = useState<AbsenceGroup[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const requestGeneration = useRef(0)
   const [today] = useState(() => new Date().toLocaleDateString('sv-SE'))
   const nurse = user.role === 'head_nurse'
   const selectDay = (day: string) => {
@@ -46,6 +47,7 @@ export default function EmployeeCalendar({ user }: { user: User }) {
     if (selectedMonth !== month) setMonth(selectedMonth)
   }
   const load = useCallback(async () => {
+    const generation = ++requestGeneration.current
     setLoading(true)
     setError('')
     try {
@@ -57,16 +59,21 @@ export default function EmployeeCalendar({ user }: { user: User }) {
         }),
         user.role === 'head_doctor' ? Promise.resolve({ data: [] as AbsenceGroup[] }) : fetch(`/api/absences?month=${month}`, { credentials: 'same-origin', headers: { Accept: 'application/json' } }).then(async (response) => { if (!response.ok) throw new Error('Absențele clasificate nu au putut fi încărcate.'); return await response.json() as { data: AbsenceGroup[] } }),
       ])
-      setData(shiftsResponse)
-      setRoster(rosterResponse.data)
-      setAbsences(absenceResponse.data)
+      if (generation === requestGeneration.current) {
+        setData(shiftsResponse)
+        setRoster(rosterResponse.data)
+        setAbsences(absenceResponse.data)
+      }
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Calendarul nu a putut fi încărcat.')
+      if (generation === requestGeneration.current) setError(reason instanceof Error ? reason.message : 'Calendarul nu a putut fi încărcat.')
     } finally {
-      setLoading(false)
+      if (generation === requestGeneration.current) setLoading(false)
     }
   }, [month, user.role])
-  useEffect(() => { void Promise.resolve().then(load) }, [load])
+  useEffect(() => {
+    void Promise.resolve().then(load)
+    return () => { requestGeneration.current += 1 }
+  }, [load])
 
   const days = useMemo(() => {
     const [year, m] = month.split('-').map(Number)

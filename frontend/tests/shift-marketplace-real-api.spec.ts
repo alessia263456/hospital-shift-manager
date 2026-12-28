@@ -108,12 +108,12 @@ test('Employee marketplace captures responsive light and dark real-API states @m
     await expect(responseEntry.getByRole('button', { name: 'Respinge' })).toBeVisible()
     await responseEntry.getByRole('button', { name: 'Acceptă propunerea' }).click()
     await expect(page.getByRole('status')).toContainText('Propunerea a fost acceptată.')
-    await page.getByRole('tab', { name: /Solicitările mele/ }).click()
+    await page.getByRole('tab', { name: /Schimburile mele/ }).click()
     await page.locator('.marketplace-request-summary').click()
     await expect(page.getByRole('dialog')).toContainText(expectedShiftDayLabel)
     await page.getByRole('dialog').getByRole('button', { name: 'Închide' }).click()
 
-    await recipientPage.getByRole('tab', { name: /Solicitările mele/ }).click()
+    await recipientPage.getByRole('tab', { name: /Schimburile mele/ }).click()
     await expect(recipientPage.locator('.marketplace-request-summary-header')).toContainText('În așteptarea aprobării')
 
     await signIn(nursePage, 'head-nurse-e2e@example.test')
@@ -199,7 +199,7 @@ test('a live Reverb offer event refreshes another employee marketplace without e
     await creator.getByRole('button', { name: /Solicitare nouă/ }).click()
     const shifts = creator.getByLabel('Tura ta')
     await expect.poll(() => shifts.locator('option').count()).toBeGreaterThan(1)
-    const futureShift = shifts.locator('option').nth(1)
+    const futureShift = shifts.locator('option').last()
     const shiftValue = await futureShift.getAttribute('value')
     expect(shiftValue).toMatch(/^\d+\|.+/)
     await shifts.selectOption(shiftValue!)
@@ -212,7 +212,7 @@ test('a live Reverb offer event refreshes another employee marketplace without e
     await expect(observer.getByRole('button', { name: 'Caută o tură de schimb' })).toBeVisible()
     expect(exchangeRequests).toEqual([])
     console.log(`MARKETPLACE_REVERB_REFRESH offer_reads_before=${listingReadsBeforeEvent} offer_reads_after=${offerReads.length} eager_exchange_requests=${exchangeRequests.length}`)
-    await creator.getByRole('tab', { name: /Solicitările mele/ }).click()
+    await creator.getByRole('tab', { name: /Schimburile mele/ }).click()
     await creator.getByRole('button', { name: 'Anulează oferta' }).click()
     await expect(creator.getByRole('status')).toContainText('Oferta a fost anulată.')
   } finally {

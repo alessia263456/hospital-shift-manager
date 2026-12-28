@@ -129,7 +129,7 @@ test('Head Nurse opens Pontaj from the real API and captures DS-012 themes and s
   const shift = page.locator('.pontaj-shift').first()
   await expect(shift).toBeVisible()
   await expect(shift).toHaveText(/^(8|12)$/)
-  await expect(shift).toHaveAttribute('title', /Tură/)
+  await expect(shift).toHaveAttribute('title', /Zi lucrătoare.*07:00–15:00.*8 ore planificate/)
   await shift.focus()
   await expect(shift).toBeFocused()
   await expect(page.locator('.pontaj-table .estimate-label')).toHaveCount(0)

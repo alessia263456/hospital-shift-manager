@@ -98,7 +98,9 @@ test('repeated preparation saves retain previously saved manual assignments @rea
   await page.getByRole('button', { name: 'Salvează marcajele' }).click()
   expect((await secondSave).status()).toBe(200)
   const manualAfter = await page.evaluate(async () => (await fetch('/api/rosters?month=2027-03').then((response) => response.json())).data.assignments.filter((row: { source: string }) => row.source === 'manual'))
-  expect(manualAfter).toEqual(manualBefore)
+  expect(manualAfter).toHaveLength(1)
+  expect(manualAfter[0]).toMatchObject({ assignment_id: manualBefore[0].assignment_id, occurrence_id: manualBefore[0].occurrence_id, employee_id: manualBefore[0].employee_id, place_id: manualBefore[0].place_id, source: 'manual' })
+  expect(manualAfter[0].roster_version).toBeGreaterThan(manualBefore[0].roster_version)
 })
 
 test('warning details are specific and long publication lists keep the dialog actions visible @real', async ({ page }) => {
