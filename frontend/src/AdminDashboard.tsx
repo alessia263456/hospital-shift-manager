@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import personnelArt from '../../docs/design/mocks/assets/DS-005-personnel.png'
+import personnelArt from './assets/DS-005-personnel.png'
 import type { EmployeeProfile } from './types'
 
 type Props = { name: string; onNavigate: (page: 'Personal' | 'Conturi') => void }

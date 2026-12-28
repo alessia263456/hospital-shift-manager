@@ -1,4 +1,4 @@
-import timesheetArt from '../../docs/design/mocks/assets/DS-006-timesheet.png'
+import timesheetArt from './assets/DS-006-timesheet.png'
 
 type Props = { name: string; onNavigate: (page: 'Graficul secției' | 'Personal') => void }
 
