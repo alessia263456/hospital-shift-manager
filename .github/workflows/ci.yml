@@ -27,6 +27,8 @@ jobs:
         run: php -r 'if (! in_array("argon2id", password_algos(), true)) { fwrite(STDERR, "PHP runtime does not support Argon2id\n"); exit(1); }'
       - name: Prepare Laravel test environment
         run: cp backend/.env.example backend/.env
+      - name: Generate test-only Laravel application key
+        run: printf 'APP_KEY=base64:%s\n' "$(openssl rand -base64 32)" >> "$GITHUB_ENV"
       - name: Install PHP dependencies
         run: composer install --working-dir=backend --prefer-dist --no-interaction --no-progress
       - name: Audit PHP dependencies
