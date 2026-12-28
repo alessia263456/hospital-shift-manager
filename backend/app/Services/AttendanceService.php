@@ -104,7 +104,9 @@ final class AttendanceService
                 $attendance = Attendance::query()->whereKey($id)->firstOrFail();
                 app(PayrollReportService::class)->assertAttendanceWritable($attendance);
                 $attendance = Attendance::query()->whereKey($id)->lockForUpdate()->firstOrFail();
-                if ($attendance->clocked_in_at === null || $attendance->clocked_out_at !== null || $attendance->scheduled_ends_at->gt(Carbon::now('UTC'))) return 0;
+                if ($attendance->clocked_in_at === null || $attendance->clocked_out_at !== null || $attendance->scheduled_ends_at->gt(Carbon::now('UTC'))) {
+                    return 0;
+                }
                 $attendance->fill(['clocked_out_at' => $attendance->scheduled_ends_at, 'clock_out_estimated' => true, 'clocked_out_provenance' => 'estimated', 'verified' => false, 'verified_at' => null, 'verified_by_user_id' => null, 'version' => $attendance->version + 1])->save();
 
                 return 1;
@@ -124,12 +126,14 @@ final class AttendanceService
             $this->assertNoAbsence($attendance->roster_assignment_id, $attendance->employee_id);
             $previous = $this->attendanceState($attendance);
             $clockOutCorrected = array_key_exists('clocked_out_at', $data);
-            foreach (['clocked_in_at', 'clocked_out_at'] as $field) if (array_key_exists($field, $data)) {
-                $next = $data[$field] === null ? null : Carbon::parse($data[$field])->utc();
-                $provenanceField = str_replace('_at', '', $field).'_provenance';
-                if (($attendance->{$field} === null) !== ($next === null) || ($attendance->{$field} !== null && $next !== null && ! $attendance->{$field}->equalTo($next))) {
-                    $attendance->{$field} = $next;
-                    $attendance->{$provenanceField} = $next === null ? 'recorded' : 'manually_corrected';
+            foreach (['clocked_in_at', 'clocked_out_at'] as $field) {
+                if (array_key_exists($field, $data)) {
+                    $next = $data[$field] === null ? null : Carbon::parse($data[$field])->utc();
+                    $provenanceField = str_replace('_at', '', $field).'_provenance';
+                    if (($attendance->{$field} === null) !== ($next === null) || ($attendance->{$field} !== null && $next !== null && ! $attendance->{$field}->equalTo($next))) {
+                        $attendance->{$field} = $next;
+                        $attendance->{$provenanceField} = $next === null ? 'recorded' : 'manually_corrected';
+                    }
                 }
             }
             if (array_key_exists('verified', $data)) {
@@ -137,7 +141,9 @@ final class AttendanceService
                 $attendance->verified_at = $attendance->verified ? Carbon::now('UTC') : null;
                 $attendance->verified_by_user_id = $attendance->verified ? $actor->id : null;
             }
-            if ($clockOutCorrected) $attendance->clock_out_estimated = $attendance->clocked_out_provenance === 'estimated';
+            if ($clockOutCorrected) {
+                $attendance->clock_out_estimated = $attendance->clocked_out_provenance === 'estimated';
+            }
             abort_if($attendance->clocked_in_at === null && $attendance->clocked_out_at !== null, 422, 'Înregistrați sau corectați ora de intrare înainte de ora de ieșire.');
             abort_if($attendance->clocked_in_at !== null && $attendance->clocked_out_at !== null && $attendance->clocked_out_at->lte($attendance->clocked_in_at), 422, 'Ora de ieșire trebuie să fie după ora de intrare.');
             abort_if($attendance->verified && ($attendance->clocked_in_at === null || $attendance->clocked_out_at === null), 422, 'Verificați înregistrarea doar după ce ambele ore sunt completate.');
@@ -228,6 +234,7 @@ final class AttendanceService
                     $records[] = $this->recordManually($assignment->id, [
                         'clocked_in_at' => $item['clocked_in_at'], 'clocked_out_at' => $item['clocked_out_at'], 'verified' => true,
                     ], $actor)->load('corrections');
+
                     continue;
                 }
                 abort_if($current === null || (int) $current->id !== (int) $item['attendance_id'] || (int) $current->version !== (int) $item['expected_version'], 409, 'Înregistrarea s-a schimbat. Reîncărcați prezențele.');
@@ -331,7 +338,9 @@ final class AttendanceService
     private function scheduledEnd(RosterAssignment $assignment): Carbon
     {
         $date = $assignment->occurrence->roster_date->toDateString();
-        if ($assignment->occurrence->version->ends_next_day) $date = Carbon::parse($date, self::TIMEZONE)->addDay()->toDateString();
+        if ($assignment->occurrence->version->ends_next_day) {
+            $date = Carbon::parse($date, self::TIMEZONE)->addDay()->toDateString();
+        }
 
         return Carbon::createFromFormat('!Y-m-d H:i:s', $date.' '.substr((string) $assignment->occurrence->version->ends_local, 0, 8), self::TIMEZONE);
     }

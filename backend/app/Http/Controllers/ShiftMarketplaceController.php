@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Services\ShiftMarketplaceService;
 use App\Models\Employee;
+use App\Services\ShiftMarketplaceService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -28,6 +28,7 @@ class ShiftMarketplaceController extends Controller
             'candidates.*.occurrence_id' => ['required', 'integer', 'min:1'],
             'candidates.*.place_id' => ['required', 'string', 'max:128'],
         ]);
+
         return response()->json(['data' => $this->marketplace->eligibleOpenSwapShifts($request->user(), $offer, $input['candidates'])]);
     }
 
@@ -58,6 +59,7 @@ class ShiftMarketplaceController extends Controller
             'occurrence_id' => ['required', 'integer', 'min:1'],
             'place_id' => ['required', 'string', 'max:128'],
         ]);
+
         return response()->json(['data' => $this->marketplace->createOffer($request->user(), $input['kind'], (int) $input['occurrence_id'], $input['place_id'])], 201);
     }
 
@@ -68,6 +70,7 @@ class ShiftMarketplaceController extends Controller
             'place_id' => ['nullable', 'string', 'max:128'],
         ]);
         $result = $this->marketplace->propose($request->user(), $offer, isset($input['occurrence_id']) ? (int) $input['occurrence_id'] : null, $input['place_id'] ?? null);
+
         return $this->result($result);
     }
 
@@ -83,6 +86,7 @@ class ShiftMarketplaceController extends Controller
             'legs.*.from_employee_id' => ['required', 'integer', 'min:1'],
             'legs.*.to_employee_id' => ['required', 'integer', 'min:1', 'different:legs.*.from_employee_id'],
         ]);
+
         return response()->json(['data' => $this->marketplace->createRequest($request->user(), $input['kind'], $input['legs'], isset($input['recipient_employee_id']) ? (int) $input['recipient_employee_id'] : null, $input['offer_id'] ?? null)], 201);
     }
 
@@ -94,6 +98,7 @@ class ShiftMarketplaceController extends Controller
             'candidates.*.occurrence_id' => ['required', 'integer', 'min:1'],
             'candidates.*.place_id' => ['required', 'string', 'max:128'],
         ]);
+
         return response()->json(['data' => $this->marketplace->discoverChains($request->user(), $input['offer_id'], $input['candidates'])]);
     }
 
@@ -140,6 +145,7 @@ class ShiftMarketplaceController extends Controller
     private function result(array $result): JsonResponse
     {
         $status = (int) ($result['http_status'] ?? 200);
+
         return response()->json(['data' => $result['data'] ?? $result], $status);
     }
 }

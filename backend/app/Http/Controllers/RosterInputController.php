@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\RosterInput;
+use App\Services\PayrollReportService;
 use App\Services\RosterCutoff;
 use App\Services\RosterLifecycleService;
 use Illuminate\Http\JsonResponse;
@@ -59,7 +60,7 @@ class RosterInputController extends Controller
         $rosters->assertPlanningMarkEntriesCompatible($data['entries']);
 
         DB::transaction(function () use ($data, $start, $end, $monthData, $cutoff, $request): void {
-            app(\App\Services\PayrollReportService::class)->assertSourcesWritable($monthData['month']);
+            app(PayrollReportService::class)->assertSourcesWritable($monthData['month']);
             $cutoff->lockMonth($monthData['month']);
             $cutoff->assertUnpublished($monthData['month']);
             $roster = DB::table('monthly_rosters')->whereDate('roster_month', $monthData['month'].'-01')->lockForUpdate()->first();

@@ -5,8 +5,9 @@ namespace Tests\Feature;
 use App\Models\Attendance;
 use App\Models\Employee;
 use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use App\Services\PayrollReportService;
 use Illuminate\Database\QueryException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -150,7 +151,7 @@ class PayrollReportTest extends TestCase
     {
         $connection = DB::connection();
         $connection->beginTransaction();
-        app(\App\Services\PayrollReportService::class)->assertSourcesWritable('2027-04');
+        app(PayrollReportService::class)->assertSourcesWritable('2027-04');
         $database = config('database.connections.pgsql');
         $other = new \PDO(
             "pgsql:host={$database['host']};port={$database['port']};dbname={$database['database']}",
@@ -246,7 +247,10 @@ class PayrollReportTest extends TestCase
         $version = DB::table('shift_definition_versions')->where('id', $occurrence->shift_definition_version_id)->first();
         $starts = Carbon::parse($occurrence->roster_date.' '.$version->starts_local, 'Europe/Bucharest');
         $ends = Carbon::parse($occurrence->roster_date.' '.$version->ends_local, 'Europe/Bucharest');
-        if ($version->ends_next_day) $ends->addDay();
+        if ($version->ends_next_day) {
+            $ends->addDay();
+        }
+
         return Attendance::query()->create([
             'employee_id' => $employeeId, 'roster_assignment_id' => $assignmentId, 'monthly_roster_id' => $assignment->monthly_roster_id,
             'roster_version' => 3, 'shift_occurrence_id' => $assignment->shift_occurrence_id, 'place_key' => $assignment->place_key,

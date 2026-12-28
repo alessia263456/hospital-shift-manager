@@ -89,6 +89,7 @@ test('daily code refreshes when a suspended tab becomes visible after expiry', a
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data }) })
   })
   await signInAsAdmin(page, false)
+  await expect(page.getByRole('region', { name: 'Codul zilnic de prezență' })).toContainText('827364')
   await page.evaluate(() => {
     Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' })
   })

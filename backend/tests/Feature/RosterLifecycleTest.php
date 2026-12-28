@@ -146,7 +146,9 @@ class RosterLifecycleTest extends TestCase
             $this->patchJson('/api/rosters/2027-02/assignments/'.$draftPlace->id, []),
             $this->postJson('/api/rosters/publish', ['month' => '2027-02']),
         ];
-        foreach ($forbiddenMutations as $response) $response->assertForbidden();
+        foreach ($forbiddenMutations as $response) {
+            $response->assertForbidden();
+        }
     }
 
     public function test_employee_roster_read_does_not_expose_planning_marks_for_unpublished_month(): void

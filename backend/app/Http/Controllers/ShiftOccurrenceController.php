@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\ShiftDefinition;
 use App\Models\MonthlyRoster;
+use App\Models\ShiftDefinition;
 use App\Models\ShiftOccurrence;
 use App\Services\CalendarClassificationProvider;
 use App\Services\RosterCutoff;
@@ -53,6 +53,7 @@ class ShiftOccurrenceController extends Controller
             for ($date = $start->copy(); $date->lte($end); $date->addDay()) {
                 $calendar[] = ['date' => $date->toDateString()] + $this->calendar->forDate($date->toDateString())['metadata'];
             }
+
             return response()->json(['data' => [], 'meta' => ['calendar' => $calendar]]);
         }
         $assignmentRows = $roster?->assignments()->whereNotNull('employee_id')->with(['employee.user', 'employee.professionalRole'])

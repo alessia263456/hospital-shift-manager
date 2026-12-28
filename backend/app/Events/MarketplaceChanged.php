@@ -17,8 +17,13 @@ class MarketplaceChanged implements ShouldBroadcastNow
 
     public function broadcastOn(): array
     {
-        if ($this->employeeId === 0) return [new PrivateChannel('marketplace.employees')];
-        if ($this->employeeId < 0) return [new PrivateChannel('marketplace.head-nurses')];
+        if ($this->employeeId === 0) {
+            return [new PrivateChannel('marketplace.employees')];
+        }
+        if ($this->employeeId < 0) {
+            return [new PrivateChannel('marketplace.head-nurses')];
+        }
+
         return [new PrivateChannel('marketplace.employee.'.$this->employeeId)];
     }
 

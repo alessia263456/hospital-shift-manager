@@ -1,9 +1,9 @@
 # Admin and Head Doctor dashboard implementation plan
 
 **Status:** Implemented in this worktree; verification completed with the limitations recorded below.
-**Worktree:** `/home/elena/Work/worktrees/admin-doctor-home`  
-**Branch:** `admin-doctor-home`  
-**Baseline:** local `main` at `102e7ae646b5758dbcc2a6a8dbf89ea315109476`  
+**Worktree:** `/home/elena/Work/worktrees/admin-doctor-home`
+**Branch:** `admin-doctor-home`
+**Baseline:** local `main` at `102e7ae646b5758dbcc2a6a8dbf89ea315109476`
 **Screens:** DS-005 Admin dashboard; DS-006 Head Doctor dashboard
 
 ## Scope and assessment
@@ -91,4 +91,3 @@ DS-012 monthly report and approval integrations remain deferred. Their status, d
 | D-083 | Monthly report review lifecycle is approved but not implemented. | Confirmed 2026-12-24 |
 | Q-014 | Report eligibility and reconciliation details remain unresolved. | Remains open; acknowledged 2026-12-24 |
 | Q-019 | Do not infer permissions beyond approved entries. | Remains open; acknowledged 2026-12-24 |
-

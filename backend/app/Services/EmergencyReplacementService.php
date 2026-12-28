@@ -12,7 +12,6 @@ use App\Models\RosterAssignment;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Symfony\Component\HttpKernel\Exception\HttpException;
 
 final class EmergencyReplacementService
 {
@@ -32,11 +31,17 @@ final class EmergencyReplacementService
         $assignments = [];
         foreach ($rows as $row) {
             $dayIsActive = DB::table('classified_absence_days')->where('id', $row->classified_absence_day_id)->where('status', 'active')->exists();
-            if (! $dayIsActive || $row->effective_employee_id !== null || $row->replacement_not_needed) continue;
+            if (! $dayIsActive || $row->effective_employee_id !== null || $row->replacement_not_needed) {
+                continue;
+            }
             $assignment = RosterAssignment::query()->whereKey($row->roster_assignment_id)->first();
-            if ($assignment === null || $assignment->employee_id !== null) continue;
+            if ($assignment === null || $assignment->employee_id !== null) {
+                continue;
+            }
             $start = $this->shiftStart($assignment->id);
-            if ($start->lte(Carbon::now(self::TZ))) continue;
+            if ($start->lte(Carbon::now(self::TZ))) {
+                continue;
+            }
             $assignments[] = [
                 'absence_assignment_id' => (int) $row->id,
                 'assignment_id' => (int) $row->roster_assignment_id,
@@ -61,7 +66,9 @@ final class EmergencyReplacementService
                 ->whereIn('id', array_column($searches, 'absence_assignment_id'))->orderBy('roster_date')->orderBy('id')->get();
             abort_unless($links->count() === count($searches), 409, 'Una dintre turele selectate nu mai aparține absenței.');
             $months = $links->pluck('roster_date')->map(fn ($date): string => Carbon::parse($date, self::TZ)->format('Y-m'))->unique()->sort()->values();
-            foreach ($months as $month) $this->reports->assertSourcesWritable($month);
+            foreach ($months as $month) {
+                $this->reports->assertSourcesWritable($month);
+            }
 
             $absence = ClassifiedAbsence::query()->whereKey($snapshot->id)->lockForUpdate()->firstOrFail();
             abort_unless($absence->status === 'active' && (int) $absence->version === $expectedVersion, 409, 'Absența s-a modificat. Reîncărcați datele.');
@@ -72,7 +79,9 @@ final class EmergencyReplacementService
 
             $proposedCandidateIds = collect($searches)->flatMap(fn (array $search): array => $search['candidate_employee_ids'])->unique()->sort()->values()->all();
             DB::table('employees')->whereIn('id', array_merge($proposedCandidateIds, [(int) $absence->employee_id]))->orderBy('id')->lockForUpdate()->get();
-            foreach ($months as $month) MonthlyRoster::query()->whereDate('roster_month', $month.'-01')->lockForUpdate()->firstOrFail();
+            foreach ($months as $month) {
+                MonthlyRoster::query()->whereDate('roster_month', $month.'-01')->lockForUpdate()->firstOrFail();
+            }
             $links = ClassifiedAbsenceAssignment::query()->whereIn('id', $links->modelKeys())->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $created = [];
             foreach ($searches as $search) {
@@ -154,7 +163,9 @@ final class EmergencyReplacementService
             $snapshot = EmergencyReplacementOffer::query()->with('chain.absenceAssignment')->whereKey($offer->id)->firstOrFail();
             $assignmentSnapshot = RosterAssignment::query()->with('roster')->whereKey($snapshot->chain->absenceAssignment->roster_assignment_id)->firstOrFail();
             $month = $assignmentSnapshot->roster->roster_month->format('Y-m');
-            if ($decision === 'approve') $this->reports->assertSourcesWritable($month);
+            if ($decision === 'approve') {
+                $this->reports->assertSourcesWritable($month);
+            }
             $roster = $decision === 'approve'
                 ? MonthlyRoster::query()->whereKey($assignmentSnapshot->monthly_roster_id)->lockForUpdate()->firstOrFail()
                 : MonthlyRoster::query()->whereKey($assignmentSnapshot->monthly_roster_id)->firstOrFail();
@@ -230,7 +241,10 @@ final class EmergencyReplacementService
     public function mine(User $actor): array
     {
         $employeeId = Employee::query()->where('user_id', $actor->id)->value('id');
-        if ($employeeId === null) return [];
+        if ($employeeId === null) {
+            return [];
+        }
+
         return EmergencyReplacementOffer::query()->where('candidate_employee_id', $employeeId)->whereIn('state', ['offered', 'accepted', 'declined', 'expired', 'invalid', 'approved', 'rejected'])->orderBy('id')->get()
             ->map(fn (EmergencyReplacementOffer $offer): array => $this->serializeOffer($offer))->all();
     }
@@ -242,32 +256,48 @@ final class EmergencyReplacementService
         foreach ($ids as $id) {
             $didExpire = DB::transaction(function () use ($id): bool {
                 $offer = EmergencyReplacementOffer::query()->whereKey($id)->first();
-                if ($offer === null) return false;
+                if ($offer === null) {
+                    return false;
+                }
                 $chain = EmergencyReplacementChain::query()->whereKey($offer->emergency_replacement_chain_id)->lockForUpdate()->firstOrFail();
                 $offer = EmergencyReplacementOffer::query()->whereKey($id)->lockForUpdate()->firstOrFail();
-                if ($offer->state !== 'offered' || $offer->deadline_at?->gt(Carbon::now(self::TZ)) || $chain->status !== 'offered' || (int) $chain->current_position !== (int) $offer->position) return false;
+                if ($offer->state !== 'offered' || $offer->deadline_at?->gt(Carbon::now(self::TZ)) || $chain->status !== 'offered' || (int) $chain->current_position !== (int) $offer->position) {
+                    return false;
+                }
                 $offer->fill(['state' => 'expired', 'responded_at' => now(), 'version' => $offer->version + 1])->save();
                 $this->history($chain, $offer, null, 'offer_expired', []);
                 $this->advance($chain, null);
+
                 return true;
             }, 3);
-            if ($didExpire) $expired++;
+            if ($didExpire) {
+                $expired++;
+            }
         }
 
         $cutoffChainIds = EmergencyReplacementChain::query()->where('status', 'awaiting_head_nurse')->orderBy('id')->pluck('id');
         foreach ($cutoffChainIds as $chainId) {
             $didClose = DB::transaction(function () use ($chainId): bool {
                 $chain = EmergencyReplacementChain::query()->whereKey($chainId)->lockForUpdate()->first();
-                if ($chain === null || $chain->status !== 'awaiting_head_nurse') return false;
+                if ($chain === null || $chain->status !== 'awaiting_head_nurse') {
+                    return false;
+                }
                 $assignment = RosterAssignment::query()->whereKey($chain->absenceAssignment->roster_assignment_id)->firstOrFail();
-                if ($this->shiftStart((int) $assignment->id)->gt(Carbon::now(self::TZ))) return false;
+                if ($this->shiftStart((int) $assignment->id)->gt(Carbon::now(self::TZ))) {
+                    return false;
+                }
                 $offer = EmergencyReplacementOffer::query()->where('emergency_replacement_chain_id', $chain->id)
                     ->where('position', $chain->current_position)->lockForUpdate()->firstOrFail();
-                if ($offer->state !== 'accepted') return false;
+                if ($offer->state !== 'accepted') {
+                    return false;
+                }
                 $this->closeAtCutoff($chain, $offer, null);
+
                 return true;
             }, 3);
-            if ($didClose) $expired++;
+            if ($didClose) {
+                $expired++;
+            }
         }
 
         return $expired;
@@ -287,6 +317,7 @@ final class EmergencyReplacementService
         if ($this->shiftStart((int) $assignment->id)->lte(Carbon::now(self::TZ))) {
             $chain->fill(['status' => 'exhausted', 'version' => $chain->version + 1])->save();
             $this->history($chain, null, $actor, 'shift_cutoff_reached', []);
+
             return;
         }
         $nextPosition = (int) $chain->current_position + 1;
@@ -295,6 +326,7 @@ final class EmergencyReplacementService
             if ($hours !== null) {
                 $this->offer($chain, $next, $assignment);
                 $this->history($chain, $next, $actor, 'offer_advanced', ['position' => $nextPosition]);
+
                 return;
             }
             $next->fill(['state' => 'invalid', 'reviewed_at' => now(), 'invalidation_reason' => 'Angajatul nu mai respectă regulile actuale ale graficului.', 'version' => $next->version + 1])->save();
@@ -320,6 +352,7 @@ final class EmergencyReplacementService
         $current = $offers->first(fn (EmergencyReplacementOffer $offer): bool => (int) $offer->position === (int) $chain->current_position);
         $history = DB::table('emergency_replacement_history')->where('emergency_replacement_chain_id', $chain->id)->orderBy('id')->get();
         $context = $this->shiftContext($chain);
+
         return [
             'id' => (int) $chain->id, 'absence_id' => (int) $chain->classified_absence_id,
             'absence_assignment_id' => (int) $chain->classified_absence_assignment_id,
@@ -339,6 +372,7 @@ final class EmergencyReplacementService
     {
         $offer->loadMissing('candidate.user');
         $chain = EmergencyReplacementChain::query()->whereKey($offer->emergency_replacement_chain_id)->firstOrFail();
+
         return [
             'id' => (int) $offer->id, 'chain_id' => (int) $offer->emergency_replacement_chain_id,
             'candidate_employee_id' => (int) $offer->candidate_employee_id, 'candidate_name' => $offer->candidate?->user?->name,
@@ -356,6 +390,7 @@ final class EmergencyReplacementService
         $assignment = RosterAssignment::query()->with(['occurrence.definition', 'occurrence.version', 'roster'])
             ->whereKey($chain->absenceAssignment->roster_assignment_id)->first();
         $employeeName = $chain->absence->employee()->with('user')->first()?->user?->name;
+
         return [
             'roster_date' => $assignment?->occurrence?->roster_date?->toDateString(),
             'absent_employee_name' => $employeeName,
@@ -380,6 +415,7 @@ final class EmergencyReplacementService
     private function shiftStart(int $assignmentId): Carbon
     {
         $assignment = RosterAssignment::query()->with('occurrence.version')->findOrFail($assignmentId);
+
         return Carbon::createFromFormat('!Y-m-d H:i:s', $assignment->occurrence->roster_date->toDateString().' '.substr((string) $assignment->occurrence->version->starts_local, 0, 8), self::TZ);
     }
 }

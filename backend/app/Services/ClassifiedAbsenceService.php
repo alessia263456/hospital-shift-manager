@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\DB;
 final class ClassifiedAbsenceService
 {
     private const TZ = 'Europe/Bucharest';
+
     private const CLASSES = ['CO', 'CM', 'E', 'Ab.'];
 
     public function preview(int $employeeId, string $start, string $end): array
@@ -176,7 +177,9 @@ final class ClassifiedAbsenceService
         return DB::transaction(function () use ($absence, $data, $actor, $cancel): array {
             $activeDates = $absence->days()->where('status', 'active')->pluck('absence_date')->map(fn ($date): string => Carbon::parse($date)->toDateString())->all();
             $requestedDates = array_merge($activeDates, array_column($data['changes'] ?? [], 'date'), $data['remove_dates'] ?? [], $data['dates'] ?? []);
-            foreach (array_values(array_unique($requestedDates)) as $date) app(PayrollReportService::class)->assertDateRangeWritable($date, $date);
+            foreach (array_values(array_unique($requestedDates)) as $date) {
+                app(PayrollReportService::class)->assertDateRangeWritable($date, $date);
+            }
             Employee::query()->whereKey($absence->employee_id)->lockForUpdate()->firstOrFail();
             $absence = ClassifiedAbsence::query()->whereKey($absence->id)->lockForUpdate()->firstOrFail();
             abort_unless((int) $absence->version === (int) $data['expected_version'], 409, 'Absența a fost modificată. Reîncărcați datele.');
@@ -188,7 +191,9 @@ final class ClassifiedAbsenceService
                 ->pluck('absence_assignment.roster_date')->map(fn ($date): string => Carbon::parse($date)->toDateString())->all();
             $remove = $cancel ? ($data['dates'] ?? $requested) : ($data['remove_dates'] ?? []);
             foreach ($remove as $date) {
-                if (in_array($date, $protected, true)) continue;
+                if (in_array($date, $protected, true)) {
+                    continue;
+                }
                 $day = $absence->days()->whereDate('absence_date', $date)->where('status', 'active')->lockForUpdate()->first();
                 if ($day !== null) {
                     $day->forceFill(['status' => 'cancelled', 'version' => $day->version + 1])->save();
@@ -198,7 +203,9 @@ final class ClassifiedAbsenceService
             }
             if (! $cancel) {
                 foreach ($data['changes'] ?? [] as $change) {
-                    if (in_array($change['date'], $protected, true)) continue;
+                    if (in_array($change['date'], $protected, true)) {
+                        continue;
+                    }
                     $this->assertNoOverlap((int) $absence->employee_id, $change['date'], $change['date'], (int) $absence->id);
                     $day = $absence->days()->whereDate('absence_date', $change['date'])->first();
                     if ($day === null) {
@@ -211,7 +218,9 @@ final class ClassifiedAbsenceService
                     $changes[] = ['date' => $change['date'], 'classification' => $change['classification'], 'action' => 'changed'];
                 }
             }
-            if ($changes === [] && $protected === []) abort(422, 'Nicio dată neprotejată nu a fost modificată.');
+            if ($changes === [] && $protected === []) {
+                abort(422, 'Nicio dată neprotejată nu a fost modificată.');
+            }
             if ($changes === []) {
                 return $this->serialize($absence->load(['days', 'assignments']), null, null, true) + ['protected_dates' => $protected, 'changed_dates' => [], 'cancelled_dates' => []];
             }
@@ -267,7 +276,9 @@ final class ClassifiedAbsenceService
             ->where('employee_id', $employeeId)->whereHas('roster', fn ($q) => $q->where('status', 'published'))
             ->whereHas('occurrence', fn ($q) => $q->where('status', 'published')->whereBetween('roster_date', [$start, $end]))
             ->orderBy('monthly_roster_id')->orderBy('id');
-        if ($lock) $query->lockForUpdate();
+        if ($lock) {
+            $query->lockForUpdate();
+        }
 
         return $query->get()->map(fn (RosterAssignment $assignment): array => $this->assignmentRow($assignment));
     }

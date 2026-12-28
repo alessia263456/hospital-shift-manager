@@ -1,8 +1,8 @@
 # Employee calendar implementation plan
 
-**Status:** Approved by the project owner on 2026-12-22  
-**Worktree:** `/home/elena/Work/worktrees/proiect2-employee-calendar`  
-**Branch:** `feat/employee-calendar`  
+**Status:** Approved by the project owner on 2026-12-22
+**Worktree:** `/home/elena/Work/worktrees/proiect2-employee-calendar`
+**Branch:** `feat/employee-calendar`
 **Baseline:** local `main` at `8ddfc5588c039b08d3b9dd614cb5d0e729d4c161`
 
 ## Implementation log — 2026-12-22

@@ -148,7 +148,9 @@ final class PayrollReportService
             $endDate = $assignment->occurrence->version->ends_next_day ? $assignment->occurrence->roster_date->copy()->addDay()->toDateString() : $date;
             $ends = Carbon::createFromFormat('!Y-m-d H:i:s', $endDate.' '.substr((string) $assignment->occurrence->version->ends_local, 0, 8), self::TZ);
             $attendance = $assignment->attendance;
-            if ($attendance !== null && (int) $attendance->employee_id !== (int) $assignment->employee_id) $attendance = null;
+            if ($attendance !== null && (int) $attendance->employee_id !== (int) $assignment->employee_id) {
+                $attendance = null;
+            }
             $classified = $this->absenceForAssignment((int) $assignment->id);
             $assignmentHistory = DB::table('roster_assignment_history')->where('monthly_roster_id', $assignment->monthly_roster_id)
                 ->where('shift_occurrence_id', $assignment->shift_occurrence_id)->where('place_key', $assignment->place_key)->orderByDesc('id')->first();
@@ -158,8 +160,12 @@ final class PayrollReportService
             $complete = $attendance !== null && $attendance->clocked_in_at !== null && $attendance->clocked_out_at !== null;
             $hasEstimate = $attendance !== null && ($attendance->clock_out_estimated || $attendance->clocked_in_provenance === 'estimated' || $attendance->clocked_out_provenance === 'estimated');
             $unverifiedEstimate = $hasEstimate && ! $attendance->verified;
-            if ($ended && ! $complete && ! $absence) $blockers[] = 'Există ture fără prezență completă sau absență clasificată.';
-            if ($ended && $unverifiedEstimate) $blockers[] = 'Există ore estimate care nu au fost verificate.';
+            if ($ended && ! $complete && ! $absence) {
+                $blockers[] = 'Există ture fără prezență completă sau absență clasificată.';
+            }
+            if ($ended && $unverifiedEstimate) {
+                $blockers[] = 'Există ore estimate care nu au fost verificate.';
+            }
             $duration = $complete ? max(0, $attendance->clocked_in_at->diffInMinutes($attendance->clocked_out_at, false)) : null;
             $row = [
                 'employee' => ['id' => (int) $assignment->employee_id, 'name' => $assignment->employee->user->name, 'professional_role' => $assignment->employee->professionalRole->name],
@@ -209,17 +215,30 @@ final class PayrollReportService
             $unresolved = count(array_filter($employeeAssignments, fn (array $row): bool => $row['status'] === 'incomplete'));
             $daily = $leaveByEmployee[$employeeId] ?? [];
             $coDates = array_fill_keys(array_map(fn (array $day): string => $day['date'], array_filter($daily, fn (array $day): bool => $day['classification'] === 'CO')), true);
-            foreach ($inputs as $input) if ($input['employee_id'] === (int) $employeeId && $input['mark'] === 'C') $coDates[$input['date']] = true;
+            foreach ($inputs as $input) {
+                if ($input['employee_id'] === (int) $employeeId && $input['mark'] === 'C') {
+                    $coDates[$input['date']] = true;
+                }
+            }
             $morning = $afternoonMinutes = $afternoon = $night = 0;
             foreach ($employeeAssignments as $row) {
                 $hour = (int) substr($row['assignment']['starts_at'], 11, 2);
                 $durationMinutes = $row['planned_minutes'];
                 if ($durationMinutes >= 690 && $durationMinutes <= 750) {
-                    if ($hour >= 5 && $hour < 12) $morning++; else $night++;
+                    if ($hour >= 5 && $hour < 12) {
+                        $morning++;
+                    } else {
+                        $night++;
+                    }
                     $afternoonMinutes += 240;
-                } elseif ($hour >= 5 && $hour < 12) $morning++;
-                elseif ($hour >= 12 && $hour < 21) { $afternoonMinutes += 480; $afternoon++; }
-                else $night++;
+                } elseif ($hour >= 5 && $hour < 12) {
+                    $morning++;
+                } elseif ($hour >= 12 && $hour < 21) {
+                    $afternoonMinutes += 480;
+                    $afternoon++;
+                } else {
+                    $night++;
+                }
             }
             $threshold = count($coDates) >= 5 ? 4 : 5;
             $employee = ['id' => $employeeId, 'name' => $identity->user->name, 'professional_role' => $identity->professionalRole->name];
@@ -245,7 +264,9 @@ final class PayrollReportService
             ->whereBetween('cad.absence_date', [$first, $last])->where('cad.status', 'active')->where('ca.status', 'active')
             ->orderBy('ca.employee_id')->orderBy('cad.absence_date')->get(['ca.id', 'ca.employee_id', 'cad.absence_date', 'cad.classification', 'cad.version', 'ca.version as absence_version']);
         $result = [];
-        foreach ($rows as $row) $result[$row->employee_id][] = ['id' => (int) $row->id, 'date' => $row->absence_date, 'classification' => $row->classification, 'day_version' => (int) $row->version, 'absence_version' => (int) $row->absence_version];
+        foreach ($rows as $row) {
+            $result[$row->employee_id][] = ['id' => (int) $row->id, 'date' => $row->absence_date, 'classification' => $row->classification, 'day_version' => (int) $row->version, 'absence_version' => (int) $row->absence_version];
+        }
 
         return $result;
     }
@@ -253,6 +274,7 @@ final class PayrollReportService
     private function absenceForAssignment(int $assignmentId): ?array
     {
         $row = DB::table('classified_absence_assignments as caa')->join('classified_absences as ca', 'ca.id', '=', 'caa.classified_absence_id')->join('classified_absence_days as cad', 'cad.id', '=', 'caa.classified_absence_day_id')->where('caa.roster_assignment_id', $assignmentId)->where('ca.status', 'active')->where('cad.status', 'active')->first(['ca.id', 'ca.version as absence_version', 'cad.version as day_version', 'cad.classification', 'caa.original_employee_id', 'caa.version as assignment_version', 'caa.assignment_history_id']);
+
         return $row === null ? null : ['id' => (int) $row->id, 'version' => (int) $row->absence_version, 'day_version' => (int) $row->day_version, 'classification' => $row->classification, 'original_employee_id' => (int) $row->original_employee_id, 'assignment_version' => (int) $row->assignment_version, 'assignment_history_id' => $row->assignment_history_id === null ? null : (int) $row->assignment_history_id];
     }
 

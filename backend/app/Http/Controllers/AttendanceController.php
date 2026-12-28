@@ -3,8 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\Attendance;
+use App\Models\AttendanceAbsence;
+use App\Models\ClassifiedAbsence;
 use App\Models\RosterAssignment;
 use App\Services\AttendanceService;
+use App\Services\ClassifiedAbsenceService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -67,9 +70,13 @@ class AttendanceController extends Controller
 
         $rows = $assignments->map(function ($assignment) use ($classifiedAbsenceVersions, $classifiedAbsenceDayVersions): array {
             $record = $assignment->attendance;
-            if ($record !== null && (int) $record->employee_id !== (int) $assignment->employee_id) $record = null;
+            if ($record !== null && (int) $record->employee_id !== (int) $assignment->employee_id) {
+                $record = null;
+            }
             $absence = $assignment->reportedAbsence;
-            if ($absence !== null && (int) $absence->employee_id !== (int) $assignment->employee_id) $absence = null;
+            if ($absence !== null && (int) $absence->employee_id !== (int) $assignment->employee_id) {
+                $absence = null;
+            }
             $starts = Carbon::createFromFormat('!Y-m-d H:i:s', $assignment->occurrence->roster_date->toDateString().' '.substr((string) $assignment->occurrence->version->starts_local, 0, 8), 'Europe/Bucharest');
             $endDate = $assignment->occurrence->version->ends_next_day ? $assignment->occurrence->roster_date->copy()->addDay() : $assignment->occurrence->roster_date;
             $ends = Carbon::createFromFormat('!Y-m-d H:i:s', $endDate->toDateString().' '.substr((string) $assignment->occurrence->version->ends_local, 0, 8), 'Europe/Bucharest');
@@ -104,7 +111,7 @@ class AttendanceController extends Controller
                     'status' => $record->clocked_in_at === null || $record->clocked_out_at === null ? 'incomplete' : (($record->clock_out_estimated || $record->clocked_in_provenance === 'estimated' || $record->clocked_out_provenance === 'estimated') && ! $record->verified ? 'requires_verification' : 'complete'),
                 ];
             });
-        $historicalAbsences = \App\Models\AttendanceAbsence::query()->whereNull('classified_absence_id')->whereRaw("assignment_snapshot->>'roster_date' between ? and ?", [$first, $last])
+        $historicalAbsences = AttendanceAbsence::query()->whereNull('classified_absence_id')->whereRaw("assignment_snapshot->>'roster_date' between ? and ?", [$first, $last])
             ->when($currentAbsenceIds->isNotEmpty(), fn ($query) => $query->whereNotIn('roster_assignment_id', $currentAbsenceIds))
             ->when($employeeId !== null, fn ($query) => $query->where('employee_id', $employeeId))->orderBy('roster_assignment_id')->get()->map(function ($absence): array {
                 $snapshot = $absence->assignment_snapshot;
@@ -157,8 +164,11 @@ class AttendanceController extends Controller
     public function show(Request $request, Attendance $attendance): JsonResponse
     {
         $role = $request->user()->application_role;
-        if ($role === 'employee') abort_unless((int) $request->user()->employee()->value('id') === (int) $attendance->employee_id, 403);
-        else abort_unless($role === 'head_nurse', 403);
+        if ($role === 'employee') {
+            abort_unless((int) $request->user()->employee()->value('id') === (int) $attendance->employee_id, 403);
+        } else {
+            abort_unless($role === 'head_nurse', 403);
+        }
 
         return response()->json(['data' => $this->attendance->attendanceData($attendance->load('corrections'))]);
     }
@@ -223,12 +233,12 @@ class AttendanceController extends Controller
         return response()->json(['data' => $this->attendance->attendanceData($this->attendance->correct($attendance, $data, $request->user()))]);
     }
 
-    public function absence(Request $request, \App\Services\ClassifiedAbsenceService $absences): JsonResponse
+    public function absence(Request $request, ClassifiedAbsenceService $absences): JsonResponse
     {
         abort_unless($request->user()->application_role === 'head_nurse', 403);
         $data = $request->validate(['assignment_id' => ['required', 'integer', 'exists:roster_assignments,id']], ['assignment_id.required' => 'Selectați tura pentru care raportați absența.', 'assignment_id.integer' => 'Identificatorul turei nu este valid.', 'assignment_id.exists' => 'Tura selectată nu mai este disponibilă.']);
         $absence = $absences->legacyReport((int) $data['assignment_id'], $request->user());
 
-        return response()->json(['data' => ['id' => (int) $absence->id, 'assignment_id' => (int) $absence->roster_assignment_id, 'employee_id' => (int) $absence->employee_id, 'reported_at' => $absence->reported_at->toIso8601String(), 'absence_id' => (int) $absence->classified_absence_id, 'version' => (int) \App\Models\ClassifiedAbsence::query()->whereKey($absence->classified_absence_id)->value('version'), 'classification' => 'Ab.']], 201);
+        return response()->json(['data' => ['id' => (int) $absence->id, 'assignment_id' => (int) $absence->roster_assignment_id, 'employee_id' => (int) $absence->employee_id, 'reported_at' => $absence->reported_at->toIso8601String(), 'absence_id' => (int) $absence->classified_absence_id, 'version' => (int) ClassifiedAbsence::query()->whereKey($absence->classified_absence_id)->value('version'), 'classification' => 'Ab.']], 201);
     }
 }

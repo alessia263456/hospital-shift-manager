@@ -154,6 +154,7 @@ class EmployeeController extends Controller
         $data = $request->validate(['shift_premium_eligible' => ['required', 'boolean']]);
         $employee->shift_premium_eligible = (bool) $data['shift_premium_eligible'];
         $employee->save();
+
         return response()->json(['data' => $this->freshProfile($employee->refresh())]);
     }
 

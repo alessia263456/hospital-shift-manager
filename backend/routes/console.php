@@ -2,6 +2,8 @@
 
 use App\Models\User;
 use App\Services\AcceptanceAccountProvisioner;
+use App\Services\AttendanceService;
+use App\Services\EmergencyReplacementService;
 use Database\Seeders\December2026RosterSeeder;
 use Database\Seeders\December2026WorkforceSeeder;
 use Database\Seeders\LocalDemoEmployeeSeeder;
@@ -10,31 +12,32 @@ use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Schedule;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Password;
 
 Schedule::command('attendance:estimate-missing-clock-outs')->everyMinute()->withoutOverlapping();
 Schedule::command('attendance:rotate-code')->dailyAt('00:00')->timezone('Europe/Bucharest')->withoutOverlapping();
 Schedule::command('emergency-replacements:expire-offers')->everyMinute()->withoutOverlapping();
 
-Artisan::command('attendance:rotate-code', function (\App\Services\AttendanceService $service): int {
+Artisan::command('attendance:rotate-code', function (AttendanceService $service): int {
     $service->rotateDailyCode();
     $this->info('Attendance code rotated for the current local day.');
 
     return Command::SUCCESS;
 })->purpose('Rotate the shared attendance code at the Europe/Bucharest day boundary');
 
-Artisan::command('attendance:estimate-missing-clock-outs', function (\App\Services\AttendanceService $service): int {
+Artisan::command('attendance:estimate-missing-clock-outs', function (AttendanceService $service): int {
     $count = $service->estimateMissingClockOuts();
     $this->info("Estimated clock-outs: {$count}.");
 
     return Command::SUCCESS;
 })->purpose('Estimate scheduled-end clock-outs that require Head Nurse verification');
 
-Artisan::command('emergency-replacements:expire-offers', function (\App\Services\EmergencyReplacementService $service): int {
+Artisan::command('emergency-replacements:expire-offers', function (EmergencyReplacementService $service): int {
     $count = $service->expireDueOffers();
     $this->info("Closed replacement offers/chains: {$count}.");
+
     return Command::SUCCESS;
 })->purpose('Advance emergency replacement chains past expired offers');
 

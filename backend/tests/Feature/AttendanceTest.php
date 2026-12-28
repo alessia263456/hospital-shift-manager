@@ -4,8 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\Employee;
 use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Database\QueryException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -394,7 +394,9 @@ class AttendanceTest extends TestCase
         ]);
         $month = substr($date, 0, 7).'-01';
         $roster = DB::table('monthly_rosters')->where('roster_month', $month)->value('id');
-        if ($roster === null) $roster = DB::table('monthly_rosters')->insertGetId(['roster_month' => $month, 'status' => 'published', 'version' => 3, 'published_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+        if ($roster === null) {
+            $roster = DB::table('monthly_rosters')->insertGetId(['roster_month' => $month, 'status' => 'published', 'version' => 3, 'published_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+        }
         $assignment = DB::table('roster_assignments')->insertGetId(['monthly_roster_id' => $roster, 'shift_occurrence_id' => $occurrence, 'place_key' => 'attendance-test-'.$date, 'employee_id' => $employee->id, 'source' => 'manual', 'created_at' => now(), 'updated_at' => now()]);
 
         return [$employee, $assignment];

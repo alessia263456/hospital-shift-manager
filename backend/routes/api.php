@@ -1,11 +1,11 @@
 <?php
 
-use App\Http\Controllers\EmployeeContractController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\ClassifiedAbsenceController;
+use App\Http\Controllers\EmergencyReplacementController;
+use App\Http\Controllers\EmployeeContractController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\EmployeeQualificationAssignmentController;
-use App\Http\Controllers\EmergencyReplacementController;
 use App\Http\Controllers\HospitalClosurePeriodController;
 use App\Http\Controllers\PayrollReportController;
 use App\Http\Controllers\ProfessionalRoleController;
@@ -13,8 +13,8 @@ use App\Http\Controllers\QualificationController;
 use App\Http\Controllers\RosterInputController;
 use App\Http\Controllers\RosterLifecycleController;
 use App\Http\Controllers\SessionAuthController;
-use App\Http\Controllers\ShiftMarketplaceController;
 use App\Http\Controllers\ShiftDefinitionController;
+use App\Http\Controllers\ShiftMarketplaceController;
 use App\Http\Controllers\ShiftOccurrenceController;
 use Illuminate\Support\Facades\Route;
 

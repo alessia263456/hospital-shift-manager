@@ -4,9 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\Employee;
 use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use App\Services\CalendarClassificationProvider;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class ClassifiedAbsenceTest extends TestCase
@@ -22,7 +23,7 @@ class ClassifiedAbsenceTest extends TestCase
         {
             public function forDate(string $date): array
             {
-                $dayClass = \Illuminate\Support\Carbon::parse($date)->isWeekend() ? 'weekend_holiday' : 'weekday';
+                $dayClass = Carbon::parse($date)->isWeekend() ? 'weekend_holiday' : 'weekday';
 
                 return ['day_class' => $dayClass, 'metadata' => ['classification' => $dayClass, 'underlying_day_class' => $dayClass, 'is_public_holiday' => false, 'public_holiday_name' => null, 'closure' => ['is_closed' => false]]];
             }

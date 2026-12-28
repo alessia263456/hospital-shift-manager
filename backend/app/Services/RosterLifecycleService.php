@@ -2,8 +2,8 @@
 
 namespace App\Services;
 
-use App\Models\MonthlyRoster;
 use App\Models\Employee;
+use App\Models\MonthlyRoster;
 use App\Models\RosterAssignment;
 use App\Models\RosterGenerationRun;
 use App\Models\ShiftOccurrence;
@@ -118,7 +118,9 @@ final class RosterLifecycleService
             $snapshot = $base;
             $this->setAssignment($snapshot, (string) $assignment->place_key, (int) $employee->id);
             $validation = $this->validator->validate($snapshot);
-            if (! $validation->isValid()) continue;
+            if (! $validation->isValid()) {
+                continue;
+            }
             $candidates[] = [
                 'employee_id' => (int) $employee->id,
                 'name' => (string) $employee->user->name,
@@ -134,7 +136,9 @@ final class RosterLifecycleService
     public function replacementCandidateHours(int $assignmentId, int $candidateEmployeeId): ?float
     {
         foreach ($this->replacementCandidates($assignmentId) as $candidate) {
-            if ($candidate['employee_id'] === $candidateEmployeeId) return $candidate['monthly_scheduled_hours'];
+            if ($candidate['employee_id'] === $candidateEmployeeId) {
+                return $candidate['monthly_scheduled_hours'];
+            }
         }
 
         return null;
@@ -144,10 +148,14 @@ final class RosterLifecycleService
     {
         $counts = [];
         foreach ($snapshot['occurrences'] as $occurrence) {
-            if (! str_starts_with($occurrence['roster_date'], $month)) continue;
+            if (! str_starts_with($occurrence['roster_date'], $month)) {
+                continue;
+            }
             foreach ($occurrence['staffing_places'] as $place) {
                 $employeeId = $place['assigned_employee_id'] ?? null;
-                if ($employeeId === null) continue;
+                if ($employeeId === null) {
+                    continue;
+                }
                 $id = (string) $employeeId;
                 $period = $occurrence['shift_period'];
                 $isTwelveHours = (int) $occurrence['configured_duration_hours'] === 12;
@@ -166,6 +174,7 @@ final class RosterLifecycleService
             $complete = ($attainment['morning'] ?? 0) >= $target && ($attainment['afternoon'] ?? 0) >= $target && ($attainment['night'] ?? 0) >= $target;
             $result[$id] = ['eligible' => (bool) ($employee['shift_premium_eligible'] ?? false), 'attained' => (bool) ($employee['shift_premium_eligible'] ?? false) && $complete, 'morning' => $attainment['morning'] ?? 0, 'afternoon' => $attainment['afternoon'] ?? 0, 'night' => $attainment['night'] ?? 0, 'target' => $target];
         }
+
         return $result;
     }
 
@@ -173,7 +182,9 @@ final class RosterLifecycleService
     public function readPublishedForEmployee(string $month, ?int $employeeId): array
     {
         $roster = MonthlyRoster::query()->whereDate('roster_month', $month.'-01')->where('status', 'published')->first();
-        if ($roster === null) return ['month' => $month, 'status' => 'unpublished', 'assignments' => [], 'personal_marks' => [], 'classified_absences' => $this->classifiedAbsencesForMonth($month, $employeeId)];
+        if ($roster === null) {
+            return ['month' => $month, 'status' => 'unpublished', 'assignments' => [], 'personal_marks' => [], 'classified_absences' => $this->classifiedAbsencesForMonth($month, $employeeId)];
+        }
 
         return [
             'month' => $month,
@@ -196,7 +207,9 @@ final class RosterLifecycleService
     public function readPublishedForDepartment(string $month): array
     {
         $roster = MonthlyRoster::query()->whereDate('roster_month', $month.'-01')->where('status', 'published')->first();
-        if ($roster === null) return ['month' => $month, 'status' => 'unpublished', 'assignments' => [], 'classified_absences' => $this->classifiedAbsencesForMonth($month)];
+        if ($roster === null) {
+            return ['month' => $month, 'status' => 'unpublished', 'assignments' => [], 'classified_absences' => $this->classifiedAbsencesForMonth($month)];
+        }
 
         return [
             'month' => $month,

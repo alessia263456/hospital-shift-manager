@@ -3,8 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Employee;
-use App\Models\User;
 use App\Models\ShiftOccurrence;
+use App\Models\User;
 use App\Services\CalendarClassificationProvider;
 use App\Services\ShiftOccurrenceSynchronizer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -27,6 +27,7 @@ class EmergencyReplacementTest extends TestCase
             public function forDate(string $date): array
             {
                 $dayClass = Carbon::parse($date)->isWeekend() ? 'weekend_holiday' : 'weekday';
+
                 return ['day_class' => $dayClass, 'metadata' => ['classification' => $dayClass, 'underlying_day_class' => $dayClass, 'is_public_holiday' => false, 'public_holiday_name' => null, 'closure' => ['is_closed' => false]]];
             }
         });
@@ -416,7 +417,9 @@ class EmergencyReplacementTest extends TestCase
             $this->actingAs($employee->user)->postJson("/api/replacement-offers/{$offer['id']}/respond", ['decision' => 'accept'])->assertOk();
         }
 
-        while (DB::transactionLevel() > 0) DB::commit();
+        while (DB::transactionLevel() > 0) {
+            DB::commit();
+        }
         DB::unprepared(<<<'SQL'
             CREATE FUNCTION delay_emergency_replacement_assignment_history() RETURNS trigger AS $$
             BEGIN
@@ -443,7 +446,9 @@ class EmergencyReplacementTest extends TestCase
                 $process->start();
                 $processes[] = $process;
             }
-            foreach ($processes as $process) $process->wait();
+            foreach ($processes as $process) {
+                $process->wait();
+            }
             $this->assertSame([0, 0], collect($processes)->map(fn (Process $process): int => (int) $process->getExitCode())->sort()->values()->all(), implode("\n", array_map(fn (Process $process): string => $process->getOutput().$process->getErrorOutput(), $processes)));
             $this->assertSame(1, DB::table('roster_assignments')->whereIn('id', $assignmentIds)->where('employee_id', $candidate->id)->count(), json_encode([
                 'results' => array_map(fn (Process $process): string => $process->getOutput(), $processes),
@@ -454,7 +459,11 @@ class EmergencyReplacementTest extends TestCase
             $this->assertSame(1, DB::table('emergency_replacement_offers')->whereIn('id', $offerIds)->where('state', 'approved')->count());
             $this->assertSame(1, DB::table('emergency_replacement_offers')->whereIn('id', $offerIds)->where('state', 'invalid')->count());
         } finally {
-            foreach ($processes as $process) if ($process->isRunning()) $process->stop(1);
+            foreach ($processes as $process) {
+                if ($process->isRunning()) {
+                    $process->stop(1);
+                }
+            }
             DB::unprepared('DROP TRIGGER IF EXISTS delay_emergency_replacement_assignment_history ON roster_assignment_history');
             DB::unprepared('DROP FUNCTION IF EXISTS delay_emergency_replacement_assignment_history()');
             DB::unprepared('DROP TRIGGER IF EXISTS emergency_replacement_history_append_only ON emergency_replacement_history');
@@ -515,6 +524,7 @@ class EmergencyReplacementTest extends TestCase
         $rosterId = DB::table('monthly_rosters')->whereDate('roster_month', '2027-01-01')->value('id');
         $roleId = DB::table('professional_roles')->where('code', 'asistent-medical')->value('id');
         $placeId = DB::table('shift_occurrence_places')->where('shift_occurrence_id', $occurrence->id)->where('professional_role_id', $roleId)->orderBy('place_number')->value('id');
+
         return DB::table('roster_assignments')->insertGetId([
             'monthly_roster_id' => $rosterId, 'shift_occurrence_id' => $occurrence->id, 'place_key' => (string) $placeId,
             'employee_id' => $employee->id, 'source' => 'manual', 'created_at' => now(), 'updated_at' => now(),
@@ -524,6 +534,7 @@ class EmergencyReplacementTest extends TestCase
     private function employee(): Employee
     {
         $user = $this->user('employee');
+
         return Employee::query()->create(['user_id' => $user->id, 'professional_role_id' => DB::table('professional_roles')->where('code', 'asistent-medical')->value('id')])->load('user');
     }
 
@@ -537,6 +548,7 @@ class EmergencyReplacementTest extends TestCase
         $user = User::factory()->make(['email' => fake()->unique()->safeEmail()]);
         $user->application_role = $role;
         $user->save();
+
         return $user;
     }
 

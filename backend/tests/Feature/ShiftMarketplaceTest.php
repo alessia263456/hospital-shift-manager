@@ -14,6 +14,7 @@ use Database\Seeders\December2026RosterSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class ShiftMarketplaceTest extends TestCase
@@ -87,7 +88,9 @@ class ShiftMarketplaceTest extends TestCase
 
         $validatorQueries = 0;
         DB::listen(function ($query) use (&$validatorQueries): void {
-            if (str_contains(strtolower($query->sql), 'from "shift_occurrences" where "id" in (')) $validatorQueries++;
+            if (str_contains(strtolower($query->sql), 'from "shift_occurrences" where "id" in (')) {
+                $validatorQueries++;
+            }
         });
         $this->actingAs($eligible->user)->getJson('/api/marketplace/offers')->assertOk()
             ->assertJsonCount(2, 'data')
@@ -129,7 +132,9 @@ class ShiftMarketplaceTest extends TestCase
         ])->assertCreated();
         $viewer = $this->employee();
         $queryCount = 0;
-        DB::listen(function () use (&$queryCount): void { $queryCount++; });
+        DB::listen(function () use (&$queryCount): void {
+            $queryCount++;
+        });
         $started = hrtime(true);
         $this->actingAs($viewer->user)->getJson('/api/marketplace/offers')->assertOk()->assertJsonCount(2, 'data');
         $elapsedMs = (hrtime(true) - $started) / 1_000_000;
@@ -146,7 +151,7 @@ class ShiftMarketplaceTest extends TestCase
             $slot = $this->slot($date);
             $this->assign($slot, $owner);
             DB::table('shift_marketplace_offers')->insert([
-                'id' => (string) \Illuminate\Support\Str::uuid(), 'kind' => 'open_swap', 'owner_employee_id' => $owner->id,
+                'id' => (string) Str::uuid(), 'kind' => 'open_swap', 'owner_employee_id' => $owner->id,
                 'shift_occurrence_id' => $slot['occurrence']->id, 'place_key' => (string) $slot['place']->id, 'state' => 'open',
                 'deadline_at' => Carbon::parse($date, 'Europe/Bucharest')->subDay(), 'version' => 1,
                 'created_at' => now(), 'updated_at' => now(),
@@ -519,7 +524,9 @@ class ShiftMarketplaceTest extends TestCase
 
         $validatorQueries = 0;
         DB::listen(function ($query) use (&$validatorQueries): void {
-            if (str_contains(strtolower($query->sql), 'from "shift_occurrences" where "id" in (')) $validatorQueries++;
+            if (str_contains(strtolower($query->sql), 'from "shift_occurrences" where "id" in (')) {
+                $validatorQueries++;
+            }
         });
         $chainStarted = hrtime(true);
         $chainResponse = $this->actingAs($middle->user)->postJson('/api/marketplace/chains/discover', [
@@ -684,7 +691,9 @@ class ShiftMarketplaceTest extends TestCase
             ->map(fn ($row): array => ['occurrence_id' => (int) $row->occurrence_id, 'place_id' => (string) $row->place_id])->all();
 
         $queryCount = 0;
-        DB::listen(function () use (&$queryCount): void { $queryCount++; });
+        DB::listen(function () use (&$queryCount): void {
+            $queryCount++;
+        });
         $started = hrtime(true);
         $response = $this->actingAs($middle->user)->postJson('/api/marketplace/chains/discover', [
             'offer_id' => $offer['id'], 'candidates' => $candidates,
@@ -696,7 +705,9 @@ class ShiftMarketplaceTest extends TestCase
 
         DB::table('roster_inputs')->where('employee_id', $owner->id)->delete();
         $unavailable = [];
-        for ($day = 1; $day <= 31; $day++) $unavailable[] = ['employee_id' => $owner->id, 'roster_date' => sprintf('2026-12-%02d', $day), 'mark' => 'C', 'created_at' => now(), 'updated_at' => now()];
+        for ($day = 1; $day <= 31; $day++) {
+            $unavailable[] = ['employee_id' => $owner->id, 'roster_date' => sprintf('2026-12-%02d', $day), 'mark' => 'C', 'created_at' => now(), 'updated_at' => now()];
+        }
         DB::table('roster_inputs')->insert($unavailable);
         $queryCount = 0;
         $noChainStarted = hrtime(true);

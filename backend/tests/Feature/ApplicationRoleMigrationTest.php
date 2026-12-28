@@ -212,6 +212,7 @@ class ApplicationRoleMigrationTest extends TestCase
     {
         $paths = glob(database_path('migrations/*_add_account_management_lifecycle.php'));
         $this->assertNotEmpty($paths, 'The account-management lifecycle migration must exist.');
+
         return require end($paths);
     }
 
