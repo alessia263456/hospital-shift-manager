@@ -3,7 +3,10 @@
 namespace Database\Seeders;
 
 use App\Models\Employee;
+use App\Models\MonthlyRoster;
 use App\Models\ProfessionalRole;
+use App\Models\ShiftDefinition;
+use App\Models\ShiftOccurrence;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -78,10 +81,74 @@ class RosterInputE2eSeeder extends Seeder
         }
 
         app(December2026RosterSeeder::class)->seed($mapping);
+        foreach (['Asistent 2', 'Asistent 4'] as $label) {
+            DB::table('employee_qualifications')->insert([
+                'employee_id' => $mapping[$label]['employee_id'],
+                'qualification_id' => DB::table('qualifications')->where('code', 'head_nurse_substitute')->value('id'),
+                'assigned_by_user_id' => $headNurse->id,
+                'assigned_at' => now(),
+            ]);
+        }
         $rosterId = DB::table('monthly_rosters')->whereDate('roster_month', '2026-12-01')->value('id');
         if ($rosterId !== null) {
             DB::table('monthly_rosters')->where('id', $rosterId)->update(['status' => 'published']);
             DB::table('shift_occurrences')->whereIn('id', DB::table('roster_assignments')->where('monthly_roster_id', $rosterId)->select('shift_occurrence_id'))->update(['status' => 'published']);
+        }
+
+        $this->seedReplacementRoster($mapping);
+    }
+
+    /** @param array<string, array{employee_id: int, professional_role_code: string}> $mapping */
+    private function seedReplacementRoster(array $mapping): void
+    {
+        $definition = ShiftDefinition::query()->where('code', 'weekday_morning')->firstOrFail();
+        $roster = MonthlyRoster::query()->create([
+            'roster_month' => '2027-04-01',
+            'status' => 'published',
+            'version' => 1,
+            'is_stale' => false,
+            'vacancies' => [],
+            'findings' => [],
+        ]);
+        $employeesByRole = Employee::query()->with('professionalRole')->whereHas('user', fn ($query) => $query->whereNotIn('email', [
+            'roster-source-asistent-2@example.test', 'roster-source-asistent-4@example.test',
+        ]))->get()->groupBy(fn (Employee $employee): string => (string) $employee->professionalRole->code);
+
+        foreach (['2027-04-01', '2027-04-02'] as $date) {
+            $version = $definition->versions()->whereDate('effective_from', '<=', $date)
+                ->orderByDesc('effective_from')->orderByDesc('version_number')->firstOrFail();
+            $occurrence = ShiftOccurrence::query()->create([
+                'shift_definition_id' => $definition->id,
+                'shift_definition_version_id' => $version->id,
+                'roster_date' => $date,
+                'status' => 'published',
+            ]);
+            $usedEmployees = [];
+            foreach ($version->requirements()->with('professionalRole')->where('required_count', '>', 0)->get() as $requirement) {
+                $roleCode = (string) $requirement->professionalRole->code;
+                $employees = $employeesByRole->get($roleCode, collect())->values();
+                if ($roleCode === 'asistent-medical') {
+                    $employees = $employees->sortBy(fn (Employee $employee): int => (int) $employee->id === $mapping['Asistent 3']['employee_id'] ? 0 : (int) $employee->id + 1)->values();
+                }
+                for ($placeNumber = 1; $placeNumber <= (int) $requirement->required_count; $placeNumber++) {
+                    $employee = $employees->first(fn (Employee $candidate): bool => ! in_array((int) $candidate->id, $usedEmployees, true));
+                    if ($employee === null) {
+                        throw new RuntimeException("The replacement E2E roster has no unused {$roleCode} employee for {$date}.");
+                    }
+                    $usedEmployees[] = (int) $employee->id;
+                    $place = $occurrence->places()->create([
+                        'professional_role_id' => $requirement->professional_role_id,
+                        'place_number' => $placeNumber,
+                        'shift_staffing_requirement_id' => $requirement->id,
+                    ]);
+                    $roster->assignments()->create([
+                        'shift_occurrence_id' => $occurrence->id,
+                        'place_key' => (string) $place->id,
+                        'employee_id' => $employee->id,
+                        'source' => 'generated',
+                    ]);
+                }
+            }
         }
     }
 }

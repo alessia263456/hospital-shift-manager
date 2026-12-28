@@ -18,6 +18,7 @@ async function openDashboard(page: Page, role: 'employee' | 'head_nurse') {
   await page.locator(dashboard).waitFor()
   await expect(page.locator(dashboard)).not.toContainText('Se încarcă')
   await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect.poll(() => responses.some((response) => response.path.startsWith('/api/attendance?month='))).toBe(true)
   return responses
 }
 

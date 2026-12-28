@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const employees = [{ id: 1, name: 'Maria Popescu', email: 'maria@test', shift_premium_eligible: false, professional_role: { id: 1, code: 'asistent-medical', name: 'Asistent medical' }, qualifications: [], contracts: [] }, { id: 2, name: 'Medic Șef Test', email: 'doctor@test', shift_premium_eligible: false, professional_role: { id: 2, code: 'medic-sef', name: 'Medic șef' }, qualifications: [], contracts: [] }]
@@ -14,6 +15,7 @@ async function openRoster(page: import('@playwright/test').Page, calendarAvailab
   await page.route('**/sanctum/csrf-cookie', (route) => route.fulfill({ status: 204 }))
   await page.route('**/api/user', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: { id: 1, name: 'Elena', email: 'e@test', application_role: 'head_nurse' } }) }))
   await page.route('**/api/employees', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: employeeData }) }))
+  await page.route('**/api/absences?*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }))
   await page.route('**/api/rosters?*', (route) => {
     const month = new URL(route.request().url()).searchParams.get('month') ?? '2026-12'
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: { month, status: 'empty', stale: false, generation_result_cleared: false, version: 0, assignments: [], vacancies: [], monthly_scheduled_hours: Object.fromEntries(employeeData.map((employee) => [String(employee.id), 0])), vacancies_fingerprint: null, warnings_fingerprint: null, findings: { hard_violations: [], warnings: [], shortages: [], preferences: [], context_findings: [] }, provenance: null, source_provenance: null, context_complete: false } }) })
@@ -468,7 +470,7 @@ test('compact planning toolbar save remains unobscured and clickable after scrol
     expect(position.unobscured, JSON.stringify(position)).toBe(true)
   }
   await save.scrollIntoViewIfNeeded()
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  await page.locator('.desktop-main').evaluate((main) => { main.scrollTop = main.scrollHeight })
   const unobscured = await save.evaluate((button) => {
     const rect = button.getBoundingClientRect()
     const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)
@@ -623,9 +625,17 @@ test('account profile popover remains visible above the roster workspace', async
   })
   expect(receivesPointer).toBe(true)
   for (const [theme, size, viewport] of [
+    ['light', '320', { width: 320, height: 844 }],
     ['light', 'small', { width: 390, height: 844 }],
+    ['light', '430', { width: 430, height: 844 }],
+    ['light', '768', { width: 768, height: 900 }],
+    ['light', '1024', { width: 1024, height: 960 }],
     ['light', 'large', { width: 1440, height: 960 }],
+    ['dark', '320', { width: 320, height: 844 }],
     ['dark', 'small', { width: 390, height: 844 }],
+    ['dark', '430', { width: 430, height: 844 }],
+    ['dark', '768', { width: 768, height: 900 }],
+    ['dark', '1024', { width: 1024, height: 960 }],
     ['dark', 'large', { width: 1440, height: 960 }],
   ] as const) {
     await page.setViewportSize(viewport)
@@ -691,14 +701,30 @@ test('captures the scoped roster in light and dark at compact and wide viewports
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], meta: { calendar } }) })
   })
   for (const [theme, size, viewport] of [
+    ['light', '320', { width: 320, height: 844 }],
     ['light', 'small', { width: 390, height: 844 }],
+    ['light', '430', { width: 430, height: 844 }],
+    ['light', '768', { width: 768, height: 900 }],
+    ['light', '1024', { width: 1024, height: 960 }],
     ['light', 'large', { width: 1440, height: 960 }],
+    ['dark', '320', { width: 320, height: 844 }],
     ['dark', 'small', { width: 390, height: 844 }],
+    ['dark', '430', { width: 430, height: 844 }],
+    ['dark', '768', { width: 768, height: 900 }],
+    ['dark', '1024', { width: 1024, height: 960 }],
     ['dark', 'large', { width: 1440, height: 960 }],
   ] as const) {
     await page.setViewportSize(viewport)
     await page.evaluate((value) => { document.documentElement.dataset.theme = value }, theme)
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-    await page.screenshot({ path: resolve(process.cwd(), `../docs/design/screens/implementation/DS-008.${theme}.${size}.png`), fullPage: false })
+    if (viewport.width === 320) {
+      await expect.poll(() => page.locator('.roster-monthbar h2').evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+      await expect(page.locator('.roster-today')).toBeVisible()
+    }
+    const capturePath = size === '320' || size === '430'
+      ? resolve('/tmp/p47-responsive-captures', `DS-008.${theme}.${size}.png`)
+      : resolve(process.cwd(), `../docs/design/screens/implementation/DS-008.${theme}.${size}.png`)
+    if (size === '320' || size === '430') mkdirSync('/tmp/p47-responsive-captures', { recursive: true })
+    await page.screenshot({ path: capturePath, fullPage: false })
   }
 })

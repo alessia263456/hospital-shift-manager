@@ -114,6 +114,14 @@ svg{display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-wi
 .contract-alert[hidden]{display:none}
 .account-card{display:flex;flex-direction:row;align-items:center;gap:15px}
 .account-card .action-icon{margin:0}
+.daily-code{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:24px;padding:24px;border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--surface);box-shadow:var(--shadow);color:var(--ink)}
+.daily-code h2{margin:0;font-size:16px;line-height:24px;font-weight:650}
+.daily-code .eyebrow{margin-bottom:4px;color:var(--muted);font-size:12px}
+.daily-code-number{margin:8px 0 0;font-size:28px;line-height:36px;font-weight:650;letter-spacing:.12em;font-variant-numeric:tabular-nums}
+.daily-code-expiry{margin:4px 0 0;color:var(--muted);font-size:12px;line-height:16px}
+.daily-code-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.daily-code-actions button{min-height:44px;padding:8px 16px;border:1px solid var(--blue);border-radius:6px;background:var(--blue);color:#fff;font:inherit;font-size:14px;font-weight:650}
+.daily-code-actions button.secondary{background:var(--surface);color:var(--ink);border-color:var(--muted)}
 .doctor-links{grid-column:span 4;display:grid;grid-template-rows:1fr 1fr;gap:14px}
 .destination{min-height:132px;padding:20px 21px;display:flex;align-items:center;gap:15px;border-radius:var(--radius-lg);border:1px solid transparent;font-size:16px;font-weight:650}
 .destination svg{width:27px;height:27px;flex:none}
@@ -145,6 +153,8 @@ svg{display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-wi
   .hero-art{inset:auto 0 36px;width:100%;height:192px}
   .hero-art:before{background:linear-gradient(180deg,var(--hero) 0%,transparent 40%)}
   .stack,.doctor-links{grid-template-columns:1fr;grid-template-rows:auto;gap:12px}
+  .daily-code{grid-template-columns:1fr;gap:16px;padding:16px}
+  .daily-code-actions{justify-content:flex-start}
   .summary-card{min-height:100px;padding:15px 19px}
   .coverage,.replacement{padding:17px}
   .coverage-grid{grid-template-columns:1fr}
@@ -222,6 +232,10 @@ svg{display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-wi
     <div><p>1 angajat fără contract curent</p><a class="summary-link" href="#personal">Verifică personalul <svg viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a></div>
   </aside>
 </div>
+<section class="daily-code" aria-label="Codul zilnic de prezență">
+  <div><p class="eyebrow">Prezență · cod zilnic</p><h2>Codul de prezență</h2><p class="daily-code-number">827364</p><p class="daily-code-expiry">Se rotește pe 19 decembrie 2026 la 00:00</p></div>
+  <div class="daily-code-actions"><button type="button">Copiază codul</button><button class="secondary" type="button">Schimbă codul</button></div>
+</section>
 
           </div>
           <footer class="mock-footer"><span>Previzualizare · date demonstrative</span></footer>

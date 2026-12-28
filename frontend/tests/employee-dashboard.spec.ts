@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 test.use({ timezoneId: 'Europe/Bucharest' })
@@ -100,11 +101,22 @@ test('Employee dashboard renders API values and permits its eligible check-in an
   await expect(page.locator('.employee-home-legend')).toHaveCSS('flex-wrap', 'wrap')
   await expect(page.locator('.employee-home-activity time')).toHaveCount(0)
   await expect(page.locator('.employee-home-week-detail')).toHaveCount(0)
-  for (const width of [390, 768, 1440]) {
-    await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 })
+  for (const width of [320, 390, 430, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: width < 500 ? 844 : 1000 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    if (width < 640) {
+      const [mainBounds, navigationBounds] = await Promise.all([page.locator('.desktop-main').boundingBox(), page.locator('.mobile-bottom-nav').boundingBox()])
+      expect(mainBounds).not.toBeNull()
+      expect(navigationBounds).not.toBeNull()
+      expect(mainBounds!.y + mainBounds!.height).toBeLessThanOrEqual(navigationBounds!.y)
+    }
     for (const theme of ['light', 'dark'] as const) {
       await page.evaluate((value) => { document.documentElement.dataset.theme = value }, theme)
-      await page.screenshot({ path: resolve(process.env.SCREENSHOT_DIR ?? resolve(process.cwd(), '../docs/design/screens/implementation'), `DS-003.employee.${width}.${theme}.png`), fullPage: true })
+      const capturePath = width === 320 || width === 430
+        ? resolve('/tmp/p47-responsive-captures', `DS-003.employee.${width}.${theme}.png`)
+        : resolve(process.env.SCREENSHOT_DIR ?? resolve(process.cwd(), '../docs/design/screens/implementation'), `DS-003.employee.${width}.${theme}.png`)
+      if (width === 320 || width === 430) mkdirSync('/tmp/p47-responsive-captures', { recursive: true })
+      await page.screenshot({ path: capturePath, fullPage: true })
     }
   }
   const marketplaceCard = await page.locator('.employee-home-market').boundingBox()

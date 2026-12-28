@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CalendarDate } from './types'
 
 type User = { employeeId: number | null; role: string }
@@ -6,6 +6,7 @@ type Colleague = { employee_id: number; place_id: string; name: string | null; p
 type Shift = { id: number; roster_date: string; shift_code: string; shift_name: string; starts_local: string; ends_local: string; colleagues?: Colleague[] }
 type Response = { data: Shift[]; meta?: { calendar?: CalendarDate[] } }
 type PersonalMark = { date: string; mark: 'C' | 'L' }
+type AbsenceGroup = { employee_id: number; days: { id: number; date: string; classification: 'CO' | 'CM' | 'E' | 'Ab.'; status: string }[] }
 type Roster = { data: { status: string; assignments: { occurrence_id: number; employee_id: number; employee_name?: string; professional_role?: string }[]; personal_marks?: PersonalMark[] } }
 const labels = ['L', 'Ma', 'Mi', 'J', 'V', 'S', 'D']
 const shiftLabels: Record<string, string> = { weekday_morning: 'Tură de zi', weekday_afternoon: 'Tură de după-amiază', weekday_night: 'Tură de noapte', weekend_morning: 'Tură de zi', weekend_night: 'Tură de noapte' }
@@ -34,8 +35,10 @@ export default function EmployeeCalendar({ user }: { user: User }) {
   const [selected, setSelected] = useState('')
   const [data, setData] = useState<Response | null>(null)
   const [roster, setRoster] = useState<Roster['data'] | null>(null)
+  const [absences, setAbsences] = useState<AbsenceGroup[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const requestGeneration = useRef(0)
   const [today] = useState(() => new Date().toLocaleDateString('sv-SE'))
   const nurse = user.role === 'head_nurse'
   const selectDay = (day: string) => {
@@ -44,25 +47,33 @@ export default function EmployeeCalendar({ user }: { user: User }) {
     if (selectedMonth !== month) setMonth(selectedMonth)
   }
   const load = useCallback(async () => {
+    const generation = ++requestGeneration.current
     setLoading(true)
     setError('')
     try {
-      const [shiftsResponse, rosterResponse] = await Promise.all([
+      const [shiftsResponse, rosterResponse, absenceResponse] = await Promise.all([
         api(month),
         fetch(`/api/rosters?month=${month}`, { credentials: 'same-origin', headers: { Accept: 'application/json' } }).then(async (response) => {
           if (!response.ok) throw new Error('Graficul publicat nu a putut fi încărcat. Încearcă din nou.')
           return await response.json() as Roster
         }),
+        user.role === 'head_doctor' ? Promise.resolve({ data: [] as AbsenceGroup[] }) : fetch(`/api/absences?month=${month}`, { credentials: 'same-origin', headers: { Accept: 'application/json' } }).then(async (response) => { if (!response.ok) throw new Error('Absențele clasificate nu au putut fi încărcate.'); return await response.json() as { data: AbsenceGroup[] } }),
       ])
-      setData(shiftsResponse)
-      setRoster(rosterResponse.data)
+      if (generation === requestGeneration.current) {
+        setData(shiftsResponse)
+        setRoster(rosterResponse.data)
+        setAbsences(absenceResponse.data)
+      }
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Calendarul nu a putut fi încărcat.')
+      if (generation === requestGeneration.current) setError(reason instanceof Error ? reason.message : 'Calendarul nu a putut fi încărcat.')
     } finally {
-      setLoading(false)
+      if (generation === requestGeneration.current) setLoading(false)
     }
-  }, [month])
-  useEffect(() => { void Promise.resolve().then(load) }, [load])
+  }, [month, user.role])
+  useEffect(() => {
+    void Promise.resolve().then(load)
+    return () => { requestGeneration.current += 1 }
+  }, [load])
 
   const days = useMemo(() => {
     const [year, m] = month.split('-').map(Number)
@@ -92,6 +103,8 @@ export default function EmployeeCalendar({ user }: { user: User }) {
   ]
   const markByDate = new Map((roster?.status === 'published' ? roster.personal_marks ?? [] : []).map((mark) => [mark.date, mark.mark]))
   const selectedMark = roster?.status === 'published' ? markByDate.get(selectedDay) : undefined
+  const classifiedDay = absences.filter((absence) => mode === 'personal' ? absence.employee_id === user.employeeId : false).flatMap((absence) => absence.days).find((day) => day.date === selectedDay && day.status === 'active')
+  const absenceLabel: Record<string, string> = { CO: 'Concediu de odihnă', CM: 'Concediu medical', E: 'Eveniment', 'Ab.': 'Absență raportată' }
   const week = Array.from({ length: 7 }, (_, offset) => {
     const date = new Date(`${selectedDay}T12:00:00`)
     date.setDate(date.getDate() - ((date.getDay() + 6) % 7) + offset)
@@ -131,7 +144,7 @@ export default function EmployeeCalendar({ user }: { user: User }) {
             const mark = day ? markByDate.get(day) : undefined
             const specialDay = day ? dayNotices(day).length > 0 : false
             const weekday = day ? new Date(`${day}T12:00:00`).getDay() : 1
-            const notices = day ? dayNotices(day) : []
+            const notices = day ? [...dayNotices(day), ...(absences.some((absence) => absence.employee_id === user.employeeId && absence.days.some((item) => item.date === day && item.status === 'active')) ? ['Absență clasificată'] : [])] : []
             return <button key={day || `blank-${index}`} disabled={!day} aria-pressed={day === selectedDay} aria-label={day ? `${new Date(`${day}T12:00:00`).toLocaleDateString('ro-RO', { day: 'numeric', month: 'long', year: 'numeric' })}${notices.length ? `, ${notices.join(', ')}` : ''}` : undefined} className={`${day === selectedDay ? 'selected ' : ''}${weekday === 0 || weekday === 6 ? 'weekend ' : ''}${day === today ? 'today ' : ''}${shift ? `tone-${shiftTone(shift.shift_code)} ` : ''}${mark ? `mark-${mark}` : ''}`} onClick={() => day && selectDay(day)}>{day ? <span>{Number(day.slice(-2))}{specialDay ? <sup className="calendar-special-marker" aria-hidden="true">*</sup> : null}</span> : ''}</button>
           })}</div>
         </> : <>
@@ -152,7 +165,7 @@ export default function EmployeeCalendar({ user }: { user: User }) {
             <h2>{new Date(`${selectedDay}T12:00:00`).toLocaleDateString('ro-RO', { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
             {selectedDayNotices.map((notice) => <span className="calendar-day-special" key={notice}>{notice}</span>)}
           </div>
-          {mode === 'department' && roster?.status === 'published' && <span className="published">Grafic publicat</span>}
+          {mode === 'department' && roster?.status === 'published' && <span className="published">Grafic publicat</span>}{mode === 'personal' && classifiedDay && <span className={`calendar-day-status absence-${classifiedDay.classification.replace('.', '')}`}>{absenceLabel[classifiedDay.classification]}</span>}
         </div>
         {mode === 'department' && roster?.status !== 'published' ? <p>Graficul secției nu a fost publicat pentru această lună.</p> : dayShifts.length ? <div className="calendar-shift-grid">{dayShifts.map((shift) => {
           const people = roster?.status === 'published' ? shiftPeople(shift) : []

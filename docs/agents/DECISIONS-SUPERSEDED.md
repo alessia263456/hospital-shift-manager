@@ -31,6 +31,8 @@
 - D-096 · Marketplace visibility and participant-scoped validation · _superseded-by D-098_
 - D-078 · Employee dashboard mock scope and visual treatment · _superseded-by D-101_
 - D-101 · Employee dashboard scope correction · _superseded-by D-103_
+- D-081 · Estimated attendance records and correction history · _superseded-by D-114_
+- D-107 · Resolve missing attendance through manual entry or classified absence · _superseded-by D-114_
 
 ---
 
@@ -221,4 +223,20 @@
 - **Rule:** DS-003 keeps its personalized greeting and date, current/upcoming shift, colleagues, shared numeric-code attendance actions, weekly personal calendar and shift marketplace summary. Do not show an employee leave-balance card or a general recent activity feed. Supported marketplace request activity may remain when clearly labeled as marketplace requests. Preserve the existing application shell, typography, visual tokens and all five approved papercraft hero illustrations. Reflow remaining cards to avoid empty grid space. This supersedes D-078's inclusion of the leave-balance card and general schedule activity in the approved DS-003 mock scope.
 - **Why:** The project owner manually reviewed DS-003 and confirmed that leave balance is out of scope and general activity is unsupported; the remaining supported dashboard data should use the existing visual style without leaving layout gaps.
 - **Evidence:** Project owner's explicit approval of the dashboard correction plan on 2026-12-25.
+- **Source:** user · confidence high
+
+## D-081 · Estimated attendance records and correction history
+- **Status:** superseded-by D-114
+- **Date:** 2026-12-19
+- **Rule:** When clock-out is missing, estimate it at the scheduled shift end and flag the record for review. The Head Nurse may correct clock-in and clock-out, preserving the original timestamps and correction audit history. Hospital staff confirmed the estimate, review flag and audit-preserving Head Nurse correction. Additional project-approved prototype details are to distinguish estimated from confirmed hours, preview elapsed worked duration before saving, support overnight intervals, recalculate monthly totals after a correction, and not require a correction reason. Compare planned and worked hours over the same elapsed period. Do not treat incomplete records as zero, classify differences automatically as payable overtime or deductions, classify future shifts as missing attendance, or combine CO and CM with worked hours. Shift premium eligibility is based on the published roster and documented rules. Payroll reporting conventions and reconciliation remain unresolved under Q-014.
+- **Why:** The attendance review needs transparent estimated records and auditable corrections while payroll treatment remains unresolved.
+- **Evidence:** Project owner's DS-011 requirements on 2026-12-19 and confirmation with hospital staff on 2026-12-19 that missing clock-outs use the scheduled shift end, are flagged for review, and may be corrected by the Head Nurse with audit history preserved.
+- **Source:** user-confirmed hospital behavior for the estimate, review flag and correction audit; other listed details are project-approved prototype behavior · confidence high
+
+## D-107 · Resolve missing attendance through manual entry or classified absence
+- **Status:** superseded-by D-114
+- **Date:** 2026-12-26
+- **Rule:** The Head Nurse may enter and verify missing attendance timestamps, including when neither punch was recorded; preserve the prior state, actor, time and replacement values in correction history. An assignment may instead be resolved through a classified absence. Never automatically infer worked hours when both punches are missing.
+- **Why:** Missing punches need an auditable resolution path while protecting against invented attendance.
+- **Evidence:** Project owner's explicit approval of the Prezență/Pontaj scope on 2026-12-26; D-028 and D-081.
 - **Source:** user · confidence high

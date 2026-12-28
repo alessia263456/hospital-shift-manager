@@ -6,6 +6,7 @@ use App\Models\Employee;
 use App\Models\RosterInput;
 use App\Models\ShiftOccurrence;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 final class RosterSnapshotBuilder
@@ -18,9 +19,10 @@ final class RosterSnapshotBuilder
     /** @param array<int, array{place_id: int|string, employee_id: int|string}> $preservedAssignments
      * @param  array<string, mixed>  $boundaryContext
      * @param  array<int, array{place_id: int|string, employee_id: int|string}>|null  $seedAssignments
+     * @param  array<int, int|string>  $persistedPlaceIds
      * @return array<string, mixed>
      */
-    public function build(string $month, array $preservedAssignments = [], array $boundaryContext = [], ?array $seedAssignments = null, bool $createMissingOccurrences = true, ?array $planningInputs = null): array
+    public function build(string $month, array $preservedAssignments = [], array $boundaryContext = [], ?array $seedAssignments = null, bool $createMissingOccurrences = true, ?array $planningInputs = null, array $persistedPlaceIds = []): array
     {
         if (! preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month)) {
             throw new InvalidArgumentException('Month must use YYYY-MM format.');
@@ -37,8 +39,13 @@ final class RosterSnapshotBuilder
         if ($planningInputs !== null) {
             $marks = collect($planningInputs)->map(fn (array $input): RosterInput => new RosterInput(['employee_id' => $input['employee_id'], 'roster_date' => $input['date'], 'mark' => $input['mark']]))->groupBy('employee_id');
         }
+        $classifiedMarks = DB::table('classified_absence_days')->join('classified_absences', 'classified_absences.id', '=', 'classified_absence_days.classified_absence_id')
+            ->where('classified_absences.status', 'active')->where('classified_absence_days.status', 'active')
+            ->whereBetween('absence_date', [$start->toDateString(), $end->toDateString()])->get(['classified_absences.employee_id', 'absence_date', 'classification'])
+            ->groupBy('employee_id');
         $employeesById = $allEmployees->keyBy(fn (Employee $employee): string => (string) $employee->id);
         $locksByPlace = collect($seedAssignments ?? $preservedAssignments)->keyBy(fn (array $assignment): string => (string) $assignment['place_id']);
+        $persistedPlaces = collect($persistedPlaceIds)->mapWithKeys(fn (int|string $placeId): array => [(string) $placeId => true]);
         $occurrences = ShiftOccurrence::query()
             ->with(['definition', 'version.requirements.professionalRole', 'version.requirements.qualifications', 'places.requirement.professionalRole', 'places.requirement.qualifications'])
             ->whereBetween('roster_date', [$start->toDateString(), $end->toDateString()])
@@ -89,7 +96,15 @@ final class RosterSnapshotBuilder
             'qualification_codes' => $employee->qualifications->pluck('code')->sort()->values()->all(),
             'planning_marks' => $marks->get($employee->id, collect())->map(fn (RosterInput $input): array => [
                 'date' => $input->roster_date->toDateString(), 'mark' => $input->mark,
-            ])->values()->all(),
+            ])->concat($classifiedMarks->get($employee->id, collect())->map(fn (object $absence): array => [
+                'date' => Carbon::parse($absence->absence_date)->toDateString(),
+                'mark' => match ($absence->classification) {
+                    'CO' => 'C',
+                    'CM' => 'L',
+                    default => 'E',
+                },
+                'classified_absence' => $absence->classification,
+            ]))->values()->all(),
         ])->all();
         $employeesByProfessionalRole = $employees->map(fn (Employee $employee): array => [
             'employee_id' => (int) $employee->id,
@@ -135,10 +150,10 @@ final class RosterSnapshotBuilder
                 ->groupBy(fn ($place): string => (string) $place->shift_staffing_requirement_id);
             foreach ($version->requirements->sortBy('id') as $requirement) {
                 $requirementPlaces = $placesByRequirement->get((string) $requirement->id, collect());
-                $assignedPlaces = $requirementPlaces->filter(fn ($place): bool => $locksByPlace->has((string) $place->id)
-                    && ($locksByPlace->get((string) $place->id)['employee_id'] ?? null) !== null);
-                $unassignedPlaces = $requirementPlaces->reject(fn ($place): bool => $assignedPlaces->contains('id', $place->id));
-                $activePlaces = $assignedPlaces->concat($unassignedPlaces->take(max(0, (int) $requirement->required_count - $assignedPlaces->count())))
+                $retainedPlaces = $requirementPlaces->filter(fn ($place): bool => $locksByPlace->has((string) $place->id) || $persistedPlaces->has((string) $place->id));
+                $retainedOverageIds = $retainedPlaces->slice((int) $requirement->required_count)->mapWithKeys(fn ($place): array => [(string) $place->id => true]);
+                $unassignedPlaces = $requirementPlaces->reject(fn ($place): bool => $retainedPlaces->contains('id', $place->id));
+                $activePlaces = $retainedPlaces->concat($unassignedPlaces->take(max(0, (int) $requirement->required_count - $retainedPlaces->count())))
                     ->sortBy(fn ($place): string => sprintf('%010d:%010d', (int) $place->place_number, (int) $place->id));
 
                 foreach ($activePlaces as $place) {
@@ -159,7 +174,8 @@ final class RosterSnapshotBuilder
                             : (int) $requirement->designated_employee_id,
                         'substitute_role_code' => StaffingRole::substituteRoleCode($roleCode),
                         'substitute_qualification_code' => $substituteQualificationCode,
-                        'assigned_employee_id' => $locksByPlace->has((string) $place->id) ? (int) $locksByPlace->get((string) $place->id)['employee_id'] : null,
+                        'manual_overage' => $retainedOverageIds->has((string) $place->id),
+                        'assigned_employee_id' => $locksByPlace->get((string) $place->id)['employee_id'] ?? null,
                         'replaced_by_place_id' => null,
                         'fallback_kind' => null,
                         'fallback_source_requirement_id' => null,

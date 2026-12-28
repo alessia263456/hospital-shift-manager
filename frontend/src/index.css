@@ -393,7 +393,7 @@ html[data-theme="dark"] .marketplace-request-card.needs-response { --marketplace
   .marketplace-summary-shifts { grid-column: 1 / -1; }
 }
 @media (max-width: 720px) {
-  .marketplace-page { padding: var(--space-4); padding-bottom: calc(var(--target-touch) * 4 + var(--space-5) * 2 + env(safe-area-inset-bottom)); }
+  .marketplace-page { padding: var(--space-4); padding-bottom: calc(var(--target-touch) + var(--space-5) * 2 + env(safe-area-inset-bottom)); }
   .marketplace-heading { align-items: flex-start; flex-direction: column; }
   .marketplace-heading > button { position: fixed; z-index: 4; right: max(var(--space-4), env(safe-area-inset-right)); bottom: max(var(--space-4), env(safe-area-inset-bottom)); left: auto; width: auto; min-height: var(--target-touch); border-radius: 999px; box-shadow: var(--shadow-elevated); }
   .marketplace-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
@@ -414,6 +414,12 @@ html[data-theme="dark"] .marketplace-request-card.needs-response { --marketplace
 }
 @media (max-width: 639px) {
   .marketplace-heading > button { bottom: calc(64px + var(--space-4) + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 360px) {
+  .marketplace-page { padding-inline: var(--space-3); }
+  .marketplace-heading h1 { font-size: var(--type-section-size); line-height: var(--type-section-line); white-space: nowrap; }
+  .marketplace-tabs { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); }
+  .marketplace-tabs button { gap: var(--space-1); padding-inline: var(--space-1); font-size: var(--type-caption-size); white-space: nowrap; }
 }
 .staff-state { display: grid; min-height: calc(var(--target-touch) * 4); align-content: center; justify-items: center; gap: var(--space-2); padding: var(--space-5); border: thin solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); text-align: center; }
 .staff-state span { color: var(--color-text-secondary); }
@@ -521,14 +527,14 @@ html[data-theme="dark"] .staff-button-danger { color: var(--color-background); }
   .form-content h1 { font-size: var(--type-section-size); line-height: var(--type-section-line); }
   .intro { margin: var(--space-1) 0 var(--space-5); }
   .field-label { font-size: var(--type-body-size); line-height: var(--type-body-line); }
-  .application-shell { height: auto; min-height: 100vh; min-height: 100dvh; grid-template-rows: auto minmax(0, 1fr) auto; overflow: visible; }
+  .application-shell { height: 100vh; height: 100dvh; min-height: 0; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; }
   .desktop-header { padding: var(--space-3) var(--space-4); }
   .header-brand { gap: var(--space-2); }
   .product-name { white-space: normal; }
   .header-divider, .department-name, .desktop-sidebar { display: none; }
-  .desktop-workspace { display: grid; height: auto; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); overflow: visible; }
-  .desktop-main { overflow: visible; padding: var(--space-4) var(--space-4) calc(var(--target-touch) + var(--space-6) + env(safe-area-inset-bottom)); }
-  .mobile-bottom-nav { position: fixed; z-index: 1; inset-inline: 0; bottom: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: var(--space-1); background: var(--color-accent-primary); color: var(--color-accent-primary-text); }
+  .desktop-workspace { display: grid; height: 100%; min-height: 0; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); overflow: hidden; }
+  .desktop-main { min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: var(--space-4); }
+  .mobile-bottom-nav { position: relative; z-index: 2; inset: auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: var(--space-1) var(--space-1) calc(var(--space-1) + env(safe-area-inset-bottom)); background: var(--color-accent-primary); color: var(--color-accent-primary-text); }
   .mobile-nav-link { display: grid; min-width: 0; min-height: var(--target-touch); justify-items: center; align-content: center; gap: var(--space-1); border-radius: var(--radius-control); color: var(--color-accent-primary-text); font-size: var(--type-caption-size); text-align: center; }
   .mobile-nav-link[aria-current="page"] { background: transparent; color: var(--color-accent-primary-text); }
   .mobile-nav-icon { display: grid; width: var(--target-touch); height: var(--target-touch); place-items: center; border-radius: var(--radius-dialog); }
@@ -885,3 +891,176 @@ html[data-theme="dark"] .roster-mark-badge--soft.roster-mark-badge--green { back
 .employee-calendar-layout.department .employee-day-details { padding: 0; border: 0; background: transparent; box-shadow: none; }
 .calendar-message { padding: var(--space-5); text-align: center; }
 @media (max-width: 760px) { .employee-calendar-layout { grid-template-columns: minmax(0, 1fr); } .employee-month { padding: var(--space-2); } .employee-days button { min-height: 44px; } .employee-calendar-tabs button { flex: 1; padding-inline: var(--space-1); } .department-weekdays { gap: var(--space-1); } .department-weekdays button { min-height: 56px; } .department-weekdays button span { padding: 0; } .employee-calendar-layout.department .employee-month { padding: var(--space-2); } }
+@media (max-width: 360px) {
+  .employee-calendar-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .employee-calendar-tabs button { font-size: var(--type-data-size); white-space: nowrap; }
+  .employee-calendar-tabs button { min-width: 0; }
+  .roster-monthbar { display: grid; width: 100%; min-width: 0; grid-template-columns: var(--target-touch) minmax(0, 1fr) var(--target-touch); }
+  .roster-monthbar h2 { min-width: 0; margin-inline: 0; font-size: var(--type-body-size); line-height: var(--type-body-line); }
+  .roster-monthbar .roster-today { grid-column: 1 / -1; justify-self: end; margin-inline-start: 0; }
+}
+
+.absence-workspace, .employee-replacement-inbox { display: grid; gap: var(--space-3); min-width: 0; }
+.absence-workspace-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); }
+.absence-workspace-heading h2, .absence-record-form h3, .employee-replacement-inbox h2 { margin: 0; }
+.absence-workspace-heading p, .absence-day-row p { margin: var(--space-1) 0 0; color: var(--color-text-secondary); }
+.absence-workspace-heading label, .absence-record-form label, .absence-day-row label { display: grid; gap: var(--space-1); min-width: 0; color: var(--color-text-secondary); font-size: var(--type-caption-size); font-weight: 600; }
+.absence-workspace-heading input, .absence-workspace-heading select, .absence-record-form input, .absence-record-form select, .absence-day-row select { min-width: 0; min-height: var(--target-touch); padding: var(--space-2) var(--space-3); border: thin solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-text-primary); }
+.absence-record-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 176px), 1fr)); align-items: end; gap: var(--space-3); padding: var(--space-4); border: thin solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); }
+.absence-record-form h3 { grid-column: 1 / -1; }
+.absence-case-list { display: grid; gap: var(--space-3); }
+.absence-case-card, .absence-assignment-card, .employee-replacement-offer { display: grid; gap: var(--space-3); min-width: 0; padding: var(--space-4); border: thin solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); }
+.absence-case-card > header, .absence-assignment-card > header, .employee-replacement-offer { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); }
+.absence-case-card h3, .absence-assignment-card h4 { margin: 0; }
+.absence-case-card header p, .absence-assignment-card header p { margin: var(--space-1) 0 0; color: var(--color-text-secondary); }
+.absence-day-list { display: grid; gap: var(--space-2); }
+.absence-day-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(130px, 190px) auto; align-items: center; gap: var(--space-3); padding-block: var(--space-2); border-top: thin solid var(--color-border); }
+.absence-day-row > div, .employee-replacement-offer > div:first-child { display: grid; gap: var(--space-1); }
+.absence-day-row > div span, .absence-helper, .employee-replacement-offer span, .employee-replacement-offer time { color: var(--color-text-secondary); }
+.absence-case-actions, .employee-replacement-offer > div:last-child { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.absence-assignment-card { gap: var(--space-2); background: var(--color-background); }
+.absence-assignment-card > header label { display: flex; align-items: center; gap: var(--space-2); color: var(--color-text-primary); }
+.absence-assignment-card > header input { width: 20px; height: 20px; }
+.absence-candidate-list { display: grid; gap: var(--space-2); margin: 0; padding-left: 1.5rem; }
+.absence-candidate-list li { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); }
+.absence-candidate-list li div { display: flex; gap: var(--space-1); }
+.absence-candidate-list li button { min-width: var(--target-touch); min-height: var(--target-touch); border: thin solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-text-primary); }
+.absence-chain-state { padding: var(--space-3); border: thin solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface); }
+.absence-chain-state p { margin: var(--space-1) 0 var(--space-2); color: var(--color-text-secondary); }
+.absence-empty { display: grid; gap: var(--space-1); padding: var(--space-5); border: thin dashed var(--color-border); border-radius: var(--radius-card); color: var(--color-text-secondary); }
+.absence-empty strong { color: var(--color-text-primary); }
+.absence-preview-dialog > p { color: var(--color-text-secondary); }
+.absence-preview-dialog ul { display: grid; gap: var(--space-2); padding-left: 1.3rem; }
+.employee-replacement-offer { display: flex; align-items: center; }
+.roster-classified-absence { display: inline-grid; min-width: 28px; min-height: 28px; place-items: center; border-radius: 6px; background: var(--color-selection); color: var(--color-accent-primary); font-size: var(--type-caption-size); font-weight: 700; }
+.calendar-day-status.absence-CO, .calendar-day-status.absence-CM, .calendar-day-status.absence-E, .calendar-day-status.absence-Ab { display: inline-flex; padding: var(--space-1) var(--space-2); border-radius: var(--radius-control); background: var(--color-selection); color: var(--color-accent-primary); font-weight: 600; }
+@media (max-width: 720px) { .absence-workspace-heading { flex-direction: column; } .absence-day-row { grid-template-columns: minmax(0,1fr); align-items: stretch; } .absence-day-row > button { justify-self: start; } .absence-case-card, .absence-assignment-card { padding: var(--space-3); } }
+.absence-chain-history { display: grid; gap: var(--space-1); color: var(--color-text-secondary); font-size: var(--type-caption-size); }
+.nurse-marketplace-tabs { gap: 0; }
+.nurse-marketplace-tabs button { flex: 1; justify-content: center; padding-inline: var(--space-2); white-space: nowrap; }
+.absence-admin-section { display: grid; gap: var(--space-3); }
+.absence-section-heading, .absence-replacement-overview, .absence-bulk-actions, .absence-candidate-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.absence-section-heading h3, .absence-candidate-heading h5 { margin: 0; font-size: var(--type-component-size); line-height: var(--type-component-line); }
+.absence-section-heading p, .absence-candidate-heading p { margin: var(--space-1) 0 0; color: var(--color-text-secondary); }
+.absence-section-heading > span { min-width: var(--space-6); min-height: var(--space-6); display: grid; place-items: center; border-radius: 999px; background: var(--color-selection); color: var(--color-accent-primary); font-weight: 600; }
+.absence-replacement-overview, .absence-bulk-actions { flex-wrap: wrap; padding: var(--space-3) var(--space-4); border: thin solid var(--color-border); border-radius: var(--radius-card); background: var(--color-selection); }
+.absence-replacement-overview > div { display: grid; gap: var(--space-1); }
+.absence-replacement-overview span, .absence-bulk-actions span { color: var(--color-text-secondary); }
+.absence-assignment-list { display: grid; gap: var(--space-3); }
+.absence-assignment-heading { align-items: flex-start; }
+.absence-assignment-heading > div { min-width: 0; }
+.absence-coverage { flex: 0 0 auto; max-width: 100%; padding: var(--space-1) var(--space-2); border-radius: var(--radius-control); background: var(--color-neutral); color: var(--color-text-primary); font-size: var(--type-caption-size); font-weight: 600; text-align: center; }
+.absence-coverage-sufficient { background: color-mix(in srgb, var(--color-roster-green) 22%, var(--color-surface)); }
+.absence-coverage-shortage { background: color-mix(in srgb, var(--color-roster-red) 24%, var(--color-surface)); }
+.absence-assignment-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.absence-assignment-status { margin: 0; color: var(--color-text-secondary); font-weight: 600; }
+.absence-search-selected { color: var(--color-accent-primary); font-size: var(--type-caption-size); font-weight: 600; }
+.absence-search-select { display: inline-flex; min-height: var(--target-touch); align-items: center; gap: var(--space-2); color: var(--color-text-primary); }
+.absence-search-select input { width: var(--space-5); height: var(--space-5); }
+.absence-candidate-panel { display: grid; gap: var(--space-3); min-width: 0; padding: var(--space-3); border: thin solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface); }
+.absence-candidate-heading { align-items: flex-start; flex-wrap: wrap; }
+.absence-candidate-heading p { font-size: var(--type-caption-size); }
+.absence-candidate-list { padding-left: var(--space-5); }
+.absence-candidate-list li { min-width: 0; padding-block: var(--space-1); }
+.absence-candidate-list li > span { display: grid; min-width: 0; gap: var(--space-1); }
+.absence-candidate-list li small { color: var(--color-text-secondary); }
+.absence-preview-dialog { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; }
+.absence-preview-dialog .staff-dialog-header { align-items: center; }
+.absence-preview-dialog .staff-dialog-header > div { min-width: 0; }
+.absence-preview-close { flex: 0 0 var(--target-touch); min-width: var(--target-touch); min-height: var(--target-touch); padding: 0; border: thin solid var(--color-border); border-radius: 999px; font-size: var(--type-section-size); line-height: 1; }
+.absence-preview-dialog .staff-dialog-body { min-height: 0; overflow-y: auto; }
+.absence-preview-dialog .staff-dialog-body h3 { margin: 0; font-size: var(--type-component-size); line-height: var(--type-component-line); }
+.absence-preview-dialog .staff-dialog-body ul { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.absence-preview-dialog .staff-dialog-body li { display: grid; gap: var(--space-1); padding: var(--space-3); border: thin solid var(--color-border); border-radius: var(--radius-control); background: var(--color-background); }
+.absence-preview-dialog .staff-dialog-body li span { color: var(--color-text-secondary); }
+.absence-preview-dialog .staff-dialog-footer { position: sticky; bottom: 0; background: var(--color-surface-elevated); }
+@media (max-width: 720px) { .absence-section-heading, .absence-replacement-overview, .absence-bulk-actions, .absence-candidate-heading { align-items: stretch; flex-direction: column; } .absence-replacement-overview > button, .absence-bulk-actions > button, .absence-candidate-heading > button { width: 100%; } .absence-assignment-heading { flex-direction: column; } .absence-coverage { align-self: flex-start; } .absence-candidate-list li { align-items: flex-start; } .absence-preview-dialog .staff-dialog-footer { flex-direction: column-reverse; } .absence-preview-dialog .staff-dialog-footer .staff-button { width: 100%; } }
+
+/* DS-010 compact absence cards and decision dialogs */
+.absence-workspace-redesigned { display: grid; gap: var(--space-3); }
+.absence-workspace-redesigned > .absence-workspace-heading { display: grid; grid-template-columns: minmax(0, 1fr) minmax(9rem, auto) auto; align-items: end; gap: var(--space-3); }
+.absence-workspace-redesigned .absence-workspace-heading h2 { align-self: center; }
+.absence-workspace-redesigned .absence-workspace-heading label { display: grid; gap: var(--space-1); color: var(--color-text-secondary); font-size: var(--type-caption-size); font-weight: 600; }
+.absence-workspace-redesigned .absence-workspace-heading select { min-height: var(--target-touch); padding: var(--space-2) var(--space-3); border: thin solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-text-primary); }
+.absence-case-list { display: grid; gap: var(--space-2); }
+.absence-case-compact { position: relative; display: block; padding: 0; overflow: visible; }
+.absence-card-header { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); }
+.absence-card-toggle { display: flex; flex: 1; min-width: 0; align-items: center; gap: var(--space-3); padding: var(--space-2); border: 0; border-radius: var(--radius-control); background: transparent; color: var(--color-text-primary); text-align: left; cursor: pointer; }
+.absence-card-toggle:hover { background: var(--color-background); }
+.absence-card-chevron { display: grid; width: var(--target-touch); height: var(--target-touch); flex: 0 0 var(--target-touch); place-items: center; border-radius: var(--radius-control); color: var(--color-text-secondary); font-size: var(--type-section-size); }
+.absence-card-summary { display: grid; min-width: 0; gap: var(--space-1); }
+.absence-card-summary strong { font-size: var(--type-component-size); }
+.absence-card-summary > span, .absence-card-summary small { color: var(--color-text-secondary); }
+.absence-menu-trigger { min-width: var(--target-touch); min-height: var(--target-touch); font-size: var(--type-section-size); }
+.absence-overflow-menu { position: absolute; z-index: 3; top: calc(100% - var(--space-1)); right: var(--space-3); display: grid; min-width: 13rem; padding: var(--space-1); border: thin solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface-elevated); box-shadow: var(--shadow-elevated); }
+.absence-overflow-menu button { min-height: var(--target-touch); padding-inline: var(--space-3); border: 0; border-radius: var(--radius-control); background: transparent; color: var(--color-text-primary); text-align: left; cursor: pointer; }
+.absence-overflow-menu button:hover { background: var(--color-background); }
+.absence-expanded-days { display: grid; gap: 0; padding: 0 var(--space-4) var(--space-3); }
+.absence-expanded-day { display: grid; gap: var(--space-2); padding: var(--space-3) 0; border-top: thin solid var(--color-border); }
+.absence-expanded-day h3 { margin: 0; color: var(--color-text-secondary); font-size: var(--type-caption-size); text-transform: capitalize; }
+.absence-no-shift { margin: 0; color: var(--color-text-secondary); }
+.absence-expanded-shift { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-3); border: thin solid var(--color-border); border-radius: var(--radius-control); background: var(--color-background); }
+.absence-shift-main { display: grid; min-width: 0; gap: var(--space-1); }
+.absence-shift-main span, .absence-assignment-status, .absence-chain-summary { color: var(--color-text-secondary); }
+.absence-coverage { display: inline-flex; width: fit-content; align-items: center; padding: var(--space-1) var(--space-2); border-radius: var(--radius-control); font-size: var(--type-caption-size); font-weight: 700; }
+.absence-coverage-sufficient { background: color-mix(in srgb, var(--color-roster-green) 18%, var(--color-surface)); color: var(--color-text-primary); }
+.absence-coverage-shortage { background: color-mix(in srgb, var(--color-roster-red) 16%, var(--color-surface)); color: var(--color-text-primary); }
+.absence-shift-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.absence-bulk-choice { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--color-text-secondary); font-size: var(--type-caption-size); }
+.absence-bulk-choice input { width: var(--space-4); height: var(--space-4); }
+.absence-dialog-backdrop { z-index: 100; padding: var(--space-4); }
+.absence-workflow-dialog { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; width: min(44rem, 100%); max-height: min(90vh, 52rem); overflow: hidden; }
+.absence-workflow-dialog .staff-dialog-header { align-items: center; }
+.absence-workflow-dialog .staff-dialog-header p { margin: var(--space-1) 0 0; color: var(--color-text-secondary); }
+.absence-workflow-dialog .staff-dialog-body { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.absence-dialog-close { width: var(--target-touch); height: var(--target-touch); font-size: var(--type-section-size); }
+.absence-workflow-dialog .staff-dialog-footer { position: sticky; bottom: 0; background: var(--color-surface-elevated); }
+.absence-registration-form, .absence-management-list { display: grid; gap: var(--space-3); }
+.absence-registration-form label, .absence-management-list label { display: grid; gap: var(--space-1); color: var(--color-text-secondary); font-size: var(--type-caption-size); font-weight: 600; }
+.absence-registration-form input, .absence-registration-form select, .absence-management-list select { min-height: var(--target-touch); padding: var(--space-2) var(--space-3); border: thin solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-text-primary); }
+.absence-preview-list, .absence-candidate-list, .absence-search-chain ol { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.absence-preview-list li, .absence-candidate-list li, .absence-search-chain li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3); border: thin solid var(--color-border); border-radius: var(--radius-control); background: var(--color-background); }
+.absence-preview-list li, .absence-search-chain li { align-items: flex-start; flex-direction: column; }
+.absence-preview-list li span, .absence-preview-list li small, .absence-candidate-list small, .absence-search-chain li span { color: var(--color-text-secondary); }
+.absence-candidate-context { display: grid; gap: var(--space-1); padding: var(--space-3); border-radius: var(--radius-control); background: var(--color-background); }
+.absence-candidate-context span { color: var(--color-text-secondary); }
+.absence-candidate-list li > span { display: grid; gap: var(--space-1); }
+.absence-candidate-list li > div, .absence-search-chain li > div { display: flex; flex-wrap: nowrap; gap: var(--space-1); }
+.absence-search-chain h3 { margin: 0 0 var(--space-2); }
+.absence-confirmation { display: grid; gap: var(--space-1); padding: var(--space-3); border: thin solid var(--color-border); border-radius: var(--radius-control); background: var(--color-background); }
+.absence-confirmation span { color: var(--color-text-secondary); }
+.marketplace-request-card.employee-replacement-offer { display: grid; align-items: stretch; justify-content: stretch; }
+.employee-replacement-offer > header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); }
+.employee-replacement-offer h3 { margin: 0; font-size: var(--type-component-size); }
+.replacement-offer-meta { display: grid; gap: var(--space-1); color: var(--color-text-secondary); font-size: var(--type-caption-size); }
+.replacement-offer-actions, .replacement-approval-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.absence-status-badge { display: inline-flex; width: fit-content; align-items: center; padding: var(--space-1) var(--space-2); border: thin solid var(--color-border); border-radius: 999px; background: var(--color-background); color: var(--color-text-secondary); font-size: var(--type-caption-size); font-weight: 700; }
+.absence-status-badge.is-resolved, .absence-assignment-status.is-resolved, .absence-chain-summary.is-resolved { border-color: color-mix(in srgb, var(--color-roster-green) 65%, var(--color-border)); background: color-mix(in srgb, var(--color-roster-green) 20%, var(--color-surface)); color: var(--color-text-primary); }
+.absence-review-approval { flex: 0 0 auto; }
+.replacement-approval-detail { display: grid; gap: var(--space-3); }
+.replacement-approval-detail dl { display: grid; gap: var(--space-2); margin: 0; }
+.replacement-approval-detail dl > div { display: grid; grid-template-columns: minmax(7rem, .7fr) minmax(0, 1fr); gap: var(--space-3); padding: var(--space-3); border: thin solid var(--color-border); border-radius: var(--radius-control); background: var(--color-background); }
+.replacement-approval-detail dt { color: var(--color-text-secondary); }
+.replacement-approval-detail dd { margin: 0; font-weight: 600; }
+.replacement-approved-result { margin: 0; padding: var(--space-3); border-radius: var(--radius-control); background: color-mix(in srgb, var(--color-roster-green) 20%, var(--color-surface)); }
+.head-home-replacement ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.head-home-replacement li { display: grid; gap: 4px; padding-top: 8px; border-top: 1px solid var(--color-border); }
+.head-home-replacement li strong { color: var(--color-text-primary); }
+.head-home-replacement li small { color: var(--color-text-secondary); }
+.head-home-replacement li button, .replacement-review-link { width: fit-content; padding: 0; border: 0; background: transparent; color: var(--color-accent-primary); font-size: var(--type-caption-size); font-weight: 700; text-align: left; }
+.marketplace-review-item.replacement-approval-item { align-items: flex-start; }
+@media (max-width: 720px) {
+  .absence-workspace-redesigned > .absence-workspace-heading { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .absence-workspace-redesigned .absence-workspace-heading h2 { grid-column: 1 / -1; }
+  .absence-workspace-redesigned .absence-workspace-heading > button { grid-column: 1 / -1; width: 100%; }
+  .absence-expanded-days { padding-inline: var(--space-2); }
+  .absence-expanded-shift { grid-template-columns: minmax(0, 1fr); }
+  .absence-shift-actions { grid-column: 1; }
+  .absence-shift-actions > .staff-button { flex: 1; }
+  .absence-workflow-dialog { max-height: calc(100dvh - var(--space-4)); }
+  .absence-workflow-dialog .staff-dialog-footer { flex-direction: column-reverse; }
+  .absence-workflow-dialog .staff-dialog-footer .staff-button { width: 100%; }
+}
+.absence-management-day { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--space-2); }
+.absence-management-day label { min-width: 0; }
+@media (max-width: 720px) { .absence-management-day { grid-template-columns: minmax(0, 1fr); } .absence-management-day > .staff-button { justify-self: start; } }

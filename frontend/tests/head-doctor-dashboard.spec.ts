@@ -41,11 +41,16 @@ test('capture Head Doctor dashboard at supported widths in light and dark themes
   mkdirSync(output, { recursive: true })
   await signInAsHeadDoctor(page)
   await expect(page.getByRole('heading', { name: 'Pontajul lunar' })).toBeVisible()
-  for (const width of [390, 768, 1440]) {
-    await page.setViewportSize({ width, height: 900 })
+  for (const width of [320, 390, 430, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: width < 500 ? 844 : 900 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     for (const theme of ['light', 'dark']) {
       await page.evaluate((value) => { document.documentElement.dataset.theme = value }, theme)
-      await page.screenshot({ path: resolve(output, `DS-006.${theme}.${width}.png`), fullPage: true })
+      const capturePath = width === 320 || width === 430
+        ? resolve('/tmp/p47-responsive-captures', `DS-006.${theme}.${width}.png`)
+        : resolve(output, `DS-006.${theme}.${width}.png`)
+      if (width === 320 || width === 430) mkdirSync('/tmp/p47-responsive-captures', { recursive: true })
+      await page.screenshot({ path: capturePath, fullPage: true })
     }
   }
 })

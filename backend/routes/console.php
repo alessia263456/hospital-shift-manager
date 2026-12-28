@@ -16,6 +16,7 @@ use Illuminate\Validation\Rules\Password;
 
 Schedule::command('attendance:estimate-missing-clock-outs')->everyMinute()->withoutOverlapping();
 Schedule::command('attendance:rotate-code')->dailyAt('00:00')->timezone('Europe/Bucharest')->withoutOverlapping();
+Schedule::command('emergency-replacements:expire-offers')->everyMinute()->withoutOverlapping();
 
 Artisan::command('attendance:rotate-code', function (\App\Services\AttendanceService $service): int {
     $service->rotateDailyCode();
@@ -30,6 +31,12 @@ Artisan::command('attendance:estimate-missing-clock-outs', function (\App\Servic
 
     return Command::SUCCESS;
 })->purpose('Estimate scheduled-end clock-outs that require Head Nurse verification');
+
+Artisan::command('emergency-replacements:expire-offers', function (\App\Services\EmergencyReplacementService $service): int {
+    $count = $service->expireDueOffers();
+    $this->info("Closed replacement offers/chains: {$count}.");
+    return Command::SUCCESS;
+})->purpose('Advance emergency replacement chains past expired offers');
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
